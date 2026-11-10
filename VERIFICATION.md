@@ -14,6 +14,22 @@ Date checked: 2026-11-10. This file records what was **actually checked** and wh
 | `af-south-1` | STS token rejected (`UnrecognizedClientException`) — region is probably not enabled for the account |
 | CDK synth | OK (`infra/`), no NAT gateway, on-demand DynamoDB |
 
+## Update 2026-11-10 (after IAM changes)
+
+| Item | Result |
+|---|---|
+| Bedrock list models / inference profiles (`eu-north-1`, `us-east-1`) | OK |
+| Guardrails in `us-east-1` | **Blocked by an organisation SCP** (`o-l82njmb380`), cannot be fixed in this account |
+| Chosen region | **`eu-north-1` (Stockholm)**, using `eu.` inference profiles so traffic stays in the EU |
+| Guardrail | Created: `fkq5aa8gktlj`, version `1` (`eu-north-1`) |
+| Budget | `My Monthly Cost Budget`, $100 |
+| Models chosen | small `eu.amazon.nova-lite-v1:0`, entity `eu.amazon.nova-pro-v1:0` |
+| Prices (AWS Pricing API, eu-north-1, standard on-demand, per 1K tokens) | Nova Lite in $0.000065 / out $0.00026; Nova Pro in $0.00087 / out $0.00348 |
+| **Live model call** | **FAILED: `ThrottlingException: Too many tokens per day`.** Service Quotas show **0** tokens/day and tokens/min for Nova Lite and Nova Pro, and 0 for every model in `eu-north-1`. |
+| Engine behaviour under that failure (`scripts/live_smoke.py`) | 10 turns, every model failure → safe fallback, logged as MODEL_ERROR; chain valid; report validation passed |
+
+**Cost and latency are still unmeasured**, because no model call has succeeded yet.
+
 ## NOT checked yet (must be done by a human before relying on them)
 
 - [ ] Kiroween 2026 deadline, categories, repository/video rules, Kiro-credit process (official pages).
