@@ -1,0 +1,135 @@
+"""Runtime configuration. Everything comes from environment variables; no secrets in code.
+
+Fails closed: in `bedrock` mode a missing model/guardrail id is a startup error.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+
+CONSENT_VERSION = "2026-11-10"
+
+
+class ConfigError(RuntimeError):
+    pass
+
+
+def _int(name: str, default: int) -> int:
+    raw = os.environ.get(name)
+    return int(raw) if raw not in (None, "") else default
+
+
+def _find_dir(env_name: str, dirname: str) -> Path:
+    if os.environ.get(env_name):
+        return Path(os.environ[env_name])
+    here = Path(__file__).resolve()
+    for base in (here.parents[2], here.parents[1]):  # repo layout, then Lambda asset layout
+        cand = base / dirname
+        if cand.is_dir():
+            return cand
+    return here.parents[2] / dirname
+
+
+@dataclass(frozen=True)
+class Settings:
+    provider: str = "fake"  # fake | bedrock
+    storage: str = "memory"  # memory | aws
+    aws_region: str = "us-east-1"
+    bedrock_region: str = "us-east-1"
+    entity_model_id: str = ""
+    small_model_id: str = ""
+    guardrail_id: str = ""
+    guardrail_version: str = ""
+    session_table: str = "rien-sessions"
+    event_table: str = "rien-events"
+    report_bucket: str = ""
+    knowledge_bucket: str = ""
+    max_turns: int = 50
+    warning_turn: int = 40
+    max_input_chars: int = 4000
+    max_output_tokens: int = 700
+    max_context_tokens: int = 6000
+    max_objective_repetitions: int = 2
+    max_tactic_repetitions: int = 3
+    retention_hours: int = 72
+    pursuit_turn_limit: int = 12
+    invite_pepper: str = ""
+    allowed_origins: tuple[str, ...] = ()
+    report_url_ttl_seconds: int = 300
+    model_prices: dict[str, dict[str, float]] = field(default_factory=dict)
+    prompts_dir: Path = Path("prompts")
+    knowledge_dir: Path = Path("knowledge")
+
+    @classmethod
+    def from_env(cls) -> Settings:
+        provider = os.environ.get("PROVIDER", "fake")
+        storage = os.environ.get("STORAGE", "memory")
+        region = os.environ.get("AWS_REGION", "us-east-1")
+        pepper = os.environ.get("INVITE_PEPPER", "")
+        if provider == "fake" and not pepper:
+            pepper = "local-dev-pepper-not-for-production"
+        s = cls(
+            provider=provider,
+            storage=storage,
+            aws_region=region,
+            bedrock_region=os.environ.get("BEDROCK_REGION", region),
+            entity_model_id=os.environ.get("BEDROCK_ENTITY_MODEL_ID", ""),
+            small_model_id=os.environ.get("BEDROCK_SMALL_MODEL_ID", ""),
+            guardrail_id=os.environ.get("BEDROCK_GUARDRAIL_ID", ""),
+            guardrail_version=os.environ.get("BEDROCK_GUARDRAIL_VERSION", ""),
+            session_table=os.environ.get("SESSION_TABLE_NAME", "rien-sessions"),
+            event_table=os.environ.get("EVENT_TABLE_NAME", "rien-events"),
+            report_bucket=os.environ.get("REPORT_BUCKET_NAME", ""),
+            knowledge_bucket=os.environ.get("KNOWLEDGE_BUCKET_NAME", ""),
+            max_turns=_int("MAX_TURNS", 50),
+            warning_turn=_int("WARNING_TURN", 40),
+            max_input_chars=_int("MAX_INPUT_CHARS", 4000),
+            max_output_tokens=_int("MAX_OUTPUT_TOKENS", 700),
+            max_context_tokens=_int("MAX_CONTEXT_TOKENS", 6000),
+            max_objective_repetitions=_int("MAX_OBJECTIVE_REPETITIONS", 2),
+            max_tactic_repetitions=_int("MAX_TACTIC_REPETITIONS", 3),
+            retention_hours=_int("RETENTION_HOURS", 72),
+            pursuit_turn_limit=_int("PURSUIT_TURN_LIMIT", 12),
+            invite_pepper=pepper,
+            allowed_origins=tuple(
+                o for o in os.environ.get("ALLOWED_ORIGINS", "").split(",") if o
+            ),
+            report_url_ttl_seconds=_int("REPORT_URL_TTL_SECONDS", 300),
+            model_prices=json.loads(os.environ.get("MODEL_PRICES", "{}") or "{}"),
+            prompts_dir=_find_dir("PROMPTS_DIR", "prompts"),
+            knowledge_dir=_find_dir("KNOWLEDGE_DIR", "knowledge"),
+        )
+        s.validate()
+        return s
+
+    def validate(self) -> None:
+        if self.provider not in ("fake", "bedrock"):
+            raise ConfigError(f"PROVIDER must be fake|bedrock, got {self.provider!r}")
+        if self.storage not in ("memory", "aws"):
+            raise ConfigError(f"STORAGE must be memory|aws, got {self.storage!r}")
+        if not self.invite_pepper:
+            raise ConfigError("INVITE_PEPPER is required")
+        if self.provider == "bedrock":
+            missing = [
+                n
+                for n, v in (
+                    ("BEDROCK_ENTITY_MODEL_ID", self.entity_model_id),
+                    ("BEDROCK_SMALL_MODEL_ID", self.small_model_id),
+                    ("BEDROCK_GUARDRAIL_ID", self.guardrail_id),
+                    ("BEDROCK_GUARDRAIL_VERSION", self.guardrail_version),
+                )
+                if not v
+            ]
+            if missing:
+                raise ConfigError(f"Fail closed: missing required settings: {', '.join(missing)}")
+        if self.storage == "aws" and not self.report_bucket:
+            raise ConfigError("REPORT_BUCKET_NAME is required when STORAGE=aws")
+        if not (0 < self.warning_turn < self.max_turns):
+            raise ConfigError("WARNING_TURN must be between 0 and MAX_TURNS")
+
+    @property
+    def model_region_label(self) -> str:
+        return self.bedrock_region if self.provider == "bedrock" else "none (fake provider)"

@@ -1,0 +1,101 @@
+"""FastAPI app factory + AWS Lambda handler (Mangum)."""
+
+from __future__ import annotations
+
+import logging
+import os
+from pathlib import Path
+
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
+from mangum import Mangum
+
+from .config import Settings
+from .engine import Engine, EngineError
+from .providers import FakeProvider, Provider
+from .routes import router
+from .store import InMemoryStore, Store, hash_code
+
+log = logging.getLogger("rien")
+
+
+def build_store(s: Settings) -> Store:
+    if s.storage == "aws":
+        from .aws_store import DynamoS3Store
+
+        return DynamoS3Store(s)
+    store = InMemoryStore()
+    # Local demo only: pre-seed invite codes, e.g. DEV_INVITE_CODES=demo-1,demo-2
+    for code in filter(None, os.environ.get("DEV_INVITE_CODES", "").split(",")):
+        store.add_invite(hash_code(code, s.invite_pepper))
+    return store
+
+
+def build_provider(s: Settings) -> Provider:
+    if s.provider == "bedrock":
+        from .bedrock_client import BedrockProvider
+
+        return BedrockProvider(s)
+    return FakeProvider()
+
+
+def create_app(
+    settings: Settings | None = None, store: Store | None = None, provider: Provider | None = None
+) -> FastAPI:
+    s = settings or Settings.from_env()
+    app = FastAPI(title="rien", docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.engine = Engine(s, store or build_store(s), provider or build_provider(s))
+
+    if s.allowed_origins:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=list(s.allowed_origins),
+            allow_methods=["GET", "POST", "DELETE"],
+            allow_headers=["Authorization", "Content-Type"],
+        )
+
+    @app.exception_handler(EngineError)
+    async def _engine_error(_: Request, exc: EngineError) -> JSONResponse:
+        return JSONResponse(
+            status_code=exc.status_code, content={"error": {"code": exc.code, "message": exc.message}}
+        )
+
+    @app.middleware("http")
+    async def _headers(request: Request, call_next):
+        resp = await call_next(request)
+        resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+        resp.headers.setdefault("Referrer-Policy", "no-referrer")
+        if request.url.path.startswith("/v1/"):
+            resp.headers.setdefault("Cache-Control", "no-store")
+        return resp
+
+    app.include_router(router)
+
+    dist = Path(os.environ.get("FRONTEND_DIR", Path(__file__).resolve().parents[2] / "frontend" / "dist"))
+    if dist.is_dir():  # local convenience: serve the built frontend from the same origin
+        app.mount("/", StaticFiles(directory=dist, html=True), name="frontend")
+    return app
+
+
+def _lambda_app() -> FastAPI:
+    logging.basicConfig(level=logging.INFO)
+    return create_app()
+
+
+try:  # the Lambda entry point; harmless when imported by tests
+    app = _lambda_app() if os.environ.get("RIEN_EAGER_APP") else None
+except Exception:  # pragma: no cover
+    log.exception("failed to start")
+    raise
+
+_handler: Mangum | None = None
+
+
+def handler(event, context):  # AWS Lambda entry point: backend.app.main.handler
+    global _handler, app
+    if _handler is None:
+        app = app or _lambda_app()
+        _handler = Mangum(app, lifespan="off")
+    return _handler(event, context)

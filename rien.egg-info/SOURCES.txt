@@ -1,0 +1,8 @@
+LICENSE
+README.md
+pyproject.toml
+rien.egg-info/PKG-INFO
+rien.egg-info/SOURCES.txt
+rien.egg-info/dependency_links.txt
+rien.egg-info/requires.txt
+rien.egg-info/top_level.txt

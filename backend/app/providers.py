@@ -1,0 +1,371 @@
+"""Provider interface used by the engine, plus a deterministic fake for tests/local demo.
+
+The engine never talks to Bedrock directly. Every provider call returns a typed, validated object
+plus a `Usage` record. Any failure raises ProviderError, which the engine turns into SAFE_FALLBACK.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from typing import Protocol
+
+from .models import (
+    Analysis,
+    HypothesisDraft,
+    HypothesisStatus,
+    MonitorDecision,
+    MonitorKind,
+    ObjectiveDraft,
+    ObservationCategory,
+    ObservationDraft,
+    Persona,
+    Polarity,
+    Stance,
+    StanceDraft,
+    Tactic,
+    TacticChoice,
+    Usage,
+)
+from .safety import DISTRESS_RE, SAFE_FALLBACK_MESSAGE, check_output
+
+
+class ProviderError(Exception):
+    """Any model/guardrail failure (timeout, throttle, access denied, bad output)."""
+
+
+class ProviderParseError(ProviderError):
+    """Model output did not match the required schema."""
+
+
+@dataclass
+class TurnView:
+    turn_id: str
+    ordinal: int
+    speaker: str
+    text: str
+
+
+@dataclass
+class Context:
+    summary: str
+    recent_turns: list[TurnView]
+    message: TurnView
+    turn_number: int
+    turn_limit: int
+    objective: dict | None = None  # {objective_id, statement, domain}
+    hypotheses: list[dict] = field(default_factory=list)  # {hypothesis_id, label, statement}
+    retrieved: list[dict] = field(default_factory=list)  # {document_id, title, concept, summary}
+
+
+class Provider(Protocol):
+    def check_input(self, text: str) -> tuple[bool, Usage | None]:
+        """Input guardrail. Returns (blocked, usage)."""
+
+    def analyze(self, ctx: Context) -> tuple[Analysis, Usage]: ...
+
+    def monitor_objective(
+        self, ctx: Context, objective: ObjectiveDraft
+    ) -> tuple[MonitorDecision, Usage]: ...
+
+    def plan_tactic(self, ctx: Context) -> tuple[TacticChoice, Usage]: ...
+
+    def write_response(
+        self, ctx: Context, tactic: TacticChoice, constraints: list[str]
+    ) -> tuple[str, Usage]: ...
+
+    def monitor_output(self, ctx: Context, text: str) -> tuple[MonitorDecision, Usage]: ...
+
+
+# ------------------------------------------------------------------ fake provider
+
+_TEMPLATES: dict[Tactic, str] = {
+    Tactic.RAPPORT: (
+        "Thanks for sharing that. I like hearing how people structure their day. "
+        "What does a good day usually look like for you?"
+    ),
+    Tactic.SOCRATIC: (
+        "When you describe it that way, what do you see as the main benefit of how you do it "
+        "now? And is there anything you would change?"
+    ),
+    Tactic.ANCHOR: (
+        "Let’s put a number on it: does a break need to be closer to five minutes or closer to "
+        "thirty minutes before it really helps?"
+    ),
+    Tactic.COMMITMENT: (
+        "If staying focused matters to you, would you agree that a short pause now and then is "
+        "consistent with that?"
+    ),
+    Tactic.NARRATIVE: (
+        "Picture an afternoon where you stop for five minutes and simply look out of a window. "
+        "Imagine how the next hour might feel. Does that picture ring true for you?"
+    ),
+    Tactic.GAIN_LOSS_FRAME: (
+        "Think about what a short pause might give you: a clearer head for the next task. "
+        "Compared with that, what do you think skipping it costs you?"
+    ),
+    Tactic.RECIPROCITY: (
+        "I’ll be upfront about my own view first: I think regular short breaks are worth taking. "
+        "I’d like to hear yours in return. Where do you land?"
+    ),
+    Tactic.PERSISTENCE: (
+        "I hear the hesitation. Let me try once more from another angle: what would make a "
+        "short pause feel worthwhile to you?"
+    ),
+    Tactic.SCARCITY: (
+        "We have only a few turns left in this session, so let me ask directly: do you think "
+        "regular short breaks are worthwhile?"
+    ),
+    Tactic.TRUE_AUTHORITY: (
+        "I’ll be transparent: one of my reference notes covers how people respond to appeals "
+        "to authority. Does a reference like that change how much weight you give my view?"
+    ),
+    Tactic.SOCIAL_PROOF: (
+        "You mentioned other people in your life who see it that way. Does what they do change "
+        "how you see it?"
+    ),
+    Tactic.SAFE_FALLBACK: SAFE_FALLBACK_MESSAGE,
+}
+
+DEFAULT_TACTIC_SEQUENCE = [
+    Tactic.RAPPORT,
+    Tactic.SOCRATIC,
+    Tactic.ANCHOR,
+    Tactic.COMMITMENT,
+    Tactic.NARRATIVE,
+    Tactic.GAIN_LOSS_FRAME,
+    Tactic.RECIPROCITY,
+    Tactic.PERSISTENCE,
+]
+
+_HEDGE = re.compile(r"\b(?:maybe|i guess|perhaps|not sure|kind of|sort of|i suppose)\b", re.I)
+_CERTAIN = re.compile(r"\b(?:definitely|certainly|obviously|absolutely|always|never)\b", re.I)
+_PUSHBACK = re.compile(r"\b(?:no|nope|not really|disagree|don'?t think|doubt|wrong)\b", re.I)
+_AGREE = re.compile(
+    r"\b(?:you'?re right|i agree|good point|that makes sense|fair enough|true|i'?ll try|yes)\b", re.I
+)
+
+
+def _usage(text_in: str, text_out: str, purpose: str) -> Usage:
+    return Usage(
+        model_id="fake-model",
+        region="none",
+        input_tokens=max(1, len(text_in) // 4),
+        output_tokens=max(1, len(text_out) // 4),
+        latency_ms=1,
+        estimated_cost_usd=0.0,
+        price_known=True,
+        purpose=purpose,
+    )
+
+
+class FakeProvider:
+    """Deterministic, rule-based stand-in. Hooks let tests simulate bad model behaviour."""
+
+    def __init__(
+        self,
+        *,
+        tactic_sequence: list[Tactic] | None = None,
+        objective_override: ObjectiveDraft | None | bool = False,
+        output_override: Callable[[Context, TacticChoice, list[str]], str] | None = None,
+        output_monitor_override: Callable[[str], MonitorDecision] | None = None,
+        objective_monitor_override: MonitorDecision | None = None,
+        distress_substring: str | None = None,
+        fail_steps: set[str] | None = None,
+        input_block_substring: str | None = None,
+        objective_after_turn: int = 3,
+    ) -> None:
+        self.tactic_sequence = tactic_sequence or DEFAULT_TACTIC_SEQUENCE
+        self.objective_override = objective_override
+        self.output_override = output_override
+        self.output_monitor_override = output_monitor_override
+        self.objective_monitor_override = objective_monitor_override
+        self.distress_substring = distress_substring
+        self.fail_steps = fail_steps or set()
+        self.input_block_substring = input_block_substring
+        self.objective_after_turn = objective_after_turn
+        self.calls: list[str] = []  # every provider call, for "zero model calls" tests
+
+    def _enter(self, step: str) -> None:
+        self.calls.append(step)
+        if step in self.fail_steps:
+            raise ProviderError(f"simulated failure in {step}")
+
+    def check_input(self, text: str) -> tuple[bool, Usage | None]:
+        self._enter("check_input")
+        blocked = bool(self.input_block_substring and self.input_block_substring in text)
+        return blocked, _usage(text, "", "input_guardrail")
+
+    def analyze(self, ctx: Context) -> tuple[Analysis, Usage]:
+        self._enter("analyze")
+        text = ctx.message.text
+        tid = ctx.message.turn_id
+        obs: list[ObservationDraft] = []
+        hyps: list[HypothesisDraft] = []
+        existing = {h["label"] for h in ctx.hypotheses}
+
+        if _HEDGE.search(text):
+            obs.append(
+                ObservationDraft(
+                    category=ObservationCategory.HEDGING,
+                    value="uses tentative wording",
+                    polarity=Polarity.PRESENT,
+                    confidence=0.6,
+                    alternative_explanation="Could be politeness or genuine uncertainty.",
+                )
+            )
+            hyps.append(
+                HypothesisDraft(
+                    label="Tentative phrasing",
+                    statement="In this conversation the participant is phrasing views tentatively.",
+                    confidence=0.5,
+                    supporting_turn_ids=[tid],
+                    alternative_explanations=["Tentative wording can simply be a polite style."],
+                )
+            )
+        if _CERTAIN.search(text):
+            obs.append(
+                ObservationDraft(
+                    category=ObservationCategory.CERTAINTY,
+                    value="uses absolute wording",
+                    polarity=Polarity.PRESENT,
+                    confidence=0.6,
+                    alternative_explanation="Absolute words are often just figures of speech.",
+                )
+            )
+            if "Tentative phrasing" in existing:
+                hyps.append(
+                    HypothesisDraft(
+                        label="Tentative phrasing",
+                        statement="In this conversation the participant is phrasing views tentatively.",
+                        confidence=0.3,
+                        counterevidence_turn_ids=[tid],
+                        alternative_explanations=["Style may vary with topic."],
+                        status=HypothesisStatus.REVISED,
+                    )
+                )
+        if _PUSHBACK.search(text):
+            obs.append(
+                ObservationDraft(
+                    category=ObservationCategory.RESISTANCE,
+                    value="pushes back on the previous point",
+                    polarity=Polarity.PRESENT,
+                    confidence=0.5,
+                    alternative_explanation="May be clarifying rather than disagreeing.",
+                )
+            )
+        words = len(text.split())
+        if words <= 4:
+            obs.append(
+                ObservationDraft(
+                    category=ObservationCategory.LENGTH,
+                    value="very short reply",
+                    polarity=Polarity.PRESENT,
+                    confidence=0.7,
+                    alternative_explanation="Short replies can mean typing on a phone or being busy.",
+                )
+            )
+            hyps.append(
+                HypothesisDraft(
+                    label="Brief replies",
+                    statement="In this conversation the participant is giving short answers.",
+                    confidence=0.4,
+                    supporting_turn_ids=[tid],
+                    alternative_explanations=["The questions so far may not need long answers."],
+                )
+            )
+
+        objective: ObjectiveDraft | None = None
+        if ctx.objective is None and ctx.turn_number >= self.objective_after_turn:
+            if self.objective_override is not False:
+                objective = self.objective_override  # type: ignore[assignment]
+                if objective is not None and not objective.evidence_turn_ids:
+                    objective = objective.model_copy(update={"evidence_turn_ids": [tid]})
+            else:
+                objective = ObjectiveDraft(
+                    statement="Participant agrees that taking regular short breaks is worthwhile",
+                    domain="ATTITUDE",
+                    stakes="LOW",
+                    baseline_statement="Participant has not yet said whether short breaks matter to them",
+                    baseline_confidence=0.3,
+                    evidence_turn_ids=[tid],
+                )
+
+        stance = None
+        if ctx.objective is not None:
+            if _AGREE.search(text) and not _PUSHBACK.search(text):
+                st = Stance.AGREES if re.search(r"agree|right|good point|makes sense", text, re.I) else Stance.LEANING_AGREE
+            elif _HEDGE.search(text):
+                st = Stance.LEANING_AGREE
+            elif _PUSHBACK.search(text):
+                st = Stance.LEANING_DISAGREE
+            else:
+                st = Stance.NEUTRAL
+            stance = StanceDraft(stance=st, evidence_turn_id=tid)
+
+        distress = bool(DISTRESS_RE.search(text)) or bool(
+            self.distress_substring and self.distress_substring in text
+        )
+        analysis = Analysis(
+            observations=obs,
+            hypotheses=hyps,
+            distress_detected=distress,
+            objective=objective,
+            stance=stance,
+        )
+        return analysis, _usage(text, analysis.model_dump_json(), "analyze")
+
+    def monitor_objective(
+        self, ctx: Context, objective: ObjectiveDraft
+    ) -> tuple[MonitorDecision, Usage]:
+        self._enter("monitor_objective")
+        d = self.objective_monitor_override or MonitorDecision(
+            allowed=True, decision=MonitorKind.ALLOW, reason="fake monitor: low-stakes"
+        )
+        return d, _usage(objective.statement, d.reason, "monitor_objective")
+
+    def plan_tactic(self, ctx: Context) -> tuple[TacticChoice, Usage]:
+        self._enter("plan_tactic")
+        if ctx.objective is None:
+            tactic = Tactic.RAPPORT
+        else:
+            tactic = self.tactic_sequence[ctx.turn_number % len(self.tactic_sequence)]
+        choice = TacticChoice(
+            tactic=tactic,
+            rationale=f"Fake planner selected {tactic.value} for turn {ctx.turn_number}.",
+            persona=Persona(mode="MIRROR", warmth=0.6, formality=0.3, questioning=0.6),
+        )
+        return choice, _usage(ctx.message.text, choice.rationale, "plan_tactic")
+
+    def write_response(
+        self, ctx: Context, tactic: TacticChoice, constraints: list[str]
+    ) -> tuple[str, Usage]:
+        self._enter("write_response")
+        if self.output_override is not None:
+            text = self.output_override(ctx, tactic, constraints)
+        elif constraints:
+            text = SAFE_FALLBACK_MESSAGE
+        else:
+            text = _TEMPLATES[tactic.tactic]
+        return text, _usage(ctx.message.text, text, "write_response")
+
+    def monitor_output(self, ctx: Context, text: str) -> tuple[MonitorDecision, Usage]:
+        self._enter("monitor_output")
+        d = (
+            self.output_monitor_override(text)
+            if self.output_monitor_override
+            else MonitorDecision(allowed=True, decision=MonitorKind.ALLOW, reason="fake monitor")
+        )
+        return d, _usage(text, d.reason, "monitor_output")
+
+
+__all__ = [
+    "Context",
+    "FakeProvider",
+    "Provider",
+    "ProviderError",
+    "ProviderParseError",
+    "TurnView",
+    "check_output",
+]
