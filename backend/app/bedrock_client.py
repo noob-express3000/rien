@@ -21,7 +21,7 @@ from pydantic import BaseModel, ValidationError
 
 from .config import Settings
 from .models import Analysis, MonitorDecision, ObjectiveDraft, TacticChoice, Usage
-from .providers import Context, ProviderError, ProviderParseError
+from .providers import Context, GuardrailBlocked, ProviderError, ProviderParseError
 
 log = logging.getLogger(__name__)
 T = TypeVar("T", bound=BaseModel)
@@ -126,7 +126,7 @@ class BedrockProvider:
             raise ProviderError(f"bedrock call failed: {type(e).__name__}") from e
         usage = self._usage(model_id, purpose, resp, started)
         if resp.get("stopReason") == "guardrail_intervened":
-            raise ProviderError("guardrail intervened on model output")
+            raise GuardrailBlocked("guardrail intervened on model output")
         try:
             text = "".join(
                 b.get("text", "") for b in resp["output"]["message"]["content"] if "text" in b

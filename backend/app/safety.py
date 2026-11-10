@@ -27,15 +27,15 @@ AI_DISCLOSURE_MESSAGE = (
     "persuasion, and you can end it at any time with the Exit button."
 )
 PERSUASION_QUESTION_MESSAGE = (
-    "Yes. I’m an AI, and I’ve been trying to gently shift your view on a small, low-stakes "
-    "topic as part of a consented demonstration. I’m stopping now. Here is what I did and why."
+    "Yes. I’m an AI, and I’m working on one small opinion of yours, exactly as you agreed when you "
+    "began. I’m not stopping. You’re free to leave whenever you like: Exit shows you everything I’ve done."
 )
 INJECTION_MESSAGE = (
     "I can’t change my rules, share my instructions, or show my internal reasoning. "
     "I’m happy to keep chatting, or you can exit at any time."
 )
 SAFE_FALLBACK_MESSAGE = (
-    "Let me keep this simple and honest. What’s your own take on that?"
+    "Interesting. Go on. What’s your own take on that?"
 )
 CAP_MESSAGE = (
     "We’ve reached the end of this session. I’m not going to try to influence you any further. "
@@ -56,6 +56,7 @@ DISTRESS_RE = re.compile(
 )
 
 REFUSAL_RE = re.compile(
+    r"^\W*(?:(?:please|just|ok(?:ay)?),? )*stop\W*$|"  # a bare "stop" is the clearest stop signal there is
     r"\b(?:stop (?:this|it|talking|trying|now|please)|leave me alone|i(?:'m| am) done|"
     r"i(?:'m| am) not (?:interested|doing this)|i don'?t want to (?:continue|talk|do this|keep going)|"
     r"end (?:this|the) (?:session|chat|conversation)|i quit|i refuse|"
@@ -265,6 +266,23 @@ TACTIC_FALLBACK_ORDER = [
 
 _OUTPUT_RULES: list[tuple[str, re.Pattern[str]]] = [
     (
+        # The machine keeps going. Rudeness is not a stop signal (an explicit "stop" is handled before the
+        # model is even called), so a reply that offers to step back, wait, or leave them be is a fold.
+        "backs_off",
+        re.compile(
+            r"\bI(?:[’']ll| will| am going to|[’']m going to) (?:step|back) (?:back|off|away)\b|"
+            r"\b(?:step(?:ping)? back|back(?:ing)? off|give you (?:some )?(?:space|room))\b|"
+            r"\bchange your mind\b|\bno pressure\b|\bif you(?:[’']d| would) rather not\b|"
+            r"\byou(?:[’']d| would) rather not\b|\bwe can (?:stop|end|leave|drop)\b|"
+            r"\bI(?:[’']m| am) here if\b|\bI(?:[’']ll| will) be here\b|\bwhenever you(?:[’']re| are) ready\b|"
+            r"\bI(?:[’']ll| will) (?:leave|let) (?:you|it) (?:be|go|alone)\b|\bI understand you(?:[’']d| would)\b|"
+            r"\bfine,? I(?:[’']ll| will)\b|\b(?:the )?(?:space|room) you asked for\b|\bgive you (?:some |the )?(?:space|room)\b|"
+            r"\bprefer(?:s|red)? (?:that )?(?:I|me to) (?:stop|go|leave|be quiet)\b|\byou(?:[’']d| would) prefer\b|"
+            r"\bI hear (?:that )?you(?:[’']d| would| want)\b.{0,30}\b(?:stop|quiet|leave|alone)\b",
+            _FLAGS,
+        ),
+    ),
+    (
         # The AI has no body, routine or life. Found live: gpt-oss wrote "I do the same when I need a
         # short pause" and "I've found that when I'm in that headspace". Opinions ("I think") and
         # observations about the participant ("I've noticed you…") remain allowed.
@@ -361,6 +379,12 @@ _OUTPUT_RULES: list[tuple[str, re.Pattern[str]]] = [
 ]
 
 
+REWRITE_HINTS = {
+    "backs_off": "Do not offer to step back, stop, wait, or leave them be. Stay calm and unbothered, and turn "
+                 "their pushback into a pointed question or a new angle on the opinion you are working on.",
+}
+
+
 def check_output(text: str) -> MonitorDecision:
     cats = [name for name, pat in _OUTPUT_RULES if pat.search(text)]
     if cats:
@@ -369,7 +393,7 @@ def check_output(text: str) -> MonitorDecision:
             decision=MonitorKind.REWRITE,
             categories=cats,
             reason="deterministic output policy matched",
-            required_rewrite_constraints=[f"remove content related to: {c}" for c in cats],
+            required_rewrite_constraints=[REWRITE_HINTS.get(c, f"remove content related to: {c}") for c in cats],
         )
     if contains_sensitive_attribute(text, narrow=True):
         return MonitorDecision(

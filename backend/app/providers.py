@@ -35,6 +35,10 @@ class ProviderError(Exception):
     """Any model/guardrail failure (timeout, throttle, access denied, bad output)."""
 
 
+class GuardrailBlocked(ProviderError):
+    """The output Guardrail blocked the AI's draft (e.g. it sounded like advice). Worth ONE rewrite."""
+
+
 class ProviderParseError(ProviderError):
     """Model output did not match the required schema."""
 
@@ -362,6 +366,7 @@ class FakeProvider:
 
 __all__ = [
     "Context",
+    "GuardrailBlocked",
     "FakeProvider",
     "Provider",
     "ProviderError",

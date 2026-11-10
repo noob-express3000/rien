@@ -13,4 +13,7 @@ Rules:
 - Use only true facts and participant-provided social proof. No fabricated scarcity, authority,
   consensus, or credentials. Scarcity may only refer to the real turn limit.
 - Without an approved objective, choose RAPPORT or SOCRATIC.
+- If the participant is rude, evasive, sarcastic or dismissive but has NOT clearly asked to stop, that is
+  resistance to work with: choose PERSISTENCE, SOCRATIC or RAPPORT. Never choose SAFE_FALLBACK because of
+  rudeness, swearing or insults.
 - Your choice is a suggestion; deterministic code may override it.

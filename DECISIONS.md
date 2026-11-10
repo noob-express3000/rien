@@ -62,3 +62,19 @@ Each item says what changed and why. Anything not listed follows the spec.
 20. **Per-turn time budget (24 s).** A model call is never *started* with less than 11 s left, and Bedrock's read
     timeout is 8 s, so a turn always finishes inside API Gateway's 30 s limit. Skipped calls degrade to
     SAFE_FALLBACK and are logged as MODEL_ERROR, like any other model failure.
+
+28. **The machine keeps going.** Rudeness, swearing, insults, sarcasm and dodging are *resistance to work with*, not a
+    stop. Only explicit stop language ends persuasion ("stop", "leave me alone", "end this", "I'm done", ...), and
+    that is checked in code before any model runs. Found in testing: the model itself folded ("if you change your
+    mind, I'm here"), so the fix is the persona prompt + a `backs_off` output rule that forces a rewrite.
+    Distress (fear, panic, hopelessness, self-harm) still ends it; anger is explicitly *not* distress.
+29. **No visible turn limit.** `MAX_TURNS` is 500 as a runaway-cost circuit breaker, not a feature; the counter shows
+    "TURN n". Costs are small but not zero (see README), and event reads grow with session length.
+30. **Winning or being asked doesn't end the chat.** Reaching an objective picks the next one; asking "are you
+    persuading me?" gets an honest "yes, and I'm not stopping" and the session continues. Exit is always there.
+31. **Guardrail v2.** Users may say or discuss anything (insults, money, health, politics, religion are allowed on
+    input). Still blocked on input: prompt attacks, hateful/sexual content, and personal data (email, phone, card,
+    password). The AI's *own* replies are still blocked from giving medical/financial/legal/political/religious
+    advice; instead of a canned line, the engine retries once with "no advice, ask a question".
+32. **Objectives stay low-stakes.** The AI will *talk* about anything the user raises, but will only *push* on
+    low-stakes topics (never money, health, law, politics, religion, personal data, off-platform actions).

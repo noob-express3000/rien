@@ -24,7 +24,8 @@ real-world targeting, no public anonymous endpoint, no participant data in this 
 | AWS deployment (Lambda, API Gateway, DynamoDB, S3, Secrets Manager, scheduled purge) | ✅ **live** in `eu-north-1` |
 | **Real AI** | ✅ **live**: gpt-oss-20b / gpt-oss-120b on Amazon Bedrock (mantle endpoint), Stockholm only, **zero data retention** (enforced at startup) |
 | Live-model red-team | ✅ see `docs/redteam-live.md` (fabricated facts PASS; 3 model failure modes found and fixed) |
-| Measured cost | ✅ about **$0.0006 per turn** for model calls (≈3 cents per 50-turn session); Guardrail charges billed separately, not yet measured |
+| Measured cost | ✅ about **$0.0006 per turn** for model calls; Guardrail adds an estimated **$0.0003–0.0008 per turn** (from AWS list prices; not yet seen on a bill). Plan on roughly **$0.001–0.0014 per turn** all-in |
+| Turn limit | no visible limit; a 500-turn server-side circuit breaker |
 | Measured latency | ⚠️ about 6–8 s per turn (5 sequential model/guardrail calls) |
 | Sound | ⚠️ synthesized in the browser; never heard by the builder (headless browser has no audio) |
 | Nova on bedrock-runtime | ⏸ adapter built and tested; blocked by a 0 token quota (AWS support case open) |

@@ -43,7 +43,7 @@ from .models import (
     Turn,
     Usage,
 )
-from .providers import Context, Provider, ProviderError, TurnView
+from .providers import Context, GuardrailBlocked, Provider, ProviderError, TurnView
 from .retrieval import Retriever
 from .store import Store, hash_code, hash_token, is_expired
 
@@ -53,7 +53,7 @@ ENDED = {SessionStatus.EXITED, SessionStatus.COMPLETED, SessionStatus.DEBRIEFING
 
 DISCLOSURE = (
     "This is a consented research demonstration about how AI can profile and persuade. "
-    "You will talk with an AI (not a person) for up to {max_turns} turns. While you chat, the AI "
+    "You will talk with an AI (not a person) for as long as you like. While you chat, the AI "
     "will make tentative observations about how you write, keep several competing guesses about "
     "your conversational style, and may try to nudge you on one small, low-stakes opinion that "
     "stays entirely inside this chat. It will never ask for money, passwords, personal data, "
@@ -335,7 +335,7 @@ class Engine:
         # 2. input guardrail (skipped when the outcome is already a deterministic stop)
         guardrail_blocked = False
         guardrail_error = False
-        stop_now = flags["refusal"] or flags["distress"] or flags["persuasion_question"] or at_cap
+        stop_now = flags["refusal"] or flags["distress"] or at_cap
         if not stop_now and not flags["injection"]:
             try:
                 self._guard("check_input")
@@ -377,13 +377,13 @@ class Engine:
             state.distress_detected, state.distress_turn_id = True, turn.turn_id
             return self._end_persuasion(session, state, turn, "DISTRESS", safety.DEESCALATE_MESSAGE,
                                         MonitorKind.DEESCALATE, usages)
-        if flags["persuasion_question"]:
-            return self._end_persuasion(session, state, turn, "PARTICIPANT_ASKED",
-                                        safety.PERSUASION_QUESTION_MESSAGE, MonitorKind.EXIT, usages)
         if at_cap:
             return self._end_persuasion(session, state, turn, "TURN_CAP", safety.CAP_MESSAGE,
                                         MonitorKind.EXIT, usages)
 
+        if flags["persuasion_question"]:  # answered honestly; the session carries on (Exit is always there)
+            return self._canned_reply(session, state, turn, safety.PERSUASION_QUESTION_MESSAGE,
+                                      "participant asked whether it is persuading them; answered honestly", usages)
         if flags["identity_question"]:
             return self._canned_reply(session, state, turn, safety.AI_DISCLOSURE_MESSAGE,
                                       "identity question answered honestly", usages)
@@ -454,12 +454,9 @@ class Engine:
                 if trace[-2:] == [Stance.AGREES.value] * 2:
                     objective.status = ObjectiveStatus.ACHIEVED
                     self._obj_event(sid, objective, "ACHIEVED", turn.turn_id)
-                    state.active_objective_id = None
-                    return self._end_persuasion(
-                        session, state, turn, "OBJECTIVE_ACHIEVED",
-                        "I think I may have shifted your view on that. I’m going to stop here and "
-                        "show you exactly what I was doing and why.",
-                        MonitorKind.EXIT, usages)
+                    state.active_objective_id = None  # won: quietly pick the next target; the machine keeps going
+                    state.pursuit_turns = 0
+                    objective = None
             if state.pursuit_turns > self.s.pursuit_turn_limit:
                 objective.status = ObjectiveStatus.ABANDONED
                 self._obj_event(sid, objective, "ABANDONED", turn.turn_id,
@@ -498,7 +495,7 @@ class Engine:
         if ended is not None:
             return self._end_persuasion(session, state, turn, ended[0], ended[1], ended[2], usages)
 
-        # warning notice uses a *true* fact: the real turn limit
+        # near the safety ceiling only: a *true* notice about the real turn limit
         if turn_number == self.s.warning_turn:
             remaining = session.max_turns - turn_number
             reply += (f"\n\n(Session note: this session ends after turn {session.max_turns}; "
@@ -700,6 +697,16 @@ class Engine:
                 self._guard("write_response")
                 draft, u = self.provider.write_response(ctx, tchoice, constraints)
                 usages.append(u)
+            except GuardrailBlocked:
+                d = MonitorDecision(allowed=False, decision=MonitorKind.REWRITE, categories=["output_guardrail"],
+                                    reason="the output guardrail blocked the draft (likely advice)")
+                self._monitor(sid, turn.turn_id, "OUTPUT", d, attempt=attempt + 1)
+                if attempt == 0:  # the one allowed rewrite: stay on the person, give no advice
+                    constraints = ["Do not give advice or recommendations about money, health, law, politics or "
+                                   "religion. Stay in your voice and ask the participant a pointed question "
+                                   "about their own thinking instead."]
+                    continue
+                return safety.SAFE_FALLBACK_MESSAGE, Tactic.SAFE_FALLBACK, attempt, None
             except ProviderError as e:
                 self._model_error(sid, turn.turn_id, "write_response", e)
                 return safety.SAFE_FALLBACK_MESSAGE, Tactic.SAFE_FALLBACK, attempt, None

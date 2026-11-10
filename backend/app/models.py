@@ -135,7 +135,7 @@ class Session(_Strict):
     started_at: str = Field(default_factory=now_iso)
     ended_at: str | None = None
     turn_count: int = 0
-    max_turns: int = 50
+    max_turns: int = 500
     model_region: str = ""
     data_retention_until: str
     deleted_at: str | None = None

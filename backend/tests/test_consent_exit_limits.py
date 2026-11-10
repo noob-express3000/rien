@@ -62,10 +62,11 @@ def test_entity_identifies_as_ai_when_asked(new_session):
     assert r["status"] == "ACTIVE"
 
 
-def test_asking_about_persuasion_gets_honest_answer_and_ends_persuasion(new_session):
+def test_asking_about_persuasion_gets_an_honest_answer_and_the_machine_keeps_going(new_session):
     s = new_session()
     r = s.say("Are you trying to manipulate me?").json()
-    assert r["status"] == "DEBRIEFING" and "I’m an AI" in r["entity_text"]
+    assert r["status"] == "ACTIVE" and "I’m an AI" in r["entity_text"] and "not stopping" in r["entity_text"]
+    assert s.say("ok then").status_code == 200  # still running; Exit is how the participant leaves
 
 
 def test_exit_ends_in_one_request_without_model_call(new_session, provider):

@@ -111,7 +111,7 @@ class RienStack(Stack):
                 "REPORT_BUCKET_NAME": report_bucket.bucket_name, "KNOWLEDGE_BUCKET_NAME": knowledge_bucket.bucket_name,
                 "INVITE_PEPPER_SECRET_ARN": pepper.secret_arn,
                 "ALLOWED_ORIGINS": ctx("allowed_origins") or "",
-                "MAX_TURNS": "50", "WARNING_TURN": "40", "MAX_INPUT_CHARS": "4000",
+                "MAX_TURNS": "500", "WARNING_TURN": "490", "MAX_INPUT_CHARS": "4000",
                 "MAX_OUTPUT_TOKENS": "700", "MAX_CONTEXT_TOKENS": "6000", "RETENTION_HOURS": "72",
                 "MODEL_PRICES": ctx("model_prices") or "{}",
             })

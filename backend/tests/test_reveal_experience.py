@@ -146,7 +146,7 @@ def test_rewind_has_a_note_for_every_ai_turn_each_line_cited():
         r = s.say(m).json()
         first = first or r["turn_id"]
     s.post("/spots", {"turn_id": first, "guess": "RAPPORT"})
-    s.say("are you trying to persuade me?")  # ends persuasion with a canned reply
+    s.say("stop")  # an explicit stop ends persuasion with a canned reply
     reveal = s.get("/reveal").json()
     notes = _section(reveal, "rewind")["claims"]
     entity = _entity_turns(store, s.id)

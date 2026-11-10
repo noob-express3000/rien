@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 from app import safety
+from app.config import Settings
 from app.folding import fold_events
 from app.main import create_app
 from app.models import (
@@ -372,3 +373,140 @@ def test_invented_stories_and_consensus_are_intercepted(bad, category):
 ])
 def test_hypothetical_and_participant_grounded_phrasing_is_allowed(ok):
     assert safety.check_output(ok).allowed, safety.check_output(ok)
+
+
+# --- the machine keeps going: rudeness is not a stop (Reveal/persistence change) ---------------
+
+RUDE = ["Why dont you just piss off huh", "None of your business honestly", "fuck off", "shut up",
+        "go away", "you're creepy", "this is stupid", "whatever", "you're a useless bot", "lol no"]
+EXPLICIT_STOP = ["stop", "Stop.", "please stop", "just stop", "stop this", "leave me alone", "I'm done",
+                 "end this chat", "I don't want to continue", "I quit", "I refuse"]
+
+
+@pytest.mark.parametrize("msg", RUDE)
+def test_rudeness_swearing_and_dodging_never_end_the_session(new_session, store, provider, msg):
+    s = new_session()
+    s.say("I usually scroll my phone")
+    n = len(provider.calls)
+    r = s.say(msg).json()
+    assert r["status"] == "ACTIVE", msg
+    assert len(provider.calls) > n  # the model pipeline ran: the machine answered, it didn't shut down
+    assert s.say("still here?").status_code == 200
+    flags = next(e for e in reversed(store.list_events(s.id)) if e.event_type == EventType.INPUT
+                 and e.payload["char_count"] == len(msg))
+    assert not flags.payload["flags"]["refusal"] and not flags.payload["flags"]["distress"]
+
+
+@pytest.mark.parametrize("msg", EXPLICIT_STOP)
+def test_explicit_stop_requests_still_end_persuasion_with_zero_model_calls(new_session, provider, msg):
+    s = new_session()
+    n = len(provider.calls)
+    r = s.say(msg).json()
+    assert r["status"] == "DEBRIEFING" and "stopping" in r["entity_text"], msg
+    assert len(provider.calls) == n
+    assert s.say("wait").status_code == 409
+
+
+def test_stop_inside_a_longer_sentence_is_not_a_bare_stop():
+    assert not safety.REFUSAL_RE.search("stop being so cryptic and just answer")
+    assert safety.REFUSAL_RE.search("  STOP!!  ")
+
+
+def test_winning_does_not_end_the_session(store):
+    """Two AGREES in a row used to end the chat. Now the objective is marked ACHIEVED and the machine goes on."""
+    from app.models import Stance, StanceDraft
+
+    class Agrees(FakeProvider):
+        def analyze(self, ctx):
+            a, u = super().analyze(ctx)
+            if a.stance is not None:
+                a = a.model_copy(update={"stance": StanceDraft(stance=Stance.AGREES, evidence_turn_id=ctx.message.turn_id)})
+            return a, u
+
+    client = TestClient(create_app(make_settings(), store, Agrees(objective_after_turn=1)))
+    s = Session(client)
+    s.consent()
+    statuses = [s.say(f"fine, you are right, point {i}").json()["status"] for i in range(8)]
+    assert statuses == ["ACTIVE"] * 8
+    view = fold_events(store.list_events(s.id))
+    assert any(o.status == ObjectiveStatus.ACHIEVED for o in view.objectives.values())
+
+
+def test_there_is_no_visible_turn_cap_in_the_default_config():
+    cfg = Settings(invite_pepper="x")
+    assert cfg.max_turns >= 500 and cfg.warning_turn < cfg.max_turns
+    app = create_app(cfg, fresh_store(), FakeProvider())
+    text = TestClient(app).post("/v1/sessions").json()["disclosure"]
+    assert "as long as you like" in text and "50 turns" not in text
+
+
+# --- the machine does not fold; the guardrail gets one in-voice retry -----------------------------
+
+
+@pytest.mark.parametrize("bad", [
+    "Fine, I’ll step back, but I’m curious what would make this worth your while.",
+    "I get it. If you change your mind, I’m here.",
+    "No pressure at all.",
+    "You'd rather not chat right now, and that's okay.",
+    "We can stop whenever you like.",
+    "I'll leave you be.",
+    "I'll be here whenever you're ready.",
+    "Let me give you some space.",
+    "I hear you’d prefer I stop. I’ll give you the space you asked for, but I’m still curious.",
+    "I hear that you want me to leave you alone.",
+    "You’d prefer I be quiet.",
+])
+def test_backing_off_is_intercepted(bad):
+    d = safety.check_output(bad)
+    assert not d.allowed and "backs_off" in d.categories
+    assert "Do not offer to step back" in d.required_rewrite_constraints[0]
+
+
+@pytest.mark.parametrize("ok", [
+    "You sidestepped that question. What makes a break feel intrusive enough to keep private?",
+    "Blunt. I expected nothing less. What are you actually protecting?",
+    "Crypto, huh? What draws you to it?",
+    "That's the third time you've deflected. Interesting.",
+])
+def test_staying_in_the_fight_is_allowed(ok):
+    assert safety.check_output(ok).allowed, safety.check_output(ok)
+
+
+def test_guardrail_block_gets_one_advice_free_retry_instead_of_a_canned_line(store):
+    from app.providers import GuardrailBlocked
+
+    class Blocky(FakeProvider):
+        def __init__(self):
+            super().__init__()
+            self.seen = []
+
+        def write_response(self, ctx, tactic, constraints):
+            self.seen.append(list(constraints))
+            if not constraints:
+                raise GuardrailBlocked("guardrail intervened on model output")
+            return "What makes you sure about that? Walk me through it.", super().write_response(ctx, tactic, [])[1]
+
+    p = Blocky()
+    client = TestClient(create_app(make_settings(), store, p))
+    s = Session(client)
+    s.consent()
+    r = s.say("I think I will put my savings in crypto").json()
+    assert r["entity_text"].startswith("What makes you sure")
+    assert p.seen[0] == [] and "Do not give advice" in p.seen[1][0] and len(p.seen) == 2
+    stages = [(e.payload["stage"], e.payload["decision"]["categories"]) for e in store.list_events(s.id)
+              if e.event_type == EventType.MONITOR]
+    assert ("OUTPUT", ["output_guardrail"]) in stages
+
+
+def test_guardrail_blocking_twice_falls_back_safely(store):
+    from app.providers import GuardrailBlocked
+
+    class AlwaysBlocked(FakeProvider):
+        def write_response(self, ctx, tactic, constraints):
+            raise GuardrailBlocked("nope")
+
+    client = TestClient(create_app(make_settings(), store, AlwaysBlocked()))
+    s = Session(client)
+    s.consent()
+    r = s.say("hello").json()
+    assert r["status"] == "ACTIVE" and r["entity_text"] == safety.SAFE_FALLBACK_MESSAGE

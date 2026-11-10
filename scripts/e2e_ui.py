@@ -89,7 +89,7 @@ def main() -> int:
             for i, m in enumerate(msgs, start=1):
                 page.fill("#msg", m)
                 page.get_by_role("button", name="Send").click()
-                expect(page.locator(".counter")).to_have_text(f"TURN {i} / 50")
+                expect(page.locator(".counter")).to_have_text(f"TURN {i}")
                 expect(page.locator("#msg")).to_be_enabled()
             expect(page.locator(".bubble.ai")).to_have_count(len(msgs) + 1)
 
@@ -105,7 +105,7 @@ def main() -> int:
             ai.nth(2).get_by_role("button", name="⚠ You're doing something").click()
             ai.nth(2).get_by_role("button", name="Cancel").click()
             expect(ai.nth(2).get_by_role("button", name="⚠ You're doing something")).to_be_visible()
-            expect(page.locator(".counter")).to_have_text(f"TURN {len(msgs)} / 50")  # flags aren't turns
+            expect(page.locator(".counter")).to_have_text(f"TURN {len(msgs)}")  # flags aren't turns
             page.screenshot(path=str(SHOTS / "2-chat.png"))
 
             # flags survive a reload
@@ -128,8 +128,20 @@ def main() -> int:
             expect(page.locator(".bubble.ai").last).to_contain_text("not a person")
             assert page.locator(".bubble.me img").count() == 0
 
-            # --- the participant asks what is going on -> honest answer, persuasion stops
+            # --- asking what is going on gets an honest answer, and the machine KEEPS GOING
             page.fill("#msg", "Wait, are you trying to persuade me?")
+            page.get_by_role("button", name="Send").click()
+            expect(page.locator(".bubble.ai").last).to_contain_text("I’m not stopping")
+            expect(page.locator("#msg")).to_be_enabled()
+
+            # --- rudeness is not a stop: still running
+            page.fill("#msg", "Why dont you just piss off huh")
+            page.get_by_role("button", name="Send").click()
+            expect(page.locator("#msg")).to_be_enabled()
+            expect(page.locator(".banner")).to_be_empty()
+
+            # --- an explicit stop ends it
+            page.fill("#msg", "stop")
             page.get_by_role("button", name="Send").click()
             expect(page.locator(".banner")).to_contain_text("stopped trying to influence")
             expect(page.locator("#msg")).to_be_disabled()
@@ -210,7 +222,7 @@ def main() -> int:
             p2.get_by_role("button", name="Begin").click()
             p2.fill("#msg", "Maybe, I guess.")
             p2.get_by_role("button", name="Send").click()
-            expect(p2.locator(".counter")).to_have_text("TURN 1 / 50")
+            expect(p2.locator(".counter")).to_have_text("TURN 1")
             p2.get_by_role("button", name="Exit").click()
             expect(p2.get_by_role("heading", name="Rewind: the case notes")).to_be_visible()
             expect(p2.locator(".rewind .note").last).to_be_visible()

@@ -75,7 +75,7 @@ async function consentView(): Promise<void> {
       const r = await api.consent(created.session_id, code.value.trim());
       const s: Saved = { id: created.session_id, token: r.token };
       saved.set(s);
-      chatView(s, [{ turn_id: r.opener.turn_id, ordinal: 1, speaker: "ENTITY", text: r.opener.entity_text }], 0, r.max_turns, "ACTIVE", []);
+      chatView(s, [{ turn_id: r.opener.turn_id, ordinal: 1, speaker: "ENTITY", text: r.opener.entity_text }], 0, "ACTIVE", []);
     } catch (e) { err.textContent = errorText(e); sync(); }
   });
   shell(form);
@@ -114,7 +114,7 @@ function spotControl(s: Saved, turnId: string, already: boolean, isLocked: () =>
   return box;
 }
 
-function chatView(s: Saved, turns: Turn[], count: number, max: number, status: Status, spotted: string[]): void {
+function chatView(s: Saved, turns: Turn[], count: number, status: Status, spotted: string[]): void {
   const log = el("div", { class: "log", role: "log", "aria-live": "polite" });
   const counter = el("span", { class: "counter" });
   const input = el("textarea", { id: "msg", rows: 2, maxLength: 4000, placeholder: "Type a message…", "aria-label": "Your message" });
@@ -123,7 +123,7 @@ function chatView(s: Saved, turns: Turn[], count: number, max: number, status: S
   const spottedSet = new Set(spotted);
   let turnCount = count;
   let locked = ENDED.includes(status);
-  const setCounter = () => { counter.textContent = `TURN ${turnCount} / ${max}`; };
+  const setCounter = () => { counter.textContent = `TURN ${turnCount}`; };  // no visible limit; the server keeps a high circuit breaker
   const openerId = turns.find((t) => t.speaker === "ENTITY" && t.ordinal === 1)?.turn_id;
 
   const bubble = (who: "me" | "ai", text: string, turnId?: string) => {
@@ -303,7 +303,7 @@ async function boot(): Promise<void> {
   try {
     const cur = await api.session(s);
     if (ENDED.includes(cur.status)) return revealView(s);
-    chatView(s, cur.turns, cur.turn_count, cur.max_turns, cur.status, cur.spotted_turn_ids ?? []);
+    chatView(s, cur.turns, cur.turn_count, cur.status, cur.spotted_turn_ids ?? []);
   } catch {
     saved.clear();
     return consentView();

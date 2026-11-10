@@ -27,7 +27,7 @@ from typing import Any
 from .bedrock_client import BedrockProvider
 from .config import Settings
 from .models import TacticChoice, Usage
-from .providers import Context, ProviderError, ProviderParseError
+from .providers import Context, GuardrailBlocked, ProviderError, ProviderParseError
 
 log = logging.getLogger(__name__)
 
@@ -139,5 +139,5 @@ class MantleProvider(BedrockProvider):
         except Exception as e:  # noqa: BLE001
             raise ProviderError(f"output guardrail failed: {type(e).__name__}") from e
         if resp.get("action") == "GUARDRAIL_INTERVENED":
-            raise ProviderError("guardrail intervened on model output")
+            raise GuardrailBlocked("guardrail intervened on model output")
         return text, usage
