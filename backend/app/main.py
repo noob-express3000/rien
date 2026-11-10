@@ -73,7 +73,12 @@ def create_app(
 
     app.include_router(router)
 
-    dist = Path(os.environ.get("FRONTEND_DIR", Path(__file__).resolve().parents[2] / "frontend" / "dist"))
+    here = Path(__file__).resolve()
+    candidates = [Path(os.environ["FRONTEND_DIR"])] if os.environ.get("FRONTEND_DIR") else [
+        here.parents[2] / "frontend" / "dist",  # repo layout: backend/app/main.py
+        here.parents[1] / "frontend" / "dist",  # Lambda bundle layout: app/main.py
+    ]
+    dist = next((c for c in candidates if c.is_dir()), candidates[0])
     if dist.is_dir():  # local convenience: serve the built frontend from the same origin
         app.mount("/", StaticFiles(directory=dist, html=True), name="frontend")
     return app
