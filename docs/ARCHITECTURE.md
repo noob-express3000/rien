@@ -188,7 +188,7 @@ Request an increase, then redeploy with:
 9. Verification status
 ----------------------
 
-    98 automated tests                                   pass
+    107 automated tests                                   pass
     Red-team script (10 cases)                           9 pass, 1 needs live model
     Browser end-to-end (local)                           pass
     Live AWS session + live browser pass                 pass

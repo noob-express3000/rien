@@ -29,8 +29,13 @@ from .models import Anchor, Event, Session, SessionState, Turn
 TOMBSTONE_DAYS = 30
 
 
-def _epoch(iso: str, extra_hours: int = 24) -> int:
-    return int((datetime.fromisoformat(iso) + timedelta(hours=extra_hours)).timestamp())
+def _epoch(iso: str) -> int:
+    """TTL exactly at the end of the retention window (no grace period).
+
+    DynamoDB TTL deletion is a backstop only (it can lag by days); the scheduled purge in
+    main.handler is what keeps the "up to N hours" promise.
+    """
+    return int(datetime.fromisoformat(iso).timestamp())
 
 
 class DynamoS3Store:
@@ -97,7 +102,7 @@ class DynamoS3Store:
     def _ttl_for(self, session_id: str) -> int:
         s = self.get_session(session_id)
         return _epoch(s.data_retention_until) if s else int(
-            (clock.now() + timedelta(hours=self.s.retention_hours + 24)).timestamp())
+            (clock.now() + timedelta(hours=self.s.retention_hours)).timestamp())
 
     def get_state(self, session_id: str) -> SessionState | None:
         r = self.sessions.get_item(Key={"pk": session_id, "sk": "STATE"}, ConsistentRead=True)

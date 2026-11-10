@@ -27,6 +27,12 @@ from aws_cdk import (
     aws_dynamodb as ddb,
 )
 from aws_cdk import (
+    aws_events as events,
+)
+from aws_cdk import (
+    aws_events_targets as targets,
+)
+from aws_cdk import (
     aws_iam as iam,
 )
 from aws_cdk import (
@@ -132,6 +138,13 @@ class RienStack(Stack):
         stage = apigw.HttpStage(self, "Stage", http_api=api, stage_name="$default", auto_deploy=True,
                                 throttle=apigw.ThrottleSettings(rate_limit=5, burst_limit=10))
         fn.add_environment("PUBLIC_BASE_URL", stage.url or "")
+
+        # ---- retention: scheduled purge keeps the "up to N hours" promise (DynamoDB TTL can lag days) ----
+        purge_minutes = 30
+        fn.add_environment("PURGE_INTERVAL_MINUTES", str(purge_minutes))
+        events.Rule(self, "PurgeSchedule", description="Delete session data at the end of its retention window",
+                    schedule=events.Schedule.rate(Duration.minutes(purge_minutes)),
+                    targets=[targets.LambdaFunction(fn, retry_attempts=0)])
 
         # ---- cost controls ----
         email = ctx("budget_email") or ""

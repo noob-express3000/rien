@@ -104,6 +104,24 @@ def test_full_session_on_aws_store_with_report_presign_and_deletion(aws_store):
     assert os.environ.get("AWS_DEFAULT_REGION") == REGION
 
 
+def test_dynamodb_ttl_is_exactly_the_retention_deadline(aws_store):
+    s, store = aws_store
+    from datetime import datetime
+
+    app = create_app(s, store, FakeProvider())
+    sess = Session(TestClient(app))
+    sess.consent()
+    sess.say("Maybe, I guess")
+    deadline = int(datetime.fromisoformat(store.get_session(sess.id).data_retention_until).timestamp())
+    ddb = boto3.client("dynamodb", region_name=REGION)
+    items = ddb.query(TableName=s.session_table, KeyConditionExpression="pk = :p",
+                      ExpressionAttributeValues={":p": {"S": sess.id}})["Items"]
+    events = ddb.query(TableName=s.event_table, KeyConditionExpression="session_id = :p",
+                       ExpressionAttributeValues={":p": {"S": sess.id}})["Items"]
+    ttls = {int(i["ttl"]["N"]) for i in items + events}
+    assert ttls == {deadline}  # no grace period beyond what the consent text promises
+
+
 def test_tamper_in_dynamodb_is_detected(aws_store):
     s, store = aws_store
     app = create_app(s, store, FakeProvider())

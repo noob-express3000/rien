@@ -70,7 +70,9 @@ class BedrockProvider:
             runtime_client = boto3.client(
                 "bedrock-runtime",
                 region_name=settings.bedrock_region,
-                config=Config(connect_timeout=5, read_timeout=20, retries={"max_attempts": 1}),
+                # read_timeout must stay below Settings.min_call_seconds so a started call always
+                # finishes inside the per-turn budget (API Gateway hard limit: 30 s).
+                config=Config(connect_timeout=3, read_timeout=8, retries={"max_attempts": 1}),
             )
         self.client = runtime_client
         d = prompts_dir or settings.prompts_dir

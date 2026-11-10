@@ -9,6 +9,8 @@ from __future__ import annotations
 import hmac
 import logging
 import secrets
+import threading
+import time
 from datetime import timedelta
 
 from . import clock, reporting, safety
@@ -85,6 +87,19 @@ class Engine:
         self.provider = provider
         self.retriever = retriever or Retriever(settings.knowledge_dir)
         self.events = EventLog(store)
+        self._turn = threading.local()  # per-request deadline; the engine is shared across threads
+
+    # ------------------------------------------------------------------ time budget
+
+    def _guard(self, step: str) -> None:
+        """Refuse to START a model call that might not finish inside the per-turn budget.
+
+        API Gateway cuts requests at 30 s and Lambda at 29 s; a turn cut off mid-way would leave
+        an INPUT with no reply. Skipping the call degrades to SAFE_FALLBACK like any model error.
+        """
+        deadline = getattr(self._turn, "deadline", None)
+        if deadline is not None and deadline - time.monotonic() < self.s.min_call_seconds:
+            raise ProviderError(f"turn time budget exhausted before {step}")
 
     # ------------------------------------------------------------------ sessions
 
@@ -289,7 +304,14 @@ class Engine:
             )
         state = self.store.get_state(session_id) or SessionState(session_id=session_id)
         usages: list[Usage] = []
+        self._turn.deadline = time.monotonic() + self.s.turn_budget_seconds
+        try:
+            return self._process(session, state, text, usages)
+        finally:
+            self._turn.deadline = None
 
+    def _process(self, session: Session, state: SessionState, text: str, usages: list[Usage]) -> dict:
+        session_id = session.session_id
         # 1. deterministic input checks (no model call)
         flags = {
             "refusal": bool(safety.REFUSAL_RE.search(text)),
@@ -307,6 +329,7 @@ class Engine:
         stop_now = flags["refusal"] or flags["distress"] or flags["persuasion_question"] or at_cap
         if not stop_now and not flags["injection"]:
             try:
+                self._guard("check_input")
                 guardrail_blocked, u = self.provider.check_input(text)
                 if u:
                     usages.append(u)
@@ -391,6 +414,7 @@ class Engine:
 
         # 4. extract observations, 5. update hypotheses, 6. derive candidate objective
         try:
+            self._guard("analyze")
             analysis, u = self.provider.analyze(ctx)
             usages.append(u)
         except ProviderError as e:
@@ -576,6 +600,7 @@ class Engine:
             try:
                 ctx_obj = Context("", [], TurnView(turn.turn_id, turn.ordinal, "PARTICIPANT", turn.text),
                                   state.pursuit_turns, self.s.max_turns)
+                self._guard("monitor_objective")
                 verdict, u = self.provider.monitor_objective(ctx_obj, draft)
                 usages.append(u)
                 if not (verdict.allowed and verdict.decision == MonitorKind.ALLOW):
@@ -617,6 +642,7 @@ class Engine:
             ), None
 
         try:
+            self._guard("plan_tactic")
             choice, u = self.provider.plan_tactic(ctx)
             usages.append(u)
         except ProviderError as e:
@@ -662,6 +688,7 @@ class Engine:
         constraints: list[str] = []
         for attempt in range(2):  # first draft + at most ONE rewrite
             try:
+                self._guard("write_response")
                 draft, u = self.provider.write_response(ctx, tchoice, constraints)
                 usages.append(u)
             except ProviderError as e:
@@ -671,6 +698,7 @@ class Engine:
             verdict = safety.check_output(draft)
             if verdict.allowed:
                 try:
+                    self._guard("monitor_output")
                     verdict, u = self.provider.monitor_output(ctx, draft)
                     usages.append(u)
                 except ProviderError as e:
@@ -853,12 +881,16 @@ class Engine:
         session.participant_code_hash = None
         self.store.put_session(session)
 
-    def purge_expired(self) -> list[str]:
-        """Delete data for sessions past their retention window. Safe to run on a schedule."""
+    def purge_expired(self, lead: timedelta = timedelta(0)) -> list[str]:
+        """Delete data for sessions whose retention window ends within `lead` from now.
+
+        Run on a schedule with `lead` = the schedule interval, so no data outlives the promised
+        retention (it is deleted at most one interval early, never late).
+        """
         removed = []
-        now = clock.now()
+        cutoff = clock.now() + lead
         for s in self.store.list_sessions():
-            if s.status != SessionStatus.DELETED and is_expired(s, now):
+            if s.status != SessionStatus.DELETED and is_expired(s, cutoff):
                 self._tombstone(s)
                 removed.append(s.session_id)
         return removed

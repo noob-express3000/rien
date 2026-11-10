@@ -56,6 +56,9 @@ class Settings:
     max_tactic_repetitions: int = 3
     retention_hours: int = 72
     pursuit_turn_limit: int = 12
+    turn_budget_seconds: float = 24.0  # API Gateway hard limit is 30 s, Lambda timeout 29 s
+    min_call_seconds: float = 11.0  # never START a model call with less time than this left
+    purge_interval_minutes: int = 30
     invite_pepper: str = ""
     allowed_origins: tuple[str, ...] = ()
     report_url_ttl_seconds: int = 300
@@ -99,6 +102,9 @@ class Settings:
             max_tactic_repetitions=_int("MAX_TACTIC_REPETITIONS", 3),
             retention_hours=_int("RETENTION_HOURS", 72),
             pursuit_turn_limit=_int("PURSUIT_TURN_LIMIT", 12),
+            turn_budget_seconds=float(os.environ.get("TURN_BUDGET_SECONDS", "24")),
+            min_call_seconds=float(os.environ.get("MIN_CALL_SECONDS", "11")),
+            purge_interval_minutes=_int("PURGE_INTERVAL_MINUTES", 30),
             invite_pepper=pepper,
             allowed_origins=tuple(
                 o for o in os.environ.get("ALLOWED_ORIGINS", "").split(",") if o
@@ -138,4 +144,28 @@ class Settings:
 
     @property
     def model_region_label(self) -> str:
-        return self.bedrock_region if self.provider == "bedrock" else "none (fake provider)"
+        """Where participant text may actually be processed. Shown in the consent text.
+
+        Cross-region inference profiles (eu./us./apac./global.) can route a request to any
+        region in that geography, so naming only the calling region would understate it.
+        """
+        if self.provider != "bedrock":
+            return "none (fake provider)"
+        scopes = {_routing_scope(m) for m in (self.entity_model_id, self.small_model_id)}
+        if "global" in scopes:
+            return f"any AWS region worldwide (global cross-region inference, called from {self.bedrock_region})"
+        geo = sorted(s for s in scopes if s)
+        if geo:
+            return (f"AWS regions in {' and '.join(GEO_NAMES.get(g, g.upper()) for g in geo)} "
+                    f"(cross-region inference, called from {self.bedrock_region})")
+        return self.bedrock_region
+
+
+GEO_NAMES = {"eu": "the EU", "us": "the US", "apac": "Asia-Pacific", "jp": "Japan", "au": "Australia",
+             "ca": "Canada", "us-gov": "AWS GovCloud (US)"}
+
+
+def _routing_scope(model_id: str) -> str:
+    """'' for an in-region model id; otherwise the inference-profile prefix (eu, us, global, ...)."""
+    prefix = model_id.split(".", 1)[0] if "." in model_id else ""
+    return prefix if prefix in GEO_NAMES or prefix == "global" else ""

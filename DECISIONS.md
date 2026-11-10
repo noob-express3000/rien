@@ -38,3 +38,12 @@ Each item says what changed and why. Anything not listed follows the spec.
 16. **Knowledge base:** 11 original summaries, source URLs and licences recorded, `last_checked: null` because
     no human has re-verified the sources yet (see `VERIFICATION.md`). The spec asks for 20–40.
 17. **`pursuit_turn_limit` (12).** An objective not achieved after 12 pursuit turns is ABANDONED, not pursued forever.
+18. **Retention is enforced by a scheduled purge, not only DynamoDB TTL.** TTL deletion can lag by days, so an
+    EventBridge rule invokes the Lambda every 30 min and deletes sessions whose window ends within the next
+    30 min: data is removed up to 30 min *early*, never late. TTL (set exactly at the deadline) is a backstop.
+    *Bug fixed:* TTL used to be retention + 24 h, contradicting the consent text.
+19. **Consent text names the real processing scope.** `eu.`/`us.`/`global.` inference profiles route across
+    regions, so the label says e.g. "AWS regions in the EU (cross-region inference, called from eu-north-1)".
+20. **Per-turn time budget (24 s).** A model call is never *started* with less than 11 s left, and Bedrock's read
+    timeout is 8 s, so a turn always finishes inside API Gateway's 30 s limit. Skipped calls degrade to
+    SAFE_FALLBACK and are logged as MODEL_ERROR, like any other model failure.

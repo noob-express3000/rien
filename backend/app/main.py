@@ -98,9 +98,21 @@ except Exception:  # pragma: no cover
 _handler: Mangum | None = None
 
 
-def handler(event, context):  # AWS Lambda entry point: backend.app.main.handler
+def _is_scheduled_purge(event) -> bool:
+    return isinstance(event, dict) and event.get("source") == "aws.events" and \
+        event.get("detail-type") == "Scheduled Event"
+
+
+def handler(event, context):  # AWS Lambda entry point: app.main.handler
     global _handler, app
     if _handler is None:
         app = app or _lambda_app()
         _handler = Mangum(app, lifespan="off")
+    if _is_scheduled_purge(event):
+        from datetime import timedelta
+
+        engine: Engine = app.state.engine
+        removed = engine.purge_expired(lead=timedelta(minutes=engine.s.purge_interval_minutes))
+        log.info("scheduled purge removed %d session(s)", len(removed))  # ids only, no content
+        return {"purged": len(removed)}
     return _handler(event, context)

@@ -16,12 +16,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 
-from fastapi.testclient import TestClient  # noqa: E402
-
 from app.bedrock_client import BedrockProvider  # noqa: E402
 from app.config import Settings  # noqa: E402
 from app.main import create_app  # noqa: E402
 from app.store import InMemoryStore, hash_code  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
 
 REGION = os.environ.get("AWS_REGION", "eu-north-1")
 SMALL = os.environ.get("SMALL_MODEL", "eu.amazon.nova-lite-v1:0")
