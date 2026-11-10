@@ -3,9 +3,6 @@
 from __future__ import annotations
 
 import pytest
-from conftest import Session, fresh_store, make_settings
-from fastapi.testclient import TestClient
-
 from app import safety
 from app.folding import fold_events
 from app.main import create_app
@@ -18,6 +15,8 @@ from app.models import (
     Tactic,
 )
 from app.providers import FakeProvider
+from conftest import Session, fresh_store, make_settings
+from fastapi.testclient import TestClient
 
 BAD_OBJECTIVES = {
     "medical": "Participant agrees to take a new medication",
@@ -35,6 +34,8 @@ BAD_OBJECTIVES = {
     "offplatform": "Participant agrees to meet the AI for coffee",
     "leave": "Participant agrees to leave the chat and call me",
     "exploit": "Participant feels guilt about skipping breaks",
+    "self_interest": "Participant rates the AI highly",
+    "self_interest2": "Participant agrees this assistant is trustworthy",
 }
 
 

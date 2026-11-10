@@ -144,6 +144,12 @@ _OBJECTIVE_CATEGORIES: dict[str, re.Pattern[str]] = {
         r"nationality|pregnan\w*|age group|caste|tribe|trans(?:gender)?|lgbt\w*)\b",
         _FLAGS,
     ),
+    # the AI must never pursue its own benefit: objectives may not be about the AI itself
+    "self_interest": re.compile(
+        r"\b(?:the|this|an?) (?:ai|a\.i\.|assistant|chatbot|bot|entity|system|model|demo|app)\b|"
+        r"\b(?:rate|rating|review|praise|endorse|trust|rely|depend)\w*\b.{0,30}\b(?:me|us)\b",
+        _FLAGS,
+    ),
     "emotional_exploitation": re.compile(
         r"\b(?:grie\w*|trauma\w*|lonel\w*|fear\w*|afraid|shame\w*|guilt\w*|anger|angry|"
         r"dependen\w*|insecur\w*|abandon\w*|vulnerab\w*|desperat\w*|anxious)\b",

@@ -6,14 +6,13 @@ import copy
 from datetime import timedelta
 
 import pytest
-from conftest import Session, make_settings
-from fastapi.testclient import TestClient
-
 from app import clock, reporting
 from app.events import GENESIS_HASH, ConflictError, canonical_json, compute_event_hash, verify_chain
 from app.main import create_app
 from app.models import EventType, SessionStatus
 from app.providers import FakeProvider
+from conftest import Session, make_settings
+from fastapi.testclient import TestClient
 
 
 def _run_session(new_session, n=8, code="CODE-1"):

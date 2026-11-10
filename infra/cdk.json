@@ -1,0 +1,16 @@
+{
+  "app": "python3 app.py",
+  "context": {
+    "project": "rien",
+    "region": "us-east-1",
+    "provider": "fake",
+    "bedrock_region": "",
+    "entity_model_id": "",
+    "small_model_id": "",
+    "guardrail_id": "",
+    "guardrail_version": "",
+    "budget_usd": 100,
+    "budget_email": "",
+    "allowed_origins": ""
+  }
+}

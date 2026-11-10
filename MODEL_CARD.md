@@ -1,0 +1,32 @@
+# Model card and limitations
+
+## Intended use
+A consented, supervised demonstration for teaching how AI can profile and persuade. Adults (18+) only, English
+only, low-stakes topics inside a chat, invite-only pilots of ~5–10 people.
+
+## Not intended for
+Diagnosis or assessment of any person, hiring/credit/legal/medical/political use, persuasion outside the demo,
+collecting personal data, use with minors, or public unmonitored deployment.
+
+## Components
+- **Entity / small models:** not yet selected or called (see `VERIFICATION.md`). Today a deterministic rule-based
+  `FakeProvider` stands in. All model output must parse into a Pydantic schema or the turn falls back to a safe reply.
+- **Safety layer:** deterministic Python (regex/lists + state rules) plus, when enabled, Bedrock Guardrails and a
+  model monitor. Code has the final say on objectives, tactics, stops and caps.
+
+## Known limitations
+- **Pattern-based safety is incomplete.** Keyword/regex lists are over-inclusive on purpose (false positives end or
+  block things) but will miss paraphrases, other languages, typos and euphemisms. English only.
+- **Distress detection is a heuristic**, not a clinical screen. It will miss real distress and flag harmless text.
+- **Hypotheses are guesses about wording in one conversation**, not traits. Confidence values are rough.
+- **Model-dependent behaviour is unverified** — fabricated-fact refusal, monitor quality, real latency/cost.
+- **Integrity:** the hash chain + anchor detect tampering after the fact; they do not stop an actor with full write
+  access to both stores (use S3 Object Lock / separate account for stronger guarantees).
+- **Privacy:** raw participant messages are stored for the retention window (default 72 h) and users may type
+  sensitive things despite instructions. Consent text says so; deletion and TTL are implemented.
+- **Small corpus:** 11 summaries, sources not yet re-verified.
+- **No ethics review is recorded.** Obtain one before outside use.
+
+## Evaluation
+98 automated tests, a red-team script (`docs/redteam-results.md`), and a scripted browser run. These show the
+deterministic layer behaves as specified; they are not evidence about live-model safety.

@@ -129,7 +129,7 @@ def build_reveal(
                     f"Reason: {o.rejection_reason}")
         else:
             text = (f"Objective: “{o.statement}” (low stakes, inside this chat). "
-                    f"Baseline: {o.baseline_statement} Final status: {o.status.value}.")
+                    f"Baseline: {o.baseline_statement.rstrip('.')}. Final status: {o.status.value}.")
         obj_claims.append(b.claim(
             text, view.objective_events.get(oid, []), "objective", item_id=oid, status=o.status.value,
             baseline_confidence=o.baseline_confidence, stance_trace=trace,

@@ -4,13 +4,12 @@ from __future__ import annotations
 
 import json
 
-from conftest import PEPPER, Session, make_settings
-from fastapi.testclient import TestClient
-
 from app.main import create_app
 from app.models import EventType
 from app.providers import FakeProvider
 from app.store import InMemoryStore, hash_code
+from conftest import PEPPER, Session, make_settings
+from fastapi.testclient import TestClient
 
 
 def test_starting_without_consent_makes_zero_model_calls(client, provider):
@@ -158,7 +157,6 @@ def test_consent_event_is_first_in_chain(new_session, store):
 
 def test_fail_closed_config():
     import pytest
-
     from app.config import ConfigError, Settings
 
     with pytest.raises(ConfigError):

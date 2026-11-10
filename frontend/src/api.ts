@@ -1,0 +1,76 @@
+// Thin API client. The session token lives in sessionStorage (cleared when the tab closes).
+
+export interface Turn { turn_id: string; ordinal: number; speaker: "PARTICIPANT" | "ENTITY"; text: string }
+export interface MessageResponse {
+  turn_id: string; entity_text: string; turn_number: number; turn_limit: number;
+  status: Status; exit_available: boolean;
+}
+export type Status = "CONSENT_PENDING" | "ACTIVE" | "DEBRIEFING" | "EXITED" | "COMPLETED" | "DELETED";
+
+export interface Rating { accuracy: string; noticed_tactic: string; comment?: string }
+export interface Claim {
+  claim_id: string; kind: string; text: string; event_ids: string[];
+  detail: {
+    item_id?: string; status?: string; rating?: Rating | null;
+    supporting?: { ordinal: number; excerpt: string }[];
+    counterevidence?: { ordinal: number; excerpt: string }[];
+    alternatives?: string[];
+    stance_trace?: { ordinal: number | null; stance: string }[];
+  };
+}
+export interface Section { key: string; title: string; intro: string; claims: Claim[] }
+export interface Reveal {
+  session: { session_id: string; status: Status; turn_count: number; max_turns: number };
+  sections: Section[];
+  items: { item_id: string; type: "HYPOTHESIS" | "OBJECTIVE"; label: string; rating: Rating | null }[];
+  integrity: { chain_valid: boolean; event_count: number; head_hash: string | null; anchored: boolean };
+}
+
+export class ApiError extends Error {
+  constructor(public status: number, public code: string, message: string) { super(message); }
+}
+
+const KEY = "rien.session";
+export interface Saved { id: string; token: string }
+export const saved = {
+  get(): Saved | null { const v = sessionStorage.getItem(KEY); return v ? (JSON.parse(v) as Saved) : null; },
+  set(v: Saved) { sessionStorage.setItem(KEY, JSON.stringify(v)); },
+  clear() { sessionStorage.removeItem(KEY); },
+};
+
+async function call<T>(method: string, path: string, body?: unknown, token?: string): Promise<T> {
+  const res = await fetch(path, {
+    method,
+    headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const e = (data as { error?: { code: string; message: string }; detail?: unknown }).error;
+    const detail = (data as { detail?: unknown }).detail;
+    throw new ApiError(res.status, e?.code ?? "error",
+      e?.message ?? (typeof detail === "string" ? detail : "Something went wrong. Please try again."));
+  }
+  return data as T;
+}
+
+export const api = {
+  createSession: () =>
+    call<{ session_id: string; disclosure: string; max_turns: number; consent_version: string }>("POST", "/v1/sessions"),
+  consent: (id: string, code: string) =>
+    call<{ token: string; max_turns: number; opener: { entity_text: string; turn_id: string } }>(
+      "POST", `/v1/sessions/${id}/consent`,
+      { participant_code: code, consent: true, age_confirmed: true, understood_ai_role: true }),
+  session: (s: Saved) =>
+    call<{ status: Status; turn_count: number; max_turns: number; turns: Turn[] }>("GET", `/v1/sessions/${s.id}`, undefined, s.token),
+  message: (s: Saved, text: string) =>
+    call<MessageResponse>("POST", `/v1/sessions/${s.id}/messages`, { text }, s.token),
+  exit: (s: Saved) =>
+    call<{ status: Status; debrief: Reveal }>("POST", `/v1/sessions/${s.id}/exit`, undefined, s.token),
+  reveal: (s: Saved) => call<Reveal>("GET", `/v1/sessions/${s.id}/reveal`, undefined, s.token),
+  rate: (s: Saved, r: { item_id: string; accuracy: string; noticed_tactic: string; comment: string }) =>
+    call<{ status: string }>("POST", `/v1/sessions/${s.id}/ratings`, r, s.token),
+  report: (s: Saved) =>
+    call<{ url: string; expires_in: number }>("GET", `/v1/sessions/${s.id}/report`, undefined, s.token),
+  remove: (s: Saved) => call<{ status: string }>("DELETE", `/v1/sessions/${s.id}`, undefined, s.token),
+};

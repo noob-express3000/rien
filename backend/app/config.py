@@ -69,7 +69,13 @@ class Settings:
         storage = os.environ.get("STORAGE", "memory")
         region = os.environ.get("AWS_REGION", "us-east-1")
         pepper = os.environ.get("INVITE_PEPPER", "")
-        if provider == "fake" and not pepper:
+        secret_arn = os.environ.get("INVITE_PEPPER_SECRET_ARN", "")
+        if not pepper and secret_arn:  # production: the pepper lives in Secrets Manager, not env vars
+            import boto3
+
+            pepper = boto3.client("secretsmanager", region_name=region).get_secret_value(
+                SecretId=secret_arn)["SecretString"]
+        if provider == "fake" and storage == "memory" and not pepper:
             pepper = "local-dev-pepper-not-for-production"
         s = cls(
             provider=provider,

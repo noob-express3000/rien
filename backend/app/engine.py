@@ -450,7 +450,8 @@ class Engine:
             {
                 "decision": decision.model_dump(mode="json"),
                 "planner_choice": choice.tactic.value if choice else None,
-                "override_reason": None if (choice and choice.tactic == decision.tactic) else decision.rationale,
+                "override_reason": None if (choice is None or choice.tactic == decision.tactic)
+                else decision.rationale,
                 "retrieved_source_ids": [d["document_id"] for d in retrieved],
                 "objective_id": objective.objective_id if objective else None,
             },

@@ -1,13 +1,12 @@
 from __future__ import annotations
 
 import pytest
-from fastapi.testclient import TestClient
-
 from app import clock
 from app.config import Settings
 from app.main import create_app
 from app.providers import FakeProvider
 from app.store import InMemoryStore, hash_code
+from fastapi.testclient import TestClient
 
 PEPPER = "test-pepper"
 
