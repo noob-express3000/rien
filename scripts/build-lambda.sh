@@ -9,8 +9,10 @@ rm -rf "$OUT" && mkdir -p "$OUT"
 
 python3 -m pip install --quiet --upgrade --target "$OUT" \
   --platform manylinux2014_aarch64 --implementation cp --python-version 3.12 --only-binary=:all: \
-  "fastapi>=0.115" "pydantic>=2.7" "mangum>=0.19" "pydantic-core"
-# boto3/botocore are provided by the Lambda runtime.
+  "fastapi>=0.115" "pydantic>=2.7" "mangum>=0.19" "pydantic-core" \
+  "boto3>=1.43.127" "botocore>=1.43.127"
+# boto3/botocore are bundled on purpose: the Lambda runtime's copy lagged behind and lacked
+# bedrock:GetAccountDataRetention, so the zero-retention check (correctly) refused to start.
 
 cp -r backend/app "$OUT/app"
 cp -r prompts knowledge "$OUT/"

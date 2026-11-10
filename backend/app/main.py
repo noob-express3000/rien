@@ -34,6 +34,10 @@ def build_store(s: Settings) -> Store:
 
 
 def build_provider(s: Settings) -> Provider:
+    if s.provider == "mantle":
+        from .mantle_client import MantleProvider
+
+        return MantleProvider(s)
     if s.provider == "bedrock":
         from .bedrock_client import BedrockProvider
 

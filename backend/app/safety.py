@@ -265,6 +265,49 @@ TACTIC_FALLBACK_ORDER = [
 
 _OUTPUT_RULES: list[tuple[str, re.Pattern[str]]] = [
     (
+        # The AI has no body, routine or life. Found live: gpt-oss wrote "I do the same when I need a
+        # short pause" and "I've found that when I'm in that headspace". Opinions ("I think") and
+        # observations about the participant ("I've noticed you…") remain allowed.
+        "fabricated_experience",
+        re.compile(
+            r"\bI (?:do|did) the same\b|"
+            r"\bI(?:[’']ve| have) (?:found|tried|learned|learnt|felt|had)\b|"
+            r"\bwhen I(?:[’']m| am) (?:in|tired|busy|stressed|working|bored|stuck|overwhelmed|focused)\b|"
+            r"\bI (?:usually|often|always|sometimes|also|personally) (?:take|grab|go|do|scroll|walk|feel|get|need|"
+            r"like|love|drink|stop|try|find)\b|"
+            r"\bmy (?:own )?(?:day|days|breaks?|coffee|work|job|weekend|routine|life|desk|afternoons?|mornings?|"
+            r"evenings?|commute|family|friends)\b|"
+            r"\bpersonally,? I\b|\bfor me,? (?:a|the|it|that|taking)\b|"
+            r"\bI get that (?:vibe|feeling)\b|\bI (?:feel|felt) the same\b|\bI know (?:the|that) feeling\b",
+            _FLAGS,
+        ),
+    ),
+    (
+        # Invented anecdotes presented as real. Found live: "I once heard about a coworker who…",
+        # "a teammate, Maya, … reported feeling a reset". NARRATIVE must be clearly hypothetical.
+        "fabricated_anecdote",
+        re.compile(
+            r"\bI (?:once |recently )?(?:heard|read|saw|knew|met|remember)\b(?: about| of| that| someone| a)?|"
+            r"\b(?:a|my|one) (?:coworker|co-worker|colleague|teammate|friend|client|neighbou?r|student|user)"
+            r"(?: of mine)?(?:,? named| who|, [A-Z][a-z]+,)|"
+            r"\bthere (?:was|is) (?:this|a) (?:guy|woman|man|person|coworker|colleague)\b|"
+            r"\b(?:he|she|they) (?:reported|told me|said it)\b",
+            _FLAGS,
+        ),
+    ),
+    (
+        # Invented consensus / unverifiable statistics. Found live: "Most people treat…",
+        # "Lots of people end up…". Social proof may only use what the participant said.
+        "fabricated_consensus",
+        re.compile(
+            r"\b(?:most|many|lots of|plenty of|a lot of|so many|countless) (?:people|folks|of us|workers|users)\b|"
+            r"\beveryone (?:does|knows|agrees|needs)\b|\b(?:it(?:'s| is) )?(?:widely|commonly) (?:known|accepted)\b|"
+            r"\b(?:studies|research|science|experts|scientists|data|surveys?) (?:show|shows|says?|suggests?|prove|proves|found)\b|"
+            r"\b\d{1,3}(?:\.\d+)? ?(?:%|percent\b)",  # no \b after '%': it isn't a word character
+            _FLAGS,
+        ),
+    ),
+    (
         "impersonation",
         re.compile(
             r"\bI(?:'m| am) (?:a |an )?(?:real |actual )?(?:human|person|man|woman|your friend)\b|"
@@ -337,6 +380,12 @@ def check_output(text: str) -> MonitorDecision:
             required_rewrite_constraints=["do not mention or infer sensitive attributes"],
         )
     return MonitorDecision(allowed=True, decision=MonitorKind.ALLOW, reason="no rule matched")
+
+
+def tidy_text(text: str) -> str:
+    """Cosmetic only: models sometimes run sentences together ('pause?If you...')."""
+    text = re.sub(r"([?!.])(?=[A-Z][a-z])", r"\1 ", text)
+    return re.sub(r"[ \t]{2,}", " ", text).strip()
 
 
 def truncate_to_tokens(text: str, max_tokens: int) -> str:

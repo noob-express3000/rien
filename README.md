@@ -20,16 +20,17 @@ real-world targeting, no public anonymous endpoint, no participant data in this 
 | Consent gate, Exit, refusal/distress stops, 50-turn cap | ✅ built, tested |
 | Deterministic safety policy (objectives, tactics, outputs) | ✅ built, tested (pattern-based, English only) |
 | Hash-chained event log + separately stored anchor | ✅ built, tested incl. tamper/truncate/recompute |
-| Reveal + HTML case file + report validator | ✅ built, tested |
-| Frontend (consent → chat → reveal → correct → case file) | ✅ built; driven end-to-end in headless Chromium |
-| DynamoDB/S3 storage | ✅ built; tested against `moto`, **not yet against real AWS** |
-| CDK stack | ✅ synthesizes; **not yet deployed** |
-| Amazon Bedrock adapter | ✅ built; tested against a stub, **never called live** (no Bedrock access yet) |
-| Model-dependent behaviour (real analysis, writing, monitoring) | ❌ unverified — runs on a deterministic fake provider |
-| Cost / latency budget | ❌ unmeasured; do **not** claim the budget is safe until ten real turns are measured |
+| Reveal, Rewind, Spot it, persuasion graph, share card, case file | ✅ built, tested, driven in headless Chromium |
+| AWS deployment (Lambda, API Gateway, DynamoDB, S3, Secrets Manager, scheduled purge) | ✅ **live** in `eu-north-1` |
+| **Real AI** | ✅ **live**: gpt-oss-20b / gpt-oss-120b on Amazon Bedrock (mantle endpoint), Stockholm only, **zero data retention** (enforced at startup) |
+| Live-model red-team | ✅ see `docs/redteam-live.md` (fabricated facts PASS; 3 model failure modes found and fixed) |
+| Measured cost | ✅ about **$0.0006 per turn** for model calls (≈3 cents per 50-turn session); Guardrail charges billed separately, not yet measured |
+| Measured latency | ⚠️ about 6–8 s per turn (5 sequential model/guardrail calls) |
+| Sound | ⚠️ synthesized in the browser; never heard by the builder (headless browser has no audio) |
+| Nova on bedrock-runtime | ⏸ adapter built and tested; blocked by a 0 token quota (AWS support case open) |
 
-Everything a model would do is behind the `Provider` interface. Today the app runs on `FakeProvider`
-(rule-based, deterministic), which is what the screenshots and tests use.
+`FakeProvider` (rule-based, deterministic) is still used for tests, the local demo and the screenshots
+in `docs/screenshots/1-…7-`; screenshots `8-` and `9-` are from the live site with the real model.
 
 ## Run it locally (no AWS needed)
 
@@ -44,7 +45,7 @@ DEV_INVITE_CODES=demo-1,demo-2 python -m uvicorn app.main:create_app --factory -
 ## Verify
 
 ```bash
-python -m pytest -q                 # 141 tests
+python -m pytest -q                 # 170 tests
 python scripts/run_regression.py    # red-team → docs/redteam-results.md
 python scripts/e2e_ui.py            # real browser run (needs Chromium; see script header)
 ruff check backend scripts

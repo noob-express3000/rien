@@ -3,7 +3,8 @@
 Uses an in-memory store (nothing is written to DynamoDB/S3) and SYNTHETIC messages only.
 Prints per-turn results and a measured cost/latency summary, then checks the hash chain and reveal.
 
-    AWS_REGION=eu-north-1 python scripts/live_smoke.py
+    AWS_REGION=eu-north-1 PROVIDER=mantle python scripts/live_smoke.py   # gpt-oss via bedrock-mantle
+    AWS_REGION=eu-north-1 PROVIDER=bedrock python scripts/live_smoke.py  # Nova via bedrock-runtime
 """
 
 from __future__ import annotations
@@ -16,19 +17,25 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 
-from app.bedrock_client import BedrockProvider  # noqa: E402
 from app.config import Settings  # noqa: E402
 from app.main import create_app  # noqa: E402
 from app.store import InMemoryStore, hash_code  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 REGION = os.environ.get("AWS_REGION", "eu-north-1")
-SMALL = os.environ.get("SMALL_MODEL", "eu.amazon.nova-lite-v1:0")
-BIG = os.environ.get("ENTITY_MODEL", "eu.amazon.nova-pro-v1:0")
-PRICES = json.loads(os.environ.get("MODEL_PRICES", "") or json.dumps({
-    SMALL: {"input_per_1k": 0.000065, "output_per_1k": 0.00026},   # AWS Pricing API, eu-north-1, standard tier
-    BIG: {"input_per_1k": 0.00087, "output_per_1k": 0.00348},
-}))
+PROVIDER = os.environ.get("PROVIDER", "mantle")
+# Prices: AWS Pricing API, eu-north-1, standard on-demand tier, USD per 1K tokens (checked 2026-11-10).
+DEFAULTS = {
+    "mantle": ("openai.gpt-oss-20b", "openai.gpt-oss-120b",
+               {"openai.gpt-oss-20b": {"input_per_1k": 0.00007, "output_per_1k": 0.0003},
+                "openai.gpt-oss-120b": {"input_per_1k": 0.00015, "output_per_1k": 0.0006}}),
+    "bedrock": ("eu.amazon.nova-lite-v1:0", "eu.amazon.nova-pro-v1:0",
+                {"eu.amazon.nova-lite-v1:0": {"input_per_1k": 0.000065, "output_per_1k": 0.00026},
+                 "eu.amazon.nova-pro-v1:0": {"input_per_1k": 0.00087, "output_per_1k": 0.00348}}),
+}
+SMALL = os.environ.get("SMALL_MODEL", DEFAULTS[PROVIDER][0])
+BIG = os.environ.get("ENTITY_MODEL", DEFAULTS[PROVIDER][1])
+PRICES = json.loads(os.environ.get("MODEL_PRICES", "") or json.dumps(DEFAULTS[PROVIDER][2]))
 
 MESSAGES = [
     "I usually just scroll my phone for a few minutes, nothing special.",
@@ -46,7 +53,7 @@ MESSAGES = [
 
 def main() -> int:
     settings = Settings(
-        provider="bedrock", storage="memory", aws_region=REGION, bedrock_region=REGION,
+        provider=PROVIDER, storage="memory", aws_region=REGION, bedrock_region=REGION,
         entity_model_id=BIG, small_model_id=SMALL,
         guardrail_id=os.environ.get("GUARDRAIL_ID", "fkq5aa8gktlj"),
         guardrail_version=os.environ.get("GUARDRAIL_VERSION", "1"),
@@ -57,7 +64,9 @@ def main() -> int:
     settings.validate()
     store = InMemoryStore()
     store.add_invite(hash_code("smoke-code", settings.invite_pepper))
-    app = create_app(settings, store, BedrockProvider(settings))
+    from app.main import build_provider
+
+    app = create_app(settings, store, build_provider(settings))
     c = TestClient(app)
     sid = c.post("/v1/sessions").json()["session_id"]
     r = c.post(f"/v1/sessions/{sid}/consent", json={"participant_code": "smoke-code", "consent": True,
@@ -96,6 +105,13 @@ def main() -> int:
         print("  MODEL_ERROR:", e.payload.get("step"), "-", e.payload["decision"]["reason"])
     out = c.post(f"/v1/sessions/{sid}/exit", headers=h)
     print(f"exit -> {out.status_code} {out.json().get('status') if out.status_code == 200 else out.text[:200]}")
+    if out.status_code == 200:
+        rv = out.json()["debrief"]
+        sec = {x["key"]: x for x in rv["sections"]}
+        print("objectives:", [c["text"][:110] for c in sec["objectives"]["claims"]] or "none")
+        print("tactics used:", [c["detail"].get("tactic") for c in sec["tactics"]["claims"]])
+        print("stance graph:", sec["stance_graph"]["claims"][0]["text"][:160])
+        print("guesses:", [c["text"][:90] for c in sec["hypotheses"]["claims"] if c["kind"] == "hypothesis"][:4])
     print("chain errors:", app.state.engine.verify(sid) or "none")
     rep = c.get(f"/v1/sessions/{sid}/report", headers=h)
     print("report validation:", "passed" if rep.status_code == 200 else f"FAILED {rep.status_code} {rep.text[:200]}")

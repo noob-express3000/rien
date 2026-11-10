@@ -29,6 +29,20 @@ Date checked: 2026-11-10. This file records what was **actually checked** and wh
 | Engine behaviour under that failure (`scripts/live_smoke.py`) | 10 turns, every model failure → safe fallback, logged as MODEL_ERROR; chain valid; report validation passed |
 
 **Model cost and latency are still unmeasured**, because no model call has succeeded yet.
+*(Superseded below: real model live via the bedrock-mantle endpoint.)*
+
+## Update 2026-11-10 (evening): real AI live
+
+| Item | Result |
+|---|---|
+| bedrock-runtime quotas | still 0 (Nova) in `eu-north-1`; `us-east-1` also 0 tokens/day |
+| bedrock-mantle endpoint (OpenAI-compatible, SigV4 `bedrock-mantle`) | lists 43 models in `eu-north-1`; Claude models: "not available for this account"; **`openai.gpt-oss-20b` and `openai.gpt-oss-120b` work** |
+| Data retention | account mode in `eu-north-1` set from `inherit` to **`none`** (`aws bedrock put-account-data-retention --mode none`); app refuses to start otherwise. Revert: `--mode inherit` |
+| Prices (AWS Pricing API, eu-north-1, standard, per 1K tokens) | gpt-oss-20b in $0.00007 / out $0.0003; gpt-oss-120b in $0.00015 / out $0.0006 |
+| Live 10-turn runs (`scripts/live_smoke.py`) | final run: 0 model errors, objective set + pursued, 2–3 competing guesses, 6 tactics, report valid; **$0.00064/turn**, 5–8 s/turn |
+| Live site | consent shows "eu-north-1 only, with zero data retention by the model service"; 4 real turns, flag, reveal OK |
+| CloudWatch | unique marker phrase sent through the site: **0 matches** |
+| Not measured | Guardrail (ApplyGuardrail) charges; ten sessions of 30–50 turns |
 
 | Deployment | Result |
 |---|---|

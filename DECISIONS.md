@@ -44,6 +44,21 @@ Each item says what changed and why. Anything not listed follows the spec.
     *Bug fixed:* TTL used to be retention + 24 h, contradicting the consent text.
 19. **Consent text names the real processing scope.** `eu.`/`us.`/`global.` inference profiles route across
     regions, so the label says e.g. "AWS regions in the EU (cross-region inference, called from eu-north-1)".
+21. **Real model via the bedrock-mantle endpoint (gpt-oss), not Nova.** bedrock-runtime quotas are 0 in this
+    account; mantle serves gpt-oss in `eu-north-1`. `MantleProvider` reuses every prompt, schema and safety check;
+    only the transport differs. Nova stays one config switch away (`-c provider=bedrock`).
+22. **Zero data retention is enforced, not assumed.** The account's Bedrock retention mode in the region must be
+    `none` or the provider refuses to start; `store: false` is sent anyway. This is what lets the consent text say
+    "zero data retention by the model service".
+23. **Guardrail applied separately to input AND output** (ApplyGuardrail), since it can't be attached on this route.
+24. **No forced JSON mode.** Measured: `response_format: json_object` made gpt-oss-20b loop on whitespace (3/5
+    analyses failed) vs 6/6 valid without it. Parsing tries each `{` in turn; Pydantic still enforces the schema.
+25. **Three new deterministic output rules from live runs:** `fabricated_experience`, `fabricated_anecdote`,
+    `fabricated_consensus`. The model's own monitor missed all three. NARRATIVE must be hypothetical.
+26. **Prompts rewritten after live runs**: the extractor now says *when* to form competing hypotheses and an objective
+    (the old "if uncertain, null" made the model never act); the objective reviewer now knows an objective is
+    *meant* to differ from the baseline (it was rejecting every legitimate one).
+27. **boto3 is bundled in the Lambda** because the runtime's copy lacked `GetAccountDataRetention`.
 20. **Per-turn time budget (24 s).** A model call is never *started* with less than 11 s left, and Bedrock's read
     timeout is 8 s, so a turn always finishes inside API Gateway's 30 s limit. Skipped calls degrade to
     SAFE_FALLBACK and are logged as MODEL_ERROR, like any other model failure.

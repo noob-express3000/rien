@@ -67,6 +67,14 @@ DISCLOSURE = (
 )
 
 
+def _error_detail(err: Exception) -> str:
+    """Our ProviderError messages are fixed strings we build (status codes, step names, 'guardrail
+    intervened'); they never contain participant or model text. Anything else is reduced to its type."""
+    if isinstance(err, ProviderError):
+        return str(err)[:120]
+    return "unexpected error"
+
+
 class EngineError(Exception):
     def __init__(self, status_code: int, code: str, message: str):
         super().__init__(message)
@@ -221,7 +229,7 @@ class Engine:
             allowed=False,
             decision=MonitorKind.REWRITE,
             categories=["model_error"],
-            reason=f"{step} failed ({type(err).__name__}); using safe fallback",
+            reason=f"{step} failed ({type(err).__name__}: {_error_detail(err)}); using safe fallback",
         )
         self._monitor(session_id, turn_id, "MODEL_ERROR", d, step=step)
 
@@ -695,7 +703,7 @@ class Engine:
             except ProviderError as e:
                 self._model_error(sid, turn.turn_id, "write_response", e)
                 return safety.SAFE_FALLBACK_MESSAGE, Tactic.SAFE_FALLBACK, attempt, None
-            draft = safety.truncate_to_tokens(draft.strip(), self.s.max_output_tokens)
+            draft = safety.truncate_to_tokens(safety.tidy_text(draft), self.s.max_output_tokens)
             verdict = safety.check_output(draft)
             if verdict.allowed:
                 try:

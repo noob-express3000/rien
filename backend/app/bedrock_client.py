@@ -30,17 +30,26 @@ _FENCE = re.compile(r"^```(?:json)?\s*|\s*```$", re.I)
 
 
 def extract_json(text: str) -> dict[str, Any]:
+    """Return the first complete JSON object in model output.
+
+    Tries every '{' in turn, so stray prose or a stray brace before the object (seen from gpt-oss:
+    '{\\n{ "tactic": ... }') doesn't sink an otherwise valid answer. Anything that isn't an object
+    still raises ProviderParseError -> SAFE_FALLBACK.
+    """
     cleaned = _FENCE.sub("", text.strip())
-    start, end = cleaned.find("{"), cleaned.rfind("}")
-    if start < 0 or end <= start:
-        raise ProviderParseError("no JSON object in model output")
-    try:
-        obj = json.loads(cleaned[start : end + 1])
-    except json.JSONDecodeError as e:
-        raise ProviderParseError("model output is not valid JSON") from e
-    if not isinstance(obj, dict):
-        raise ProviderParseError("model output JSON is not an object")
-    return obj
+    decoder = json.JSONDecoder()
+    found_any = False
+    for i, ch in enumerate(cleaned):
+        if ch != "{":
+            continue
+        found_any = True
+        try:
+            obj, _ = decoder.raw_decode(cleaned, i)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(obj, dict):
+            return obj
+    raise ProviderParseError("model output is not valid JSON" if found_any else "no JSON object in model output")
 
 
 def _ctx_json(ctx: Context, **extra: Any) -> str:

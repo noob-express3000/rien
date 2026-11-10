@@ -113,6 +113,7 @@ class RienStack(Stack):
                 "ALLOWED_ORIGINS": ctx("allowed_origins") or "",
                 "MAX_TURNS": "50", "WARNING_TURN": "40", "MAX_INPUT_CHARS": "4000",
                 "MAX_OUTPUT_TOKENS": "700", "MAX_CONTEXT_TOKENS": "6000", "RETENTION_HOURS": "72",
+                "MODEL_PRICES": ctx("model_prices") or "{}",
             })
         session_table.grant_read_write_data(fn)
         event_table.grant_read_write_data(fn)
@@ -125,6 +126,18 @@ class RienStack(Stack):
                 actions=["bedrock:InvokeModel"],
                 resources=[f"arn:{self.partition}:bedrock:*::foundation-model/*",
                            f"arn:{self.partition}:bedrock:*:{self.account}:inference-profile/*"]))
+            fn.add_to_role_policy(iam.PolicyStatement(
+                actions=["bedrock:ApplyGuardrail"],
+                resources=[f"arn:{self.partition}:bedrock:{bedrock_region}:{self.account}:guardrail/{guardrail_id}"]))
+        if provider == "mantle":
+            guardrail_id = ctx("guardrail_id") or "*"
+            # OpenAI-compatible inference on bedrock-mantle (only in bedrock_region; data stays there)
+            fn.add_to_role_policy(iam.PolicyStatement(
+                actions=["bedrock-mantle:CreateInference"], resources=["*"],
+                conditions={"StringEquals": {"aws:RequestedRegion": bedrock_region}}))
+            # the app refuses to start unless the account's retention mode is "none"
+            fn.add_to_role_policy(iam.PolicyStatement(
+                actions=["bedrock:GetAccountDataRetention"], resources=["*"]))
             fn.add_to_role_policy(iam.PolicyStatement(
                 actions=["bedrock:ApplyGuardrail"],
                 resources=[f"arn:{self.partition}:bedrock:{bedrock_region}:{self.account}:guardrail/{guardrail_id}"]))

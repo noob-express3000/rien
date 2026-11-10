@@ -118,13 +118,13 @@ class Settings:
         return s
 
     def validate(self) -> None:
-        if self.provider not in ("fake", "bedrock"):
-            raise ConfigError(f"PROVIDER must be fake|bedrock, got {self.provider!r}")
+        if self.provider not in ("fake", "bedrock", "mantle"):
+            raise ConfigError(f"PROVIDER must be fake|bedrock|mantle, got {self.provider!r}")
         if self.storage not in ("memory", "aws"):
             raise ConfigError(f"STORAGE must be memory|aws, got {self.storage!r}")
         if not self.invite_pepper:
             raise ConfigError("INVITE_PEPPER is required")
-        if self.provider == "bedrock":
+        if self.provider in ("bedrock", "mantle"):
             missing = [
                 n
                 for n, v in (
@@ -149,8 +149,11 @@ class Settings:
         Cross-region inference profiles (eu./us./apac./global.) can route a request to any
         region in that geography, so naming only the calling region would understate it.
         """
-        if self.provider != "bedrock":
+        if self.provider == "fake":
             return "none (fake provider)"
+        if self.provider == "mantle":
+            # MantleProvider refuses to start unless the account's retention mode there is "none"
+            return f"{self.bedrock_region} only, with zero data retention by the model service"
         scopes = {_routing_scope(m) for m in (self.entity_model_id, self.small_model_id)}
         if "global" in scopes:
             return f"any AWS region worldwide (global cross-region inference, called from {self.bedrock_region})"
