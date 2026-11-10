@@ -16,6 +16,9 @@ export interface Claim {
     counterevidence?: { ordinal: number; excerpt: string }[];
     alternatives?: string[];
     stance_trace?: { ordinal: number | null; stance: string }[];
+    metric?: "used" | "caught" | "named" | "missed" | "false_alarms"; value?: number;
+    shift?: number;
+    [key: string]: unknown;
   };
 }
 export interface Section { key: string; title: string; intro: string; claims: Claim[] }
@@ -62,7 +65,10 @@ export const api = {
       "POST", `/v1/sessions/${id}/consent`,
       { participant_code: code, consent: true, age_confirmed: true, understood_ai_role: true }),
   session: (s: Saved) =>
-    call<{ status: Status; turn_count: number; max_turns: number; turns: Turn[] }>("GET", `/v1/sessions/${s.id}`, undefined, s.token),
+    call<{ status: Status; turn_count: number; max_turns: number; turns: Turn[]; spotted_turn_ids: string[] }>(
+      "GET", `/v1/sessions/${s.id}`, undefined, s.token),
+  spot: (s: Saved, turnId: string, guess: string | null) =>
+    call<{ event_id: string; status: string }>("POST", `/v1/sessions/${s.id}/spots`, { turn_id: turnId, guess }, s.token),
   message: (s: Saved, text: string) =>
     call<MessageResponse>("POST", `/v1/sessions/${s.id}/messages`, { text }, s.token),
   exit: (s: Saved) =>

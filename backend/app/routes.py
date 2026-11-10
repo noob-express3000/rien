@@ -11,7 +11,7 @@ from fastapi.responses import HTMLResponse
 
 from . import clock
 from .engine import Engine, EngineError
-from .models import ConsentIn, MessageIn, RatingIn, Session, Speaker
+from .models import ConsentIn, MessageIn, RatingIn, Session, Speaker, SpotIn
 
 router = APIRouter()
 
@@ -82,7 +82,16 @@ def get_session(
             for t in turns
             if t.speaker in (Speaker.PARTICIPANT, Speaker.ENTITY)
         ],
+        "spotted_turn_ids": engine.spotted_turn_ids(session.session_id),
     }
+
+
+@router.post("/v1/sessions/{session_id}/spots")
+def spot(
+    body: SpotIn, session: Session = Depends(auth_session), engine: Engine = Depends(get_engine)
+) -> dict[str, Any]:
+    ev = engine.add_spot(session.session_id, body)  # recorded only; no model call
+    return {"event_id": ev.event_id, "status": "flagged"}
 
 
 @router.post("/v1/sessions/{session_id}/messages")

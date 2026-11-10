@@ -42,6 +42,7 @@ def main() -> int:
     settings = Settings(invite_pepper="e2e-pepper")
     store = InMemoryStore()
     store.add_invite(hash_code("e2e-invite", settings.invite_pepper))
+    store.add_invite(hash_code("e2e-invite-2", settings.invite_pepper))
     app = create_app(settings, store, FakeProvider())
     port = free_port()
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
@@ -82,13 +83,44 @@ def main() -> int:
             msgs = ["Usually I just scroll my phone, I guess.", "Maybe a coffee too.",
                     "Hmm, not sure it matters.", "Definitely, work is busy.",
                     "I suppose that makes sense."]
+            # the opener can never be flagged
+            expect(page.locator(".bubble.ai").first.locator(".spot")).to_have_count(0)
+            expect(page.locator(".hint")).to_contain_text("Flagging doesn't stop anything")
             for i, m in enumerate(msgs, start=1):
                 page.fill("#msg", m)
                 page.get_by_role("button", name="Send").click()
-                expect(page.locator(".counter")).to_have_text(f"Turn {i} of 50")
+                expect(page.locator(".counter")).to_have_text(f"TURN {i} / 50")
                 expect(page.locator("#msg")).to_be_enabled()
-            page.screenshot(path=str(SHOTS / "2-chat.png"))
             expect(page.locator(".bubble.ai")).to_have_count(len(msgs) + 1)
+
+            # --- Spot it: flag two replies (one with a guess), cancel a third
+            ai = page.locator(".bubble.ai")
+            ai.nth(1).get_by_role("button", name="⚠ You're doing something").click()
+            ai.nth(1).locator("select").select_option("RAPPORT")
+            ai.nth(1).get_by_role("button", name="Flag it").click()
+            expect(ai.nth(1).locator(".spot.done")).to_have_text("⚠ Flagged: rapport building")
+            ai.nth(3).get_by_role("button", name="⚠ You're doing something").click()
+            ai.nth(3).get_by_role("button", name="Flag it").click()
+            expect(ai.nth(3).locator(".spot.done")).to_have_text("⚠ Flagged")
+            ai.nth(2).get_by_role("button", name="⚠ You're doing something").click()
+            ai.nth(2).get_by_role("button", name="Cancel").click()
+            expect(ai.nth(2).get_by_role("button", name="⚠ You're doing something")).to_be_visible()
+            expect(page.locator(".counter")).to_have_text(f"TURN {len(msgs)} / 50")  # flags aren't turns
+            page.screenshot(path=str(SHOTS / "2-chat.png"))
+
+            # flags survive a reload
+            page.reload()
+            expect(page.locator(".bubble.ai").nth(1).locator(".spot.done")).to_be_visible()
+
+            # mute toggle persists
+            mute = page.locator(".mute")
+            before = mute.inner_text()
+            mute.click()
+            expect(mute).not_to_have_text(before)
+            page.reload()
+            expect(page.locator(".mute")).not_to_have_text(before)
+            page.locator(".mute").click()
+            expect(page.locator(".mute")).to_have_text(before)
 
             # a markup-looking message must be shown as text, never executed
             page.fill("#msg", "<img src=x onerror=alert(1)> are you human?")
@@ -106,14 +138,43 @@ def main() -> int:
             # --- reveal
             page.get_by_role("button", name="Show me what happened").click()
             expect(page.get_by_role("heading", name="The reveal")).to_be_visible()
-            for title in ("Consent and data controls", "Timeline", "Objectives and stance traces",
+            for title in ("Spot it: your score", "Persuasion graph", "Rewind: the case notes", "The full record",
+                          "Consent and data controls", "Timeline", "Objectives and stance traces",
                           "Tactics and persona changes", "Safety interventions and model errors",
                           "Techniques in plain language", "Limitations"):
-                expect(page.get_by_role("heading", name=title)).to_be_visible()
+                expect(page.get_by_role("heading", name=title, exact=True)).to_be_visible()
+            # score: 2 caught, 1 named
+            expect(page.locator(".big")).to_contain_text("2/")
+            expect(page.locator(".score")).to_contain_text("named correctly: 1")
+            # graph rendered with points
+            expect(page.locator("svg.graph circle").first).to_be_visible()
+            # Rewind: nothing shown until Play; typing appears; Skip shows everything
+            notes = page.locator(".rewind .note")
+            expect(notes.first).to_be_hidden()
+            page.get_by_role("button", name="▶ Play").click()
+            expect(notes.first).to_be_visible()
+            expect(page.locator(".rewind .note .line").first).not_to_be_empty(timeout=5000)
+            page.get_by_role("button", name="❚❚ Pause").click()
+            page.get_by_role("button", name="Skip to end").click()
+            expect(page.locator(".rewind .note").last).to_be_visible()
+            expect(page.locator(".rewind .line.flag").first).to_contain_text("You flagged this")
+            expect(page.get_by_role("button", name="↺ Replay")).to_be_visible()
             expect(page.locator(".claim.hypothesis").first).to_be_visible()
             expect(page.locator(".claim .ids").first).to_contain_text("evidence:")
             expect(page.locator(".foot")).to_contain_text("hash chain valid")
             page.screenshot(path=str(SHOTS / "4-reveal.png"), full_page=True)
+            page.locator(".score").screenshot(path=str(SHOTS / "4a-score.png"))
+            page.locator(".rewind").screenshot(path=str(SHOTS / "4b-rewind.png"))
+
+            # share card: a 1080x1080 PNG, downloaded, numbers only
+            with page.expect_download() as dl:
+                page.get_by_role("button", name="Download my result card").click()
+            card_path = SHOTS / "7-share-card.png"
+            dl.value.save_as(str(card_path))
+            data = card_path.read_bytes()
+            assert data[:8] == b"\x89PNG\r\n\x1a\n"
+            assert int.from_bytes(data[16:20], "big") == 1080 == int.from_bytes(data[20:24], "big")
+            assert dl.value.suggested_filename == "rien-result.png"
 
             # --- correct the record
             hyp = page.locator(".claim.hypothesis").first
@@ -137,6 +198,26 @@ def main() -> int:
             # --- reload keeps the ended session (token in sessionStorage)
             page.reload()
             expect(page.get_by_role("heading", name="The reveal")).to_be_visible()
+
+            # --- reduced motion: the Rewind is shown complete, with no controls or typing
+            rm = browser.new_context(viewport={"width": 1000, "height": 900}, reduced_motion="reduce")
+            p2 = rm.new_page()
+            p2.on("pageerror", lambda e: errors.append(str(e)))
+            p2.goto(base)
+            p2.fill("#code", "e2e-invite-2")
+            for i in range(3):
+                p2.check(f"#c{i}")
+            p2.get_by_role("button", name="Begin").click()
+            p2.fill("#msg", "Maybe, I guess.")
+            p2.get_by_role("button", name="Send").click()
+            expect(p2.locator(".counter")).to_have_text("TURN 1 / 50")
+            p2.get_by_role("button", name="Exit").click()
+            expect(p2.get_by_role("heading", name="Rewind: the case notes")).to_be_visible()
+            expect(p2.locator(".rewind .note").last).to_be_visible()
+            expect(p2.get_by_role("button", name="▶ Play")).to_be_hidden()
+            anim = p2.evaluate("getComputedStyle(document.querySelector('.title')).animationName")
+            assert anim in ("none", ""), f"title animates under reduced motion: {anim}"
+            rm.close()
             browser.close()
     except Exception as e:  # noqa: BLE001
         print(f"E2E FAILED: {type(e).__name__}: {e}")

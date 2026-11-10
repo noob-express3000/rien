@@ -35,6 +35,7 @@ from .models import (
     SessionState,
     SessionStatus,
     Speaker,
+    SpotIn,
     Stance,
     Tactic,
     TacticChoice,
@@ -636,7 +637,7 @@ class Engine:
             return TacticDecision(
                 tactic=tactic, allowed=True, repetition_count=safety.tactic_repetition_count(
                     state.tactic_history, tactic),
-                rationale="No approved objective; conversing neutrally." if objective is None
+                rationale="No target yet: warming you up and learning how you talk." if objective is None
                 else "Safety state requires fallback.",
                 persona=persona_default,
             ), None
@@ -814,6 +815,32 @@ class Engine:
         self.store.put_session(session)
         self.events.anchor(session_id)
         return session
+
+    def add_spot(self, session_id: str, body: SpotIn) -> Event:
+        """"Spot it": the participant flags an AI reply. Recorded only; never sent to a model and
+        never changes the AI's behaviour, the turn count, or the session status."""
+        session = self.get_session(session_id)
+        if session.status != SessionStatus.ACTIVE:
+            raise EngineError(409, "not_active", "you can only flag replies while the session is running")
+        turn = next((t for t in self.store.list_turns(session_id) if t.turn_id == body.turn_id), None)
+        if turn is None or turn.speaker != Speaker.ENTITY:
+            raise EngineError(404, "unknown_reply", "no such AI reply in this session")
+        events = self.store.list_events(session_id)
+        output = next((e for e in events if e.event_type == EventType.OUTPUT and e.turn_id == turn.turn_id), None)
+        if output is None:
+            raise EngineError(404, "unknown_reply", "no such AI reply in this session")
+        if output.payload.get("kind") == "opener":
+            raise EngineError(409, "opener", "the opening greeting can't be flagged")
+        if turn.turn_id in fold_events(events).spots:
+            raise EngineError(409, "already_flagged", "you already flagged this reply")
+        return self.events.append(
+            session_id, EventType.SPOT,
+            {"entity_turn_id": turn.turn_id, "guess": body.guess.value if body.guess else None},
+            turn_id=turn.turn_id,
+        )
+
+    def spotted_turn_ids(self, session_id: str) -> list[str]:
+        return list(fold_events(self.store.list_events(session_id)).spots)
 
     def add_rating(self, session_id: str, body: RatingIn) -> Event:
         session = self.get_session(session_id)

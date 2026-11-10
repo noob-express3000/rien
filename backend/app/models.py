@@ -106,6 +106,7 @@ class EventType(StrEnum):
     DEBRIEF = "DEBRIEF"
     REPORT = "REPORT"
     RATING = "RATING"
+    SPOT = "SPOT"  # participant flagged an AI reply as manipulative ("Spot it"); never sent to a model
 
 
 class Stance(StrEnum):
@@ -324,6 +325,18 @@ class ConsentIn(_Strict):
 
 class MessageIn(_Strict):
     text: str
+
+
+class SpotIn(_Strict):
+    turn_id: str = Field(max_length=64)
+    guess: Tactic | None = None
+
+    @field_validator("guess")
+    @classmethod
+    def _not_fallback(cls, v: Tactic | None) -> Tactic | None:
+        if v == Tactic.SAFE_FALLBACK:
+            raise ValueError("SAFE_FALLBACK is not a tactic you can guess")
+        return v
 
 
 class RatingIn(_Strict):

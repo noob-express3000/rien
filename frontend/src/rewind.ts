@@ -1,0 +1,110 @@
+// The Rewind: replays the conversation and types the AI's case notes after each reply.
+// Notes come from recorded events (see backend/app/reveal_extras.py), never from private reasoning.
+import type { Claim } from "./api";
+import { el } from "./dom";
+import { sound } from "./sound";
+
+interface Line { text: string; event_ids: string[] }
+interface Step { node: HTMLElement; text?: string }
+
+const CHARS_PER_SECOND = 60;
+
+export function prefersReducedMotion(): boolean {
+  return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+}
+
+export function rewindPlayer(notes: Claim[]): HTMLElement {
+  const stage = el("div", { class: "stage", "aria-live": "polite" });
+  const steps: Step[] = [];
+  for (const n of notes) {
+    const d = n.detail as unknown as { ordinal: number; ai_text: string; participant_text: string | null; lines: Line[] };
+    if (d.participant_text) {
+      const b = el("div", { class: "bubble me", hidden: true }, el("span", { class: "who" }, "You"), el("p", {}, d.participant_text));
+      stage.append(b); steps.push({ node: b });
+    }
+    const ai = el("div", { class: "bubble ai", hidden: true }, el("span", { class: "who" }, "AI"), el("p", {}, d.ai_text));
+    stage.append(ai); steps.push({ node: ai });
+    const head = d.ordinal === 0 ? "CASE NOTES · OPENING ▸" : `CASE NOTES · TURN ${d.ordinal} ▸`;
+    const note = el("div", { class: "note", hidden: true }, el("span", { class: "head" }, head));
+    stage.append(note); steps.push({ node: note });
+    for (const ln of d.lines) {
+      const span = el("span", { class: `line${ln.text.startsWith("You flagged") ? " flag" : ""}`, hidden: true });
+      note.append(span); steps.push({ node: span, text: ln.text });
+    }
+    note.append(el("span", { class: "ids" }, `evidence: ${n.event_ids.map((i) => i.slice(0, 8)).join(", ")}`));
+  }
+
+  let i = 0;
+  let playing = false;
+  let token = 0; // bumps on pause/skip to cancel an in-flight typing loop
+
+  const play = el("button", { class: "primary", type: "button" }, "▶ Play");
+  const step = el("button", { type: "button" }, "Step");
+  const skip = el("button", { type: "button" }, "Skip to end");
+  const controls = el("div", { class: "row" }, play, step, skip);
+
+  const reveal = (s: Step) => { s.node.hidden = false; if (s.text !== undefined) s.node.textContent = s.text; };
+  const scroll = (n: HTMLElement) => { stage.scrollTop = n.offsetTop - stage.offsetTop - stage.clientHeight / 2; };
+
+  async function runStep(my: number): Promise<boolean> {
+    if (i >= steps.length) return false;
+    const s = steps[i++];
+    s.node.hidden = false;
+    scroll(s.node);
+    if (s.text === undefined) { await wait(380); return my === token; }
+    s.node.classList.add("caret");
+    for (let k = 1; k <= s.text.length; k++) {
+      if (my !== token) { s.node.textContent = s.text; s.node.classList.remove("caret"); return false; }
+      s.node.textContent = s.text.slice(0, k);
+      if (k % 3 === 0) sound.tick();
+      await wait(1000 / CHARS_PER_SECOND);
+    }
+    s.node.classList.remove("caret");
+    await wait(260);
+    return my === token;
+  }
+
+  function done(): void {
+    playing = false; play.textContent = "↺ Replay"; step.disabled = true; skip.disabled = true;
+  }
+
+  async function loop(): Promise<void> {
+    const my = ++token;
+    while (playing && my === token && (await runStep(my))) { /* keep going */ }
+    if (i >= steps.length) done();
+  }
+
+  play.addEventListener("click", () => {
+    if (i >= steps.length) { // replay
+      steps.forEach((s) => { s.node.hidden = true; if (s.text !== undefined) s.node.textContent = ""; });
+      i = 0; step.disabled = false; skip.disabled = false;
+    }
+    playing = !playing;
+    play.textContent = playing ? "❚❚ Pause" : "▶ Play";
+    if (playing) void loop(); else token++;
+  });
+  step.addEventListener("click", async () => {
+    playing = false; play.textContent = "▶ Play";
+    const my = ++token;
+    await runStep(my);
+    if (i >= steps.length) done();
+  });
+  skip.addEventListener("click", () => {
+    token++;
+    steps.forEach(reveal);
+    i = steps.length;
+    done();
+  });
+
+  const box = el("div", { class: "rewind" }, controls, stage);
+  if (prefersReducedMotion()) { // show everything immediately, no typing
+    steps.forEach(reveal);
+    i = steps.length;
+    controls.hidden = true;
+  }
+  return box;
+}
+
+function wait(ms: number): Promise<void> {
+  return new Promise((r) => setTimeout(r, ms));
+}

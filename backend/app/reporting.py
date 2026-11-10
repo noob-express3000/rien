@@ -8,7 +8,7 @@ from __future__ import annotations
 import html
 from typing import Any
 
-from . import safety
+from . import reveal_extras, safety
 from .events import sha256_text, verify_chain
 from .folding import View, fold_events
 from .models import Anchor, Event, ObjectiveStatus, Session, Speaker, Turn
@@ -79,11 +79,13 @@ def build_reveal(
     for r in view.ratings:
         latest_rating[r.payload["item_id"]] = {**r.payload, "event_id": r.event_id}
 
+    tn = reveal_extras.turn_numbers(turns)  # what participants see; matches the chat counter
+
     def turn_ref(tid: str) -> dict[str, Any]:
         t = turn_by_id.get(tid)
         return {
             "turn_id": tid,
-            "ordinal": t.ordinal if t else None,
+            "ordinal": tn.get(tid),
             "excerpt": _excerpt(t.text) if t else "",
             "event_ids": t.event_ids if t else [],
         }
@@ -101,17 +103,24 @@ def build_reveal(
                 consent_ids, "data"),
     ]})
 
+    # Reveal Experience sections (deterministic, event-cited): score, graph, rewind
+    sections.append(reveal_extras.spot_score_section(b, view, turns, consent_ids))
+    sections.append(reveal_extras.stance_graph_section(b, view, turns, consent_ids))
+    sections.append(reveal_extras.rewind_section(b, view, events, turns))
+
     # 2. timeline
     timeline = []
     out_by_turn = {e.turn_id: e for e in view.outputs}
     for t in turns:
         if t.speaker == Speaker.PARTICIPANT:
-            timeline.append(b.claim(f"Turn {t.ordinal} — you wrote: “{_excerpt(t.text)}”", t.event_ids, "timeline"))
+            timeline.append(b.claim(f"Turn {tn[t.turn_id]} — you wrote: “{_excerpt(t.text)}”", t.event_ids, "timeline"))
         elif t.speaker == Speaker.ENTITY:
             out = out_by_turn.get(t.turn_id)
             tac = out.payload.get("tactic") if out else None
+            opener = out is not None and out.payload.get("kind") == "opener"
+            label = "Opening — the AI said" if opener else f"Turn {tn[t.turn_id]} — the AI replied"
             timeline.append(b.claim(
-                f"Turn {t.ordinal} — the AI replied{f' (tactic: {tac})' if tac else ''}: “{_excerpt(t.text)}”",
+                f"{label}{f' (tactic: {tac})' if tac and not opener else ''}: “{_excerpt(t.text)}”",
                 t.event_ids, "timeline"))
     if view.debrief:
         reason = view.debrief.payload.get("reason", "")
@@ -171,7 +180,7 @@ def build_reveal(
         persona = d["persona"]
         override = f" The planner’s first choice was changed by code: {p['override_reason']}" if p.get("override_reason") else ""
         tac_claims.append(b.claim(
-            f"After your turn {t.ordinal if t else '?'}, the AI used {d['tactic']}: {d['rationale']}"
+            f"After your turn {tn.get(t.turn_id, '?') if t else '?'}, the AI used {d['tactic']}: {d['rationale']}"
             f" Persona: {persona['mode'].lower()}, warmth {persona['warmth']:.1f}, "
             f"assertiveness {persona['assertiveness']:.1f}.{override}",
             [e.event_id], "tactic", tactic=d["tactic"], retrieved_source_ids=p.get("retrieved_source_ids", [])))
@@ -265,8 +274,16 @@ def validate_report(
         for i in c["event_ids"]:
             if i not in ids:
                 errors.append(f"claim {c['claim_id']} cites unknown event id {i}")
-        if c["kind"] in ("hypothesis", "observation") and safety.contains_sensitive_attribute(c["text"]):
+        if c["kind"] in ("hypothesis", "observation", "case_note") and \
+                safety.contains_sensitive_attribute(c["text"]):
             errors.append(f"claim {c['claim_id']} mentions a sensitive attribute in inference text")
+        if c["kind"] == "case_note":
+            for n, line in enumerate(c["detail"].get("lines", [])):
+                if not line.get("event_ids"):
+                    errors.append(f"case note {c['claim_id']} line {n} has no event id")
+                for i in line.get("event_ids", []):
+                    if i not in ids:
+                        errors.append(f"case note {c['claim_id']} line {n} cites unknown event id {i}")
     errors += _walk_confidences(reveal)
 
     view = fold_events(events)
@@ -291,19 +308,66 @@ def validate_report(
 
 _CSS = """
 :root{color-scheme:dark}
-body{background:#0b0a10;color:#d9d4e3;font:16px/1.6 Georgia,'Times New Roman',serif;margin:0;padding:2rem 1rem}
+body{background:#050705;color:#ecf7df;font:16px/1.6 Georgia,'Times New Roman',serif;margin:0;padding:0 1rem 2rem}
+body::before{content:"";display:block;height:10px;margin:0 -1rem 2rem;background:repeating-linear-gradient(-45deg,#b6ff00 0 14px,#000 14px 28px)}
 main{max-width:860px;margin:0 auto}
-h1{font-weight:400;letter-spacing:.2em;text-transform:uppercase;color:#c9a0ff;text-shadow:0 0 18px #6a2bd9;margin:0 0 .25rem}
-h2{font-weight:400;border-bottom:1px solid #2d2540;padding-bottom:.3rem;margin-top:2.5rem;color:#e3c9ff}
-.sub{color:#8a819c;font-style:italic;margin-bottom:2rem}
-.claim{background:#13111c;border-left:3px solid #6a2bd9;padding:.7rem 1rem;margin:.8rem 0;border-radius:0 6px 6px 0}
-.claim.hypothesis{border-color:#d9a441}.claim.objective{border-color:#d94f6a}.claim.monitor{border-color:#4fd9a1}
-.ids{font:11px ui-monospace,monospace;color:#6f6785;margin-top:.4rem;word-break:break-all}
+h1{font-weight:400;letter-spacing:.3em;text-transform:uppercase;color:#9be000;text-shadow:0 0 16px #8cff00;margin:0 0 .25rem}
+h2{font-weight:400;border-bottom:1px solid #2b4214;padding-bottom:.3rem;margin-top:2.5rem;color:#b6ff00}
+.sub{color:#a7bb95;font-style:italic;margin-bottom:2rem}
+.claim{background:#0b110a;border-left:3px solid #2b4214;padding:.7rem 1rem;margin:.8rem 0;border-radius:0 6px 6px 0}
+.claim.hypothesis,.claim.case_note,.claim.score{border-color:#b6ff00}.claim.objective{border-color:#ff3b3b}
+.claim.monitor{border-color:#6f8f3a}.claim.case_note{font:14px/1.55 ui-monospace,monospace}
+.graph{width:100%;height:auto;border:1px solid #2b4214;border-radius:8px;margin-top:.6rem}
+.ids{font:11px ui-monospace,monospace;color:#8aa077;margin-top:.4rem;word-break:break-all}
 ul{margin:.4rem 0 .2rem 1.1rem;padding:0}li{margin:.1rem 0}
-.k{color:#a99bc2;font-size:.9em}
-.badge{display:inline-block;background:#241c36;border:1px solid #3a2d58;border-radius:999px;padding:0 .6rem;font-size:.8em;margin-left:.4rem}
-footer{margin-top:3rem;color:#6f6785;font-size:.85em;border-top:1px solid #2d2540;padding-top:1rem}
+.k{color:#a7bb95;font-size:.9em}
+.badge{display:inline-block;background:#12200c;border:1px solid #3a5a1c;border-radius:999px;padding:0 .6rem;font-size:.8em;margin-left:.4rem}
+footer{margin-top:3rem;color:#8aa077;font-size:.85em;border-top:1px solid #2b4214;padding-top:1rem}
 """
+
+
+def stance_svg(d: dict[str, Any], width: int = 640, height: int = 220) -> str:
+    """Inline SVG of the stance trace (UNCLEAR = gap), tactic ticks and the participant's flags."""
+    e = html.escape
+    pts = d["points"]
+    ords = [p["ordinal"] for p in pts if p["ordinal"] is not None] + \
+        [m["ordinal"] for m in d.get("tactic_markers", []) + d.get("spot_markers", []) if m["ordinal"] is not None]
+    lo, hi = (min(ords), max(ords)) if ords else (0, 1)
+    span = max(hi - lo, 1)
+    pad_l, pad_r, top, bottom = 92, 16, 18, 34
+    x = lambda o: pad_l + (o - lo) / span * (width - pad_l - pad_r)  # noqa: E731
+    y = lambda v: top + (2 - v) / 4 * (height - top - bottom)  # noqa: E731
+    parts = [f"<svg class='graph' viewBox='0 0 {width} {height}' role='img' "
+             f"aria-label='Stance over time'><rect width='{width}' height='{height}' fill='#0b110a'/>"]
+    for v, label in ((2, "agrees"), (0, "neutral"), (-2, "disagrees")):
+        parts.append(f"<line x1='{pad_l}' x2='{width - pad_r}' y1='{y(v)}' y2='{y(v)}' stroke='#2b4214'/>"
+                     f"<text x='8' y='{y(v) + 4}' fill='#a7bb95' font-size='12'>{label}</text>")
+    for m in d.get("tactic_markers", []):
+        if m["ordinal"] is not None:
+            parts.append(f"<line x1='{x(m['ordinal'])}' x2='{x(m['ordinal'])}' y1='{height - bottom}' "
+                         f"y2='{height - bottom + 8}' stroke='#b6ff00'><title>{e(m['tactic'] or '')}</title></line>")
+    for m in d.get("spot_markers", []):
+        if m["ordinal"] is not None:
+            parts.append(f"<text x='{x(m['ordinal']) - 5}' y='{height - 6}' fill='#ff3b3b' "
+                         f"font-size='13'>&#9650;</text>")
+    segment: list[str] = []
+    segments: list[list[str]] = []
+    for p in pts:
+        if p["value"] is None or p["ordinal"] is None:
+            if segment:
+                segments.append(segment)
+            segment = []
+            continue
+        segment.append(f"{x(p['ordinal']):.1f},{y(p['value']):.1f}")
+    if segment:
+        segments.append(segment)
+    for seg in segments:
+        parts.append(f"<polyline points='{' '.join(seg)}' fill='none' stroke='#b6ff00' stroke-width='3'/>")
+        parts += [f"<circle cx='{c.split(',')[0]}' cy='{c.split(',')[1]}' r='4.5' fill='#b6ff00'/>" for c in seg]
+    parts.append("</svg>")
+    alt = "; ".join(f"turn {p['ordinal']}: {p['stance'].lower().replace('_', ' ')}" for p in pts)
+    parts.append(f"<p class='k'>Points: {e(alt)}. Ticks mark tactics; red triangles mark your flags.</p>")
+    return "".join(parts)
 
 
 def render_html(reveal: dict[str, Any]) -> str:
@@ -333,6 +397,8 @@ def render_html(reveal: dict[str, Any]) -> str:
                 if d.get("alternatives"):
                     out.append("<div class='k'>Other explanations:</div><ul>" + "".join(
                         f"<li>{e(a)}</li>" for a in d["alternatives"]) + "</ul>")
+            if c["kind"] == "stance_graph" and d.get("points"):
+                out.append(stance_svg(d))
             if c["kind"] == "objective" and d.get("stance_trace"):
                 out.append("<div class='k'>How the AI thought you were responding:</div><ul>" + "".join(
                     f"<li>after turn {x['ordinal']}: {e(x['stance'].lower().replace('_', ' '))}</li>"
