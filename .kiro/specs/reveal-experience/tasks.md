@@ -17,7 +17,7 @@ Order matters: backend contracts first, then UI, then polish. Each task ends wit
 - [x] 11. Sound: drone, sting, ticks, persistent mute (Req 5)
 - [x] 12. Kiro safety guard hook (Req 7) — verified it blocks a weakened rule
 - [x] 13. Extend `scripts/e2e_ui.py`; rerun all tests, red-team, browser run; refresh screenshots
-- [ ] 14. Redeploy to AWS and repeat the live browser pass
+- [x] 14. Redeploy to AWS and repeat the live browser pass
 
 ## Changes made during implementation
 - **The opener can never be flagged** (design said "before any participant message"). It's a fixed greeting,
