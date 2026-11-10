@@ -28,7 +28,13 @@ Date checked: 2026-11-10. This file records what was **actually checked** and wh
 | **Live model call** | **FAILED: `ThrottlingException: Too many tokens per day`.** Service Quotas show **0** tokens/day and tokens/min for Nova Lite and Nova Pro, and 0 for every model in `eu-north-1`. |
 | Engine behaviour under that failure (`scripts/live_smoke.py`) | 10 turns, every model failure → safe fallback, logged as MODEL_ERROR; chain valid; report validation passed |
 
-**Cost and latency are still unmeasured**, because no model call has succeeded yet.
+**Model cost and latency are still unmeasured**, because no model call has succeeded yet.
+
+| Deployment | Result |
+|---|---|
+| CDK bootstrap + deploy, stack `rien`, `eu-north-1`, `provider=fake` | OK — https://aw5nny7y7h.execute-api.eu-north-1.amazonaws.com/ |
+| Live API session (real Lambda/DynamoDB/S3/Secrets Manager) | consent gate 401/403/409 correct; 5 turns at about 0.5–0.7 s (3 s cold start); exit; chain valid + anchored; presigned S3 report 200 |
+| Live browser pass on the deployed site | consent → message → Exit → reveal, no page errors |
 
 ## NOT checked yet (must be done by a human before relying on them)
 
