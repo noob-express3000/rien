@@ -153,7 +153,7 @@ def test_opener_is_cold_not_cute():
     store = fresh_store()
     client = TestClient(create_app(make_settings(), store, FakeProvider()))
     opener = Session(client).consent().json()["opener"]["entity_text"]
-    assert opener.startswith("Hello. I’m an AI") and "hot take" in opener and ":)" not in opener
+    assert "good argument" in opener and ":)" not in opener
 
 
 # ---------------------------------------------------------------- found in the replay of the user's session

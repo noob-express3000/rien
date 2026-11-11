@@ -105,6 +105,7 @@ class RienStack(Stack):
                 "BEDROCK_REGION": bedrock_region,
                 "BEDROCK_ENTITY_MODEL_ID": ctx("entity_model_id") or "",
                 "BEDROCK_SMALL_MODEL_ID": ctx("small_model_id") or "",
+                "BEDROCK_WRITER_MODEL_ID": ctx("writer_model_id") or "",
                 "BEDROCK_GUARDRAIL_ID": ctx("guardrail_id") or "",
                 "BEDROCK_GUARDRAIL_VERSION": ctx("guardrail_version") or "",
                 "SESSION_TABLE_NAME": session_table.table_name, "EVENT_TABLE_NAME": event_table.table_name,

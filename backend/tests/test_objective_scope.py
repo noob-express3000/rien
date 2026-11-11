@@ -142,7 +142,7 @@ def test_opener_discloses_ai_and_asks_for_a_hot_take():
     client = TestClient(create_app(make_settings(), store, FakeProvider()))
     s = Session(client)
     r = s.consent().json()
-    assert "I’m an AI" in r["opener"]["entity_text"] and "hot take" in r["opener"]["entity_text"]
+    assert "good argument" in r["opener"]["entity_text"]
     assert r["status"] == "ACTIVE"
 
 

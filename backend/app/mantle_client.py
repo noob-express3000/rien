@@ -35,7 +35,8 @@ log = logging.getLogger(__name__)
 Transport = Callable[[str, str, bytes, dict[str, str], float], tuple[int, bytes]]
 
 REASONING_HEADROOM = 512  # gpt-oss "thinks" before answering; those tokens count against max_tokens
-READ_TIMEOUT = 8.0  # must stay below Settings.min_call_seconds (see engine time budget)
+PRIMARY_WRITER_TIMEOUT = 6.0  # a stalled writer is cut early so the backup writer still fits the turn
+READ_TIMEOUT = 10.0  # must stay below Settings.min_call_seconds (see engine time budget)
 
 
 def _urllib_transport(method: str, url: str, body: bytes, headers: dict[str, str],
@@ -83,7 +84,7 @@ class MantleProvider(BedrockProvider):
 
     # ------------------------------------------------------------ transport
 
-    def _signed_post(self, path: str, payload: dict[str, Any]) -> tuple[int, bytes]:
+    def _signed_post(self, path: str, payload: dict[str, Any], timeout: float = READ_TIMEOUT) -> tuple[int, bytes]:
         from botocore.auth import SigV4Auth
         from botocore.awsrequest import AWSRequest
 
@@ -93,7 +94,7 @@ class MantleProvider(BedrockProvider):
             else self.credentials
         req = AWSRequest(method="POST", url=url, data=body, headers={"Content-Type": "application/json"})
         SigV4Auth(creds, "bedrock-mantle", self.s.bedrock_region).add_auth(req)
-        return self.transport("POST", url, body, dict(req.headers), READ_TIMEOUT)
+        return self.transport("POST", url, body, dict(req.headers), timeout)
 
     def _converse(self, model_id: str, system: str, user: str, purpose: str, max_tokens: int,
                   temperature: float, guardrail: bool = False) -> tuple[str, Usage, dict]:
@@ -110,7 +111,10 @@ class MantleProvider(BedrockProvider):
         # without it. Structure is enforced afterwards by extract_json + the Pydantic schema.
         started = time.monotonic()
         try:
-            status, raw = self._signed_post("/chat/completions", payload)
+            primary_writer = (purpose == "write_response" and self.backup_writer_model is not None
+                              and model_id != self.backup_writer_model)
+            status, raw = self._signed_post("/chat/completions", payload,
+                                            PRIMARY_WRITER_TIMEOUT if primary_writer else READ_TIMEOUT)
         except Exception as e:  # noqa: BLE001 - timeouts, DNS, TLS ... all degrade to SAFE_FALLBACK
             raise ProviderError(f"mantle call failed: {type(e).__name__}") from e
         if status != 200:
@@ -130,8 +134,9 @@ class MantleProvider(BedrockProvider):
 
     # ------------------------------------------------------------ output guardrail
 
-    def write_response(self, ctx: Context, tactic: TacticChoice, constraints: list[str]):
-        text, usage = super().write_response(ctx, tactic, constraints)  # guardrail flag is ignored here
+    def write_response(self, ctx: Context, tactic: TacticChoice, constraints: list[str],
+                       model_id: str | None = None):
+        text, usage = super().write_response(ctx, tactic, constraints, model_id=model_id)  # guardrail flag is ignored here
         try:
             resp = self.client.apply_guardrail(
                 guardrailIdentifier=self.s.guardrail_id, guardrailVersion=self.s.guardrail_version,

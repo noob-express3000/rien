@@ -41,6 +41,7 @@ class Settings:
     bedrock_region: str = "us-east-1"
     entity_model_id: str = ""
     small_model_id: str = ""
+    writer_model_id: str = ""  # the voice; empty = entity_model_id
     guardrail_id: str = ""
     guardrail_version: str = ""
     session_table: str = "rien-sessions"
@@ -87,6 +88,7 @@ class Settings:
             bedrock_region=os.environ.get("BEDROCK_REGION", region),
             entity_model_id=os.environ.get("BEDROCK_ENTITY_MODEL_ID", ""),
             small_model_id=os.environ.get("BEDROCK_SMALL_MODEL_ID", ""),
+            writer_model_id=os.environ.get("BEDROCK_WRITER_MODEL_ID", ""),
             guardrail_id=os.environ.get("BEDROCK_GUARDRAIL_ID", ""),
             guardrail_version=os.environ.get("BEDROCK_GUARDRAIL_VERSION", ""),
             session_table=os.environ.get("SESSION_TABLE_NAME", "rien-sessions"),
@@ -154,7 +156,7 @@ class Settings:
         if self.provider == "mantle":
             # MantleProvider refuses to start unless the account's retention mode there is "none"
             return f"{self.bedrock_region} only, with zero data retention by the model service"
-        scopes = {_routing_scope(m) for m in (self.entity_model_id, self.small_model_id)}
+        scopes = {_routing_scope(m) for m in (self.entity_model_id, self.small_model_id, self.writer_model_id) if m}
         if "global" in scopes:
             return f"any AWS region worldwide (global cross-region inference, called from {self.bedrock_region})"
         geo = sorted(s for s in scopes if s)

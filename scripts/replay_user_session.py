@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -34,7 +35,9 @@ USER = [
 
 def run(show: bool) -> dict:
     s = Settings(provider="mantle", invite_pepper="x", bedrock_region="eu-north-1",
-                 entity_model_id="openai.gpt-oss-120b", small_model_id="openai.gpt-oss-20b",
+                 entity_model_id=os.environ.get("ENTITY_MODEL", "openai.gpt-oss-120b"),
+                 small_model_id=os.environ.get("SMALL_MODEL", "openai.gpt-oss-20b"),
+                 writer_model_id=os.environ.get("WRITER_MODEL", ""),
                  guardrail_id="fkq5aa8gktlj", guardrail_version="3",
                  prompts_dir=ROOT / "prompts", knowledge_dir=ROOT / "knowledge")
     store = InMemoryStore()

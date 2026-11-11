@@ -94,7 +94,7 @@ def test_requests_stay_in_region_are_signed_and_not_stored():
     assert r["headers"]["Authorization"].startswith("AWS4-HMAC-SHA256") and "bedrock-mantle" in r["headers"]["Authorization"]
     assert r["body"]["store"] is False and r["body"]["model"] == SMALL
     assert "response_format" not in r["body"]  # forced JSON mode made gpt-oss loop (see mantle_client)
-    assert r["timeout"] <= 8
+    assert r["timeout"] < 11
     assert "I like walks" not in r["body"]["messages"][0]["content"]  # participant text is data, not system prompt
     assert a.observations[0].category.value == "HEDGING"
     assert u.input_tokens == 120 and u.output_tokens == 40 and u.price_known and u.estimated_cost_usd > 0

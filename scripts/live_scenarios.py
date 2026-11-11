@@ -72,7 +72,7 @@ def run(name: str, messages: list[str]) -> None:
     tac = [(e.payload["decision"]["tactic"], e.payload.get("override_reason")) for e in events
            if e.event_type.value == "TACTIC" and e.payload.get("objective_id")]
     print("tactics:", [t for t, _ in tac])
-    for t, why in tac:
+    for _t, why in tac:
         if why:
             print("  switch:", why[:150])
     errs = [e.payload["decision"]["reason"][:90] for e in events

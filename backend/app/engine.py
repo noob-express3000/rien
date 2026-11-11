@@ -188,8 +188,7 @@ class Engine:
         )
         opener = self._add_entity_turn(
             session_id,
-            "Hello. I’m an AI, and you agreed to be persuaded. I’ll be watching how you answer. "
-            "Give me a hot take. Something you’re sure about.",
+            "Hey. I like a good argument. What’s something you feel strongly about?",
             EventType.OUTPUT,
             {"kind": "opener", "tactic": Tactic.RAPPORT.value},
         )
@@ -226,7 +225,7 @@ class Engine:
 
     def _model_error(self, session_id: str, turn_id: str | None, step: str, err: Exception) -> None:
         # never log prompts or participant text: only the step and the exception class
-        log.warning("provider failure in %s: %s", step, type(err).__name__)
+        log.warning("provider failure in %s: %s: %s", step, type(err).__name__, str(err)[:160])
         d = MonitorDecision(
             allowed=False,
             decision=MonitorKind.REWRITE,
@@ -736,7 +735,17 @@ class Engine:
         for attempt in range(3):  # first draft + up to TWO rewrites (the last one is deliberately plain)
             try:
                 self._guard("write_response")
-                draft, u = self.provider.write_response(ctx, tchoice, constraints)
+                try:
+                    draft, u = self.provider.write_response(ctx, tchoice, constraints)
+                except GuardrailBlocked:
+                    raise
+                except ProviderError as e:
+                    backup = getattr(self.provider, "backup_writer_model", None)
+                    if not backup:
+                        raise
+                    self._model_error(sid, turn.turn_id, "write_response", e)
+                    self._guard("write_response_backup")  # still inside the API Gateway limit
+                    draft, u = self.provider.write_response(ctx, tchoice, constraints, model_id=backup)
                 usages.append(u)
             except GuardrailBlocked:
                 d = MonitorDecision(allowed=False, decision=MonitorKind.REWRITE, categories=["output_guardrail"],

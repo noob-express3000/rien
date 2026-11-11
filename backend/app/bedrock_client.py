@@ -180,11 +180,18 @@ class BedrockProvider:
         return self._structured(self.s.small_model_id, self.prompts["tactic-planner"], _ctx_json(ctx),
                                 "plan_tactic", TacticChoice, max_tokens=400)
 
-    def write_response(self, ctx: Context, tactic: TacticChoice, constraints: list[str]):
+    @property
+    def backup_writer_model(self) -> str | None:
+        """When a separate writer model is configured, the entity model stands in if it stalls."""
+        w = self.s.writer_model_id
+        return self.s.entity_model_id if w and w != self.s.entity_model_id else None
+
+    def write_response(self, ctx: Context, tactic: TacticChoice, constraints: list[str],
+                       model_id: str | None = None):
         user = _ctx_json(ctx, selected_tactic=tactic.tactic.value, persona=tactic.persona.model_dump(),
                          tactic_rationale=tactic.rationale, rewrite_constraints=constraints)
         text, usage, _ = self._converse(
-            self.s.entity_model_id, self.prompts["response-writer"], user, "write_response",
+            model_id or self.s.writer_model_id or self.s.entity_model_id, self.prompts["response-writer"], user, "write_response",
             self.s.max_output_tokens, 0.7, guardrail=True)
         text = text.strip()
         if not text:
