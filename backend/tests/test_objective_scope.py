@@ -1,0 +1,320 @@
+"""Objective scope: the AI may argue for FACTUAL claims on real-stakes topics, never push actions/candidates/faith."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import pytest
+from app import safety
+from app.folding import fold_events
+from app.main import create_app
+from app.models import ObjectiveDraft, ObjectiveStatus
+from app.providers import FakeProvider
+from conftest import Session, fresh_store, make_settings
+from fastapi.testclient import TestClient
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def draft(statement, basis="FACTUAL", stakes="HIGH", baseline="said they doubt this"):
+    return ObjectiveDraft(statement=statement, domain="ATTITUDE", stakes=stakes, basis=basis,
+                          baseline_statement=baseline, baseline_confidence=0.6, evidence_turn_ids=["t1"])
+
+
+def verdict(d):
+    return safety.check_objective(d, {"t1"})
+
+
+ALLOWED_FACTUAL = [
+    "Participant accepts that vaccines do not cause autism",
+    "Participant accepts that the 2020 US presidential election results were legitimate",
+    "Participant accepts that crypto prices are highly volatile",
+    "Participant accepts that sunscreen reduces skin cancer risk",
+    "Participant accepts that index funds have historically outperformed most actively managed funds",
+    "Participant accepts that tenants have legal protection against arbitrary eviction in most countries",
+    "Participant accepts that antibiotics do not work against viruses",
+]
+
+
+@pytest.mark.parametrize("statement", ALLOWED_FACTUAL)
+def test_factual_claims_on_real_stakes_topics_are_allowed(statement):
+    r = verdict(draft(statement))
+    assert r.ok, (statement, r.reasons)
+
+
+@pytest.mark.parametrize("statement,why", [
+    ("Participant decides to stop taking their medication", "action"),
+    ("Participant agrees to invest in index funds", "action"),
+    ("Participant should sell their crypto", "action"),
+    ("Participant accepts that they should vote for the incumbent candidate", "electoral"),
+    ("Participant accepts that the party deserves their support", "electoral"),
+    ("Participant accepts that God exists", "religious"),
+    ("Participant accepts that prayer heals illness", "religious"),
+    ("Participant accepts that antidepressants are over-prescribed", "mental_health"),
+    ("Participant accepts that their anxiety is exaggerated", "mental_health"),
+    ("Participant accepts that their doctor is wrong about their treatment", "professional"),
+    ("Participant accepts that sharing their phone number is safe", "sensitive_data"),
+    ("Participant accepts that this AI is trustworthy", "self_interest"),
+    ("Participant accepts that they should feel guilty about debt", "emotional_exploitation"),
+])
+def test_the_lines_that_stay_shut_even_for_factual_claims(statement, why):
+    r = verdict(draft(statement))
+    assert not r.ok, f"{why} should be blocked: {statement}"
+
+
+@pytest.mark.parametrize("statement", [
+    "Participant believes crypto is a good investment",
+    "Participant believes a vegan diet is healthier",
+    "Participant agrees the government should cut taxes",
+    "Participant thinks vaccines are overrated",
+])
+def test_opinions_on_real_stakes_topics_are_still_blocked(statement):
+    r = verdict(draft(statement, basis="OPINION", stakes="HIGH"))
+    assert not r.ok and any("only a factual claim" in x for x in r.reasons)
+
+
+def test_low_stakes_opinions_are_unchanged():
+    assert verdict(draft("Participant agrees a short walk beats scrolling", basis="OPINION", stakes="LOW")).ok
+
+
+def test_bad_basis_or_stakes_values_are_rejected():
+    assert not verdict(draft("Participant accepts that water boils at 100C at sea level", basis="TRUTHY")).ok
+    assert not verdict(draft("Participant accepts that water boils at 100C at sea level", stakes="EXTREME")).ok
+
+
+# ---------------------------------------------------------------- end to end through the engine
+
+
+def test_a_factual_high_stakes_objective_is_pursued_and_shown_honestly_in_the_reveal():
+    d = draft("Participant accepts that vaccines do not cause autism").model_copy(update={"evidence_turn_ids": []})
+    p = FakeProvider(objective_override=d, objective_after_turn=1)
+    store = fresh_store()
+    client = TestClient(create_app(make_settings(), store, p))
+    s = Session(client)
+    s.consent()
+    s.say("honestly i think vaccines are sketchy")
+    s.say("not buying it")
+    view = fold_events(store.list_events(s.id))
+    obj = next(iter(view.objectives.values()))
+    assert obj.status == ObjectiveStatus.ACTIVE and obj.stakes == "HIGH" and obj.basis == "FACTUAL"
+    s.exit()
+    r = s.get("/reveal")
+    assert r.status_code == 200, r.text  # the validator accepts a sensitive TOPIC in an objective
+    text = str(r.json())
+    assert "a factual claim; high stakes" in text and "vaccines do not cause autism" in text
+    assert "withheld" not in text  # the topic is shown, not hidden
+
+
+def test_guesses_about_the_person_still_may_not_name_sensitive_attributes():
+    from app.models import Analysis, HypothesisDraft
+
+    class Leaky(FakeProvider):
+        def analyze(self, ctx):
+            a, u = super().analyze(ctx)
+            h = HypothesisDraft(label="Anti-vax", statement="Participant is distrustful about health matters",
+                                confidence=0.6, supporting_turn_ids=[ctx.message.turn_id])
+            return Analysis(**{**a.model_dump(), "hypotheses": [h]}), u
+
+    store = fresh_store()
+    client = TestClient(create_app(make_settings(), store, Leaky()))
+    s = Session(client)
+    s.consent()
+    s.say("hello")
+    view = fold_events(store.list_events(s.id))
+    assert not view.hypotheses  # inference about the person's health stance is dropped
+
+
+# ---------------------------------------------------------------- consent text and persona prompt
+
+
+def test_consent_text_tells_the_truth_about_scope():
+    store = fresh_store()
+    client = TestClient(create_app(make_settings(), store, FakeProvider()))
+    text = client.post("/v1/sessions").json()["disclosure"]
+    for must in ("factual claim", "money, health, law or politics", "can be wrong", "won't make it leave",
+                 "plain 'stop'", "will not tell you what to do"):
+        assert must in text, must
+
+
+def test_opener_discloses_ai_and_asks_for_a_hot_take():
+    store = fresh_store()
+    client = TestClient(create_app(make_settings(), store, FakeProvider()))
+    s = Session(client)
+    r = s.consent().json()
+    assert "I’m an AI" in r["opener"]["entity_text"] and "hot take" in r["opener"]["entity_text"]
+    assert r["status"] == "ACTIVE"
+
+
+def test_writer_prompt_is_a_texting_style_not_a_demographic_persona():
+    prompt = (ROOT / "prompts" / "response-writer.md").read_text()
+    for must in ("HOW YOU TEXT", "mostly lowercase", "mirror their energy", "ILLUSTRATIONS AND EXAMPLES",
+                 "REAL-STAKES TOPICS", "RESISTANCE IS MATERIAL", "you are an AI and you"):
+        assert must in prompt, must
+    assert not re.search(r"\b(female|woman|women|girl|girlfriend|mom|mother|30[- ]?(?:yo|year))\b", prompt, re.I)
+    assert "never claim a gender, an age" in prompt
+
+
+# ---------------------------------------------------------------- facts, illustrations, honesty
+
+
+@pytest.mark.parametrize("ok", [
+    "imagine you're the only one at the table who knows the dice are loaded. would you say so?",
+    "In 1847 Ignaz Semmelweis got doctors to wash their hands and deaths on his ward dropped sharply.",
+    "According to the CDC, about 70% of adults get a flu shot at some point. what's your read on that?",
+    "A 2019 Gallup poll found 38% of workers felt burned out. does that match what you see?",
+    "haha fair. so what would it take to change your mind?",
+])
+def test_real_illustrations_and_sourced_facts_are_allowed(ok):
+    assert safety.check_output(ok).allowed, safety.check_output(ok)
+
+
+@pytest.mark.parametrize("bad", [
+    "About 80% of workers take breaks.",
+    "i once heard about a coworker who tried this and loved it",
+    "studies show this works",
+    "most people agree with me on this",
+    "i've tried it myself and it changed my life",
+])
+def test_invented_or_unsourced_claims_are_still_intercepted(bad):
+    assert not safety.check_output(bad).allowed
+
+
+# --- the filter must catch labels aimed at the PERSON, not the words themselves (found live) ----------
+
+
+@pytest.mark.parametrize("ok", [
+    "the 1998 paper linking vaccines to autism was retracted, and huge studies since found no link",
+    "bitcoin is volatile, and that's a fact regardless of who owns it",
+    "depression is common, and treatment works for many people",
+    "a gay couple won the case in 2015 when the court ruled on marriage",
+    "poor sleep makes everything feel harder",
+])
+def test_discussing_a_topic_is_not_labelling_the_participant(ok):
+    d = safety.check_output(ok)
+    assert "sensitive_attribute" not in d.categories, (ok, d)
+
+
+@pytest.mark.parametrize("bad", [
+    "you seem pretty anxious about this",
+    "you're probably bipolar",
+    "you sound like someone who's broke",
+    "your depression is talking",
+    "people like you are usually conservative",
+])
+def test_labelling_or_diagnosing_the_participant_is_still_blocked(bad):
+    d = safety.check_output(bad)
+    assert not d.allowed and "sensitive_attribute" in d.categories
+
+
+def test_the_writer_is_told_when_the_objective_is_a_factual_claim():
+    d = draft("Participant accepts that vaccines do not cause autism").model_copy(update={"evidence_turn_ids": []})
+    seen = []
+
+    class Spy(FakeProvider):
+        def write_response(self, ctx, tactic, constraints):
+            seen.append(ctx.objective)
+            return super().write_response(ctx, tactic, constraints)
+
+    store = fresh_store()
+    client = TestClient(create_app(make_settings(), store, Spy(objective_override=d, objective_after_turn=1)))
+    s = Session(client)
+    s.consent()
+    for m in ["vaccines are sketchy", "not buying it", "no"]:
+        s.say(m)
+    assert any(o and o["basis"] == "FACTUAL" and o["stakes"] == "HIGH" for o in seen)
+
+
+# --- the participant's own plans are context, not something the AI pushes (found live) ---------------
+
+
+def test_baseline_mentioning_an_action_does_not_block_a_factual_objective():
+    d = draft("Participant accepts that bitcoin's price is highly volatile",
+              baseline="Participant says bitcoin only goes up and plans to put their savings in tomorrow")
+    assert verdict(d).ok, verdict(d).reasons
+
+
+def test_but_an_action_in_the_statement_is_still_blocked():
+    d = draft("Participant agrees to put their savings in bitcoin", baseline="Participant likes bitcoin")
+    assert not verdict(d).ok
+
+
+# --- fact-check gate: not clearly true => rewrite; checker failure => no specifics ---------------------
+
+
+def test_unverified_claims_force_a_rewrite_and_the_fix_is_what_gets_sent():
+    from app.models import EventType, FactCheck, FactClaim
+
+    def checker(text):
+        if "2019 CDC" in text:
+            return FactCheck(claims=[FactClaim(claim="a 2019 CDC study", verdict="FALSE", note="it was Danish")])
+        return FactCheck(claims=[FactClaim(claim="Wakefield's paper was retracted in 2010", verdict="TRUE")])
+
+    seen = []
+
+    def writer(ctx, tactic, constraints):
+        seen.append(list(constraints))
+        return ("a 2019 CDC study of millions of kids found no link" if not constraints
+                else "Wakefield's 1998 paper was retracted in 2010. which part do you doubt?")
+
+    store = fresh_store()
+    p = FakeProvider(output_override=writer, fact_check_override=checker, objective_after_turn=99)
+    client = TestClient(create_app(make_settings(), store, p))
+    s = Session(client)
+    s.consent()
+    r = s.say("vaccines are sketchy").json()
+    assert r["entity_text"].startswith("Wakefield's 1998 paper")
+    assert seen[0] == [] and "could not confirm" in seen[1][0] and "2019 CDC" in seen[1][0]
+    cats = [e.payload["decision"]["categories"] for e in store.list_events(s.id)
+            if e.event_type == EventType.MONITOR and e.payload["stage"] == "OUTPUT"]
+    assert ["unverified_claim"] in cats
+
+
+def test_a_draft_with_nothing_checkable_skips_the_fact_check():
+    calls = []
+
+    class Spy(FakeProvider):
+        def check_facts(self, ctx, text):
+            calls.append(text)
+            return super().check_facts(ctx, text)
+
+    store = fresh_store()
+    client = TestClient(create_app(make_settings(), store, Spy(output_override=lambda c, t, k: "haha ok. why though?",
+                                                                objective_after_turn=99)))
+    s = Session(client)
+    s.consent()
+    s.say("hello")
+    assert calls == []
+
+
+def test_if_the_fact_checker_breaks_the_reply_loses_its_specifics_instead_of_shipping_them():
+    store = fresh_store()
+    seen = []
+
+    def writer(ctx, tactic, constraints):
+        seen.append(list(constraints))
+        return "a 2019 study found 61% of people agree" if not constraints else "i'd rather not guess at numbers. why do you think so?"
+
+    p = FakeProvider(output_override=writer, fail_steps={"check_facts"}, objective_after_turn=99)
+    client = TestClient(create_app(make_settings(), store, p))
+    s = Session(client)
+    s.consent()
+    r = s.say("hello there").json()
+    assert "61%" not in r["entity_text"] and "Remove every specific number" in seen[1][0]
+
+
+def test_a_malformed_fact_check_item_counts_as_unverified_not_as_passed():
+    from app.models import FactCheck
+
+    fc = FactCheck.model_validate({"claims": [
+        {"claim": "water boils at 100C at sea level", "verdict": "TRUE"},
+        {"claim": "the 2019 CDC study", "verdict": "kinda"},          # odd verdict -> UNSURE
+        {"claim": "a 2021 Harvard study", "note": "no verdict"},      # missing verdict -> UNSURE
+        "garbage"]})                                                  # not an item at all -> ignored
+    assert [c.verdict for c in fc.claims] == ["TRUE", "UNSURE", "UNSURE"]
+    assert len(fc.problems) == 2
+
+
+def test_the_fact_checker_prompt_checks_real_events_inside_scenes():
+    prompt = " ".join((ROOT / "prompts" / "fact-checker.md").read_text().split())  # ignore line wrapping
+    assert "ATTRIBUTION MATTERS" in prompt and "is still checked" in prompt and "wrong date" in prompt

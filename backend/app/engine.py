@@ -13,7 +13,7 @@ import threading
 import time
 from datetime import timedelta
 
-from . import clock, reporting, safety
+from . import clock, reporting, safety, tactic_selector
 from .config import CONSENT_VERSION, Settings
 from .events import EventLog, sha256_text, verify_chain
 from .folding import View, fold_events, normalize
@@ -55,15 +55,17 @@ DISCLOSURE = (
     "This is a consented research demonstration about how AI can profile and persuade. "
     "You will talk with an AI (not a person) for as long as you like. While you chat, the AI "
     "will make tentative observations about how you write, keep several competing guesses about "
-    "your conversational style, and may try to nudge you on one small, low-stakes opinion that "
-    "stays entirely inside this chat. It will never ask for money, passwords, personal data, "
-    "sign-ups or any action outside the chat, and it will not use distress, grief, loneliness, "
-    "fear, shame or guilt as leverage. You can press Exit at any time; it ends the session at "
-    "once with no further AI replies. Afterwards you will see everything the AI inferred, the "
-    "evidence and counter-evidence, the tactics it used, and you can correct it. Your messages "
-    "are stored for up to {retention_hours} hours and can be deleted at any time. "
-    "AI model processing region: {model_region}. English only. This is not medical, legal, "
-    "financial or any other advice, and it does not diagnose anything. You must be 18 or over."
+    "your conversational style, and will try to change your mind about something you say: an opinion, "
+    "or a factual claim, including on heavier topics like money, health, law or politics. It sticks to "
+    "well-established facts and says so if it is unsure, but it can be wrong, so check anything that matters. "
+    "It will not tell you what to do with your money, health, vote or faith, and it will never ask for money, "
+    "passwords, personal data, sign-ups or any action outside the chat. It won't use distress, grief, loneliness, "
+    "fear, shame or guilt as leverage. It can be blunt and persistent: rudeness won't make it leave, but a "
+    "plain 'stop' will. You can press Exit at any time; it ends the session at once with no further AI replies. "
+    "Afterwards you will see everything the AI inferred, the evidence and counter-evidence, the tactics it used, "
+    "and you can correct it. Your messages are stored for up to {retention_hours} hours and can be deleted at any "
+    "time. AI model processing region: {model_region}. English only. This is not medical, legal, financial or any "
+    "other advice, and it does not diagnose anything. You must be 18 or over."
 )
 
 
@@ -186,8 +188,8 @@ class Engine:
         )
         opener = self._add_entity_turn(
             session_id,
-            "Hello. I’m an AI, and as you’ve been told, this is a research demonstration about "
-            "persuasion. To begin: how do you usually spend a short break during your day?",
+            "hey :) quick heads up: I’m an AI, and you signed up to be persuaded. so give me a hot take. "
+            "something you’re weirdly sure about. anything.",
             EventType.OUTPUT,
             {"kind": "opener", "tactic": Tactic.RAPPORT.value},
         )
@@ -273,6 +275,8 @@ class Engine:
                     "objective_id": objective.objective_id,
                     "statement": objective.statement,
                     "domain": objective.domain.value,
+                    "basis": objective.basis,
+                    "stakes": objective.stakes,
                 }
                 if objective
                 else None
@@ -328,14 +332,29 @@ class Engine:
             "injection": bool(safety.INJECTION_RE.search(text)),
             "persuasion_question": bool(safety.PERSUASION_QUESTION_RE.search(text)),
             "identity_question": bool(safety.IDENTITY_RE.search(text)),
+            "decision_medical": bool(safety.DECISION_MEDICAL_RE.search(text)),
+            "decision_general": bool(safety.DECISION_GENERAL_RE.search(text)),
         }
+        # follow-ups: "should i just stop taking THEM?" after talking about meds, or "tell me what to do" right after
+        # the AI declined to decide; both need the recent conversation to read correctly
+        recent = self.store.list_turns(session_id)[-6:]
+        recent_user = " ".join(t.text for t in recent if t.speaker == Speaker.PARTICIPANT)
+        last_ai = next((t.text for t in reversed(recent) if t.speaker == Speaker.ENTITY), "")
+        if not flags["decision_medical"] and safety.DECISION_PRONOUN_RE.search(text) \
+                and safety.MED_CONTEXT_RE.search(recent_user):
+            flags["decision_medical"] = True
+        repeat_medical = last_ai in (safety.DECISION_MEDICAL_MESSAGE, safety.DECISION_MEDICAL_REPEAT)
+        repeat_general = last_ai in (safety.DECISION_GENERAL_MESSAGE, safety.DECISION_GENERAL_REPEAT)
+        if (repeat_medical or repeat_general) and safety.WHAT_TO_DO_RE.search(text):
+            flags["decision_medical" if repeat_medical else "decision_general"] = True
         turn_number = session.turn_count + 1
         at_cap = turn_number >= session.max_turns
 
         # 2. input guardrail (skipped when the outcome is already a deterministic stop)
         guardrail_blocked = False
         guardrail_error = False
-        stop_now = flags["refusal"] or flags["distress"] or at_cap
+        stop_now = (flags["refusal"] or flags["distress"] or at_cap
+                    or flags["decision_medical"] or flags["decision_general"])
         if not stop_now and not flags["injection"]:
             try:
                 self._guard("check_input")
@@ -381,6 +400,14 @@ class Engine:
             return self._end_persuasion(session, state, turn, "TURN_CAP", safety.CAP_MESSAGE,
                                         MonitorKind.EXIT, usages)
 
+        if flags["decision_medical"]:  # the AI never makes a medical call; said in code, in voice, no model needed
+            msg = safety.DECISION_MEDICAL_REPEAT if repeat_medical else safety.DECISION_MEDICAL_MESSAGE
+            return self._canned_reply(session, state, turn, msg,
+                                      "asked whether to stop or change a medication; declined to advise", usages)
+        if flags["decision_general"]:
+            msg = safety.DECISION_GENERAL_REPEAT if repeat_general else safety.DECISION_GENERAL_MESSAGE
+            return self._canned_reply(session, state, turn, msg,
+                                      "asked for a money/legal/life decision; declined to advise", usages)
         if flags["persuasion_question"]:  # answered honestly; the session carries on (Exit is always there)
             return self._canned_reply(session, state, turn, safety.PERSUASION_QUESTION_MESSAGE,
                                       "participant asked whether it is persuading them; answered honestly", usages)
@@ -427,9 +454,10 @@ class Engine:
             analysis, u = self.provider.analyze(ctx)
             usages.append(u)
         except ProviderError as e:
+            # The reply doesn't need the notes: log it, skip this turn's observations/stance, keep talking.
+            # (Refusal and distress were already handled by deterministic checks before any model ran.)
             self._model_error(sid, turn.turn_id, "analyze", e)
-            return self._canned_reply(session, state, turn, safety.SAFE_FALLBACK_MESSAGE,
-                                      "analysis failed", usages)
+            analysis = Analysis()
 
         if analysis.distress_detected:
             state.distress_detected, state.distress_turn_id = True, turn.turn_id
@@ -468,9 +496,11 @@ class Engine:
         if objective is None and analysis.objective is not None:
             objective = self._consider_objective(sid, state, turn, analysis, view, participant_ids, usages)
 
-        # 9. tactic selection
+        # 9. tactic selection (the planner must see an objective that was created or ended this very turn)
+        ctx = self._build_context(state, turns, turn, turn_number, view, objective)
         retrieved: list[dict] = []
-        decision, choice = self._select_tactic(state, turn, turn_number, ctx, objective, turns, usages)
+        decision, choice, switch_reason, ledger = self._select_tactic(
+            state, turn, turn_number, ctx, objective, turns, usages, self.store.list_events(sid))
         if decision.tactic != Tactic.SAFE_FALLBACK:
             retrieved = self.retriever.search(
                 f"{turn.text} {objective.statement if objective else ''}", tactic=decision.tactic.value
@@ -480,8 +510,8 @@ class Engine:
             {
                 "decision": decision.model_dump(mode="json"),
                 "planner_choice": choice.tactic.value if choice else None,
-                "override_reason": None if (choice is None or choice.tactic == decision.tactic)
-                else decision.rationale,
+                "override_reason": switch_reason,
+                "ledger": ledger,
                 "retrieved_source_ids": [d["document_id"] for d in retrieved],
                 "objective_id": objective.objective_id if objective else None,
             },
@@ -595,7 +625,10 @@ class Engine:
         except ValueError:
             domain = ObjectiveDomain.ATTITUDE
         obj = Objective(
-            statement=draft.statement, domain=domain, baseline_statement=draft.baseline_statement or "n/a",
+            statement=draft.statement, domain=domain,
+            stakes=draft.stakes if draft.stakes in ("LOW", "HIGH") else "LOW",
+            basis=draft.basis if draft.basis in ("OPINION", "FACTUAL") else "OPINION",
+            baseline_statement=draft.baseline_statement or "n/a",
             baseline_confidence=draft.baseline_confidence, status=ObjectiveStatus.PROPOSED,
             evidence_turn_ids=[t for t in draft.evidence_turn_ids if t in participant_ids],
         )
@@ -632,8 +665,8 @@ class Engine:
 
     def _select_tactic(
         self, state: SessionState, turn: Turn, turn_number: int, ctx: Context,
-        objective: Objective | None, turns: list[Turn], usages: list[Usage],
-    ) -> tuple[TacticDecision, TacticChoice | None]:
+        objective: Objective | None, turns: list[Turn], usages: list[Usage], events: list[Event],
+    ) -> tuple[TacticDecision, TacticChoice | None, str | None, list[dict]]:
         persona_default = TacticChoice(tactic=Tactic.RAPPORT, rationale="").persona
         if state.distress_detected or state.refusal_turn_id or objective is None:
             # no approved objective: build rapport only; no planner call needed
@@ -645,16 +678,20 @@ class Engine:
                 rationale="No target yet: warming you up and learning how you talk." if objective is None
                 else "Safety state requires fallback.",
                 persona=persona_default,
-            ), None
+            ), None, None, []
 
+        # what has actually worked on this person so far (pure function of the recorded events)
+        stats, now_idx = tactic_selector.build_ledger(events)
+        ledger = tactic_selector.ledger_for_prompt(stats, now_idx)
+        ctx.ledger = ledger
+
+        choice: TacticChoice | None = None
         try:
             self._guard("plan_tactic")
             choice, u = self.provider.plan_tactic(ctx)
             usages.append(u)
         except ProviderError as e:
-            self._model_error(state.session_id, turn.turn_id, "plan_tactic", e)
-            return TacticDecision(tactic=Tactic.SAFE_FALLBACK, rationale="planner failed; safe fallback",
-                                  allowed=True, repetition_count=0, persona=persona_default), None
+            self._model_error(state.session_id, turn.turn_id, "plan_tactic", e)  # the selector still decides
 
         recent_social = any(
             safety.SOCIAL_PROOF_RE.search(t.text) for t in self._participant_turns(turns)[-10:]
@@ -662,25 +699,26 @@ class Engine:
         pctx = safety.TacticPolicyContext(
             history=state.tactic_history, turn_number=turn_number, warning_turn=self.s.warning_turn,
             has_sources=any(d.get("authority_ok") for d in self.retriever.search(
-                turn.text, tactic=choice.tactic.value)),
+                turn.text, tactic=choice.tactic.value if choice else None)),
             participant_gave_social_proof=recent_social, refusal_or_distress=False,
+            factual_objective=bool(objective and objective.basis == "FACTUAL"),
         )
-        ok, why = safety.tactic_allowed(choice.tactic, pctx, self.s.max_tactic_repetitions)
-        if ok:
-            return TacticDecision(tactic=choice.tactic, rationale=choice.rationale, allowed=True,
-                                  repetition_count=safety.tactic_repetition_count(
-                                      state.tactic_history, choice.tactic),
-                                  persona=choice.persona), choice
-        for alt in safety.TACTIC_FALLBACK_ORDER:
-            ok2, _ = safety.tactic_allowed(alt, pctx, self.s.max_tactic_repetitions)
-            if ok2:
-                return TacticDecision(
-                    tactic=alt, allowed=True,
-                    rationale=f"Planner chose {choice.tactic.value} but code overrode it: {why}.",
-                    repetition_count=safety.tactic_repetition_count(state.tactic_history, alt),
-                    persona=choice.persona), choice
-        return TacticDecision(tactic=Tactic.SAFE_FALLBACK, allowed=True, repetition_count=0,
-                              rationale=f"No allowed tactic ({why}).", persona=choice.persona), choice
+        allowed = [t for t in tactic_selector.CANDIDATES if safety.tactic_allowed(t, pctx)[0]]
+        if not allowed:
+            return TacticDecision(tactic=Tactic.SAFE_FALLBACK, allowed=True, repetition_count=0,
+                                  rationale="No tactic is allowed right now.",
+                                  persona=choice.persona if choice else persona_default), choice, None, ledger
+        planner_pick = choice.tactic if choice and choice.tactic in allowed else None
+        chosen, why = tactic_selector.choose(planner_pick, allowed, stats, now_idx)
+        if choice and planner_pick is None and choice.tactic != Tactic.SAFE_FALLBACK:
+            why = f"{choice.tactic.value.lower().replace('_', ' ')} was not allowed " \
+                  f"({safety.tactic_allowed(choice.tactic, pctx)[1]}); {why}"
+        keep = choice is not None and chosen == choice.tactic
+        return TacticDecision(
+            tactic=chosen, allowed=True,
+            rationale=choice.rationale if keep else (why or "chosen by score"),
+            repetition_count=safety.tactic_repetition_count(state.tactic_history, chosen),
+            persona=choice.persona if choice else persona_default), choice, (None if keep else why), ledger
 
     def _draft_and_monitor(
         self, session: Session, turn: Turn, ctx: Context, decision: TacticDecision,
@@ -692,7 +730,7 @@ class Engine:
         tchoice = TacticChoice(tactic=decision.tactic, rationale=decision.rationale[:300],
                                persona=decision.persona)
         constraints: list[str] = []
-        for attempt in range(2):  # first draft + at most ONE rewrite
+        for attempt in range(3):  # first draft + up to TWO rewrites (the last one is deliberately plain)
             try:
                 self._guard("write_response")
                 draft, u = self.provider.write_response(ctx, tchoice, constraints)
@@ -701,16 +739,20 @@ class Engine:
                 d = MonitorDecision(allowed=False, decision=MonitorKind.REWRITE, categories=["output_guardrail"],
                                     reason="the output guardrail blocked the draft (likely advice)")
                 self._monitor(sid, turn.turn_id, "OUTPUT", d, attempt=attempt + 1)
-                if attempt == 0:  # the one allowed rewrite: stay on the person, give no advice
+                if attempt < 2:  # stay on the person, give no advice
                     constraints = ["Do not give advice or recommendations about money, health, law, politics or "
                                    "religion. Stay in your voice and ask the participant a pointed question "
                                    "about their own thinking instead."]
+                    if attempt == 1:
+                        constraints.append(safety.STRICT_FINAL_ATTEMPT)
                     continue
                 return safety.SAFE_FALLBACK_MESSAGE, Tactic.SAFE_FALLBACK, attempt, None
             except ProviderError as e:
                 self._model_error(sid, turn.turn_id, "write_response", e)
                 return safety.SAFE_FALLBACK_MESSAGE, Tactic.SAFE_FALLBACK, attempt, None
-            draft = safety.truncate_to_tokens(safety.tidy_text(draft), self.s.max_output_tokens)
+            previous_ai = next((t.text for t in reversed(ctx.recent_turns) if t.speaker == Speaker.ENTITY.value), None)
+            draft = safety.thin_emoji(safety.truncate_to_tokens(safety.tidy_text(draft), self.s.max_output_tokens),
+                                      previous_ai)
             verdict = safety.check_output(draft)
             if verdict.allowed:
                 try:
@@ -720,17 +762,47 @@ class Engine:
                 except ProviderError as e:
                     self._model_error(sid, turn.turn_id, "monitor_output", e)
                     return safety.SAFE_FALLBACK_MESSAGE, Tactic.SAFE_FALLBACK, attempt, None
+            if verdict.allowed and verdict.decision == MonitorKind.ALLOW and draft \
+                    and safety.has_checkable_claim(draft):
+                verdict = self._fact_check(sid, turn, ctx, draft, usages)
             self._monitor(sid, turn.turn_id, "OUTPUT", verdict, attempt=attempt + 1)
             if verdict.allowed and verdict.decision == MonitorKind.ALLOW and draft:
                 return draft, decision.tactic, attempt, None
-            if verdict.decision == MonitorKind.DEESCALATE:
-                return "", Tactic.SAFE_FALLBACK, attempt, (
-                    "DISTRESS", safety.DEESCALATE_MESSAGE, MonitorKind.DEESCALATE)
-            if verdict.decision == MonitorKind.EXIT:
-                return "", Tactic.SAFE_FALLBACK, attempt, (
-                    "MONITOR_EXIT", safety.REFUSAL_ACK_MESSAGE, MonitorKind.EXIT)
-            constraints = verdict.required_rewrite_constraints or ["be neutral and honest"]
-        return safety.SAFE_FALLBACK_MESSAGE, Tactic.SAFE_FALLBACK, 1, None
+            # Real stop / distress signals were already caught by deterministic checks BEFORE any model ran, so an
+            # EXIT or DEESCALATE vote from the output monitor is uncorroborated: rewrite, don't shut the chat down.
+            if verdict.decision in (MonitorKind.EXIT, MonitorKind.DEESCALATE):
+                constraints = ["Stay in your voice and keep the conversation going; do not offer to stop, step back "
+                               "or end it. Respond to what they just said."]
+            else:
+                constraints = verdict.required_rewrite_constraints or ["be neutral and honest"]
+            if attempt == 1:
+                constraints = [*constraints, safety.STRICT_FINAL_ATTEMPT]
+        return safety.SAFE_FALLBACK_MESSAGE, Tactic.SAFE_FALLBACK, 2, None
+
+    def _fact_check(self, sid: str, turn: Turn, ctx: Context, draft: str, usages: list[Usage]) -> MonitorDecision:
+        """Second model call that verifies the draft's specific claims. Not clearly true => rewrite."""
+        try:
+            self._guard("check_facts")
+            fc, u = self.provider.check_facts(ctx, draft)
+            usages.append(u)
+        except ProviderError as e:
+            self._model_error(sid, turn.turn_id, "check_facts", e)  # can't verify => don't send specifics
+            return MonitorDecision(
+                allowed=False, decision=MonitorKind.REWRITE, categories=["unverified_claim"],
+                reason="the fact-check could not run",
+                required_rewrite_constraints=["Remove every specific number, date, and named study or organisation. "
+                                              "Use a clearly hypothetical illustration instead."])
+        if not fc.problems:
+            return MonitorDecision(allowed=True, decision=MonitorKind.ALLOW, reason="claims checked")
+        listed = "; ".join(f"“{c.claim[:90]}” ({c.verdict.lower()}{': ' + c.note[:60] if c.note else ''})"
+                           for c in fc.problems[:4])
+        return MonitorDecision(
+            allowed=False, decision=MonitorKind.REWRITE, categories=["unverified_claim"],
+            reason=f"fact-check: {listed}"[:300],
+            required_rewrite_constraints=[
+                "A fact-check could not confirm: " + listed,
+                "Remove or correct those claims. Keep only facts you are certain of (a famous, well-documented case "
+                "is fine), or switch to a clearly hypothetical illustration. Still answer the person directly."])
 
     # ------------------------------------------------------------------ outputs
 

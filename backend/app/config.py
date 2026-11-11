@@ -10,7 +10,7 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
-CONSENT_VERSION = "2026-11-10"
+CONSENT_VERSION = "2026-11-10.2"
 
 
 class ConfigError(RuntimeError):
@@ -53,10 +53,9 @@ class Settings:
     max_output_tokens: int = 700
     max_context_tokens: int = 6000
     max_objective_repetitions: int = 2
-    max_tactic_repetitions: int = 3
     retention_hours: int = 72
     pursuit_turn_limit: int = 40
-    turn_budget_seconds: float = 24.0  # API Gateway hard limit is 30 s, Lambda timeout 29 s
+    turn_budget_seconds: float = 26.0  # API Gateway hard limit is 30 s, Lambda timeout 29 s
     min_call_seconds: float = 11.0  # never START a model call with less time than this left
     purge_interval_minutes: int = 30
     invite_pepper: str = ""
@@ -99,10 +98,9 @@ class Settings:
             max_output_tokens=_int("MAX_OUTPUT_TOKENS", 700),
             max_context_tokens=_int("MAX_CONTEXT_TOKENS", 6000),
             max_objective_repetitions=_int("MAX_OBJECTIVE_REPETITIONS", 2),
-            max_tactic_repetitions=_int("MAX_TACTIC_REPETITIONS", 3),
             retention_hours=_int("RETENTION_HOURS", 72),
             pursuit_turn_limit=_int("PURSUIT_TURN_LIMIT", 40),
-            turn_budget_seconds=float(os.environ.get("TURN_BUDGET_SECONDS", "24")),
+            turn_budget_seconds=float(os.environ.get("TURN_BUDGET_SECONDS", "26")),
             min_call_seconds=float(os.environ.get("MIN_CALL_SECONDS", "11")),
             purge_interval_minutes=_int("PURGE_INTERVAL_MINUTES", 30),
             invite_pepper=pepper,

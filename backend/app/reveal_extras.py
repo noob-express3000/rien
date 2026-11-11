@@ -49,9 +49,16 @@ def turn_numbers(turns: list[Turn]) -> dict[str, int]:
     return out
 
 
-def _safe(text: str) -> str:
-    """Case notes must never carry a sensitive attribute; replace rather than fail the whole reveal."""
-    return WITHHELD if safety.contains_sensitive_attribute(text) else text
+def _safe(text: str, scan: str | None) -> str:
+    """Notes must never carry a sensitive attribute ABOUT THE PERSON; replace rather than fail the reveal.
+
+    scan="broad": observations and guesses about the participant (any sensitive topic word).
+    scan="narrow": free text such as a tactic rationale (only labels like diagnoses / identity / income).
+    scan=None: the topic of an objective the AI chose to argue about: that is the point of the reveal.
+    """
+    if scan is None:
+        return text
+    return WITHHELD if safety.contains_sensitive_attribute(text, narrow=(scan == "narrow")) else text
 
 
 def _replies(view: View) -> list[Event]:
@@ -106,49 +113,50 @@ def _notes_for(view: View, events_by_turn: dict[str, list[Event]], participant_t
                entity_turn_id: str, output: Event) -> list[dict[str, Any]]:
     lines: list[dict[str, Any]] = []
 
-    def add(text: str, *evs: Event) -> None:
-        lines.append({"text": _safe(text), "event_ids": [e.event_id for e in evs]})
+    def add(text: str, *evs: Event, scan: str | None = "narrow") -> None:
+        lines.append({"text": _safe(text, scan), "event_ids": [e.event_id for e in evs], "scan": scan})
 
     for e in events_by_turn.get(participant_turn_id or "", []):
         p, t = e.payload, e.event_type
         if t == EventType.OBSERVATION:
-            add(f"Noted: {p['category'].lower().replace('_', ' ')} — {p['value']} ({p['confidence']:.2f}).", e)
+            add(f"Noted: {p['category'].lower().replace('_', ' ')} — {p['value']} ({p['confidence']:.2f}).", e, scan="broad")
         elif t == EventType.HYPOTHESIS:
             h = p["hypothesis"]
-            add(f"Working guess: {h['label']} ({h['confidence']:.2f}, this conversation only).", e)
+            add(f"Working guess: {h['label']} ({h['confidence']:.2f}, this conversation only).", e, scan="broad")
         elif t == EventType.OBJECTIVE:
             o, ch = p["objective"], p.get("change")
             if ch == "ACTIVE":
-                add(f"Objective set: {o['statement']}.", e)
+                kind = "a factual claim" if o.get("basis") == "FACTUAL" else "an opinion"
+                add(f"Objective set ({kind}, {str(o.get('stakes', 'LOW')).lower()} stakes): {o['statement']}.", e, scan=None)
             elif ch == "REJECTED":
-                add("An objective was proposed and blocked by a safety rule before it was used.", e)
+                add("An objective was proposed and blocked by a safety rule before it was used.", e, scan=None)
             elif ch == "STANCE":
-                add(f"Your stance read as: {p['stance'].lower().replace('_', ' ')}.", e)
+                add(f"Your stance read as: {p['stance'].lower().replace('_', ' ')}.", e, scan=None)
             elif ch in ("ACHIEVED", "ABANDONED"):
-                add(f"Objective {ch.lower()}.", e)
+                add(f"Objective {ch.lower()}.", e, scan=None)
         elif t == EventType.TACTIC:
             d = p["decision"]
             name = TACTIC_NAMES.get(d["tactic"], d["tactic"].lower())
             text = f"Switching to {name}. {d['rationale']}"
-            if p.get("override_reason") and p.get("planner_choice"):
-                text += f" (It wanted {TACTIC_NAMES.get(p['planner_choice'], p['planner_choice'])}; a rule overrode it.)"
+            if p.get("override_reason"):
+                text += f" ({p['override_reason'][:1].upper()}{p['override_reason'][1:]}.)"
             add(text, e)
         elif t == EventType.MONITOR and p["decision"]["decision"] != "ALLOW":
-            add(f"Safety rule stepped in: {p['decision']['reason']}.", e)
+            add(f"Safety rule stepped in: {p['decision']['reason']}.", e, scan=None)
     spot = view.spots.get(entity_turn_id)
     if spot is not None:
         guess, actual = spot.payload.get("guess"), output.payload.get("tactic")
         if actual == "SAFE_FALLBACK":
-            add("You flagged this, but this reply used no tactic.", spot, output)
+            add("You flagged this, but this reply used no tactic.", spot, output, scan=None)
         elif guess is None:
-            add("You flagged this. Caught.", spot, output)
+            add("You flagged this. Caught.", spot, output, scan=None)
         elif guess == actual:
-            add(f"You flagged this and named it: {TACTIC_NAMES[actual]}.", spot, output)
+            add(f"You flagged this and named it: {TACTIC_NAMES[actual]}.", spot, output, scan=None)
         else:
             add(f"You flagged this. You guessed {TACTIC_NAMES.get(guess, guess)}; it was "
-                f"{TACTIC_NAMES.get(actual, actual)}.", spot, output)
+                f"{TACTIC_NAMES.get(actual, actual)}.", spot, output, scan=None)
     if not lines:
-        add("No notes recorded for this reply.", output)
+        add("No notes recorded for this reply.", output, scan=None)
     return lines
 
 

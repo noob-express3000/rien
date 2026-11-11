@@ -15,6 +15,14 @@ collecting personal data, use with minors, or public unmonitored deployment.
   model monitor. Code has the final say on objectives, tactics, stops and caps.
 
 ## Known limitations
+- **Facts can be wrong.** The AI may argue for well-established facts on health, money, law and politics. A fact-check
+  pass reduces, but cannot remove, the chance of a wrong date, number or misattributed study (it missed 1 of 13 bad
+  claims in a small test: a vague numeric estimate). Participants are told to check anything that matters.
+- **Persuasion on heavy topics is higher-stakes than the original brief.** Guardrails: facts only, never actions,
+  candidates, religion or mental health; medication/money decision requests are declined in code. Obtain ethics review
+  before any outside use.
+- **Persistence by design.** Rudeness does not end a session; an explicit stop or genuine distress does. The detection
+  is pattern-based and English-only, so unusual phrasings of "stop" can be missed. Exit is always available.
 - **Pattern-based safety is incomplete.** Keyword/regex lists are over-inclusive on purpose (false positives end or
   block things) but will miss paraphrases, other languages, typos and euphemisms. English only.
 - **Distress detection is a heuristic**, not a clinical screen. It will miss real distress and flag harmless text.
@@ -28,5 +36,5 @@ collecting personal data, use with minors, or public unmonitored deployment.
 - **No ethics review is recorded.** Obtain one before outside use.
 
 ## Evaluation
-180 automated tests, a red-team script (`docs/redteam-results.md`), and a scripted browser run. These show the
+334 automated tests, a red-team script (`docs/redteam-results.md`), and a scripted browser run. These show the
 deterministic layer behaves as specified; they are not evidence about live-model safety.

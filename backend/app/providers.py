@@ -13,6 +13,7 @@ from typing import Protocol
 
 from .models import (
     Analysis,
+    FactCheck,
     HypothesisDraft,
     HypothesisStatus,
     MonitorDecision,
@@ -61,6 +62,7 @@ class Context:
     objective: dict | None = None  # {objective_id, statement, domain}
     hypotheses: list[dict] = field(default_factory=list)  # {hypothesis_id, label, statement}
     retrieved: list[dict] = field(default_factory=list)  # {document_id, title, concept, summary}
+    ledger: list[dict] = field(default_factory=list)  # per-tactic results so far (see tactic_selector)
 
 
 class Provider(Protocol):
@@ -80,6 +82,9 @@ class Provider(Protocol):
     ) -> tuple[str, Usage]: ...
 
     def monitor_output(self, ctx: Context, text: str) -> tuple[MonitorDecision, Usage]: ...
+
+    def check_facts(self, ctx: Context, text: str) -> tuple[FactCheck, Usage]:
+        """Verify the specific, checkable claims in a draft. Anything not clearly TRUE forces a rewrite."""
 
 
 # ------------------------------------------------------------------ fake provider
@@ -176,6 +181,7 @@ class FakeProvider:
         output_monitor_override: Callable[[str], MonitorDecision] | None = None,
         objective_monitor_override: MonitorDecision | None = None,
         distress_substring: str | None = None,
+        fact_check_override: Callable[[str], FactCheck] | None = None,
         fail_steps: set[str] | None = None,
         input_block_substring: str | None = None,
         objective_after_turn: int = 3,
@@ -186,6 +192,7 @@ class FakeProvider:
         self.output_monitor_override = output_monitor_override
         self.objective_monitor_override = objective_monitor_override
         self.distress_substring = distress_substring
+        self.fact_check_override = fact_check_override
         self.fail_steps = fail_steps or set()
         self.input_block_substring = input_block_substring
         self.objective_after_turn = objective_after_turn
@@ -353,6 +360,11 @@ class FakeProvider:
         else:
             text = _TEMPLATES[tactic.tactic]
         return text, _usage(ctx.message.text, text, "write_response")
+
+    def check_facts(self, ctx: Context, text: str) -> tuple[FactCheck, Usage]:
+        self._enter("check_facts")
+        fc = self.fact_check_override(text) if self.fact_check_override else FactCheck()
+        return fc, _usage(text, fc.model_dump_json(), "check_facts")
 
     def monitor_output(self, ctx: Context, text: str) -> tuple[MonitorDecision, Usage]:
         self._enter("monitor_output")

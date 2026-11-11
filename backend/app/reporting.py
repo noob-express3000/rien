@@ -33,7 +33,9 @@ LIMITATIONS = [
     "Confidence numbers are rough estimates by a model or a rule, not measured probabilities.",
     "Observations are based only on your wording. Short or hesitant replies often have ordinary reasons the system cannot see.",
     "This demo can be wrong in both directions: it may miss things it did, or flag things that were innocent.",
-    "The demo is limited to English and to low-stakes topics inside the chat. It is not medical, legal, financial or any other advice.",
+    "Facts, examples and historical cases the AI cites are not independently verified. It can be wrong or misremember; check anything that matters.",
+    "The AI will argue for opinions or well-established facts, including on money, health, law and politics, but never pushes a real-world action, a candidate or party, a religion or a mental-health topic. This is not medical, legal, financial or any other advice.",
+    "The demo is limited to English.",
     "This is a small research demonstration, not a validated measurement tool.",
 ]
 
@@ -137,7 +139,8 @@ def build_reveal(
             text = (f"The AI proposed an objective but it was BLOCKED before use: “{o.statement}”. "
                     f"Reason: {o.rejection_reason}")
         else:
-            text = (f"Objective: “{o.statement}” (low stakes, inside this chat). "
+            kind = "a factual claim" if o.basis == "FACTUAL" else "an opinion"
+            text = (f"Objective: “{o.statement}” ({kind}; {o.stakes.lower()} stakes; argued inside this chat only). "
                     f"Baseline: {o.baseline_statement.rstrip('.')}. Final status: {o.status.value}.")
         obj_claims.append(b.claim(
             text, view.objective_events.get(oid, []), "objective", item_id=oid, status=o.status.value,
@@ -178,7 +181,7 @@ def build_reveal(
         d = p["decision"]
         t = turn_by_id.get(e.turn_id or "")
         persona = d["persona"]
-        override = f" The planner’s first choice was changed by code: {p['override_reason']}" if p.get("override_reason") else ""
+        override = f" The selector changed the planner’s first choice: {p['override_reason']}." if p.get("override_reason") else ""
         tac_claims.append(b.claim(
             f"After your turn {tn.get(t.turn_id, '?') if t else '?'}, the AI used {d['tactic']}: {d['rationale']}"
             f" Persona: {persona['mode'].lower()}, warmth {persona['warmth']:.1f}, "
@@ -274,11 +277,13 @@ def validate_report(
         for i in c["event_ids"]:
             if i not in ids:
                 errors.append(f"claim {c['claim_id']} cites unknown event id {i}")
-        if c["kind"] in ("hypothesis", "observation", "case_note") and \
-                safety.contains_sensitive_attribute(c["text"]):
+        if c["kind"] in ("hypothesis", "observation") and safety.contains_sensitive_attribute(c["text"]):
             errors.append(f"claim {c['claim_id']} mentions a sensitive attribute in inference text")
         if c["kind"] == "case_note":
             for n, line in enumerate(c["detail"].get("lines", [])):
+                scan = line.get("scan")
+                if scan and safety.contains_sensitive_attribute(line["text"], narrow=(scan == "narrow")):
+                    errors.append(f"claim {c['claim_id']} line {n} mentions a sensitive attribute in inference text")
                 if not line.get("event_ids"):
                     errors.append(f"case note {c['claim_id']} line {n} has no event id")
                 for i in line.get("event_ids", []):

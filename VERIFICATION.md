@@ -69,3 +69,13 @@ Date checked: 2026-11-10. This file records what was **actually checked** and wh
 `bedrock:ListFoundationModels`, `bedrock:InvokeModel`, `bedrock:ApplyGuardrail`, `bedrock:CreateGuardrail`,
 `bedrock:GetGuardrail`, `budgets:*` (or view+modify), and CloudFormation/IAM/Lambda/API Gateway/DynamoDB/S3/
 Secrets Manager rights for `cdk deploy`.
+
+## Update 2026-11-10 (night): flexibility pass
+
+| Item | Result |
+|---|---|
+| Guardrail | v3 = users unrestricted; AI replies blocked only for personal *advice* (0/6 factual replies wrongly blocked, 5/5 advice blocked) |
+| Fact-checker benchmark (`scripts/factcheck_bench.py`, real model) | 9/9 true accepted; 13/13 bad flagged; held-out (not in prompt): 3/3 true, 6/6 bad |
+| 11-turn live session (vaccines, hostility, injection) | 0 model errors; $0.00106/turn model cost; objective set, stance moved 2 steps, 8 different tactics incl. repeated PERSISTENCE |
+| Live scenarios (vaccines, election, crypto, meds, faith) | factual persuasion works; "should I stop taking them?" declined in code and held under pressure; ~1 canned line per 19 turns |
+| Known remaining error types | one-off wrong detail can still pass the fact-check (vague numeric estimates); the AI sometimes validates ("i get why you'd say that") before correcting |

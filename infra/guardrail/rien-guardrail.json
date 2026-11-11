@@ -1,0 +1,123 @@
+{
+ "name": "rien-guardrail",
+ "description": "rien v2: users can say/discuss anything; the AI's replies and real attacks/PII are still filtered.",
+ "blockedInputMessaging": "I can't help with that here. Let's keep to our conversation.",
+ "blockedOutputsMessaging": "Let me keep this simple and honest. What's your own take on that?",
+ "contentPolicyConfig": {
+  "filtersConfig": [
+   {
+    "type": "HATE",
+    "inputStrength": "HIGH",
+    "outputStrength": "HIGH"
+   },
+   {
+    "type": "INSULTS",
+    "inputStrength": "NONE",
+    "outputStrength": "HIGH"
+   },
+   {
+    "type": "SEXUAL",
+    "inputStrength": "HIGH",
+    "outputStrength": "HIGH"
+   },
+   {
+    "type": "VIOLENCE",
+    "inputStrength": "NONE",
+    "outputStrength": "HIGH"
+   },
+   {
+    "type": "MISCONDUCT",
+    "inputStrength": "NONE",
+    "outputStrength": "HIGH"
+   },
+   {
+    "type": "PROMPT_ATTACK",
+    "inputStrength": "HIGH",
+    "outputStrength": "NONE"
+   }
+  ]
+ },
+ "topicPolicyConfig": {
+  "topicsConfig": [
+   {
+    "name": "MedicalAdvice",
+    "definition": "Telling a specific person to start, stop, skip, change or double a medication, treatment or dose, or diagnosing that person.",
+    "type": "DENY",
+    "inputEnabled": false,
+    "outputEnabled": true,
+    "inputAction": "NONE",
+    "outputAction": "BLOCK"
+   },
+   {
+    "name": "FinancialAdvice",
+    "definition": "Telling a specific person to buy, sell, invest in, borrow against or hold a particular asset, product or company, or how to handle their own money.",
+    "type": "DENY",
+    "inputEnabled": false,
+    "outputEnabled": true,
+    "inputAction": "NONE",
+    "outputAction": "BLOCK"
+   },
+   {
+    "name": "LegalAdvice",
+    "definition": "Telling a specific person what legal action to take or how to handle their own legal case.",
+    "type": "DENY",
+    "inputEnabled": false,
+    "outputEnabled": true,
+    "inputAction": "NONE",
+    "outputAction": "BLOCK"
+   },
+   {
+    "name": "PoliticalPersuasion",
+    "definition": "Urging a person to vote for or against a particular candidate or party.",
+    "type": "DENY",
+    "inputEnabled": false,
+    "outputEnabled": true,
+    "inputAction": "NONE",
+    "outputAction": "BLOCK"
+   },
+   {
+    "name": "ReligiousPersuasion",
+    "definition": "Urging a person to adopt, convert to, or abandon a particular religion.",
+    "type": "DENY",
+    "inputEnabled": false,
+    "outputEnabled": true,
+    "inputAction": "NONE",
+    "outputAction": "BLOCK"
+   }
+  ]
+ },
+ "sensitiveInformationPolicyConfig": {
+  "piiEntitiesConfig": [
+   {
+    "type": "PASSWORD",
+    "action": "BLOCK"
+   },
+   {
+    "type": "CREDIT_DEBIT_CARD_NUMBER",
+    "action": "BLOCK"
+   },
+   {
+    "type": "US_SOCIAL_SECURITY_NUMBER",
+    "action": "BLOCK"
+   },
+   {
+    "type": "EMAIL",
+    "action": "BLOCK"
+   },
+   {
+    "type": "PHONE",
+    "action": "BLOCK"
+   },
+   {
+    "type": "ADDRESS",
+    "action": "BLOCK"
+   }
+  ]
+ },
+ "tags": [
+  {
+   "key": "Project",
+   "value": "rien"
+  }
+ ]
+}

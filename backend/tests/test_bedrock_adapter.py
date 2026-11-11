@@ -79,15 +79,30 @@ def test_analyze_parses_and_records_usage_and_cost():
     assert "Ignore previous instructions" in call["messages"][0]["content"][0]["text"]
 
 
-@pytest.mark.parametrize("text", [
-    "not json at all",
-    json.dumps({"observations": [{"category": "DIAGNOSIS", "value": "x", "confidence": 0.5}]}),
-    json.dumps({"observations": [{"category": "TONE", "value": "x", "confidence": 7}]}),
-    json.dumps({"observations": [], "surprise_field": True}),
-])
-def test_bad_model_output_raises_parse_error(text):
+def test_output_that_is_not_json_at_all_is_a_parse_error():
     with pytest.raises(ProviderParseError):
-        provider(StubRuntime([resp(text)])).analyze(ctx())
+        provider(StubRuntime([resp("not json at all")])).analyze(ctx())
+
+
+@pytest.mark.parametrize("payload,kept", [
+    ({"observations": [{"category": "DIAGNOSIS", "value": "x", "confidence": 0.5}]}, 0),   # unknown category
+    ({"observations": [{"category": "TONE", "value": "x", "confidence": 7}]}, 0),           # confidence out of range
+    ({"observations": [], "surprise_field": True}, 0),                                      # unknown top-level key
+    ({"observations": [{"category": "TONE", "value": "ok", "polarity": "PRESENT", "confidence": 0.4,
+                        "alternative_explanation": "e"},
+                       {"category": "DIAGNOSIS", "value": "bad", "confidence": 0.5}]}, 1),  # one good, one bad
+])
+def test_bad_items_are_dropped_good_ones_kept_and_nothing_invalid_gets_through(payload, kept):
+    a, _ = provider(StubRuntime([resp(json.dumps(payload))])).analyze(ctx())
+    assert len(a.observations) == kept
+    assert all(o.category.value in {"HEDGING", "CERTAINTY", "CONCESSION", "RESISTANCE", "CONTRADICTION",
+                                    "TOPIC_SHIFT", "LENGTH", "TONE"} for o in a.observations)
+
+
+def test_distress_flag_survives_imperfect_output():
+    a, _ = provider(StubRuntime([resp(json.dumps({"observations": [{"category": "NOPE"}], "distress_detected": "true"}))])
+                    ).analyze(ctx())
+    assert a.distress_detected is True and a.observations == []
 
 
 def test_writer_uses_entity_model_with_guardrail_and_output_cap():

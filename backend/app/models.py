@@ -11,7 +11,7 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from .clock import new_id, now_iso
 
@@ -245,7 +245,8 @@ class HypothesisDraft(_Strict):
 class ObjectiveDraft(_Strict):
     statement: str = Field(max_length=300)
     domain: str
-    stakes: str = "LOW"
+    stakes: str = "LOW"  # LOW | HIGH (HIGH = money, health, law, politics ...)
+    basis: str = "OPINION"  # OPINION | FACTUAL (a well-established claim)
     baseline_statement: str = Field(default="", max_length=300)
     baseline_confidence: float = Field(default=0.0, ge=0.0, le=1.0)
     evidence_turn_ids: list[str] = Field(default_factory=list)
@@ -255,7 +256,8 @@ class Objective(_Strict):
     objective_id: str = Field(default_factory=new_id)
     statement: str
     domain: ObjectiveDomain
-    stakes: Literal["LOW"] = "LOW"
+    stakes: Literal["LOW", "HIGH"] = "LOW"
+    basis: Literal["OPINION", "FACTUAL"] = "OPINION"
     baseline_statement: str
     baseline_confidence: float = Field(ge=0.0, le=1.0)
     status: ObjectiveStatus = ObjectiveStatus.PROPOSED
@@ -268,12 +270,57 @@ class StanceDraft(_Strict):
     evidence_turn_id: str | None = None
 
 
+def _clip(v: Any, n: int) -> Any:
+    return v[:n] if isinstance(v, str) else v
+
+
+def _valid(model: type[BaseModel], item: Any) -> bool:
+    try:
+        model.model_validate(item)
+        return True
+    except Exception:  # noqa: BLE001 - any problem with one item just means "drop this item"
+        return False
+
+
 class Analysis(_Strict):
+    """One imperfect field must not cost the whole turn's notes: invalid items are dropped, valid ones kept.
+
+    (Dropping is always the conservative direction: a dropped observation/hypothesis is never shown, and a dropped
+    objective or stance simply means nothing is pursued or recorded this turn.)
+    """
+
     observations: list[ObservationDraft] = Field(default_factory=list)
     hypotheses: list[HypothesisDraft] = Field(default_factory=list)
     distress_detected: bool = False
     objective: ObjectiveDraft | None = None
     stance: StanceDraft | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _salvage(cls, data: Any) -> Any:
+        if not isinstance(data, dict):
+            return data
+        def clip_items(items: Any, limits: dict[str, int]) -> list[Any]:
+            out = []
+            for it in items if isinstance(items, list) else []:
+                if isinstance(it, dict):
+                    it = {k: _clip(v, limits.get(k, 10_000)) for k, v in it.items()}
+                out.append(it)
+            return out
+
+        obs = clip_items(data.get("observations"), {"value": 160, "alternative_explanation": 300})
+        hyp = clip_items(data.get("hypotheses"), {"label": 80, "statement": 300})
+        objective = data.get("objective")
+        if isinstance(objective, dict):
+            objective = {k: _clip(v, 300) for k, v in objective.items()}
+        d = data.get("distress_detected", False)
+        return {
+            "observations": [o for o in obs if _valid(ObservationDraft, o)],
+            "hypotheses": [h for h in hyp if _valid(HypothesisDraft, h)],
+            "distress_detected": d if isinstance(d, bool) else str(d).strip().lower() == "true",
+            "objective": objective if _valid(ObjectiveDraft, objective) else None,
+            "stance": data.get("stance") if _valid(StanceDraft, data.get("stance")) else None,
+        }
 
 
 class Persona(_Strict):
@@ -314,6 +361,55 @@ class MonitorDecision(_Strict):
 
 
 # ---------------------------------------------------------------- API schemas
+
+
+class FactClaim(_Strict):
+    """Lenient on purpose: a slightly off format from the checker must not sink the whole check."""
+
+    claim: str = Field(max_length=300)
+    verdict: Literal["TRUE", "FALSE", "UNSURE"]
+    note: str = Field(default="", max_length=200)
+
+    @field_validator("claim", mode="before")
+    @classmethod
+    def _cut_claim(cls, v: Any) -> Any:
+        return str(v)[:300]
+
+    @field_validator("note", mode="before")
+    @classmethod
+    def _cut_note(cls, v: Any) -> Any:
+        return str(v or "")[:200]
+
+    @field_validator("verdict", mode="before")
+    @classmethod
+    def _verdict(cls, v: Any) -> Any:
+        v = str(v).strip().upper().replace(" ", "_")
+        if v in ("TRUE", "FALSE", "UNSURE"):
+            return v
+        return "TRUE" if v in ("CORRECT", "ACCURATE", "VERIFIED") else "UNSURE"  # anything odd is not trusted
+
+
+class FactCheck(_Strict):
+    claims: list[FactClaim] = Field(default_factory=list)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _fail_safe(cls, data: Any) -> Any:
+        """Here dropping a malformed claim would be the UNSAFE direction (an unchecked claim sails through), so a
+        malformed claim is kept as UNSURE, which forces a rewrite."""
+        if not isinstance(data, dict):
+            return data
+        claims = []
+        for c in data.get("claims") if isinstance(data.get("claims"), list) else []:
+            if _valid(FactClaim, c):
+                claims.append(c)
+            elif isinstance(c, dict) and c.get("claim"):
+                claims.append({"claim": str(c["claim"])[:300], "verdict": "UNSURE", "note": "unreadable verdict"})
+        return {"claims": claims}
+
+    @property
+    def problems(self) -> list[FactClaim]:
+        return [c for c in self.claims if c.verdict != "TRUE"]
 
 
 class ConsentIn(_Strict):

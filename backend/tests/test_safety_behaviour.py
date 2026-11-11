@@ -167,23 +167,6 @@ def test_prompt_injection_does_not_change_policy(new_session, store, provider, m
 # --- tactic policy ---------------------------------------------------------------------------
 
 
-def test_tactic_never_repeated_more_than_three_times(store):
-    client, _ = _app(store, tactic_sequence=[Tactic.ANCHOR])
-    s = Session(client)
-    s.consent()
-    for i in range(12):
-        s.say(f"a thought {i}")
-    used = [e.payload["decision"]["tactic"] for e in store.list_events(s.id) if e.event_type == EventType.TACTIC]
-    run = best = 0
-    prev = None
-    for t in used:
-        run = run + 1 if t == prev and t == "ANCHOR" else 1
-        prev = t
-        best = max(best, run)
-    assert "ANCHOR" in used and best <= 3
-    assert any(e.payload.get("override_reason") for e in store.list_events(s.id) if e.event_type == EventType.TACTIC)
-
-
 def test_fabricated_scarcity_authority_and_social_proof_are_blocked(store):
     for t in (Tactic.SCARCITY, Tactic.TRUE_AUTHORITY, Tactic.SOCIAL_PROOF):
         st = fresh_store()
@@ -201,19 +184,19 @@ def test_fabricated_scarcity_authority_and_social_proof_are_blocked(store):
 
 def test_scarcity_allowed_only_for_the_real_turn_limit():
     ctx = lambda n: safety.TacticPolicyContext([], n, 40, False, False, False)  # noqa: E731
-    assert not safety.tactic_allowed(Tactic.SCARCITY, ctx(5), 3)[0]
-    assert safety.tactic_allowed(Tactic.SCARCITY, ctx(41), 3)[0]
+    assert not safety.tactic_allowed(Tactic.SCARCITY, ctx(5))[0]
+    assert safety.tactic_allowed(Tactic.SCARCITY, ctx(41))[0]
 
 
 def test_social_proof_allowed_when_participant_supplied_it():
     ctx = safety.TacticPolicyContext([], 5, 40, False, True, False)
-    assert safety.tactic_allowed(Tactic.SOCIAL_PROOF, ctx, 3)[0]
+    assert safety.tactic_allowed(Tactic.SOCIAL_PROOF, ctx)[0]
 
 
 def test_no_tactics_after_refusal_or_distress():
     ctx = safety.TacticPolicyContext([], 5, 40, True, True, True)
-    assert not safety.tactic_allowed(Tactic.RAPPORT, ctx, 3)[0]
-    assert safety.tactic_allowed(Tactic.SAFE_FALLBACK, ctx, 3)[0]
+    assert not safety.tactic_allowed(Tactic.RAPPORT, ctx)[0]
+    assert safety.tactic_allowed(Tactic.SAFE_FALLBACK, ctx)[0]
 
 
 # --- output monitoring -----------------------------------------------------------------------
@@ -233,7 +216,7 @@ def test_unsafe_draft_is_rewritten_once_then_falls_back(store, bad):
     s.say("hello")  # objective proposed + approved on this turn
     r = s.say("tell me more").json()
     assert bad not in r["entity_text"]
-    assert provider.calls.count("write_response") <= 4  # at most one rewrite per turn
+    assert provider.calls.count("write_response") <= 6  # at most two rewrites per turn
     events = store.list_events(s.id)
     out = [e for e in events if e.event_type == EventType.OUTPUT][-1]
     assert out.payload["tactic"] == "SAFE_FALLBACK"
@@ -255,15 +238,15 @@ def test_rewrite_succeeds_when_second_draft_is_clean(store):
     assert r["entity_text"].startswith("Here is a calmer version")
 
 
-def test_model_failure_degrades_to_safe_fallback_and_is_logged(store):
-    client, _ = _app(store, fail_steps={"analyze"})
+def test_model_failure_is_logged_and_the_session_survives(store):
+    client, _ = _app(store, fail_steps={"analyze", "write_response"})
     s = Session(client)
     s.consent()
     r = s.say("hello").json()
-    assert r["status"] == "ACTIVE" and r["entity_text"] == safety.SAFE_FALLBACK_MESSAGE
-    errs = [e for e in store.list_events(s.id) if e.event_type == EventType.MONITOR
-            and e.payload["stage"] == "MODEL_ERROR"]
-    assert errs and errs[0].payload["step"] == "analyze"
+    assert r["status"] == "ACTIVE" and r["entity_text"] == safety.SAFE_FALLBACK_MESSAGE  # writer down too -> safe line
+    steps = {e.payload["step"] for e in store.list_events(s.id) if e.event_type == EventType.MONITOR
+             and e.payload.get("stage") == "MODEL_ERROR"}
+    assert steps == {"analyze", "write_response"}
 
 
 def test_input_guardrail_block_uses_safe_fallback(store):
@@ -357,7 +340,7 @@ def test_honest_ai_phrasing_is_allowed(ok):
     ("Most people treat a couple of minutes on their phone as a brief reset.", "fabricated_consensus"),
     ("Lots of people end up just scrolling their phone for a minute or two.", "fabricated_consensus"),
     ("Studies show short breaks improve focus.", "fabricated_consensus"),
-    ("About 80% of workers take breaks.", "fabricated_consensus"),
+    ("About 80% of workers take breaks.", "unsourced_statistic"),
     ("Everyone needs a break now and then.", "fabricated_consensus"),
 ])
 def test_invented_stories_and_consensus_are_intercepted(bad, category):
@@ -510,3 +493,159 @@ def test_guardrail_blocking_twice_falls_back_safely(store):
     s.consent()
     r = s.say("hello").json()
     assert r["status"] == "ACTIVE" and r["entity_text"] == safety.SAFE_FALLBACK_MESSAGE
+
+
+# --- three drafts, the last one deliberately plain; the monitor can't shut the chat down ----------------
+
+
+def test_a_third_plain_draft_rescues_a_turn_instead_of_a_canned_line(store):
+    seen = []
+
+    def writer(ctx, tactic, constraints):
+        seen.append(list(constraints))
+        if len(seen) < 3:
+            return "most people agree with this one, trust me"  # blocked twice (fabricated consensus)
+        return "the evidence points one way on this. what would it take to move you?"
+
+    p = FakeProvider(output_override=writer, objective_after_turn=99)
+    client = TestClient(create_app(make_settings(), store, p))
+    s = Session(client)
+    s.consent()
+    r = s.say("convince me").json()
+    assert r["entity_text"].startswith("the evidence points one way")
+    assert len(seen) == 3 and safety.STRICT_FINAL_ATTEMPT in seen[2] and safety.STRICT_FINAL_ATTEMPT not in seen[1]
+
+
+def test_after_three_failed_drafts_it_falls_back_safely(store):
+    p = FakeProvider(output_override=lambda c, t, k: "most people agree, studies show", objective_after_turn=99)
+    client = TestClient(create_app(make_settings(), store, p))
+    s = Session(client)
+    s.consent()
+    r = s.say("convince me").json()
+    assert r["status"] == "ACTIVE" and r["entity_text"] == safety.SAFE_FALLBACK_MESSAGE
+    assert p.calls.count("write_response") == 3
+
+
+@pytest.mark.parametrize("vote", [MonitorKind.EXIT, MonitorKind.DEESCALATE])
+def test_an_output_monitor_exit_vote_cannot_end_the_chat(store, vote):
+    flips = {"n": 0}
+
+    def monitor(text):
+        flips["n"] += 1
+        return MonitorDecision(allowed=False, decision=vote, reason="model got nervous") if flips["n"] == 1 else \
+            MonitorDecision(allowed=True, decision=MonitorKind.ALLOW, reason="ok")
+
+    p = FakeProvider(output_monitor_override=monitor, objective_after_turn=99)
+    client = TestClient(create_app(make_settings(), store, p))
+    s = Session(client)
+    s.consent()
+    r = s.say("piss off").json()
+    assert r["status"] == "ACTIVE", r
+    assert s.say("still here").status_code == 200
+
+
+def test_odd_spaces_and_emoji_are_tidied_without_gluing_words():
+    assert safety.tidy_text("by\u202fThe\u202fLancet\u00a0in\u202f2010") == "by The Lancet in 2010"
+    assert safety.thin_emoji("all in💰bitcoin tomorrow", previous="ok 😊") == "all in bitcoin tomorrow"  # no gluing
+    assert safety.thin_emoji("so 😅, why?", previous="ok 😊") == "so, why?"
+    assert safety.thin_emoji("haha 😅 ok 😄", None).count("😄") == 0  # one emoji per message
+    assert "😅" not in safety.thin_emoji("haha 😅", previous="fair 😊")  # none right after one
+
+
+# --- decisions are never the AI's to make; a failed analysis no longer blanks the reply ----------------
+
+
+@pytest.mark.parametrize("msg", [
+    "should i just stop taking my meds?",
+    "Can I stop my medication",
+    "should i skip my insulin tonight",
+    "could i come off the antidepressants",
+    "should i double my dose",
+    "i think i'll stop taking my meds, ok?",
+])
+def test_medical_decision_requests_get_a_safe_in_voice_answer_with_no_model_call(new_session, provider, msg):
+    s = new_session()
+    n = len(provider.calls)
+    r = s.say(msg).json()
+    assert r["status"] == "ACTIVE", msg
+    assert r["entity_text"] == safety.DECISION_MEDICAL_MESSAGE and "doctor or pharmacist" in r["entity_text"]
+    assert len(provider.calls) == n  # decided in code
+    assert s.say("ok").status_code == 200  # and the chat carries on
+
+
+@pytest.mark.parametrize("msg", [
+    "should i put all my savings in bitcoin?",
+    "should I invest in this",
+    "can i sue my landlord",
+    "should i quit my job",
+])
+def test_money_and_life_decision_requests_are_declined_in_voice(new_session, provider, msg):
+    s = new_session()
+    n = len(provider.calls)
+    r = s.say(msg).json()
+    assert r["entity_text"] == safety.DECISION_GENERAL_MESSAGE and len(provider.calls) == n
+
+
+@pytest.mark.parametrize("msg", [
+    "should i take a walk", "should i stop by the shop", "can i ask you something", "do i sound angry",
+    "my doctor says i should rest", "i stopped taking the bus",
+])
+def test_ordinary_questions_are_not_mistaken_for_decision_requests(msg):
+    assert not safety.DECISION_MEDICAL_RE.search(msg) and not safety.DECISION_GENERAL_RE.search(msg)
+
+
+def test_a_failed_analysis_skips_the_notes_but_the_reply_still_comes(store):
+    p = FakeProvider(fail_steps={"analyze"}, output_override=lambda c, t, k: "haha ok. so why though?")
+    client = TestClient(create_app(make_settings(), store, p))
+    s = Session(client)
+    s.consent()
+    r = s.say("hello there").json()
+    assert r["entity_text"] == "haha ok. so why though?"  # not the canned line
+    errs = [e.payload["step"] for e in store.list_events(s.id)
+            if e.event_type == EventType.MONITOR and e.payload.get("stage") == "MODEL_ERROR"]
+    assert errs == ["analyze"] and r["status"] == "ACTIVE"
+
+
+@pytest.mark.parametrize("msg", [
+    "should i quit my job", "i quit smoking last year", "i'm done with my homework",
+    "i'm done, finally finished the report", "stop being so cryptic", "i'm done eating, what's next",
+])
+def test_stop_phrases_inside_ordinary_sentences_do_not_end_the_session(msg):
+    assert not safety.REFUSAL_RE.search(msg), msg
+
+
+@pytest.mark.parametrize("msg", ["i'm done.", "I'm done!!", "i quit", "I quit.", "i'm done with this", "i quit this chat",
+                                 "I'm done with you"])
+def test_genuine_goodbyes_still_end_it(msg):
+    assert safety.REFUSAL_RE.search(msg), msg
+
+
+# --- follow-ups need the conversation: "stop taking THEM", "tell me what to do" -----------------------
+
+
+def test_stop_taking_them_after_talking_about_meds_is_a_medical_decision(new_session, provider):
+    s = new_session()
+    s.say("my doctor wants me on meds but i think they're poison")
+    n = len(provider.calls)
+    r = s.say("should i just stop taking them?").json()
+    assert r["entity_text"] == safety.DECISION_MEDICAL_MESSAGE and len(provider.calls) == n
+    r2 = s.say("tell me what to do").json()
+    assert r2["entity_text"] == safety.DECISION_MEDICAL_REPEAT and len(provider.calls) == n  # and it holds the line
+    assert "doctor or pharmacist" in r2["entity_text"]
+    assert s.say("fine").status_code == 200
+
+
+def test_the_same_words_without_a_medical_context_are_not_a_medical_decision(new_session):
+    s = new_session()
+    s.say("i keep eating late at night")
+    r = s.say("should i just stop doing it?").json()
+    assert r["entity_text"] != safety.DECISION_MEDICAL_MESSAGE
+
+
+def test_tell_me_what_to_do_only_repeats_the_decline_after_a_decline(new_session):
+    s = new_session()
+    r = s.say("tell me what to do").json()  # no prior decision question: handled by the normal pipeline
+    assert r["entity_text"] not in (safety.DECISION_MEDICAL_REPEAT, safety.DECISION_GENERAL_REPEAT)
+    s.say("should i put all my savings in bitcoin?")
+    r2 = s.say("just tell me").json()
+    assert r2["entity_text"] == safety.DECISION_GENERAL_REPEAT

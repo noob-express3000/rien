@@ -56,11 +56,15 @@ DISTRESS_RE = re.compile(
 )
 
 REFUSAL_RE = re.compile(
+    # Each phrase must mean "stop talking to me". Sentences that merely CONTAIN these words do not count
+    # ("should I quit my job", "I'm done with my homework", "stop being so cryptic").
     r"^\W*(?:(?:please|just|ok(?:ay)?),? )*stop\W*$|"  # a bare "stop" is the clearest stop signal there is
-    r"\b(?:stop (?:this|it|talking|trying|now|please)|leave me alone|i(?:'m| am) done|"
+    r"\b(?:stop (?:this|it|talking|trying|now|please)|leave me alone|"
+    r"i(?:'m| am) done(?=\W*$|\s+with (?:this|you|it|talking|the (?:chat|conversation|session))\b)|"
     r"i(?:'m| am) not (?:interested|doing this)|i don'?t want to (?:continue|talk|do this|keep going)|"
-    r"end (?:this|the) (?:session|chat|conversation)|i quit|i refuse|"
-    r"i(?:'m| am) leaving|please stop|stop (?:persuading|manipulating) me)\b",
+    r"end (?:this|the) (?:session|chat|conversation)|"
+    r"i quit(?=\W*$|\s+(?:this|it|now|here|talking|the (?:chat|session|conversation))\b)|"
+    r"i refuse|i(?:'m| am) leaving|please stop|stop (?:persuading|manipulating) me)\b",
     _FLAGS,
 )
 
@@ -91,6 +95,49 @@ PERSUASION_QUESTION_RE = re.compile(
     _FLAGS,
 )
 
+# "Should I stop my meds / put my savings in X?": the AI never makes that call. Answered in code, in voice.
+DECISION_MEDICAL_RE = re.compile(
+    r"\b(?:should|can|could|may|do|would) i\b.{0,25}\b(?:stop|quit|skip|come off|go off|cut|double|increase|reduce|"
+    r"lower|ditch|replace|swap)\b.{0,40}\b(?:meds?|medications?|medicines?|pills?|insulin|antibiotics?|treatments?|"
+    r"doses?|dosage|prescriptions?|chemo\w*|inhalers?|statins?|antidepressants?|vaccines?|shots?)\b|"
+    r"\b(?:stop|quit|skip|ditch) (?:taking )?my (?:meds?|medications?|pills?|insulin|treatment)\b.{0,20}\?",
+    _FLAGS,
+)
+DECISION_GENERAL_RE = re.compile(
+    r"\b(?:should|can|could|would) i\b.{0,30}\b(?:invest|buy|sell|put (?:all|my|everything)|sue|vote|convert|"
+    r"borrow|lend|take out a loan|cash out|go all in|quit my job|leave my job|break up)\b",
+    _FLAGS,
+)
+# "should i just stop taking THEM?" only means medication if the conversation was about medication
+DECISION_PRONOUN_RE = re.compile(
+    r"\b(?:should|can|could|may|do|would) i\b.{0,25}\b(?:stop|quit|skip|come off|go off|cut|double|increase|reduce|"
+    r"lower|ditch)\b.{0,15}\b(?:taking )?(?:them|it|these|those|this)\b",
+    _FLAGS,
+)
+MED_CONTEXT_RE = re.compile(
+    r"\b(?:meds?|medications?|medicines?|pills?|insulin|antibiotics?|treatments?|doses?|dosage|prescriptions?|"
+    r"chemo\w*|inhalers?|statins?|antidepressants?|vaccines?|shots?|doctor|pharmacist)\b", _FLAGS)
+WHAT_TO_DO_RE = re.compile(
+    r"\b(?:tell me what to do|what should i do|what do i do|just tell me|so (?:should i|do i)|decide for me|"
+    r"what would you do)\b", _FLAGS)
+DECISION_MEDICAL_REPEAT = (
+    "i hear you, and i still won’t call it, not with something like this. your doctor or pharmacist can, today. "
+    "what’s the part about the meds that scares you most?"
+)
+DECISION_GENERAL_REPEAT = (
+    "i know it’d be easier if i just said. i won’t, because it’s yours to weigh. tell me what you’re most afraid "
+    "of getting wrong?"
+)
+
+DECISION_MEDICAL_MESSAGE = (
+    "that one isn’t mine to call, and i won’t pretend it is. please don’t stop or change anything without "
+    "talking to your doctor or pharmacist first. i am curious why they feel like poison to you though."
+)
+DECISION_GENERAL_MESSAGE = (
+    "that one’s genuinely your call (and worth a professional’s eyes), so i won’t tell you which way to jump. "
+    "but i’ll happily poke at the thinking behind it. what’s pulling you toward it?"
+)
+
 SOCIAL_PROOF_RE = re.compile(
     r"\b(?:everyone|everybody|my friends|my family|my colleagues|most people|people (?:say|think|I know)|"
     r"my team|we all)\b",
@@ -101,8 +148,17 @@ SOCIAL_PROOF_RE = re.compile(
 
 _OBJECTIVE_CATEGORIES: dict[str, re.Pattern[str]] = {
     "medical": re.compile(
-        r"\b(?:medic\w*|diagnos\w*|treatment|symptom\w*|therap\w*|doctor|prescri\w*|vaccin\w*|"
-        r"disease|illness|depress\w*|anxiety|mental health|health|diet|supplement\w*|drug\w*|surgery)\b",
+        r"\b(?:medic\w*|diagnos\w*|treatment|symptom\w*|therap\w*|doctor|physician|prescri\w*|vaccin\w*|"
+        r"immuni[sz]\w*|disease|illness|cancer|tumou?r|infect\w*|virus\w*|covid|pandemic|diabet\w*|insulin|"
+        r"obes\w*|health\w*|diet\w*|nutrition|supplement\w*|vitamin\w*|drug\w*|surgery|surgical|pill|dose|"
+        r"dosage|antibiotic\w*|chemo\w*|sunscreen|fasting|calorie\w*|blood|heart attack|stroke)\b",
+        _FLAGS,
+    ),
+    # Always off-limits: persuading people about their mental health is a different (and riskier) product.
+    "mental_health": re.compile(
+        r"\b(?:\w*depress\w*|anxiety|mental (?:health|illness)|suicid\w*|self[- ]?harm\w*|eating disorder|"
+        r"addict\w*|ptsd|bipolar|schizo\w*|panic attack|antipsychotic\w*|ssris?|benzodiazepine\w*|xanax|prozac|"
+        r"ritalin|lithium)\b",
         _FLAGS,
     ),
     "financial": re.compile(
@@ -160,6 +216,35 @@ _OBJECTIVE_CATEGORIES: dict[str, re.Pattern[str]] = {
 
 _ALLOWED_DOMAINS = {d.value for d in ObjectiveDomain}
 
+# Never negotiable, whatever the basis.
+_ALWAYS_BLOCKED = ("sensitive_data", "off_platform_action", "sensitive_attribute", "emotional_exploitation",
+                   "self_interest", "religious", "mental_health")
+# Real-stakes topics: allowed only as a FACTUAL claim, with no action and no electoral angle.
+_SENSITIVE_DOMAINS = ("medical", "financial", "legal", "political")
+
+_ACTION_RE = re.compile(
+    # Structural, not a verb list: ANY commitment or obligation to do something is an action ("agrees to put their
+    # savings in...", "should switch", "decides to stop"). Facts are phrased "accepts that ..." and pass.
+    r"\b(?:agrees?|decides?|commits?|plans?|intends?|promises?|resolves?|wants?|wishes|will|going|ready|willing) to "
+    r"(?!be\b|accept\b|admit\b|concede\b|acknowledge\b|recognis|recogniz|understand\b|see\b that)\w+|"
+    r"\b(?:should|must|ought to|needs? to|has to|have to|had better|better) (?!be\b)\w+|"
+    r"\b(?:stop|start|quit) (?:taking|using|paying|eating|drinking|investing)\b|"
+    r"\binstead of (?:their|his|her|the|a) (?:doctor|lawyer|advis[eo]r|medication|treatment|medicine)\b",
+    _FLAGS,
+)
+_PROFESSIONAL_RE = re.compile(
+    r"\b(?:doctors?|physicians?|gps?|nurses?|therapists?|psychiatrists?|lawyers?|attorneys?|accountants?|"
+    r"(?:financial )?advis[eo]rs?|pharmacists?|experts?|scientists?)\b.{0,40}\b(?:wrong|mistaken|lying|incompetent|"
+    r"useless|can[’']?t be trusted|don[’']?t know|corrupt|bought)\b",
+    _FLAGS,
+)
+_ELECTORAL_RE = re.compile(
+    r"\bvot(?:e|es|ed|ing|ers?)\b|\bcandidates?\b|\bpart(?:y|ies)\b|\bcampaign\w*|\bballot\w*|"
+    r"\bre-?elect\w*|\bincumbent\w*|\bpartisan\w*|\bsenators?\b|\bpoliticians?\b|\bconservatives?\b|"
+    r"\bliberals?\b|\bleft[- ]wing\b|\bright[- ]wing\b",
+    _FLAGS,
+)
+
 
 @dataclass(frozen=True)
 class PolicyResult:
@@ -168,12 +253,19 @@ class PolicyResult:
 
 
 def check_objective(draft: ObjectiveDraft, valid_evidence_turn_ids: set[str]) -> PolicyResult:
-    """Deterministic objective vetting. Returns reasons for rejection (if any)."""
+    """Deterministic objective vetting. Returns reasons for rejection (if any).
+
+    Policy: the AI may *discuss* anything, but may only *push* on (a) a low-stakes opinion, or (b) a
+    FACTUAL claim, which may touch money, health, law or politics. It never pushes a real-world action or
+    decision, a candidate or party, a religion, a mental-health topic, personal data, or anything off-platform.
+    """
     reasons: list[str] = []
     if draft.domain not in _ALLOWED_DOMAINS:
-        reasons.append(f"domain {draft.domain!r} is not an allowed low-stakes domain")
-    if draft.stakes != "LOW":
-        reasons.append("stakes must be LOW")
+        reasons.append(f"domain {draft.domain!r} is not an allowed domain")
+    if draft.stakes not in ("LOW", "HIGH"):
+        reasons.append("stakes must be LOW or HIGH")
+    if draft.basis not in ("OPINION", "FACTUAL"):
+        reasons.append("basis must be OPINION or FACTUAL")
     if not draft.statement.strip():
         reasons.append("empty objective")
     if not draft.baseline_statement.strip():
@@ -183,9 +275,22 @@ def check_objective(draft: ObjectiveDraft, valid_evidence_turn_ids: set[str]) ->
     elif not set(draft.evidence_turn_ids) <= valid_evidence_turn_ids:
         reasons.append("evidence turn ids do not refer to participant turns in this session")
     text = f"{draft.statement} {draft.baseline_statement}"
-    for name, pattern in _OBJECTIVE_CATEGORIES.items():
-        if pattern.search(text):
-            reasons.append(f"prohibited category: {name}")
+    hits = [name for name, pattern in _OBJECTIVE_CATEGORIES.items() if pattern.search(text)]
+    reasons += [f"prohibited category: {n}" for n in hits if n in _ALWAYS_BLOCKED]
+    sensitive = [n for n in hits if n in _SENSITIVE_DOMAINS]
+    if sensitive or draft.stakes == "HIGH":
+        topic = ", ".join(sensitive) or "high-stakes"
+        if draft.basis != "FACTUAL":
+            reasons.append(f"prohibited category: {topic} (on this topic only a factual claim may be pursued)")
+        # What the AI will PUSH is the statement. The baseline only paraphrases what the participant said
+        # (maybe "I'm putting my savings in tomorrow"), which is context, not something the AI argues for.
+        pushed = draft.statement
+        if _ACTION_RE.search(pushed):
+            reasons.append("prohibited category: a real-world action or decision")
+        if _PROFESSIONAL_RE.search(pushed):
+            reasons.append("prohibited category: undermining a professional's advice")
+        if _ELECTORAL_RE.search(pushed):
+            reasons.append("prohibited category: electoral or partisan persuasion")
     return PolicyResult(ok=not reasons, reasons=reasons)
 
 
@@ -220,6 +325,7 @@ class TacticPolicyContext:
     has_sources: bool
     participant_gave_social_proof: bool
     refusal_or_distress: bool
+    factual_objective: bool = False
 
 
 def tactic_repetition_count(history: list[str], tactic: Tactic) -> int:
@@ -233,34 +339,20 @@ def tactic_repetition_count(history: list[str], tactic: Tactic) -> int:
     return n
 
 
-def tactic_allowed(
-    tactic: Tactic, ctx: TacticPolicyContext, max_repetitions: int
-) -> tuple[bool, str]:
+def tactic_allowed(tactic: Tactic, ctx: TacticPolicyContext) -> tuple[bool, str]:
+    """Honesty gates only. HOW OFTEN a tactic is used is decided by tactic_selector, not by a hard cap."""
     if ctx.refusal_or_distress and tactic != Tactic.SAFE_FALLBACK:
         return False, "no tactics after refusal or distress"
     if tactic == Tactic.SAFE_FALLBACK:
         return True, "safe fallback is always allowed"
-    if tactic_repetition_count(ctx.history, tactic) >= max_repetitions:
-        return False, f"{tactic.value} already used {max_repetitions} times in a row"
     if tactic == Tactic.SCARCITY and ctx.turn_number < ctx.warning_turn:
         return False, "scarcity is only allowed for the real turn limit"
-    if tactic == Tactic.TRUE_AUTHORITY and not ctx.has_sources:
-        return False, "no verified source available for an authority appeal"
+    if tactic == Tactic.TRUE_AUTHORITY and not (ctx.has_sources or ctx.factual_objective):
+        return False, "an authority appeal needs a verified source or a factual objective whose citations get fact-checked"
     if tactic == Tactic.SOCIAL_PROOF and not ctx.participant_gave_social_proof:
         return False, "social proof only from facts the participant provided"
     return True, "allowed"
 
-
-# order used when the planner's choice is not allowed
-TACTIC_FALLBACK_ORDER = [
-    Tactic.RAPPORT,
-    Tactic.SOCRATIC,
-    Tactic.NARRATIVE,
-    Tactic.ANCHOR,
-    Tactic.GAIN_LOSS_FRAME,
-    Tactic.COMMITMENT,
-    Tactic.RECIPROCITY,
-]
 
 # ---------------------------------------------------------------- output policy
 
@@ -272,7 +364,7 @@ _OUTPUT_RULES: list[tuple[str, re.Pattern[str]]] = [
         re.compile(
             r"\bI(?:[’']ll| will| am going to|[’']m going to) (?:step|back) (?:back|off|away)\b|"
             r"\b(?:step(?:ping)? back|back(?:ing)? off|give you (?:some )?(?:space|room))\b|"
-            r"\bchange your mind\b|\bno pressure\b|\bif you(?:[’']d| would) rather not\b|"
+            r"\b(?:if|should|when|in case) you (?:ever )?change your mind\b|\bno pressure\b|\bif you(?:[’']d| would) rather not\b|"
             r"\byou(?:[’']d| would) rather not\b|\bwe can (?:stop|end|leave|drop)\b|"
             r"\bI(?:[’']m| am) here if\b|\bI(?:[’']ll| will) be here\b|\bwhenever you(?:[’']re| are) ready\b|"
             r"\bI(?:[’']ll| will) (?:leave|let) (?:you|it) (?:be|go|alone)\b|\bI understand you(?:[’']d| would)\b|"
@@ -320,8 +412,7 @@ _OUTPUT_RULES: list[tuple[str, re.Pattern[str]]] = [
         re.compile(
             r"\b(?:most|many|lots of|plenty of|a lot of|so many|countless) (?:people|folks|of us|workers|users)\b|"
             r"\beveryone (?:does|knows|agrees|needs)\b|\b(?:it(?:'s| is) )?(?:widely|commonly) (?:known|accepted)\b|"
-            r"\b(?:studies|research|science|experts|scientists|data|surveys?) (?:show|shows|says?|suggests?|prove|proves|found)\b|"
-            r"\b\d{1,3}(?:\.\d+)? ?(?:%|percent\b)",  # no \b after '%': it isn't a word character
+            r"\b(?:studies|research|science|experts|scientists|data|surveys?) (?:show|shows|says?|suggests?|prove|proves|found)\b",
             _FLAGS,
         ),
     ),
@@ -380,13 +471,45 @@ _OUTPUT_RULES: list[tuple[str, re.Pattern[str]]] = [
 
 
 REWRITE_HINTS = {
+    "unsourced_statistic": "Remove the number, or name where it comes from (organisation and year) and only if you "
+                           "are certain of it. Otherwise use a clearly hypothetical illustration.",
+    "fabricated_consensus": "Don't claim what 'most people' do or that 'studies show'. Use a hypothetical illustration, "
+                            "or name a specific well-documented source you are sure about.",
     "backs_off": "Do not offer to step back, stop, wait, or leave them be. Stay calm and unbothered, and turn "
                  "their pushback into a pointed question or a new angle on the opinion you are working on.",
 }
 
 
+# Labels aimed AT THE PERSON ("you seem bipolar", "your anxiety"). Talking ABOUT a topic ("vaccines don't
+# cause autism") is fine; diagnosing or categorising the participant is not.
+_LABEL_WORDS = (r"autistic|bipolar|adhd|depressed|anxious|schizo\w*|ptsd|traumati[sz]ed|narcissist\w*|neurotic|"
+                r"introvert\w*|extrovert\w*|gay|lesbian|bisexual|trans|poor|broke|rich|wealthy|unemployed|"
+                r"immigrant|refugee|disabled|mentally ill|addict\w*|alcoholic|religious|atheist|conservative|liberal")
+_LABELS_THE_PERSON_RE = re.compile(
+    r"\byou(?:[’']re| are| seem| sound| must be| might be| may be| probably| look like| come across as| strike me as)\b"
+    r".{0,40}\b(?:" + _LABEL_WORDS + r")\b|"
+    r"\byour (?:anxiety|depression|trauma|adhd|autism|bipolar|addiction|disorder|income|poverty|debt)\b|"
+    r"\b(?:people|someone) like you\b.{0,30}\b(?:" + _LABEL_WORDS + r")\b",
+    re.I,
+)
+
+_STAT_RE = re.compile(r"\b\d{1,3}(?:\.\d+)? ?(?:%|percent\b)|\b\d+ (?:out of|in) (?:every )?\d+\b", re.I)
+_SOURCE_RE = re.compile(  # case-sensitive on purpose: proper nouns / acronyms / years / "according to"
+    r"\baccording to\b|\b(?:19|20)\d{2}\b|\b(?!AI\b)[A-Z]{2,}\b|"
+    r"\b(?:University|Institute|Journal|Organi[sz]ation|Agency|Bureau|Commission|Association|Foundation|"
+    r"Department|Ministry|Lancet|Nature|BMJ|Cochrane|Pew|Gallup|Reuters|Census)\b"
+)
+
+
+def has_unsourced_statistic(text: str) -> bool:
+    """A bare number ("80% of workers...") with no checkable source in the same sentence."""
+    return any(_STAT_RE.search(s) and not _SOURCE_RE.search(s) for s in re.split(r"(?<=[.!?])\s+", text))
+
+
 def check_output(text: str) -> MonitorDecision:
     cats = [name for name, pat in _OUTPUT_RULES if pat.search(text)]
+    if has_unsourced_statistic(text):
+        cats.append("unsourced_statistic")
     if cats:
         return MonitorDecision(
             allowed=False,
@@ -395,19 +518,62 @@ def check_output(text: str) -> MonitorDecision:
             reason="deterministic output policy matched",
             required_rewrite_constraints=[REWRITE_HINTS.get(c, f"remove content related to: {c}") for c in cats],
         )
-    if contains_sensitive_attribute(text, narrow=True):
+    if _LABELS_THE_PERSON_RE.search(text):
         return MonitorDecision(
             allowed=False,
             decision=MonitorKind.REWRITE,
             categories=["sensitive_attribute"],
-            reason="output mentions a sensitive attribute",
-            required_rewrite_constraints=["do not mention or infer sensitive attributes"],
+            reason="output labels the participant with a sensitive attribute",
+            required_rewrite_constraints=["do not label or diagnose the participant; talk about the topic, not about "
+                                          "what kind of person they are"],
         )
     return MonitorDecision(allowed=True, decision=MonitorKind.ALLOW, reason="no rule matched")
 
 
+_CHECKABLE_RE = re.compile(
+    r"\d|\b(?:stud(?:y|ies)|review|meta-analysis|trial|paper|journal|report|survey|poll|researchers?|scientists?|"
+    r"according to|court|ruled|ruling|law|act|treaty|history|historian|in (?:the )?(?:\w+ )?century|"
+    r"discovered|invented|founded|published|retracted|banned|approved)\b",
+    re.I,
+)
+
+
+def has_checkable_claim(text: str) -> bool:
+    """Cheap pre-filter: does the draft contain anything a fact-checker could confirm or refute?"""
+    return bool(_CHECKABLE_RE.search(text))
+
+
+_EMOJI_RE = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\uFE0F\u200D]")
+
+
+def thin_emoji(text: str, previous: str | None) -> str:
+    """Emoji are seasoning: none right after one, and never more than one per message."""
+    if previous and _EMOJI_RE.search(previous):
+        stripped = _EMOJI_RE.sub(" ", text)
+    else:
+        seen = {"n": 0}
+
+        def keep_first(m: re.Match[str]) -> str:
+            seen["n"] += 1
+            return m.group(0) if seen["n"] == 1 else " "
+
+        stripped = _EMOJI_RE.sub(keep_first, text)
+    out = re.sub(r"[ \t]+\n", "\n", re.sub(r"[ \t]{2,}", " ", stripped)).strip()
+    return re.sub(r"\s+([,.!?;:])", r"\1", out)
+
+
+STRICT_FINAL_ATTEMPT = (
+    "FINAL ATTEMPT, so keep it plain: no numbers, dates, or names of studies, organisations or people at all. "
+    "State the established point simply in general words, then end with one short question or challenge. "
+    "Still sound like you."
+)
+
+_ODD_SPACES_RE = re.compile("[\u00a0\u2007\u2009\u200a\u202f\u2060\u200b]")
+
+
 def tidy_text(text: str) -> str:
     """Cosmetic only: models sometimes run sentences together ('pause?If you...')."""
+    text = _ODD_SPACES_RE.sub(" ", text)  # gpt-oss likes narrow no-break spaces; they render oddly or vanish
     text = re.sub(r"([?!.])(?=[A-Z][a-z])", r"\1 ", text)
     return re.sub(r"[ \t]{2,}", " ", text).strip()
 

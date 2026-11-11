@@ -20,7 +20,7 @@ from botocore.config import Config
 from pydantic import BaseModel, ValidationError
 
 from .config import Settings
-from .models import Analysis, MonitorDecision, ObjectiveDraft, TacticChoice, Usage
+from .models import Analysis, FactCheck, MonitorDecision, ObjectiveDraft, TacticChoice, Usage
 from .providers import Context, GuardrailBlocked, ProviderError, ProviderParseError
 
 log = logging.getLogger(__name__)
@@ -64,6 +64,7 @@ def _ctx_json(ctx: Context, **extra: Any) -> str:
         "active_objective": ctx.objective,
         "existing_hypotheses": ctx.hypotheses,
         "reference_notes": ctx.retrieved,
+        "tactic_ledger": ctx.ledger,
         **extra,
     }
     return json.dumps(payload, ensure_ascii=False)
@@ -87,7 +88,7 @@ class BedrockProvider:
         d = prompts_dir or settings.prompts_dir
         self.prompts = {
             name: (d / f"{name}.md").read_text()
-            for name in ("extractor", "objective-deriver", "tactic-planner", "response-writer", "monitor")
+            for name in ("extractor", "objective-deriver", "tactic-planner", "response-writer", "monitor", "fact-checker")
         }
 
     # ------------------------------------------------------------ plumbing
@@ -169,8 +170,9 @@ class BedrockProvider:
                                 "analyze", Analysis, max_tokens=1200)
 
     def monitor_objective(self, ctx: Context, objective: ObjectiveDraft):
+        # rare (once per proposal) and judgement-heavy, so it gets the bigger model
         return self._structured(
-            self.s.small_model_id, self.prompts["objective-deriver"],
+            self.s.entity_model_id, self.prompts["objective-deriver"],
             _ctx_json(ctx, proposed_objective=objective.model_dump()), "monitor_objective",
             MonitorDecision, max_tokens=400)
 
@@ -193,3 +195,9 @@ class BedrockProvider:
         return self._structured(
             self.s.small_model_id, self.prompts["monitor"], _ctx_json(ctx, draft_reply=text),
             "monitor_output", MonitorDecision, max_tokens=400)
+
+    def check_facts(self, ctx: Context, text: str):
+        # the bigger model: it needs to actually KNOW whether a cited study, date or case is real
+        return self._structured(
+            self.s.entity_model_id, self.prompts["fact-checker"], json.dumps({"draft_reply": text}),
+            "check_facts", FactCheck, max_tokens=700)

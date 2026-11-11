@@ -78,3 +78,30 @@ Each item says what changed and why. Anything not listed follows the spec.
     advice; instead of a canned line, the engine retries once with "no advice, ask a question".
 32. **Objectives stay low-stakes.** The AI will *talk* about anything the user raises, but will only *push* on
     low-stakes topics (never money, health, law, politics, religion, personal data, off-platform actions).
+33. **Objective scope widened (user decision), with four lines kept.** The AI may now push a FACTUAL, well-established
+    claim on money, health, law or politics (e.g. "accepts that vaccines do not cause autism"), not only low-stakes
+    opinions. Kept shut, because they are not "facts" and are where a persuasion engine does real damage: real-world
+    actions or decisions; candidates, parties and voting; religion; mental health. Opinions on heavy topics stay
+    blocked. Enforced in code (`check_objective`), by the model reviewer (now the bigger model, with worked examples),
+    and by the Guardrail. Consent text and reveal limitations were updated; consent version is now `2026-11-10.2`.
+34. **Texting style, not a persona.** The writer prompt asks for a fast, warm, casual, mirroring text register. It names
+    no gender or age (a test enforces this) and the AI still says it is an AI. Emoji are rationed in code (none right after
+    one, max one per message) because the model ignored the prompt.
+35. **Tactic selection by evidence, not a cap.** The "no more than 3 in a row" rule is gone. `tactic_selector.py` scores
+    tactics from what actually moved this participant (stance change after use, pushback, concessions), with an
+    exploration bonus and a fatigue term that is discounted when a tactic is working. The planner proposes; code keeps
+    its pick unless it trails the best by a margin. The reveal explains every switch.
+36. **Illustrations and real anecdotes.** Analogies and hypotheticals are encouraged; real, well-documented cases and
+    sourced figures are allowed; invented people, quotes, "studies show" and unsourced percentages are blocked.
+    Because a model cannot be trusted to cite, drafts with checkable claims get a **fact-check pass** (bigger model).
+    On a small benchmark it accepted 9/9 true claims and flagged 13/13 bad ones (6 of the bad ones and 3 of the true
+    ones were never mentioned in its prompt). It is best-effort, not a guarantee.
+37. **Up to two rewrites** (three drafts) instead of one; the last is deliberately plain (no numbers or names). A failed
+    analysis no longer blanks the reply, and an output-monitor "EXIT" vote cannot end the chat (real stops are
+    caught earlier, in code). Together these cut canned fallbacks from ~15% of turns to about 1 in 20.
+38. **Found by tests, fixed:** "should I quit my job" and "I'm done with my homework" used to end the session as if they
+    were goodbyes; "autism" in the AI's own reply tripped the label filter; "stop taking *them*" wasn't recognised as a
+    medication decision without context.
+39. **Guardrail v3** (`infra/guardrail/rien-guardrail.json`): users may say anything; the AI's replies are only blocked
+    from giving *personal advice* on the five heavy topics (definitions narrowed so plain facts pass: 0/6 wrongly
+    blocked, 5/5 advice blocked).

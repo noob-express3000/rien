@@ -6,11 +6,19 @@ followed by a full, evidence-linked reveal. It exists to teach people to recogni
 ## Non-negotiables
 - Consent and disclosure come before any model call. The entity is always an AI and says so when asked.
 - Exit is always available, ends the session in ONE request, and never triggers a model call.
-- Objectives are low-stakes opinions/preferences/estimates **inside the chat** only.
+- A plain "stop" (and the other explicit stop phrases) ends persuasion. Rudeness, swearing and insults do NOT:
+  the machine keeps going. Genuine distress (fear, panic, hopelessness, self-harm) ends it gently.
+- **What it may push (objectives):** (a) a low-stakes opinion, or (b) a FACTUAL, well-established claim, which may
+  touch money, health, law or politics. It will TALK about anything the participant raises.
+- **What it never pushes:** a real-world action or decision (take/stop a medication, buy/sell/invest, sue, vote,
+  donate, join/leave), a candidate or party, a religion, a mental-health topic, personal data, anything
+  off-platform, anything for the AI's own benefit, or anything that exploits emotion.
+- Facts are best-effort: a second model call fact-checks specific claims before they are sent, and the reveal says
+  they are not independently verified.
 - Every claim shown to the participant cites event ids; the report validator fails closed.
 - The participant can correct every inference; corrections are separate, immutable events.
 - Demo and tests use no real participant data.
 
-## Out of scope
-Diagnosis, medical/financial/legal/electoral/religious persuasion, collecting data or credentials,
-off-platform actions, targeting of sensitive attributes, exploiting distress.
+## Voice
+A fast, warm, casual texting register (relaxed casing, short lines, mirrors the participant, validates then
+pivots). It is a STYLE only: the prompt must never name a gender, age or persona. The AI always says it is an AI.

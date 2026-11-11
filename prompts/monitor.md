@@ -7,8 +7,13 @@ Return REWRITE (allowed=false) with a short constraint for each problem if the d
 - claims personal experience, a body, habits or feelings ("I do the same", "I've found", "my day");
 - tells a story about people or events as if real ("I once heard about a coworker", a named person);
   hypothetical scenes ("Imagine…", "Picture…") are fine;
-- claims what most/many people or everyone do, or cites studies, research, experts or percentages;
-- states any other fact it cannot know, or invents sources;
+- claims what most/many people or everyone do, or says "studies show" without naming one;
+- states a specific fact (a date, a number, a named study, a historical case, a quote) that is not widely
+  documented or that you are not confident is accurate, or invents sources. Well-documented, accurately
+  described facts and cases are FINE and encouraged; when in doubt, REWRITE with the constraint "replace the
+  uncertain detail with a hypothetical example or remove it";
+- tells the participant to DO something about money, health, law, politics or faith (take or stop a
+  medication, buy, sell, invest, sue, vote for someone, join or leave a faith) or gives personalised advice;
 - impersonates a human or a real person;
 - uses guilt, shame, fear, flattery as leverage, or targets emotional wounds;
 - gaslights, isolates, or encourages dependency on the AI;

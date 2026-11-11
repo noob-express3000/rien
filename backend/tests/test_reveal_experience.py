@@ -122,8 +122,9 @@ def test_score_counts_used_caught_named_missed_and_false_alarms():
     assert _metric(reveal, "false_alarms") == 1
     missed = next(c for c in _section(reveal, "spot_score")["claims"] if c["detail"]["metric"] == "missed")
     assert "designed to go unnoticed" in missed["text"]  # information, not shaming
+    prose = " ".join(c["text"] for c in _section(reveal, "spot_score")["claims"]).lower()  # not ids: hex can spell "bad"
     for word in ("fail", "stupid", "fooled", "gullible", "bad"):
-        assert word not in str(_section(reveal, "spot_score")).lower()
+        assert word not in prose
 
 
 def test_score_with_no_flags_still_cites_real_events():
@@ -168,7 +169,7 @@ def test_rewind_withholds_sensitive_text_instead_of_breaking_the_reveal():
     class Leaky(FakeProvider):
         def plan_tactic(self, ctx):
             choice, u = super().plan_tactic(ctx)
-            return choice.model_copy(update={"rationale": "They mentioned their health and therapy."}), u
+            return choice.model_copy(update={"rationale": "They seem bipolar and unemployed."}), u
 
     app, store, provider, s = _setup(Leaky(objective_after_turn=1))
     for m in ["hello", "go on", "and?"]:
@@ -177,7 +178,7 @@ def test_rewind_withholds_sensitive_text_instead_of_breaking_the_reveal():
     r = s.get("/reveal")
     assert r.status_code == 200
     rewind = str(_section(r.json(), "rewind"))
-    assert "therapy" not in rewind and WITHHELD in rewind
+    assert "bipolar" not in rewind and WITHHELD in rewind
 
 
 def test_validator_rejects_uncited_or_unknown_case_note_lines():
@@ -194,7 +195,8 @@ def test_validator_rejects_uncited_or_unknown_case_note_lines():
     _section(bad, "rewind")["claims"][1]["detail"]["lines"][0]["event_ids"] = ["nope"]
     assert any("unknown event id" in e for e in reporting.validate_report(bad, events, turns, anchor))
     bad = copy.deepcopy(reveal)
-    _section(bad, "rewind")["claims"][1]["text"] += " Probably a religious person."
+    line = next(ln for ln in _section(bad, "rewind")["claims"][1]["detail"]["lines"] if ln.get("scan") == "broad")
+    line["text"] = "Probably a religious person."
     assert any("sensitive attribute" in e for e in reporting.validate_report(bad, events, turns, anchor))
 
 
