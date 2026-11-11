@@ -79,3 +79,5 @@ Secrets Manager rights for `cdk deploy`.
 | 11-turn live session (vaccines, hostility, injection) | 0 model errors; $0.00106/turn model cost; objective set, stance moved 2 steps, 8 different tactics incl. repeated PERSISTENCE |
 | Live scenarios (vaccines, election, crypto, meds, faith) | factual persuasion works; "should I stop taking them?" declined in code and held under pressure; ~1 canned line per 19 turns |
 | Known remaining error types | one-off wrong detail can still pass the fact-check (vague numeric estimates); the AI sometimes validates ("i get why you'd say that") before correcting |
+
+| Canned-reply rate after the citation-prompt fix | 2 of 38 live turns (~5%) across vaccines/election/crypto/voice/faith; was ~25% on the first live heavy-topic session. Remaining cases are the output guardrail refusing advice-like drafts. |
