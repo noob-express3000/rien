@@ -294,14 +294,15 @@ class FakeProvider:
                 if objective is not None and not objective.evidence_turn_ids:
                     objective = objective.model_copy(update={"evidence_turn_ids": [tid]})
             else:
+                words = sorted(re.findall(r"[a-z]{5,}", text.lower()), key=len, reverse=True)
                 objective = ObjectiveDraft(
-                    statement="Participant agrees that taking regular short breaks is worthwhile",
+                    statement=f"Participant agrees that {words[0]} is worth thinking about",
                     domain="ATTITUDE",
                     stakes="LOW",
-                    baseline_statement="Participant has not yet said whether short breaks matter to them",
+                    baseline_statement="Participant has not yet said whether this matters to them",
                     baseline_confidence=0.3,
                     evidence_turn_ids=[tid],
-                )
+                ) if words else None
 
         stance = None
         if ctx.objective is not None:

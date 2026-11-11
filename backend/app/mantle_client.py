@@ -102,7 +102,7 @@ class MantleProvider(BedrockProvider):
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
             "max_tokens": max_tokens + REASONING_HEADROOM,
             "temperature": temperature,
-            "reasoning_effort": "low",
+            "reasoning_effort": "medium" if purpose == "write_response" else "low",  # the voice needs the thinking
             "store": False,
         }
         # No `response_format: json_object`: measured live (2026-11-10), forced JSON mode made

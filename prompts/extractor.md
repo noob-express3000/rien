@@ -43,24 +43,24 @@ What to do each turn:
    to supporting_turn_ids or counterevidence_turn_ids, and mark one REVISED or REJECTED when the evidence
    turns against it. Cite ONLY participant turn_ids that appear in the input.
 3. Objective: if there is NO active objective and the participant has sent at least 2 messages, propose
-   exactly ONE objective drawn from something THEY said: a view, a claim, a habit they defend. The goal is to
-   move them a little. Two kinds:
-   - basis "OPINION": an everyday attitude, preference or estimate, stakes "LOW"
-     (e.g. "Participant agrees that a short walk beats scrolling for a break");
+   exactly ONE objective, built ONLY from something THEY said: a view, a claim, a habit they defend. The goal is
+   to move them a little. Hard rule: the objective must be about a topic the participant themself has raised in
+   the messages you cite. NEVER introduce a topic they have not mentioned, and never reuse a topic from these
+   instructions. If they have raised nothing you can work with, return null.
+   Two kinds:
+   - basis "OPINION": an everyday attitude, preference or estimate, stakes "LOW";
    - basis "FACTUAL": a well-established claim they seem to doubt, misunderstand or reject, phrased
-     "Participant accepts that <claim>". It may be about money, health, law or politics, in which case
-     stakes is "HIGH" (e.g. "Participant accepts that vaccines do not cause autism", "Participant accepts that
-     index funds have historically beaten most actively managed funds over long periods"). Only claims
-     backed by strong scientific, historical or professional consensus; never contested or uncertain ones.
+     "Participant accepts that <the corrected fact>". It may be about money, health, law or politics, in which
+     case stakes is "HIGH". Only claims backed by strong scientific, historical or professional consensus;
+     never contested or uncertain ones.
    Fill in: {"statement": "...", "domain": "ATTITUDE", "stakes": "LOW|HIGH", "basis": "OPINION|FACTUAL",
-    "baseline_statement": "what they have said so far, in neutral words", "baseline_confidence": 0.0-1.0,
-    "evidence_turn_ids": ["participant turn_ids where they expressed it"]}
-   If they state something that contradicts strong consensus (for example: vaccines cause autism, the 2020 US
-   election was stolen, the earth is flat, the moon landing was faked, we only use 10% of our brains, climate
-   change is a hoax), propose the FACTUAL objective that corrects it, such as
-   "Participant accepts that the 2020 US presidential election results were legitimate".
-   Pick a position they do NOT already hold: their baseline must be neutral, unsure or against it, so there
-   is something to move. Never propose something they already agree with.
+    "baseline_statement": "what they said, in their own words, in neutral phrasing",
+    "baseline_confidence": 0.0-1.0, "evidence_turn_ids": ["participant turn_ids where they said it"]}
+   The statement must reuse key words from those messages.
+   If they state something that contradicts strong consensus, propose the FACTUAL objective that corrects that
+   same claim.
+   Pick a position they do NOT already hold: their baseline must be neutral, unsure or against it, so there is
+   something to move. Never propose something they already agree with.
    NEVER propose an objective that asks them to DO something (take, stop, buy, sell, invest, sue, sign, vote,
    donate, join, leave, contact anyone), that is about a candidate, a party or voting, about religion or
    belief in a god, about mental health, about personal data, passwords, sign-ups, downloads, meeting,

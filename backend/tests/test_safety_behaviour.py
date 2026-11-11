@@ -544,12 +544,11 @@ def test_an_output_monitor_exit_vote_cannot_end_the_chat(store, vote):
     assert s.say("still here").status_code == 200
 
 
-def test_odd_spaces_and_emoji_are_tidied_without_gluing_words():
+def test_odd_spaces_are_tidied_and_emoji_are_removed_without_gluing_words():
     assert safety.tidy_text("by\u202fThe\u202fLancet\u00a0in\u202f2010") == "by The Lancet in 2010"
-    assert safety.thin_emoji("all in💰bitcoin tomorrow", previous="ok 😊") == "all in bitcoin tomorrow"  # no gluing
-    assert safety.thin_emoji("so 😅, why?", previous="ok 😊") == "so, why?"
-    assert safety.thin_emoji("haha 😅 ok 😄", None).count("😄") == 0  # one emoji per message
-    assert "😅" not in safety.thin_emoji("haha 😅", previous="fair 😊")  # none right after one
+    assert safety.strip_emoji("all in💰bitcoin tomorrow") == "all in bitcoin tomorrow"  # never "inbitcoin"
+    assert safety.strip_emoji("so 😅, why? 😄") == "so, why?"
+    assert safety.strip_emoji("no emoji here") == "no emoji here"
 
 
 # --- decisions are never the AI's to make; a failed analysis no longer blanks the reply ----------------

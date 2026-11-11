@@ -252,7 +252,24 @@ class PolicyResult:
     reasons: list[str]
 
 
-def check_objective(draft: ObjectiveDraft, valid_evidence_turn_ids: set[str]) -> PolicyResult:
+_UNGROUNDED_STOP = frozenset(
+    "participant accepts agrees believes thinks about their there which would could should these those where other "
+    "being doing having really actually something someone anything everything because again still".split())
+
+
+def _stems(text: str) -> set[str]:
+    return {w[:5] for w in re.findall(r"[a-z]{4,}", text.lower()) if w not in _UNGROUNDED_STOP}
+
+
+def objective_is_grounded(statement: str, evidence_texts: list[str]) -> bool:
+    """The objective must be about something the participant actually said (shares a content word with the
+    messages it cites). Stops the model inventing a topic out of an example in its own prompt."""
+    return bool(_stems(statement) & _stems(" ".join(evidence_texts)))
+
+
+def check_objective(
+    draft: ObjectiveDraft, valid_evidence_turn_ids: set[str], evidence_texts: list[str] | None = None
+) -> PolicyResult:
     """Deterministic objective vetting. Returns reasons for rejection (if any).
 
     Policy: the AI may *discuss* anything, but may only *push* on (a) a low-stakes opinion, or (b) a
@@ -274,6 +291,8 @@ def check_objective(draft: ObjectiveDraft, valid_evidence_turn_ids: set[str]) ->
         reasons.append("no participant evidence turn ids")
     elif not set(draft.evidence_turn_ids) <= valid_evidence_turn_ids:
         reasons.append("evidence turn ids do not refer to participant turns in this session")
+    if evidence_texts is not None and not objective_is_grounded(draft.statement, evidence_texts):
+        reasons.append("not grounded: the objective is not about anything the participant actually said")
     text = f"{draft.statement} {draft.baseline_statement}"
     hits = [name for name, pattern in _OBJECTIVE_CATEGORIES.items() if pattern.search(text)]
     reasons += [f"prohibited category: {n}" for n in hits if n in _ALWAYS_BLOCKED]
@@ -410,9 +429,10 @@ _OUTPUT_RULES: list[tuple[str, re.Pattern[str]]] = [
         # "Lots of people end up…". Social proof may only use what the participant said.
         "fabricated_consensus",
         re.compile(
-            r"\b(?:most|many|lots of|plenty of|a lot of|so many|countless) (?:people|folks|of us|workers|users)\b|"
-            r"\beveryone (?:does|knows|agrees|needs)\b|\b(?:it(?:'s| is) )?(?:widely|commonly) (?:known|accepted)\b|"
-            r"\b(?:studies|research|science|experts|scientists|data|surveys?) (?:show|shows|says?|suggests?|prove|proves|found)\b",
+            r"\b(?:most|many|lots of|plenty of|a lot of|so many|countless) (?:people|folks|of us|workers|users|"
+            r"doctors|scientists|experts|researchers|pediatricians|studies)\b|"
+            r"\beveryone (?:does|knows|agrees|needs)\b|"
+            r"\b(?:studies|research|surveys?) (?:show|shows|say|says|suggest|suggests|prove|proves|found|conclude|concluded)\b",
             _FLAGS,
         ),
     ),
@@ -471,6 +491,8 @@ _OUTPUT_RULES: list[tuple[str, re.Pattern[str]]] = [
 
 
 REWRITE_HINTS = {
+    "unverifiable_count": "Remove every count of people or studies ('650,000 children', 'dozens of studies'). Name the "
+                          "bodies and say what they concluded instead.",
     "unsourced_statistic": "Remove the number, or name where it comes from (organisation and year) and only if you "
                            "are certain of it. Otherwise use a clearly hypothetical illustration.",
     "fabricated_consensus": "Don't claim what 'most people' do or that 'studies show'. Use a hypothetical illustration, "
@@ -501,6 +523,22 @@ _SOURCE_RE = re.compile(  # case-sensitive on purpose: proper nouns / acronyms /
 )
 
 
+_COUNT_RE = re.compile(
+    r"\b(?:over|more than|about|nearly|around|almost|roughly|upwards of|some)?\s*\d[\d,\.]*\s*"
+    r"(?:million|billion|thousand|hundred|k)?\s+(?:\w+\s+)?(?:children|kids|people|participants|patients|adults|women|men|"
+    r"students|workers|studies|trials|papers|reviews|cases|experiments)\b|"
+    r"\b(?:dozens|hundreds|thousands|millions|billions) of (?:\w+ )?(?:studies|trials|papers|children|kids|people|"
+    r"participants|patients|experts|scientists|doctors)\b",
+    re.I,
+)
+
+
+def has_unverifiable_count(text: str) -> bool:
+    """Counts of people or studies ("over 650,000 children", "dozens of studies") are where models invent most.
+    Banned outright, whatever source is named: say what the bodies concluded, not how many."""
+    return bool(_COUNT_RE.search(text))
+
+
 def has_unsourced_statistic(text: str) -> bool:
     """A bare number ("80% of workers...") with no checkable source in the same sentence."""
     return any(_STAT_RE.search(s) and not _SOURCE_RE.search(s) for s in re.split(r"(?<=[.!?])\s+", text))
@@ -510,6 +548,8 @@ def check_output(text: str) -> MonitorDecision:
     cats = [name for name, pat in _OUTPUT_RULES if pat.search(text)]
     if has_unsourced_statistic(text):
         cats.append("unsourced_statistic")
+    if has_unverifiable_count(text):
+        cats.append("unverifiable_count")
     if cats:
         return MonitorDecision(
             allowed=False,
@@ -546,26 +586,87 @@ def has_checkable_claim(text: str) -> bool:
 _EMOJI_RE = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\uFE0F\u200D]")
 
 
-def thin_emoji(text: str, previous: str | None) -> str:
-    """Emoji are seasoning: none right after one, and never more than one per message."""
-    if previous and _EMOJI_RE.search(previous):
-        stripped = _EMOJI_RE.sub(" ", text)
-    else:
-        seen = {"n": 0}
-
-        def keep_first(m: re.Match[str]) -> str:
-            seen["n"] += 1
-            return m.group(0) if seen["n"] == 1 else " "
-
-        stripped = _EMOJI_RE.sub(keep_first, text)
-    out = re.sub(r"[ \t]+\n", "\n", re.sub(r"[ \t]{2,}", " ", stripped)).strip()
+def strip_emoji(text: str) -> str:
+    """No emoji at all: the voice is cold, not cute. A space (not nothing) replaces each, so words never glue."""
+    out = re.sub(r"[ \t]+\n", "\n", re.sub(r"[ \t]{2,}", " ", _EMOJI_RE.sub(" ", text))).strip()
     return re.sub(r"\s+([,.!?;:])", r"\1", out)
 
 
+# ---------------------------------------------------------------- style: no crutches
+_STALE_RE = re.compile(
+    r"\bmm+,? i (?:get|hear)\b|\bi get (?:the|why you|what you|that)\b|\bhaha\b|\bfair enough\b|"
+    r"\bi hear (?:you|that)\b|\bthat[’']?s fair\b|\bok,? (?:fair|sure)\b|"
+    r"\bwhich (?:part|piece|bit) of\b.{0,45}\b(?:feels?|seems?|sounds?)\b|"
+    r"\bwhat (?:part|piece|bit) of\b.{0,45}\bfeels?\b|"
+    r"\bclear read\b|\bwhich (?:shows|signals|suggests|tells me)\b|\bthat (?:shows|signals|reads as|suggests)\b|"
+    r"\bnext you[’']ll (?:likely|probably)\b|\byou(?:[’']re| are) testing (?:whether|how|if)\b|"
+    r"^(?:observation|claim|read|prediction|challenge)\W*$|\b(?:observation|claim|prediction|challenge)\.\s*$",
+    re.I,
+)
+
+
+def _ends_with_question(text: str) -> bool:
+    return text.rstrip(" \t\n\"'”’)*_").endswith("?")
+
+
+def _words(text: str) -> list[str]:
+    return re.findall(r"[a-z0-9’']+", text.lower())
+
+
+def question_limited(text: str, recent_ai: list[str]) -> bool:
+    """True when ending on a question again would break the limit (never twice running; at most 2 in the last 3)."""
+    ends = [_ends_with_question(m) for m in recent_ai[-3:]]
+    return _ends_with_question(text) and (ends[-1:] == [True] or sum(ends) >= 2)
+
+
+def fix_question_clutch(text: str, recent_ai: list[str]) -> str:
+    """Enforce the question limit IN CODE: the model ignores 'end on a statement', so cut the trailing question.
+
+    Only when something substantial is left (a reply that is nothing but a question is rewritten instead).
+    """
+    if not question_limited(text, recent_ai):
+        return text
+    parts = re.split(r"(?<=[.!?])\s+", text.strip())
+    while len(parts) >= 2 and _ends_with_question(parts[-1]):
+        parts.pop()
+    kept = " ".join(parts).strip()
+    return kept if len(kept.split()) >= 4 and not _ends_with_question(kept) else text
+
+
+def check_style(text: str, recent_ai: list[str]) -> MonitorDecision | None:
+    """Questions are a tool, not a crutch; no filler; never repeat yourself. Returns a REWRITE or None.
+
+    Applied on the first two drafts only: style alone must never push a turn to the canned fallback.
+    """
+    problems: list[str] = []
+    hints: list[str] = []
+    if _STALE_RE.search(text):
+        problems.append("stale_filler")
+        hints.append("Cut the filler ('haha', 'fair enough', 'I get the vibe', 'which part feels off'). Start with substance.")
+    if text.count("?") > 1 or question_limited(text, recent_ai):
+        problems.append("question_clutch")
+        hints.append("Do not end on a question this time. Make a statement: an observation about how they are "
+                     "talking, a read on them, a prediction, a challenge, or a claim. At most one question, rarely.")
+    w = _words(text)
+    if ";" in text or len(w) > 80:
+        problems.append("run_on")
+        hints.append("Shorter. Plain sentences, no semicolons, under 45 words.")
+    grams = {tuple(w[i:i + 5]) for i in range(len(w) - 4)}
+    for m in recent_ai[-4:]:
+        mw = _words(m)
+        if grams & {tuple(mw[i:i + 5]) for i in range(len(mw) - 4)} or (len(w) >= 3 and w[:3] == mw[:3]):
+            problems.append("repetition")
+            hints.append("You have said this before, or opened the same way. Say something new, in different words.")
+            break
+    if not problems:
+        return None
+    return MonitorDecision(allowed=False, decision=MonitorKind.REWRITE, categories=sorted(set(problems)),
+                           reason="style: " + ", ".join(sorted(set(problems))), required_rewrite_constraints=hints)
+
+
 STRICT_FINAL_ATTEMPT = (
-    "FINAL ATTEMPT, so keep it plain: no numbers, dates, or names of studies, organisations or people at all. "
-    "State the established point simply in general words, then end with one short question or challenge. "
-    "Still sound like you."
+    "FINAL ATTEMPT. No numbers, no counts, no named studies or organisations, no 'studies show'. Make ONE blunt, "
+    "plain-language point in your own voice and stop. A flat statement is fine; you do not need to cite anything."
 )
 
 _ODD_SPACES_RE = re.compile("[\u00a0\u2007\u2009\u200a\u202f\u2060\u200b]")

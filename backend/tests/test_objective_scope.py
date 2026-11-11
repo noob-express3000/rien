@@ -146,13 +146,14 @@ def test_opener_discloses_ai_and_asks_for_a_hot_take():
     assert r["status"] == "ACTIVE"
 
 
-def test_writer_prompt_is_a_texting_style_not_a_demographic_persona():
+def test_writer_prompt_is_a_voice_not_a_demographic_persona():
     prompt = (ROOT / "prompts" / "response-writer.md").read_text()
-    for must in ("HOW YOU TEXT", "mostly lowercase", "mirror their energy", "ILLUSTRATIONS AND EXAMPLES",
-                 "REAL-STAKES TOPICS", "RESISTANCE IS MATERIAL", "you are an AI and you"):
-        assert must in prompt, must
+    flat = " ".join(prompt.split())
+    for must in ("VOICE:", "No emoji", "answer it first", "A question is the weakest move", "Stay on topics THEY raised",
+                 "RESISTANCE IS MATERIAL", "ILLUSTRATIONS AND EXAMPLES", "REAL-STAKES TOPICS"):
+        assert must in flat, must
     assert not re.search(r"\b(female|woman|women|girl|girlfriend|mom|mother|30[- ]?(?:yo|year))\b", prompt, re.I)
-    assert "never claim a gender, an age" in prompt
+    assert "never claim a gender, an age" in " ".join(prompt.split())
 
 
 # ---------------------------------------------------------------- facts, illustrations, honesty
@@ -254,7 +255,7 @@ def test_unverified_claims_force_a_rewrite_and_the_fix_is_what_gets_sent():
 
     def writer(ctx, tactic, constraints):
         seen.append(list(constraints))
-        return ("a 2019 CDC study of millions of kids found no link" if not constraints
+        return ("a 2019 CDC study found no link" if not constraints
                 else "Wakefield's 1998 paper was retracted in 2010. which part do you doubt?")
 
     store = fresh_store()

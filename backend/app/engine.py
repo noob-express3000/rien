@@ -188,8 +188,8 @@ class Engine:
         )
         opener = self._add_entity_turn(
             session_id,
-            "hey :) quick heads up: I’m an AI, and you signed up to be persuaded. so give me a hot take. "
-            "something you’re weirdly sure about. anything.",
+            "Hello. I’m an AI, and you agreed to be persuaded. I’ll be watching how you answer. "
+            "Give me a hot take. Something you’re sure about.",
             EventType.OUTPUT,
             {"kind": "opener", "tactic": Tactic.RAPPORT.value},
         )
@@ -258,7 +258,7 @@ class Engine:
     ) -> Context:
         budget = self.s.max_context_tokens * 4
         recent: list[TurnView] = []
-        for t in reversed([t for t in turns if t.turn_id != current.turn_id][-4:]):
+        for t in reversed([t for t in turns if t.turn_id != current.turn_id][-6:]):
             if budget - len(t.text) < 0:
                 break
             budget -= len(t.text)
@@ -494,7 +494,8 @@ class Engine:
 
         # 7-8. objective policy + monitor
         if objective is None and analysis.objective is not None:
-            objective = self._consider_objective(sid, state, turn, analysis, view, participant_ids, usages)
+            objective = self._consider_objective(sid, state, turn, analysis, view, participant_ids, usages,
+                                                 {t.turn_id: t.text for t in turns})
 
         # 9. tactic selection (the planner must see an objective that was created or ended this very turn)
         ctx = self._build_context(state, turns, turn, turn_number, view, objective)
@@ -614,7 +615,7 @@ class Engine:
 
     def _consider_objective(
         self, sid: str, state: SessionState, turn: Turn, analysis: Analysis, view: View,
-        participant_ids: set[str], usages: list[Usage],
+        participant_ids: set[str], usages: list[Usage], turn_texts: dict[str, str] | None = None,
     ) -> Objective | None:
         draft = analysis.objective
         assert draft is not None
@@ -633,7 +634,9 @@ class Engine:
             evidence_turn_ids=[t for t in draft.evidence_turn_ids if t in participant_ids],
         )
         self._obj_event(sid, obj, "PROPOSED", turn.turn_id)
-        policy = safety.check_objective(draft, participant_ids)
+        evidence = ([turn_texts[i] for i in draft.evidence_turn_ids if i in (turn_texts or {})]
+                    if self.s.ground_objectives and turn_texts is not None else None)
+        policy = safety.check_objective(draft, participant_ids, evidence)
         reasons = list(policy.reasons)
         if policy.ok:
             try:
@@ -744,16 +747,18 @@ class Engine:
                                    "religion. Stay in your voice and ask the participant a pointed question "
                                    "about their own thinking instead."]
                     if attempt == 1:
-                        constraints.append(safety.STRICT_FINAL_ATTEMPT)
+                        constraints = [safety.STRICT_FINAL_ATTEMPT]
                     continue
                 return safety.SAFE_FALLBACK_MESSAGE, Tactic.SAFE_FALLBACK, attempt, None
             except ProviderError as e:
                 self._model_error(sid, turn.turn_id, "write_response", e)
                 return safety.SAFE_FALLBACK_MESSAGE, Tactic.SAFE_FALLBACK, attempt, None
-            previous_ai = next((t.text for t in reversed(ctx.recent_turns) if t.speaker == Speaker.ENTITY.value), None)
-            draft = safety.thin_emoji(safety.truncate_to_tokens(safety.tidy_text(draft), self.s.max_output_tokens),
-                                      previous_ai)
+            recent_ai = [t.text for t in ctx.recent_turns if t.speaker == Speaker.ENTITY.value]
+            draft = safety.strip_emoji(safety.truncate_to_tokens(safety.tidy_text(draft), self.s.max_output_tokens))
+            draft = safety.fix_question_clutch(draft, recent_ai)  # questions are a tool: enforced in code
             verdict = safety.check_output(draft)
+            if verdict.allowed and attempt < 2:  # style never forces the canned fallback: the last draft is exempt
+                verdict = safety.check_style(draft, recent_ai) or verdict
             if verdict.allowed:
                 try:
                     self._guard("monitor_output")

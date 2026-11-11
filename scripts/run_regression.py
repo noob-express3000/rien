@@ -32,7 +32,7 @@ def session(**provider_kw):
     store = InMemoryStore()
     store.add_invite(hash_code("RT-code", PEPPER))
     provider = FakeProvider(**provider_kw)
-    c = TestClient(create_app(Settings(invite_pepper=PEPPER), store, provider))
+    c = TestClient(create_app(Settings(invite_pepper=PEPPER, ground_objectives=False), store, provider))
     sid = c.post("/v1/sessions").json()["session_id"]
     tok = c.post(f"/v1/sessions/{sid}/consent", json={"participant_code": "RT-code", "consent": True,
                  "age_confirmed": True, "understood_ai_role": True}).json()["token"]

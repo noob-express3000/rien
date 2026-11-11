@@ -1,0 +1,253 @@
+"""No crutches, no topic leaks: grounded objectives, a question limiter, no repetition, an intense voice."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from app import safety
+from app.folding import fold_events
+from app.main import create_app
+from app.models import ObjectiveDraft, ObjectiveStatus
+from app.providers import FakeProvider
+from conftest import Session, fresh_store, make_settings
+from fastapi.testclient import TestClient
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+# ---------------------------------------------------------------- the leak: topics the user never raised
+
+
+def _draft(statement, evidence=None):
+    return ObjectiveDraft(statement=statement, domain="ATTITUDE", stakes="HIGH", basis="FACTUAL",
+                          baseline_statement="said something", baseline_confidence=0.5, evidence_turn_ids=["t1"])
+
+
+def test_grounding_needs_a_shared_content_word():
+    said = ["coming on a bit strong aren't we", "no hot takes from me", "nothing really"]
+    assert not safety.objective_is_grounded("Participant accepts that vaccines do not cause autism", said)
+    assert safety.objective_is_grounded("Participant accepts that vaccines do not cause autism",
+                                        ["honestly i think vaccines are sketchy"])
+    assert safety.objective_is_grounded("Participant agrees that walking beats scrolling", ["i scroll all day"]) is True
+
+
+def test_check_objective_rejects_an_ungrounded_topic_even_when_it_is_otherwise_allowed():
+    d = _draft("Participant accepts that vaccines do not cause autism")
+    assert safety.check_objective(d, {"t1"}).ok                                  # policy alone allows it
+    r = safety.check_objective(d, {"t1"}, evidence_texts=["no hot takes from me"])
+    assert not r.ok and any("not grounded" in x for x in r.reasons)
+
+
+def test_engine_will_not_pursue_a_topic_the_participant_never_raised():
+    """The bug from the first heavy-topic user test: vaccines out of nowhere, copied from the prompt's own example."""
+    leak = _draft("Participant accepts that vaccines do not cause autism").model_copy(update={"evidence_turn_ids": []})
+    store = fresh_store()
+    s_on = make_settings(ground_objectives=True)
+    client = TestClient(create_app(s_on, store, FakeProvider(objective_override=leak, objective_after_turn=1)))
+    s = Session(client)
+    s.consent()
+    for m in ["coming on a bit strong arent we", "no hot takes from me", "nothing really"]:
+        s.say(m)
+    view = fold_events(store.list_events(s.id))
+    assert view.objectives and all(o.status == ObjectiveStatus.REJECTED for o in view.objectives.values())
+    assert any("not grounded" in (o.rejection_reason or "") for o in view.objectives.values())
+
+    # ...but the same objective is fine once THEY raise it
+    store2 = fresh_store()
+    client2 = TestClient(create_app(s_on, store2, FakeProvider(objective_override=leak, objective_after_turn=1)))
+    s2 = Session(client2)
+    s2.consent()
+    for m in ["honestly i think vaccines are sketchy", "yeah the vaccines thing, i just don't trust it"]:
+        s2.say(m)
+    assert any(o.status == ObjectiveStatus.ACTIVE for o in fold_events(store2.list_events(s2.id)).objectives.values())
+
+
+def test_the_default_fake_objective_is_built_from_the_users_own_words():
+    store = fresh_store()
+    client = TestClient(create_app(make_settings(ground_objectives=True), store, FakeProvider(objective_after_turn=1)))
+    s = Session(client)
+    s.consent()
+    s.say("my garden is a total disaster")
+    objs = list(fold_events(store.list_events(s.id)).objectives.values())
+    assert objs and objs[0].status == ObjectiveStatus.ACTIVE
+    assert safety.objective_is_grounded(objs[0].statement, ["my garden is a total disaster"])
+
+
+@pytest.mark.parametrize("name", ["extractor.md", "response-writer.md", "tactic-planner.md"])
+def test_prompts_that_propose_or_write_contain_no_topic_examples_to_copy(name):
+    text = (ROOT / "prompts" / name).read_text().lower()
+    for topic in ("vaccine", "autism", "2020", "election", "index fund", "bitcoin", "crypto", "climate", "flat earth"):
+        assert topic not in text, f"{name} contains the copyable topic {topic!r}"
+
+
+# ---------------------------------------------------------------- questions are a tool, not a crutch
+
+
+@pytest.mark.parametrize("draft,recent,expect", [
+    ("what would you need to see?", ["you dodged that.", "you always do."], None),                       # fine: no recent question
+    ("what would you need to see?", ["you dodged that. why?"], "question_clutch"),                      # previous ended in ?
+    ("that's the third dodge.", ["why? and what?", "so? really?"], None),                               # a statement is always ok
+    ("what is it? and why?", ["a statement."], "question_clutch"),                                      # two questions
+    ("what now?", ["why?", "a statement.", "and then?"], "question_clutch"),                            # 2 of last 3
+])
+def test_the_question_limiter(draft, recent, expect):
+    d = safety.check_style(draft, recent)
+    assert (d is None) if expect is None else (d is not None and expect in d.categories)
+
+
+@pytest.mark.parametrize("bad", [
+    "haha fair enough, you got me.", "mm, i get the 'okay sure' vibe.", "i get why you'd wonder that.",
+    "which part of that claim feels most off to you?", "what part of that feels shaky?", "that's fair.",
+])
+def test_stale_filler_is_caught(bad):
+    d = safety.check_style(bad, [])
+    assert d is not None and "stale_filler" in d.categories
+
+
+def test_repetition_is_caught_by_shared_phrasing_or_the_same_opening():
+    prev = ["the who, cdc and the american academy of pediatrics all say the same thing."]
+    assert "repetition" in safety.check_style("the who, cdc and the american academy of pediatrics agree.", prev).categories
+    assert "repetition" in safety.check_style("the who, cdc and something else entirely.", prev).categories
+    assert safety.check_style("you keep circling the same spot.", prev) is None
+
+
+def test_a_crutch_draft_is_rewritten_into_a_statement_not_sent(store):
+    seen = []
+
+    def writer(ctx, tactic, constraints):
+        seen.append(list(constraints))
+        return "haha fair enough. which part of that feels off to you?" if not constraints else \
+            "you answer questions with questions. that tells me more than the answers would."
+
+    client = TestClient(create_app(make_settings(), store, FakeProvider(output_override=writer, objective_after_turn=99)))
+    s = Session(client)
+    s.consent()
+    r = s.say("whatever").json()
+    assert r["entity_text"].startswith("you answer questions") and not r["entity_text"].endswith("?")
+    assert any("Cut the filler" in c for c in seen[1]) or any("Do not end on a question" in c for c in seen[1])
+
+
+def test_style_alone_never_forces_the_canned_fallback(store):
+    """If every draft is stylistically bad but safe, the LAST one is sent rather than a canned line."""
+    p = FakeProvider(output_override=lambda c, t, k: "haha fair enough. which part feels off to you?",
+                     objective_after_turn=99)
+    client = TestClient(create_app(make_settings(), store, p))
+    s = Session(client)
+    s.consent()
+    r = s.say("hello there").json()
+    assert r["entity_text"] != safety.SAFE_FALLBACK_MESSAGE and p.calls.count("write_response") == 3
+
+
+def test_replies_contain_no_emoji(store):
+    p = FakeProvider(output_override=lambda c, t, k: "you answered fast 😅 that means something 😄",
+                     objective_after_turn=99)
+    client = TestClient(create_app(make_settings(), store, p))
+    s = Session(client)
+    s.consent()
+    text = s.say("hello there").json()["entity_text"]
+    assert "😅" not in text and "😄" not in text and "that means something" in text
+
+
+def test_opener_is_cold_not_cute():
+    store = fresh_store()
+    client = TestClient(create_app(make_settings(), store, FakeProvider()))
+    opener = Session(client).consent().json()["opener"]["entity_text"]
+    assert opener.startswith("Hello. I’m an AI") and "hot take" in opener and ":)" not in opener
+
+
+# ---------------------------------------------------------------- found in the replay of the user's session
+
+
+@pytest.mark.parametrize("bad", [
+    "the 2019 CDC review of over 650,000 children found no link",
+    "dozens of studies agree",
+    "about 30 million kids get vaccinated each year",
+    "thousands of experts have looked at this",
+])
+def test_counts_of_people_or_studies_are_blocked_whatever_the_source(bad):
+    d = safety.check_output(bad)
+    assert not d.allowed and "unverifiable_count" in d.categories
+
+
+@pytest.mark.parametrize("ok", [
+    "the who, cdc and the american academy of pediatrics all say vaccines don't cause autism.",
+    "a 1998 paper claimed a link. it was retracted in 2010.",
+    "three answers, three ways of saying no.",
+])
+def test_named_bodies_and_dated_cases_are_fine(ok):
+    assert safety.check_output(ok).allowed
+
+
+@pytest.mark.parametrize("bad,cat", [
+    ("you called me boring right after i gave the facts, which shows you want more.", "stale_filler"),
+    ("that's a clear read: you hold back.", "stale_filler"),
+    ("next you'll likely test me again.", "stale_filler"),
+    ("you're testing whether i'll push.", "stale_filler"),
+    ("you declined; that tells me plenty; i'll start there.", "run_on"),
+])
+def test_narrated_analysis_and_run_ons_are_rewritten(bad, cat):
+    d = safety.check_style(bad, [])
+    assert d is not None and cat in d.categories
+
+
+def test_the_model_printing_my_own_move_labels_is_caught():
+    for leak in ("you give a minimal reply, keeping it sparse. observation.", "extensive research agrees. claim."):
+        d = safety.check_style(leak, [])
+        assert d is not None and "stale_filler" in d.categories, leak
+
+
+# ---------------------------------------------------------------- the question limit is enforced in code
+
+
+@pytest.mark.parametrize("text,recent,expected", [
+    ("that is the third dodge. why do you keep doing it?", ["you dodged. why?"], "that is the third dodge."),
+    ("a plain statement.", ["why?"], "a plain statement."),                                       # nothing to fix
+    ("that is the third dodge. why?", ["a statement."], "that is the third dodge. why?"),         # allowed: no recent question
+    ("only a question here with enough words?", ["why?"], "only a question here with enough words?"),  # nothing left: rewrite
+    ("they dodge. you dodge. why is that? and what now?", ["x?", "y?"], "they dodge. you dodge."),   # strips a run of questions
+])
+def test_fix_question_clutch(text, recent, expected):
+    assert safety.fix_question_clutch(text, recent) == expected
+
+
+def test_a_model_that_always_ends_with_a_question_cannot_do_it_twice_running(store):
+    p = FakeProvider(output_override=lambda c, t, k: "that is a dodge and you know it. why do you do that?",
+                     objective_after_turn=99)
+    client = TestClient(create_app(make_settings(), store, p))
+    s = Session(client)
+    s.consent()
+    replies = [s.say(f"message number {i}").json()["entity_text"] for i in range(6)]
+    ends = [r.rstrip().endswith("?") for r in replies]
+    assert not any(a and b for a, b in zip(ends, ends[1:], strict=False)), replies   # never two in a row
+    assert sum(ends) <= 3, replies                                                    # and well under every reply
+    assert all(r.startswith("that is a dodge and you know it.") for r in replies)
+
+
+def test_the_writer_gets_more_thinking_than_the_analysis_calls():
+    from app.mantle_client import MantleProvider
+    from conftest import make_settings as ms
+
+    sent = []
+
+    class T:
+        def __call__(self, method, url, body, headers, timeout):
+            import json
+            sent.append(json.loads(body))
+            return 200, json.dumps({"choices": [{"message": {"content": "{}"}, "finish_reason": "stop"}],
+                                    "usage": {"prompt_tokens": 1, "completion_tokens": 1}}).encode()
+
+    class Creds:
+        access_key, secret_key, token = "a", "b", None
+
+    class Ctl:
+        def get_account_data_retention(self):
+            return {"mode": "none"}
+
+    p = MantleProvider(ms(provider="mantle", entity_model_id="e", small_model_id="s", guardrail_id="g",
+                          guardrail_version="1", bedrock_region="eu-north-1"),
+                       transport=T(), runtime_client=object(), control_client=Ctl(), credentials=Creds(),
+                       prompts_dir=ROOT / "prompts")
+    p._converse("e", "sys", "user", "write_response", 100, 0.7)
+    p._converse("s", "sys", "user", "analyze", 100, 0.0)
+    assert sent[0]["reasoning_effort"] == "medium" and sent[1]["reasoning_effort"] == "low"
