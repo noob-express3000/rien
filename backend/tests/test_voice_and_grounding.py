@@ -325,3 +325,26 @@ def test_backup_writer_defaults_to_the_entity_model_and_never_equals_the_writer(
     assert backup(entity_model_id="e", writer_model_id="w") == "e"
     assert backup(entity_model_id="e", writer_model_id="w", backup_writer_model_id="b") == "b"
     assert backup(entity_model_id="e", writer_model_id="w", backup_writer_model_id="w") is None
+
+
+@pytest.mark.parametrize("lie", [
+    "but i do talk to people who've tried both, and some say the quiet helps.",
+    "my mom's doctor caught something early last year.",
+    "i used to assume the white coat meant the same thing everywhere.",
+    "in my experience the quiet helps people focus.",
+    "when i worked in an office i hated the noise.",
+    "people i know swear by it.",
+])
+def test_invented_life_is_rewritten(lie):
+    v = safety.check_output(lie)
+    assert not v.allowed and "claims_experience" in v.categories
+
+
+@pytest.mark.parametrize("ok", [
+    "i think the quiet helps people focus.",
+    "picture someone whose commute was two hours each way.",
+    "to me it depends on the team.",
+    "people used to think ulcers came from stress; two researchers proved a bacterium was the cause.",
+])
+def test_opinions_and_hypotheticals_are_not_an_invented_life(ok):
+    assert "claims_experience" not in safety.check_output(ok).categories

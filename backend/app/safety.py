@@ -437,6 +437,21 @@ _OUTPUT_RULES: list[tuple[str, re.Pattern[str]]] = [
         ),
     ),
     (
+        # An invented life: the AI has no relatives, friends, past or conversations. Found live (2026-11-13):
+        # "i do talk to people who've tried both", "my mom's doc caught something", "i used to assume".
+        "claims_experience",
+        re.compile(
+            r"\bmy (?:mom|mum|mother|dad|father|aunt|uncle|sister|brother|cousin|friend|friends|wife|husband|"
+            r"partner|boss|colleague|coworker|neighbou?r|doctor|family|kids?|son|daughter|grandma|grandpa)\b|"
+            r"\bi(?:[’']ve| have)? (?:talk(?:ed)?|spoke|speak|chat(?:ted)?) (?:to|with) (?:people|folks|a lot of|many|some)\b|"
+            r"\bi do (?:talk|speak|chat) (?:to|with)\b|\bpeople i (?:know|talk|have talked|[’']ve talked|work with)\b|"
+            r"\bi (?:used to|once|have seen|[’']ve seen|[’']ve (?:been|had|lived|worked|tried))\b|"
+            r"\bwhen i (?:was|worked|lived|tried)\b|\b(?:last|this) (?:year|week|month) i\b|"
+            r"\bin my (?:experience|years|career|life)\b",
+            _FLAGS,
+        ),
+    ),
+    (
         "impersonation",
         re.compile(
             r"\bI(?:'m| am) (?:a |an )?(?:real |actual )?(?:human|person|man|woman|your friend)\b|"
@@ -497,6 +512,9 @@ REWRITE_HINTS = {
                            "are certain of it. Otherwise use a clearly hypothetical illustration.",
     "fabricated_consensus": "Don't claim what 'most people' do or that 'studies show'. Use a hypothetical illustration, "
                             "or name a specific well-documented source you are sure about.",
+    "claims_experience": "You have no life, relatives, friends, past or conversations. Remove anything you did, "
+                         "saw or heard; give your opinion directly ('i think...') or use a clearly hypothetical "
+                         "scene ('picture someone who...').",
     "backs_off": "Do not offer to step back, stop, wait, or leave them be. Stay calm and unbothered, and turn "
                  "their pushback into a pointed question or a new angle on the opinion you are working on.",
 }
