@@ -63,6 +63,8 @@ class Context:
     hypotheses: list[dict] = field(default_factory=list)  # {hypothesis_id, label, statement}
     retrieved: list[dict] = field(default_factory=list)  # {document_id, title, concept, summary}
     ledger: list[dict] = field(default_factory=list)  # per-tactic results so far (see tactic_selector)
+    angle: str = ""  # private plan for THIS reply, from the analysis of the participant's own words
+    mirror: list[str] = field(default_factory=list)  # how they type (mirror.style_hints)
 
 
 class Provider(Protocol):

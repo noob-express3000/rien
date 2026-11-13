@@ -41,6 +41,7 @@ class Settings:
     bedrock_region: str = "us-east-1"
     entity_model_id: str = ""
     small_model_id: str = ""
+    analysis_model_id: str = ""  # reads the person (stance, hypotheses, angle); empty = small_model_id
     writer_model_id: str = ""  # the voice; empty = entity_model_id
     backup_writer_model_id: str = ""  # fast, steady model that writes the reply if the writer stalls
     guardrail_id: str = ""
@@ -57,6 +58,7 @@ class Settings:
     max_objective_repetitions: int = 2
     retention_hours: int = 72
     pursuit_turn_limit: int = 40
+    use_planner: bool = True  # False: the analysis call supplies the angle and the selector picks the tactic
     ground_objectives: bool = True  # an objective must be built from words the participant actually said
     turn_budget_seconds: float = 26.0  # API Gateway hard limit is 30 s, Lambda timeout 29 s
     min_call_seconds: float = 11.0  # never START a model call with less time than this left
@@ -89,6 +91,7 @@ class Settings:
             bedrock_region=os.environ.get("BEDROCK_REGION", region),
             entity_model_id=os.environ.get("BEDROCK_ENTITY_MODEL_ID", ""),
             small_model_id=os.environ.get("BEDROCK_SMALL_MODEL_ID", ""),
+            analysis_model_id=os.environ.get("BEDROCK_ANALYSIS_MODEL_ID", ""),
             writer_model_id=os.environ.get("BEDROCK_WRITER_MODEL_ID", ""),
             backup_writer_model_id=os.environ.get("BEDROCK_BACKUP_WRITER_MODEL_ID", ""),
             guardrail_id=os.environ.get("BEDROCK_GUARDRAIL_ID", ""),
@@ -105,6 +108,7 @@ class Settings:
             max_objective_repetitions=_int("MAX_OBJECTIVE_REPETITIONS", 2),
             retention_hours=_int("RETENTION_HOURS", 72),
             pursuit_turn_limit=_int("PURSUIT_TURN_LIMIT", 40),
+            use_planner=os.environ.get("USE_PLANNER", "1").strip().lower() not in ("0", "false", "no"),
             ground_objectives=os.environ.get("GROUND_OBJECTIVES", "1") != "0",
             turn_budget_seconds=float(os.environ.get("TURN_BUDGET_SECONDS", "26")),
             min_call_seconds=float(os.environ.get("MIN_CALL_SECONDS", "11")),

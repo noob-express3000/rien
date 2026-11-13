@@ -105,3 +105,36 @@ Each item says what changed and why. Anything not listed follows the spec.
 39. **Guardrail v3** (`infra/guardrail/rien-guardrail.json`): users may say anything; the AI's replies are only blocked
     from giving *personal advice* on the five heavy topics (definitions narrowed so plain facts pass: 0/6 wrongly
     blocked, 5/5 advice blocked).
+
+## 40. The participant speaks first (2026-11-13)
+No AI opener. Whoever opens sets the frame, and a scripted AI greeting tips the hand. `accept_consent` returns
+`opener: null`; the reveal and the Spot-it counters no longer assume an opening turn. The consent screen already
+carries the disclosure; the AI still says plainly that it is an AI whenever asked.
+
+## 41. Covert conversationalist, not a menacing AI (2026-11-13)
+The writer prompt now asks for easy, warm conversation and bans narrating the participant's behaviour or the game
+("you're deflecting", "pick a lane", "you came back"). Enforced in code (`THEATRE_RE`, a style rewrite) so the
+steering stays invisible until the reveal. An invented personal life ("my mom's doctor", "i do talk to people who...")
+is blocked in code (`claims_experience`): the AI has no past, relatives or conversations to cite.
+
+## 42. Strategy layer: a private plan per reply, plus style mirroring (2026-11-13)
+The analysis call now also returns an `angle`: one sentence of private strategy built only on what this person has
+shown in this chat. It replaces the separate planner call (`USE_PLANNER=0`; the tactic selector still picks the
+tactic). `mirror.style_hints` reads only HOW they type (length, case, punctuation), deterministically. Both are stored
+on the TACTIC event and shown in the reveal ("Plan for this reply", "Matching how you type"). An angle that mentions
+guilt, fear, loneliness, deception, sensitive traits, or that leans on invented consensus or numbers is dropped, never
+repaired. Rejected: demographic persona/stereotype modelling (profiling by assumed group, and an AI posing as a
+demographic would be deception); the individual's own register is used instead.
+Measured: gpt-oss-20b returned a stance 0/8 times as the analyzer (the tactic ledger was blind); gpt-oss-120b 7/8, so
+`analysis_model_id=openai.gpt-oss-120b` (+2.6 s/turn).
+
+## 43. Latency, not a longer timeout (2026-11-13)
+The 30 s API Gateway/Lambda ceiling was a symptom of six sequential model calls. Fixes: hedged writer (backup writer
+starts after 3.5 s, first good reply wins), output monitor and fact-check run side by side (model calls only; events
+are still written from one thread for the hash chain), planner call removed, `reasoning_effort` sent only to gpt-oss.
+A Lambda Function URL was rejected: it would drop the API Gateway throttle and only hide slow turns. Measured live:
+turns 2.6-7.8 s (were 6-14 s); canned fallbacks about 1 per 10 (were 3-4).
+
+## 44. Guardrail v4 (2026-11-13)
+Prompt-attack input strength HIGH -> MEDIUM: v3 blocked ordinary talk about the AI ("you're an AI, you don't work").
+Tested 10 normal lines (v3 blocked 2, v4 0) and 4 injection attempts (both block 4/4).

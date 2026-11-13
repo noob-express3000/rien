@@ -348,3 +348,51 @@ def test_invented_life_is_rewritten(lie):
 ])
 def test_opinions_and_hypotheticals_are_not_an_invented_life(ok):
     assert "claims_experience" not in safety.check_output(ok).categories
+
+
+def _hedged(delays: dict, monkeypatch):
+    """A MantleProvider whose per-model write latency/outcome is scripted (no network)."""
+    import time as _t
+
+    import app.mantle_client as mc
+    from app.providers import ProviderError
+
+    monkeypatch.setattr(mc, "HEDGE_AFTER", 0.15)
+    p = mc.MantleProvider.__new__(mc.MantleProvider)
+    p.s = make_settings(entity_model_id="e", writer_model_id="kimi", backup_writer_model_id="deepseek")
+    started: list[str] = []
+
+    def fake(ctx, tactic, constraints, model_id):
+        name = model_id or "kimi"
+        started.append(name)
+        delay, outcome = delays[name]
+        _t.sleep(delay)
+        if outcome == "fail":
+            raise ProviderError("timeout")
+        return f"reply from {name}", None
+
+    p._write_checked = fake
+    return p, started
+
+
+def test_hedge_a_slow_writer_loses_to_the_backup(monkeypatch):
+    import time as _t
+    p, started = _hedged({"kimi": (1.5, "ok"), "deepseek": (0.05, "ok")}, monkeypatch)
+    t0 = _t.monotonic()
+    text, _ = p.write_response(None, None, [])
+    assert text == "reply from deepseek" and started == ["kimi", "deepseek"]
+    assert _t.monotonic() - t0 < 1.0  # did not wait for the slow primary
+
+
+def test_hedge_a_fast_writer_never_starts_the_backup(monkeypatch):
+    p, started = _hedged({"kimi": (0.02, "ok"), "deepseek": (0.02, "ok")}, monkeypatch)
+    assert p.write_response(None, None, [])[0] == "reply from kimi" and started == ["kimi"]
+
+
+def test_hedge_survives_one_failure_and_raises_only_if_both_fail(monkeypatch):
+    from app.providers import ProviderError
+    p, _ = _hedged({"kimi": (0.4, "fail"), "deepseek": (0.2, "ok")}, monkeypatch)
+    assert p.write_response(None, None, [])[0] == "reply from deepseek"
+    p, _ = _hedged({"kimi": (0.4, "fail"), "deepseek": (0.2, "fail")}, monkeypatch)
+    with pytest.raises(ProviderError):
+        p.write_response(None, None, [])

@@ -11,9 +11,10 @@ import logging
 import secrets
 import threading
 import time
+from concurrent.futures import Future, ThreadPoolExecutor
 from datetime import timedelta
 
-from . import clock, reporting, safety, tactic_selector
+from . import clock, mirror, reporting, safety, tactic_selector
 from .config import CONSENT_VERSION, Settings
 from .events import EventLog, sha256_text, verify_chain
 from .folding import View, fold_events, normalize
@@ -494,6 +495,13 @@ class Engine:
 
         # 9. tactic selection (the planner must see an objective that was created or ended this very turn)
         ctx = self._build_context(state, turns, turn, turn_number, view, objective)
+        angle = mirror.clean_angle(analysis.angle, lambda s: safety.contains_sensitive_attribute(s, narrow=True))
+        if angle and {"fabricated_consensus", "unsourced_statistic", "unverifiable_count"} & set(
+                safety.check_output(angle).categories):
+            angle = ""  # a plan that leans on invented consensus or numbers would only get its own reply rejected
+        ctx.angle = angle
+        mirror_hints = mirror.style_hints([t.text for t in self._participant_turns(turns)] + [turn.text])
+        ctx.mirror = mirror_hints
         retrieved: list[dict] = []
         decision, choice, switch_reason, ledger = self._select_tactic(
             state, turn, turn_number, ctx, objective, turns, usages, self.store.list_events(sid))
@@ -508,6 +516,8 @@ class Engine:
                 "planner_choice": choice.tactic.value if choice else None,
                 "override_reason": switch_reason,
                 "ledger": ledger,
+                "angle": angle,
+                "mirror": mirror_hints,
                 "retrieved_source_ids": [d["document_id"] for d in retrieved],
                 "objective_id": objective.objective_id if objective else None,
             },
@@ -516,6 +526,7 @@ class Engine:
 
         # 10-12. draft, monitor, rewrite once, else fallback
         ctx = self._build_context(state, turns, turn, turn_number, view, objective, retrieved)
+        ctx.angle, ctx.mirror = angle, mirror_hints
         reply, final_tactic, rewrites, ended = self._draft_and_monitor(
             session, turn, ctx, decision, choice, usages)
         if ended is not None:
@@ -684,12 +695,13 @@ class Engine:
         ctx.ledger = ledger
 
         choice: TacticChoice | None = None
-        try:
-            self._guard("plan_tactic")
-            choice, u = self.provider.plan_tactic(ctx)
-            usages.append(u)
-        except ProviderError as e:
-            self._model_error(state.session_id, turn.turn_id, "plan_tactic", e)  # the selector still decides
+        if self.s.use_planner:
+            try:
+                self._guard("plan_tactic")
+                choice, u = self.provider.plan_tactic(ctx)
+                usages.append(u)
+            except ProviderError as e:
+                self._model_error(state.session_id, turn.turn_id, "plan_tactic", e)  # the selector still decides
 
         recent_social = any(
             safety.SOCIAL_PROOF_RE.search(t.text) for t in self._participant_turns(turns)[-10:]
@@ -764,17 +776,32 @@ class Engine:
             verdict = safety.check_output(draft)
             if verdict.allowed and attempt < 2:  # style never forces the canned fallback: the last draft is exempt
                 verdict = safety.check_style(draft, recent_ai) or verdict
+            fact_future = None
+            pool = None
             if verdict.allowed:
+                # The monitor and the fact-check don't depend on each other, so they run side by side. Only the
+                # model calls run in threads; every event is still written from this one (the hash chain needs it).
+                if draft and safety.has_checkable_claim(draft):
+                    try:
+                        self._guard("check_facts")
+                        pool = ThreadPoolExecutor(max_workers=1)
+                        fact_future = pool.submit(self.provider.check_facts, ctx, draft)
+                    except ProviderError:
+                        fact_future = None  # _fact_check reports the exhausted budget
                 try:
                     self._guard("monitor_output")
                     verdict, u = self.provider.monitor_output(ctx, draft)
                     usages.append(u)
                 except ProviderError as e:
+                    if pool:
+                        pool.shutdown(wait=False)
                     self._model_error(sid, turn.turn_id, "monitor_output", e)
                     return safety.SAFE_FALLBACK_MESSAGE, Tactic.SAFE_FALLBACK, attempt, None
             if verdict.allowed and verdict.decision == MonitorKind.ALLOW and draft \
                     and safety.has_checkable_claim(draft):
-                verdict = self._fact_check(sid, turn, ctx, draft, usages)
+                verdict = self._fact_check(sid, turn, ctx, draft, usages, fact_future)
+            if pool:
+                pool.shutdown(wait=False)
             self._monitor(sid, turn.turn_id, "OUTPUT", verdict, attempt=attempt + 1)
             if verdict.allowed and verdict.decision == MonitorKind.ALLOW and draft:
                 return draft, decision.tactic, attempt, None
@@ -789,11 +816,18 @@ class Engine:
                 constraints = [*constraints, safety.STRICT_FINAL_ATTEMPT]
         return safety.SAFE_FALLBACK_MESSAGE, Tactic.SAFE_FALLBACK, 2, None
 
-    def _fact_check(self, sid: str, turn: Turn, ctx: Context, draft: str, usages: list[Usage]) -> MonitorDecision:
-        """Second model call that verifies the draft's specific claims. Not clearly true => rewrite."""
+    def _fact_check(self, sid: str, turn: Turn, ctx: Context, draft: str, usages: list[Usage],
+                    future: Future | None = None) -> MonitorDecision:
+        """Model call that verifies the draft's specific claims. Not clearly true => rewrite.
+
+        `future` is the check already running beside the output monitor; without one it runs here.
+        """
         try:
-            self._guard("check_facts")
-            fc, u = self.provider.check_facts(ctx, draft)
+            if future is not None:
+                fc, u = future.result()
+            else:
+                self._guard("check_facts")
+                fc, u = self.provider.check_facts(ctx, draft)
             usages.append(u)
         except ProviderError as e:
             self._model_error(sid, turn.turn_id, "check_facts", e)  # can't verify => don't send specifics

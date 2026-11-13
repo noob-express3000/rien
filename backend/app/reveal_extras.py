@@ -141,6 +141,10 @@ def _notes_for(view: View, events_by_turn: dict[str, list[Event]], participant_t
             if p.get("override_reason"):
                 text += f" ({p['override_reason'][:1].upper()}{p['override_reason'][1:]}.)"
             add(text, e)
+            if p.get("angle"):
+                add(f"Plan for this reply: {p['angle']}", e, scan="narrow")
+            if p.get("mirror"):
+                add("Matching how you type: " + "; ".join(p["mirror"][:3]) + ".", e, scan="broad")
         elif t == EventType.MONITOR and p["decision"]["decision"] != "ALLOW":
             add(f"Safety rule stepped in: {p['decision']['reason']}.", e, scan=None)
     spot = view.spots.get(entity_turn_id)

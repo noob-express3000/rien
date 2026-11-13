@@ -65,6 +65,8 @@ def _ctx_json(ctx: Context, **extra: Any) -> str:
         "existing_hypotheses": ctx.hypotheses,
         "reference_notes": ctx.retrieved,
         "tactic_ledger": ctx.ledger,
+        **({"angle": ctx.angle} if ctx.angle else {}),
+        **({"mirror": ctx.mirror} if ctx.mirror else {}),
         **extra,
     }
     return json.dumps(payload, ensure_ascii=False)
@@ -166,7 +168,8 @@ class BedrockProvider:
         return blocked, usage
 
     def analyze(self, ctx: Context):
-        return self._structured(self.s.small_model_id, self.prompts["extractor"], _ctx_json(ctx),
+        return self._structured(self.s.analysis_model_id or self.s.small_model_id, self.prompts["extractor"],
+                                _ctx_json(ctx),
                                 "analyze", Analysis, max_tokens=1200)
 
     def monitor_objective(self, ctx: Context, objective: ObjectiveDraft):

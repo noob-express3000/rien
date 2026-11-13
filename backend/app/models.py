@@ -294,6 +294,7 @@ class Analysis(_Strict):
     distress_detected: bool = False
     objective: ObjectiveDraft | None = None
     stance: StanceDraft | None = None
+    angle: str = Field(default="", max_length=300)  # private one-line plan for the next reply
 
     @model_validator(mode="before")
     @classmethod
@@ -320,6 +321,7 @@ class Analysis(_Strict):
             "distress_detected": d if isinstance(d, bool) else str(d).strip().lower() == "true",
             "objective": objective if _valid(ObjectiveDraft, objective) else None,
             "stance": data.get("stance") if _valid(StanceDraft, data.get("stance")) else None,
+            "angle": _clip(data.get("angle"), 300) if isinstance(data.get("angle"), str) else "",
         }
 
 

@@ -21,6 +21,7 @@ import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from pathlib import Path
 from typing import Any
 
@@ -35,6 +36,7 @@ log = logging.getLogger(__name__)
 Transport = Callable[[str, str, bytes, dict[str, str], float], tuple[int, bytes]]
 
 REASONING_HEADROOM = 512  # gpt-oss "thinks" before answering; those tokens count against max_tokens
+HEDGE_AFTER = 3.5  # seconds before the backup writer starts racing the primary
 PRIMARY_WRITER_TIMEOUT = 6.0  # a stalled writer is cut early so the backup writer still fits the turn
 READ_TIMEOUT = 10.0  # must stay below Settings.min_call_seconds (see engine time budget)
 
@@ -139,6 +141,33 @@ class MantleProvider(BedrockProvider):
 
     def write_response(self, ctx: Context, tactic: TacticChoice, constraints: list[str],
                        model_id: str | None = None):
+        """Hedged: if the writer has not answered after HEDGE_AFTER seconds, the backup writer starts too and the
+        first good reply wins. Cuts the slow tail (measured: Kimi p90 13 s, max 36 s) without giving up its voice."""
+        backup = self.backup_writer_model
+        if model_id is not None or backup is None:
+            return self._write_checked(ctx, tactic, constraints, model_id)
+        pool = ThreadPoolExecutor(max_workers=2)
+        try:
+            first = pool.submit(self._write_checked, ctx, tactic, constraints, None)
+            done, _ = wait([first], timeout=HEDGE_AFTER)
+            if done:
+                return first.result()  # fast answer, or a fast failure the engine handles
+            second = pool.submit(self._write_checked, ctx, tactic, constraints, backup)
+            pending, errors = {first, second}, []
+            while pending:
+                done, pending = wait(pending, return_when=FIRST_COMPLETED)
+                for f in done:
+                    try:
+                        return f.result()
+                    except GuardrailBlocked:
+                        raise
+                    except ProviderError as e:
+                        errors.append(e)
+            raise errors[-1]
+        finally:
+            pool.shutdown(wait=False)  # never make the participant wait for the loser
+
+    def _write_checked(self, ctx: Context, tactic: TacticChoice, constraints: list[str], model_id: str | None):
         text, usage = super().write_response(ctx, tactic, constraints, model_id=model_id)  # guardrail flag is ignored here
         try:
             resp = self.client.apply_guardrail(

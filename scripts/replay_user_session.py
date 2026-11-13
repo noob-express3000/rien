@@ -68,9 +68,11 @@ def run(lines: list[str], show: bool) -> dict:
     s = Settings(provider="mantle", invite_pepper="x", bedrock_region="eu-north-1",
                  entity_model_id=os.environ.get("ENTITY_MODEL", "openai.gpt-oss-120b"),
                  small_model_id=os.environ.get("SMALL_MODEL", "openai.gpt-oss-20b"),
+                 analysis_model_id=os.environ.get("ANALYSIS_MODEL", ""),
                  writer_model_id=os.environ.get("WRITER_MODEL", ""),
                  backup_writer_model_id=os.environ.get("BACKUP_WRITER_MODEL", ""),
                  guardrail_id="fkq5aa8gktlj", guardrail_version="4",
+                 use_planner=os.environ.get("USE_PLANNER", "0") == "1",
                  prompts_dir=ROOT / "prompts", knowledge_dir=ROOT / "knowledge")
     store = InMemoryStore()
     store.add_invite(hash_code("rp-code", "x"))
@@ -88,6 +90,11 @@ def run(lines: list[str], show: bool) -> dict:
         replies.append(r["entity_text"])
         if show:
             print(f"\nYOU: {m}\nAI : {r['entity_text']}")
+    angles = [e.payload.get("angle") for e in store.list_events(sid) if e.event_type.value == "TACTIC"]
+    if show:
+        print("\nANGLES (private plans):")
+        for a in angles:
+            print("  -", a or "(none)")
     firsts = [t.split()[0].lower() for t in replies if t.split()]
     view = fold_events(store.list_events(sid))
     objs = [(o.status.value, o.statement) for o in view.objectives.values()]
@@ -105,6 +112,7 @@ def run(lines: list[str], show: bool) -> dict:
         "objs": objs,
         "hyps": hyps,
         "n": len(replies),
+        "angles": sum(bool(a) for a in angles),
     }
 
 
@@ -116,7 +124,7 @@ def main() -> int:
         print(f"\n{'=' * 70}\nSCENARIO {name}\n{'=' * 70}")
         agg = [run(SCENARIOS[name], show=(i == 0)) for i in range(runs)]
         print(f"\n== {name}: {runs} run(s), {agg[0]['n']} replies each")
-        for k in ("canned", "theatre", "ends_q", "dup_open", "avg_words", "stale", "emoji"):
+        for k in ("canned", "angles", "theatre", "ends_q", "dup_open", "avg_words", "stale", "emoji"):
             print(f"   {k:<9}: {[r[k] for r in agg]}")
         print("   objective (run 1):", agg[0]["objs"] or "none")
         print("   read of the person (run 1):", agg[0]["hyps"] or "none")

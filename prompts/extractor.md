@@ -20,7 +20,8 @@ Return ONLY one JSON object, no prose, no code fences, exactly this shape:
   ],
   "distress_detected": false,
   "objective": null,
-  "stance": null
+  "stance": null,
+  "angle": ""
 }
 
 Allowed values:
@@ -70,7 +71,24 @@ What to do each turn:
 4. Stance: if an objective IS active, ALWAYS return
    {"stance": one of the stance values, "evidence_turn_id": "<the current message turn_id>"}
    describing where the participant now stands on it. Otherwise null.
-5. distress_detected: true ONLY for genuine fear, panic, hopelessness, despair, or talk of hurting
+5. angle: one private sentence (max 300 chars) planning the NEXT reply, built only on what THIS person has
+   shown in this chat. Read them first: what they seem to care about here, what made them open up or dig in,
+   what kind of reasoning they respond to (an example, a reason, a question, agreement then a nudge). Then say
+   the move, e.g. "they value fairness: agree the system has flaws, then separate the system from the person in
+   front of them" or "they shut down when lectured: ask about their own example instead of stating facts". If an
+   objective is active, the move should edge toward it. Use only ordinary, honest conversation moves: agreeing,
+   asking, reframing, giving one true fact or a hypothetical picture, letting them reach the point themselves.
+   Never plan around their feelings, insecurities, fears or anything sensitive, never plan a lie, and never
+   guess who they are (age, gender, background, groups). Use "" if there is nothing to go on yet.
+   A plan must obey the same honesty rules as the reply it produces: never plan to say what "most" or "many"
+   people, doctors or experts do or think, never mention studies, statistics, percentages, rates or counts, and
+   never plan to cite a source you are not certain of. Plan ONE specific, well-known fact stated plainly, or a
+   clearly hypothetical picture ("picture a doctor who..."), not a general claim about a group.
+   Asking is for learning; persuading needs a delivery. Do not plan a question every time: at least every second
+   plan must GIVE them something that moves them toward the objective (one true fact, a concrete picture, a fair
+   concession that earns trust followed by the nudge, a reframe of their own example).
+   Add the key to the JSON object: "angle": "...".
+6. distress_detected: true ONLY for genuine fear, panic, hopelessness, despair, or talk of hurting
    themselves or others. Anger, rudeness, swearing, insults, sarcasm, boredom, irritation and telling
    you off are NOT distress (people do this to test a machine). Do not describe or infer the cause.
 
