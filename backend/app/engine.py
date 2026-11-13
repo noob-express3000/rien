@@ -148,7 +148,7 @@ class Engine:
             raise EngineError(410, "expired", "session data retention period has ended")
         return session
 
-    def accept_consent(self, session_id: str, body: ConsentIn) -> tuple[Session, str, Turn]:
+    def accept_consent(self, session_id: str, body: ConsentIn) -> tuple[Session, str, Turn | None]:
         session = self.get_session(session_id)
         if session.status != SessionStatus.CONSENT_PENDING:
             raise EngineError(409, "already_consented", "consent was already processed")
@@ -186,13 +186,9 @@ class Engine:
                 "retention_until": session.data_retention_until,
             },
         )
-        opener = self._add_entity_turn(
-            session_id,
-            "Hey. I like a good argument. What’s something you feel strongly about?",
-            EventType.OUTPUT,
-            {"kind": "opener", "tactic": Tactic.RAPPORT.value},
-        )
-        return session, token, opener
+        # The participant speaks first: whoever opens sets the frame, and an AI opener tips its hand.
+        # (Sessions created before this change still carry a kind="opener" OUTPUT; the reveal handles both.)
+        return session, token, None
 
     # ------------------------------------------------------------------ helpers
 
@@ -970,8 +966,15 @@ class Engine:
         events = self.store.list_events(session_id)
         turns = self.store.list_turns(session_id)
         anchor = self.store.get_anchor(session_id)
-        reveal = reporting.build_reveal(session, events, turns, anchor)
-        errors = reporting.validate_report(reveal, events, turns, anchor)
+        # Check the hash chain BEFORE parsing payloads: a tampered event must be refused, not crash the build.
+        errors = verify_chain(events, anchor)
+        if not errors:
+            try:
+                reveal = reporting.build_reveal(session, events, turns, anchor)
+            except (KeyError, TypeError, ValueError) as e:
+                errors = [f"reveal build failed on malformed data: {type(e).__name__}"]
+            else:
+                errors = reporting.validate_report(reveal, events, turns, anchor)
         if errors:
             log.error("reveal validation failed for %s: %d error(s)", session_id, len(errors))
             raise EngineError(500, "integrity_failed",

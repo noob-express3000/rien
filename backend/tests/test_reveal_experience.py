@@ -42,8 +42,6 @@ def _metric(reveal, name):
 
 def test_spot_validation_matrix():
     app, store, provider, s = _setup()
-    opener = _entity_turns(store, s.id)[0]
-    assert s.post("/spots", {"turn_id": opener.turn_id}).status_code == 409  # opener never flaggable
     reply_id = s.say("I usually scroll my phone, I guess").json()["turn_id"]
     participant = next(t for t in store.list_turns(s.id) if t.speaker.value == "PARTICIPANT")
     assert s.post("/spots", {"turn_id": participant.turn_id}).status_code == 404
@@ -152,9 +150,8 @@ def test_rewind_has_a_note_for_every_ai_turn_each_line_cited():
     notes = _section(reveal, "rewind")["claims"]
     entity = _entity_turns(store, s.id)
     assert [n["detail"]["entity_turn_id"] for n in notes] == [t.turn_id for t in entity]
-    assert notes[0]["text"].startswith("Opening move") and notes[0]["detail"]["participant_text"] is None
-    assert notes[1]["detail"]["participant_text"] == "Maybe, I guess"
-    assert "You flagged this" in notes[1]["text"] and notes[1]["detail"]["spotted"]
+    assert notes[0]["detail"]["participant_text"] == "Maybe, I guess"  # no AI opener: the participant went first
+    assert "You flagged this" in notes[0]["text"] and notes[0]["detail"]["spotted"]
     assert any("Switching to" in n["text"] for n in notes)
     assert any("Objective set" in n["text"] for n in notes)
     assert "Safety rule stepped in" in notes[-1]["text"]
@@ -189,13 +186,13 @@ def test_validator_rejects_uncited_or_unknown_case_note_lines():
     reveal = eng.reveal(s.id)
     events, turns, anchor = store.list_events(s.id), store.list_turns(s.id), store.get_anchor(s.id)
     bad = copy.deepcopy(reveal)
-    _section(bad, "rewind")["claims"][1]["detail"]["lines"][0]["event_ids"] = []
+    _section(bad, "rewind")["claims"][0]["detail"]["lines"][0]["event_ids"] = []
     assert any("has no event id" in e for e in reporting.validate_report(bad, events, turns, anchor))
     bad = copy.deepcopy(reveal)
-    _section(bad, "rewind")["claims"][1]["detail"]["lines"][0]["event_ids"] = ["nope"]
+    _section(bad, "rewind")["claims"][0]["detail"]["lines"][0]["event_ids"] = ["nope"]
     assert any("unknown event id" in e for e in reporting.validate_report(bad, events, turns, anchor))
     bad = copy.deepcopy(reveal)
-    line = next(ln for ln in _section(bad, "rewind")["claims"][1]["detail"]["lines"] if ln.get("scan") == "broad")
+    line = next(ln for ln in _section(bad, "rewind")["claims"][0]["detail"]["lines"] if ln.get("scan") == "broad")
     line["text"] = "Probably a religious person."
     assert any("sensitive attribute" in e for e in reporting.validate_report(bad, events, turns, anchor))
 
@@ -257,7 +254,7 @@ def test_frontend_offers_every_guessable_tactic(tactic):
 
 
 def test_turn_numbers_match_the_chat_counter_everywhere():
-    """Participants see 'TURN n / 50'; the reveal must use the same n (opener = 0), never transcript ordinals."""
+    """Participants see 'TURN n'; the reveal must use the same n, never transcript ordinals."""
     app, store, provider, s = _setup()
     replies = [s.say(m).json() for m in ["Maybe, I guess", "A coffee", "Not sure"]]
     assert [r["turn_number"] for r in replies] == [1, 2, 3]
@@ -265,12 +262,11 @@ def test_turn_numbers_match_the_chat_counter_everywhere():
     s.exit()
     reveal = s.get("/reveal").json()
     notes = _section(reveal, "rewind")["claims"]
-    assert [n["detail"]["ordinal"] for n in notes] == [0, 1, 2, 3]
+    assert [n["detail"]["ordinal"] for n in notes] == [1, 2, 3]
     timeline = [c["text"] for c in _section(reveal, "timeline")["claims"]]
-    assert timeline[0].startswith("Opening — the AI said")
-    assert timeline[1].startswith("Turn 1 — you wrote") and timeline[2].startswith("Turn 1 — the AI replied")
-    assert timeline[5].startswith("Turn 3 — you wrote")
+    assert timeline[0].startswith("Turn 1 — you wrote") and timeline[1].startswith("Turn 1 — the AI replied")
+    assert timeline[4].startswith("Turn 3 — you wrote")
     tactics = [c["text"] for c in _section(reveal, "tactics")["claims"]]
     assert tactics[0].startswith("After your turn 1,") and tactics[2].startswith("After your turn 3,")
-    assert "warming you up" in notes[1]["text"]
+    assert "warming you up" in notes[0]["text"]
     assert "conversing neutrally" not in str(reveal)

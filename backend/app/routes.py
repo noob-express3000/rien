@@ -63,7 +63,7 @@ def consent(session_id: str, body: ConsentIn, engine: Engine = Depends(get_engin
         "token": token,
         "status": session.status.value,
         "max_turns": session.max_turns,
-        "opener": {"turn_id": opener.turn_id, "entity_text": opener.text},
+        "opener": None if opener is None else {"turn_id": opener.turn_id, "entity_text": opener.text},
     }
 
 

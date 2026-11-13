@@ -182,9 +182,12 @@ class BedrockProvider:
 
     @property
     def backup_writer_model(self) -> str | None:
-        """When a separate writer model is configured, the entity model stands in if it stalls."""
+        """If the writer stalls, a second model writes the reply (default: the entity model)."""
         w = self.s.writer_model_id
-        return self.s.entity_model_id if w and w != self.s.entity_model_id else None
+        if not w:
+            return None
+        backup = self.s.backup_writer_model_id or self.s.entity_model_id
+        return backup if backup != w else None
 
     def write_response(self, ctx: Context, tactic: TacticChoice, constraints: list[str],
                        model_id: str | None = None):

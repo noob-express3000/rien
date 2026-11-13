@@ -103,9 +103,12 @@ class MantleProvider(BedrockProvider):
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
             "max_tokens": max_tokens + REASONING_HEADROOM,
             "temperature": temperature,
-            "reasoning_effort": "medium" if purpose == "write_response" else "low",  # the voice needs the thinking
             "store": False,
         }
+        if "gpt-oss" in model_id:
+            # Only gpt-oss "thinks" and takes this knob. Measured live: sending it to Kimi k2.5 made the median
+            # 1.8 s with 12 s spikes, versus a 1.3 s maximum without it.
+            payload["reasoning_effort"] = "medium" if purpose == "write_response" else "low"
         # No `response_format: json_object`: measured live (2026-11-10), forced JSON mode made
         # gpt-oss-20b loop on whitespace ('{"observ{": "  \t\t\n...') in 3/5 analyses, vs 6/6 valid
         # without it. Structure is enforced afterwards by extract_json + the Pydantic schema.

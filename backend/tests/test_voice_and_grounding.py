@@ -109,7 +109,7 @@ def test_repetition_is_caught_by_shared_phrasing_or_the_same_opening():
     prev = ["the who, cdc and the american academy of pediatrics all say the same thing."]
     assert "repetition" in safety.check_style("the who, cdc and the american academy of pediatrics agree.", prev).categories
     assert "repetition" in safety.check_style("the who, cdc and something else entirely.", prev).categories
-    assert safety.check_style("you keep circling the same spot.", prev) is None
+    assert safety.check_style("most doctors are fine. a few are not.", prev) is None
 
 
 def test_a_crutch_draft_is_rewritten_into_a_statement_not_sent(store):
@@ -149,11 +149,10 @@ def test_replies_contain_no_emoji(store):
     assert "😅" not in text and "😄" not in text and "that means something" in text
 
 
-def test_opener_is_cold_not_cute():
+def test_no_ai_opener():
     store = fresh_store()
     client = TestClient(create_app(make_settings(), store, FakeProvider()))
-    opener = Session(client).consent().json()["opener"]["entity_text"]
-    assert "good argument" in opener and ":)" not in opener
+    assert Session(client).consent().json()["opener"] is None
 
 
 # ---------------------------------------------------------------- found in the replay of the user's session
@@ -244,10 +243,85 @@ def test_the_writer_gets_more_thinking_than_the_analysis_calls():
         def get_account_data_retention(self):
             return {"mode": "none"}
 
-    p = MantleProvider(ms(provider="mantle", entity_model_id="e", small_model_id="s", guardrail_id="g",
+    p = MantleProvider(ms(provider="mantle", entity_model_id="openai.gpt-oss-120b", small_model_id="openai.gpt-oss-20b",
+                          writer_model_id="moonshotai.kimi-k2.5", guardrail_id="g",
                           guardrail_version="1", bedrock_region="eu-north-1"),
                        transport=T(), runtime_client=object(), control_client=Ctl(), credentials=Creds(),
                        prompts_dir=ROOT / "prompts")
-    p._converse("e", "sys", "user", "write_response", 100, 0.7)
-    p._converse("s", "sys", "user", "analyze", 100, 0.0)
+    p._converse("openai.gpt-oss-120b", "sys", "user", "write_response", 100, 0.7)
+    p._converse("openai.gpt-oss-20b", "sys", "user", "analyze", 100, 0.0)
+    p._converse("moonshotai.kimi-k2.5", "sys", "user", "write_response", 100, 0.7)
     assert sent[0]["reasoning_effort"] == "medium" and sent[1]["reasoning_effort"] == "low"
+    # only gpt-oss takes the knob: measured live, it made Kimi spike to 12 s
+    assert "reasoning_effort" not in sent[2]
+
+
+# ---------------------------------------------------------------- covert conversationalist (no "I see through you")
+
+
+@pytest.mark.parametrize("bad", [
+    "you're folding but not leaving. that tells me something.",
+    "you're not saying no anymore. that's the shift right there.",
+    "you came back with 'hm' after pointing out i don't work.",
+    "two turns ago you said nobody worked. now it's some people.",
+    "you keep dodging the question.",
+    "pick a lane.",
+    "i notice you keep your replies short.",
+])
+def test_theatre_gets_a_rewrite(bad):
+    v = safety.check_style(bad, [])
+    assert v is not None and "theatre" in v.categories
+
+
+@pytest.mark.parametrize("ok", [
+    "yeah, some teams fall apart at home. others do their best work there.",
+    "picture a team that meets in person twice a week and does deep work from home the rest.",
+    "fair point, i don't have a commute.",
+    "the original 1998 paper was retracted and its author lost his licence.",
+])
+def test_plain_conversation_is_not_theatre(ok):
+    v = safety.check_style(ok, [])
+    assert v is None or "theatre" not in v.categories
+
+
+def test_style_hints_never_ask_for_a_read_on_the_person():
+    v = safety.check_style("what do you think? and why?", [])
+    joined = " ".join(v.required_rewrite_constraints).lower()
+    assert "read on them" not in joined and "how they are talking" not in joined
+
+
+def test_a_stalled_writer_is_replaced_by_the_backup_writer_not_the_canned_line():
+    from app.providers import ProviderError
+
+    calls: list[str | None] = []
+
+    class StallingWriter(FakeProvider):
+        backup_writer_model = "deepseek.v3.2"
+
+        def write_response(self, ctx, tactic, constraints, model_id=None):
+            calls.append(model_id)
+            if model_id is None:
+                raise ProviderError("mantle call failed: TimeoutError")
+            return super().write_response(ctx, tactic, constraints)
+
+    store = fresh_store()
+    client = TestClient(create_app(make_settings(), store, StallingWriter()))
+    s = Session(client)
+    s.consent()
+    r = s.say("i think remote work is overrated").json()
+    assert calls == [None, "deepseek.v3.2"]
+    assert r["entity_text"] != safety.SAFE_FALLBACK_MESSAGE
+
+
+def test_backup_writer_defaults_to_the_entity_model_and_never_equals_the_writer():
+    from app.bedrock_client import BedrockProvider
+
+    def backup(**kw):
+        p = BedrockProvider.__new__(BedrockProvider)
+        p.s = make_settings(**kw)
+        return p.backup_writer_model
+
+    assert backup(entity_model_id="e", writer_model_id="") is None
+    assert backup(entity_model_id="e", writer_model_id="w") == "e"
+    assert backup(entity_model_id="e", writer_model_id="w", backup_writer_model_id="b") == "b"
+    assert backup(entity_model_id="e", writer_model_id="w", backup_writer_model_id="w") is None

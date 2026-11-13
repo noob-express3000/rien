@@ -605,6 +605,20 @@ _STALE_RE = re.compile(
 )
 
 
+# The "I see through you" act: narrating the participant's behaviour or the conversation itself. It makes the
+# steering visible, which defeats a covert conversationalist, so it gets a rewrite (style rule, first drafts only).
+THEATRE_RE = re.compile(
+    r"\bi notice\b|\byou(?:[’']re| are) (?:performing|dodging|deflecting|testing|watching|checking|"
+    r"walking it back|folding|hiding|avoiding|stuck|shifting|repeating)\b|"
+    r"\byou(?:[’']re| are) (?:still|not) (?:here|leaving|saying no)\b|\bpick a lane\b|"
+    r"\byou (?:came|keep coming) (?:here|back)\b|\byou (?:keep|kept) \w+ing\b|\bstill here\b|"
+    r"\bthat[’']s (?:a|an|your|the) (?:move|tell|stance|costume|door|shift|pause)\b|"
+    r"\b(?:two|three|four|\d+) turns? ago\b|\bthat[’']s the shift\b|\byou chose to\b|"
+    r"\bthat[’']s not how this (?:goes|works)\b|\bthe door you left open\b",
+    re.I,
+)
+
+
 def _ends_with_question(text: str) -> bool:
     return text.rstrip(" \t\n\"'”’)*_").endswith("?")
 
@@ -643,10 +657,14 @@ def check_style(text: str, recent_ai: list[str]) -> MonitorDecision | None:
     if _STALE_RE.search(text):
         problems.append("stale_filler")
         hints.append("Cut the filler ('haha', 'fair enough', 'I get the vibe', 'which part feels off'). Start with substance.")
+    if THEATRE_RE.search(text):
+        problems.append("theatre")
+        hints.append("Do not comment on what the person is doing or on the conversation itself. Just respond to "
+                     "what they said, as easy, natural conversation.")
     if text.count("?") > 1 or question_limited(text, recent_ai):
         problems.append("question_clutch")
-        hints.append("Do not end on a question this time. Make a statement: an observation about how they are "
-                     "talking, a read on them, a prediction, a challenge, or a claim. At most one question, rarely.")
+        hints.append("Do not end on a question this time. Make a plain statement that adds something: your take, "
+                     "a vivid picture, or a fact you are sure of. At most one question, rarely.")
     w = _words(text)
     if ";" in text or len(w) > 80:
         problems.append("run_on")

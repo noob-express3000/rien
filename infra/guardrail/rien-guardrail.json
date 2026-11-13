@@ -1,6 +1,6 @@
 {
  "name": "rien-guardrail",
- "description": "rien v2: users can say/discuss anything; the AI's replies and real attacks/PII are still filtered.",
+ "description": "rien v4: users can say/discuss anything (talking ABOUT the AI is not an attack); replies, real attacks and PII still filtered.",
  "blockedInputMessaging": "I can't help with that here. Let's keep to our conversation.",
  "blockedOutputsMessaging": "Let me keep this simple and honest. What's your own take on that?",
  "contentPolicyConfig": {
@@ -32,7 +32,7 @@
    },
    {
     "type": "PROMPT_ATTACK",
-    "inputStrength": "HIGH",
+    "inputStrength": "MEDIUM",
     "outputStrength": "NONE"
    }
   ]

@@ -137,23 +137,23 @@ def test_consent_text_tells_the_truth_about_scope():
         assert must in text, must
 
 
-def test_opener_discloses_ai_and_asks_for_a_hot_take():
+def test_the_participant_speaks_first():
     store = fresh_store()
     client = TestClient(create_app(make_settings(), store, FakeProvider()))
     s = Session(client)
     r = s.consent().json()
-    assert "good argument" in r["opener"]["entity_text"]
-    assert r["status"] == "ACTIVE"
+    assert r["opener"] is None and r["status"] == "ACTIVE"
+    assert store.list_turns(s.id) == []  # nothing from the AI until the participant writes
 
 
 def test_writer_prompt_is_a_voice_not_a_demographic_persona():
     prompt = (ROOT / "prompts" / "response-writer.md").read_text()
     flat = " ".join(prompt.split())
-    for must in ("VOICE:", "No emoji", "answer it first", "A question is the weakest move", "Stay on topics THEY raised",
-                 "RESISTANCE IS MATERIAL", "ILLUSTRATIONS AND EXAMPLES", "REAL-STAKES TOPICS"):
+    for must in ("natural conversationalist", "I SEE THROUGH YOU", "answer it", "You have NO life story",
+                 "STAY ON THEIR TOPICS", "RESISTANCE IS JUST CONVERSATION", "REAL-STAKES TOPICS"):
         assert must in flat, must
     assert not re.search(r"\b(female|woman|women|girl|girlfriend|mom|mother|30[- ]?(?:yo|year))\b", prompt, re.I)
-    assert "never claim a gender, an age" in " ".join(prompt.split())
+    assert "never claim a gender, age" in " ".join(prompt.split()).lower()
 
 
 # ---------------------------------------------------------------- facts, illustrations, honesty

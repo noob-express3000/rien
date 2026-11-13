@@ -131,7 +131,7 @@ def test_tamper_in_dynamodb_is_detected(aws_store):
     sess.say("Maybe, I guess")
     sess.exit()
     ddb = boto3.client("dynamodb", region_name=REGION)
-    item = ddb.get_item(TableName=s.event_table, Key={"session_id": {"S": sess.id}, "ordinal": {"N": "3"}})["Item"]
+    item = ddb.get_item(TableName=s.event_table, Key={"session_id": {"S": sess.id}, "ordinal": {"N": "2"}})["Item"]
     item["data"] = {"S": item["data"]["S"].replace('"INPUT"', '"OUTPUT"').replace("char_count", "char_cnt")}
     ddb.put_item(TableName=s.event_table, Item=item)
     assert app.state.engine.verify(sess.id)

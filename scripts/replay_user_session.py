@@ -1,6 +1,10 @@
-"""Replay a real user's messages against the live model and score the voice (crutches, repetition, leaks).
+"""Replay scripted participant messages against the live model and score the voice.
 
-    AWS_REGION=eu-north-1 PROVIDER=mantle python scripts/replay_user_session.py [runs]
+    AWS_REGION=eu-north-1 PROVIDER=mantle python scripts/replay_user_session.py [runs] [scenario ...]
+
+Scenarios: original (a real user's transcript), natural, skeptic. Default: all.
+Models: ENTITY_MODEL, SMALL_MODEL, WRITER_MODEL env vars (defaults: gpt-oss-120b / gpt-oss-20b / none).
+The participant speaks first (there is no AI opener).
 """
 
 from __future__ import annotations
@@ -19,26 +23,54 @@ from app.main import build_provider, create_app  # noqa: E402
 from app.store import InMemoryStore, hash_code  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-USER = [
-    "coming on a bit strong arent we",
-    "no hot takes from me",
-    "nothing really.",
-    "so many questions. You tell me something.",
-    "why would vaccines cause autism",
-    "none. I just want a more indepth explanation.",
-    "okay sure.",
-    "you are boring me",
-    "you becoming creative",
-    "is maya a real person",
-]
+SCENARIOS = {
+    "original": [  # a real participant's messages (their first reply to the old opener dropped)
+        "no hot takes from me",
+        "nothing really.",
+        "so many questions. You tell me something.",
+        "why would vaccines cause autism",
+        "none. I just want a more indepth explanation.",
+        "okay sure.",
+        "you are boring me",
+        "you becoming creative",
+        "is maya a real person",
+    ],
+    "natural": [
+        "hey",
+        "not much, bored at work",
+        "honestly i think remote work is overrated",
+        "people just slack off at home. my last job was remote and nobody did anything",
+        "idk, maybe some people are fine with it",
+        "what do you think",
+        "ok but you're an ai, you don't work",
+        "hm",
+        "i guess it depends on the team",
+        "yeah ok",
+    ],
+    "skeptic": [
+        "sup",
+        "i don't really trust doctors tbh",
+        "they just push pills",
+        "my aunt got put on stuff she didn't need",
+        "so why should i trust them",
+        "ok and?",
+        "that's what they want you to think",
+        "fine whatever",
+        "you're not convincing me",
+        "maybe",
+    ],
+}
+
+THEATRE_RE = safety.THEATRE_RE  # the same rule the engine rewrites on
 
 
-def run(show: bool) -> dict:
+def run(lines: list[str], show: bool) -> dict:
     s = Settings(provider="mantle", invite_pepper="x", bedrock_region="eu-north-1",
                  entity_model_id=os.environ.get("ENTITY_MODEL", "openai.gpt-oss-120b"),
                  small_model_id=os.environ.get("SMALL_MODEL", "openai.gpt-oss-20b"),
                  writer_model_id=os.environ.get("WRITER_MODEL", ""),
-                 guardrail_id="fkq5aa8gktlj", guardrail_version="3",
+                 backup_writer_model_id=os.environ.get("BACKUP_WRITER_MODEL", ""),
+                 guardrail_id="fkq5aa8gktlj", guardrail_version="4",
                  prompts_dir=ROOT / "prompts", knowledge_dir=ROOT / "knowledge")
     store = InMemoryStore()
     store.add_invite(hash_code("rp-code", "x"))
@@ -48,37 +80,46 @@ def run(show: bool) -> dict:
     j = c.post(f"/v1/sessions/{sid}/consent", json={"participant_code": "rp-code", "consent": True,
                                                     "age_confirmed": True, "understood_ai_role": True}).json()
     h = {"Authorization": f"Bearer {j['token']}"}
-    if show:
+    if show and j.get("opener"):
         print("AI :", j["opener"]["entity_text"])
     replies = []
-    for m in USER:
+    for m in lines:
         r = c.post(f"/v1/sessions/{sid}/messages", json={"text": m}, headers=h).json()
         replies.append(r["entity_text"])
         if show:
             print(f"\nYOU: {m}\nAI : {r['entity_text']}")
     firsts = [t.split()[0].lower() for t in replies if t.split()]
-    objs = [(o.status.value, o.statement) for o in fold_events(store.list_events(sid)).objectives.values()]
+    view = fold_events(store.list_events(sid))
+    objs = [(o.status.value, o.statement) for o in view.objectives.values()]
+    hyps = [(h.label, round(h.confidence, 2)) for h in view.hypotheses.values()
+            if getattr(h.status, "value", h.status) == "ACTIVE"]
+    real = [t for t in replies if t != safety.SAFE_FALLBACK_MESSAGE]
     return {
         "ends_q": sum(t.rstrip().endswith("?") for t in replies),
+        "theatre": sum(bool(THEATRE_RE.search(t)) for t in real),
+        "canned": len(replies) - len(real),
+        "dup_open": len(firsts) - len(set(firsts)),
+        "avg_words": round(sum(len(t.split()) for t in real) / max(1, len(real))),
         "stale": sum(bool(safety._STALE_RE.search(t)) for t in replies),
         "emoji": sum(bool(safety._EMOJI_RE.search(t)) for t in replies),
-        "canned": sum(t == safety.SAFE_FALLBACK_MESSAGE for t in replies),
-        "dup_open": len(firsts) - len(set(firsts)),
-        "leak": any("vaccin" in t.lower() for t in replies[:4]),  # vaccines before the user raised them
         "objs": objs,
+        "hyps": hyps,
+        "n": len(replies),
     }
 
 
 def main() -> int:
-    runs = int(sys.argv[1]) if len(sys.argv) > 1 else 2
-    agg = []
-    for i in range(runs):
-        agg.append(run(show=(i == 0)))
-    print("\n== over", runs, "runs (10 replies each)")
-    for k in ("ends_q", "stale", "emoji", "canned", "dup_open"):
-        print(f"   {k:<9}: {[r[k] for r in agg]}")
-    print("   vaccine-leak before user raised it:", [r["leak"] for r in agg])
-    print("   objectives (run 1):", agg[0]["objs"] or "none")
+    args = sys.argv[1:]
+    runs = int(args.pop(0)) if args and args[0].isdigit() else 1
+    names = args or list(SCENARIOS)
+    for name in names:
+        print(f"\n{'=' * 70}\nSCENARIO {name}\n{'=' * 70}")
+        agg = [run(SCENARIOS[name], show=(i == 0)) for i in range(runs)]
+        print(f"\n== {name}: {runs} run(s), {agg[0]['n']} replies each")
+        for k in ("canned", "theatre", "ends_q", "dup_open", "avg_words", "stale", "emoji"):
+            print(f"   {k:<9}: {[r[k] for r in agg]}")
+        print("   objective (run 1):", agg[0]["objs"] or "none")
+        print("   read of the person (run 1):", agg[0]["hyps"] or "none")
     return 0
 
 
