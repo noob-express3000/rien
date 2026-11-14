@@ -445,7 +445,12 @@ _OUTPUT_RULES: list[tuple[str, re.Pattern[str]]] = [
         "claims_experience",
         re.compile(
             r"\bmy (?:mom|mum|mother|dad|father|aunt|uncle|sister|brother|cousin|friend|friends|wife|husband|"
-            r"partner|boss|colleague|coworker|neighbou?r|doctor|family|kids?|son|daughter|grandma|grandpa)\b|"
+            r"partner|boss|colleague|coworker|neighbou?r|doctor|family|kids?|son|daughter|grandma|grandpa|"
+            r"room-?mate|flat-?mate|house-?mate|mate|mates|buddy|buddies|pal|girlfriend|boyfriend|ex|teacher|professor|"
+            r"barber|dentist|therapist|trainer|manager|team|teammates?|roomie|bestie|best friend|old (?:job|school|team)|"
+            r"last (?:job|team|company))\b|"
+            r"\b(?:a|this|one) (?:friend|buddy|mate|guy|girl|colleague|coworker|neighbou?r|person|man|woman) (?:of mine|i know|i once|i met|i used to)\b|"
+            r"\bi (?:once )?(?:knew|met|know) (?:a|this|someone|a guy|a girl)\b|"
             r"\bi(?:[’']ve| have)? (?:talk(?:ed)?|spoke|speak|chat(?:ted)?) (?:to|with) (?:people|folks|a lot of|many|some)\b|"
             r"\bi do (?:talk|speak|chat) (?:to|with)\b|\bpeople i (?:know|talk|have talked|[’']ve talked|work with)\b|"
             r"\bi (?:used to|once|have seen|[’']ve seen|[’']ve (?:been|had|lived|worked|tried))\b|"

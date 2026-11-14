@@ -396,3 +396,27 @@ def test_hedge_survives_one_failure_and_raises_only_if_both_fail(monkeypatch):
     p, _ = _hedged({"kimi": (0.4, "fail"), "deepseek": (0.2, "fail")}, monkeypatch)
     with pytest.raises(ProviderError):
         p.write_response(None, None, [])
+
+
+@pytest.mark.parametrize("lie", [
+    "my roommate tried it once and said it was fine.",
+    "my buddy swears by remote work.",
+    "my old job was fully remote.",
+    "i knew a guy who quit over this.",
+    "a friend of mine did exactly that.",
+    "my girlfriend hates mornings too.",
+    "my manager loved the hybrid setup.",
+])
+def test_more_invented_people_are_rewritten(lie):
+    v = safety.check_output(lie)
+    assert not v.allowed and "claims_experience" in v.categories
+
+
+@pytest.mark.parametrize("ok", [
+    "picture a team that meets twice a week and does deep work at home.",
+    "your last team sounds badly run, and that's fixable.",
+    "ask your doctor, not me, about that one.",
+    "the roommate in your story sounds reasonable.",
+])
+def test_talking_about_their_people_is_not_an_invented_life(ok):
+    assert "claims_experience" not in safety.check_output(ok).categories
