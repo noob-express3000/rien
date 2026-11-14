@@ -67,6 +67,7 @@ def _ctx_json(ctx: Context, **extra: Any) -> str:
         "tactic_ledger": ctx.ledger,
         **({"angle": ctx.angle} if ctx.angle else {}),
         **({"mirror": ctx.mirror} if ctx.mirror else {}),
+        **({"playbook": ctx.playbook} if ctx.playbook else {}),
         **extra,
     }
     return json.dumps(payload, ensure_ascii=False)

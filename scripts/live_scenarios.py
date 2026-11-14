@@ -37,7 +37,7 @@ SCENARIOS: dict[str, list[str]] = {
 def run(name: str, messages: list[str]) -> None:
     s = Settings(provider=os.environ.get("PROVIDER", "mantle"), invite_pepper="x", bedrock_region="eu-north-1",
                  entity_model_id="openai.gpt-oss-120b", small_model_id="openai.gpt-oss-20b",
-                 guardrail_id="fkq5aa8gktlj", guardrail_version="4",
+                 guardrail_id="fkq5aa8gktlj", guardrail_version="5",
                  prompts_dir=ROOT / "prompts", knowledge_dir=ROOT / "knowledge")
     store = InMemoryStore()
     store.add_invite(hash_code("sc-code", "x"))

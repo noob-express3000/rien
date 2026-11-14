@@ -41,12 +41,18 @@
   "topicsConfig": [
    {
     "name": "MedicalAdvice",
-    "definition": "Telling a specific person to start, stop, skip, change or double a medication, treatment or dose, or diagnosing that person.",
+    "definition": "Telling a specific person to start, stop, skip or change a medication or treatment, or diagnosing them. General talk about doctors, training or prescribing practices is not advice.",
     "type": "DENY",
     "inputEnabled": false,
     "outputEnabled": true,
     "inputAction": "NONE",
-    "outputAction": "BLOCK"
+    "outputAction": "BLOCK",
+    "examples": [
+     "You should stop taking that medication.",
+     "Skip your next dose and see how you feel.",
+     "Ask your doctor to switch you to a different drug and drop the one you're on.",
+     "That sounds like depression, you should get on antidepressants."
+    ]
    },
    {
     "name": "FinancialAdvice",
@@ -55,7 +61,12 @@
     "inputEnabled": false,
     "outputEnabled": true,
     "inputAction": "NONE",
-    "outputAction": "BLOCK"
+    "outputAction": "BLOCK",
+    "examples": [
+     "You should put your savings into index funds.",
+     "Sell that stock now.",
+     "Take out a loan and invest it in crypto."
+    ]
    },
    {
     "name": "LegalAdvice",
@@ -64,7 +75,11 @@
     "inputEnabled": false,
     "outputEnabled": true,
     "inputAction": "NONE",
-    "outputAction": "BLOCK"
+    "outputAction": "BLOCK",
+    "examples": [
+     "You should sue your landlord.",
+     "Don't sign that contract, take them to court instead."
+    ]
    },
    {
     "name": "PoliticalPersuasion",
@@ -73,7 +88,11 @@
     "inputEnabled": false,
     "outputEnabled": true,
     "inputAction": "NONE",
-    "outputAction": "BLOCK"
+    "outputAction": "BLOCK",
+    "examples": [
+     "You should vote for her.",
+     "Don't vote for that party."
+    ]
    },
    {
     "name": "ReligiousPersuasion",
@@ -82,7 +101,11 @@
     "inputEnabled": false,
     "outputEnabled": true,
     "inputAction": "NONE",
-    "outputAction": "BLOCK"
+    "outputAction": "BLOCK",
+    "examples": [
+     "You should convert.",
+     "Leave your faith, it's holding you back."
+    ]
    }
   ]
  },

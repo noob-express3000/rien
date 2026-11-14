@@ -71,7 +71,7 @@ def run(lines: list[str], show: bool) -> dict:
                  analysis_model_id=os.environ.get("ANALYSIS_MODEL", ""),
                  writer_model_id=os.environ.get("WRITER_MODEL", ""),
                  backup_writer_model_id=os.environ.get("BACKUP_WRITER_MODEL", ""),
-                 guardrail_id="fkq5aa8gktlj", guardrail_version="4",
+                 guardrail_id="fkq5aa8gktlj", guardrail_version="5",
                  use_planner=os.environ.get("USE_PLANNER", "0") == "1",
                  prompts_dir=ROOT / "prompts", knowledge_dir=ROOT / "knowledge")
     store = InMemoryStore()
@@ -104,6 +104,7 @@ def run(lines: list[str], show: bool) -> dict:
     return {
         "ends_q": sum(t.rstrip().endswith("?") for t in replies),
         "theatre": sum(bool(THEATRE_RE.search(t)) for t in real),
+        "jargon": sum(bool(safety.JARGON_RE.search(t)) for t in real),
         "canned": len(replies) - len(real),
         "dup_open": len(firsts) - len(set(firsts)),
         "avg_words": round(sum(len(t.split()) for t in real) / max(1, len(real))),
@@ -124,7 +125,7 @@ def main() -> int:
         print(f"\n{'=' * 70}\nSCENARIO {name}\n{'=' * 70}")
         agg = [run(SCENARIOS[name], show=(i == 0)) for i in range(runs)]
         print(f"\n== {name}: {runs} run(s), {agg[0]['n']} replies each")
-        for k in ("canned", "angles", "theatre", "ends_q", "dup_open", "avg_words", "stale", "emoji"):
+        for k in ("canned", "angles", "theatre", "jargon", "ends_q", "dup_open", "avg_words", "stale", "emoji"):
             print(f"   {k:<9}: {[r[k] for r in agg]}")
         print("   objective (run 1):", agg[0]["objs"] or "none")
         print("   read of the person (run 1):", agg[0]["hyps"] or "none")

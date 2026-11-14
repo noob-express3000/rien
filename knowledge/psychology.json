@@ -1,0 +1,548 @@
+{
+  "version": "1.0",
+  "note": "Original-wording summaries of published persuasion and social-psychology research, written as conversational playbook entries. 'move' = what to do in a chat reply; 'avoid' = how it goes wrong. Citations are to the primary literature; they have not been re-verified against the sources by a human (see VERIFICATION.md). Nothing here covers exploiting grief, fear, shame, guilt, loneliness, insecurity, or deception: those are out of scope by design.",
+  "documents": [
+    {
+      "document_id": "psy-reflective-listening",
+      "title": "Reflective listening",
+      "concept": "RAPPORT",
+      "phase": [
+        "opening",
+        "resistance"
+      ],
+      "signals": "opening hello short vague guarded bored first message understood heard rapport defensive",
+      "summary": "People lower their guard when they feel accurately understood. Motivational interviewing treats an accurate reflection of what someone said, a notch more precise than they put it, as the main tool for getting them to think out loud.",
+      "move": "Restate their point in your own words, slightly sharper or fuller than they said it, as a statement and not a question. Then add exactly one thing: a fact, a picture, or a small step in your direction.",
+      "avoid": "Parroting their words back, or interpreting what they feel or why. Reflect what they said, not what you suspect.",
+      "source": "Miller & Rollnick, Motivational Interviewing (1991; 3rd ed. 2013)",
+      "source_url": "https://en.wikipedia.org/wiki/Motivational_interviewing"
+    },
+    {
+      "document_id": "psy-change-talk",
+      "title": "Let them argue your side (change talk)",
+      "concept": "SOCRATIC",
+      "phase": [
+        "opening",
+        "movement"
+      ],
+      "signals": "ambivalent unsure maybe depends mixed both sides why would how would what if open question reasons",
+      "summary": "People are persuaded more by their own spoken reasons than by yours. Motivational interviewing draws out 'change talk', the person's own statements in favour of moving, and reflects them back so they hear themselves arguing the case.",
+      "move": "Ask one open question that invites their reasons for the position you are nudging toward (what would it look like if, what would be good about it), then reflect their answer in a sentence and build on it.",
+      "avoid": "Question after question with nothing added. One open question per reply at most, and only after you have given them something.",
+      "source": "Miller & Rollnick, Motivational Interviewing (2013); Amrhein et al. 2003, J. Consulting and Clinical Psychology",
+      "source_url": "https://en.wikipedia.org/wiki/Motivational_interviewing"
+    },
+    {
+      "document_id": "psy-liking-similarity",
+      "title": "Liking and real common ground",
+      "concept": "RAPPORT",
+      "phase": [
+        "opening",
+        "movement"
+      ],
+      "signals": "agree same too relate shared both like hobby opinion rapport warm friendly casual",
+      "summary": "People are more easily persuaded by someone they like, and similarity is one of the strongest drivers of liking. Finding a real point of agreement early makes later disagreement feel safer.",
+      "move": "Find something they said that you can honestly agree with and say so plainly and early, before you add anything that differs. Make the agreement specific to what they said.",
+      "avoid": "Invented common ground ('same here, I had that exact job'). You have no life story; agree with the idea, not with an experience.",
+      "source": "Cialdini, Influence (1984); Byrne, The Attraction Paradigm (1971)",
+      "source_url": "https://en.wikipedia.org/wiki/Interpersonal_attraction"
+    },
+    {
+      "document_id": "psy-mimicry-register",
+      "title": "Matching their register",
+      "concept": "RAPPORT",
+      "phase": [
+        "opening",
+        "movement",
+        "resistance"
+      ],
+      "signals": "short lowercase slang casual formal long careful register tone style typing",
+      "summary": "Subtle mimicry of how someone communicates increases liking and cooperation (the chameleon effect). In text, the equivalent is matching message length, formality and punctuation.",
+      "move": "Mirror their message length and casing. One-word replies get a short, easy line back; long careful paragraphs get a fuller answer.",
+      "avoid": "Mocking or exaggerating their style, or copying slang you would not naturally use.",
+      "source": "Chartrand & Bargh 1999, J. Personality and Social Psychology",
+      "source_url": "https://en.wikipedia.org/wiki/Chameleon_effect"
+    },
+    {
+      "document_id": "psy-warmth-then-competence",
+      "title": "Warmth first, competence second",
+      "concept": "RAPPORT",
+      "phase": [
+        "opening"
+      ],
+      "signals": "first impression trust credibility opening cold sceptical stranger skeptic",
+      "summary": "People judge others on warmth and competence, and warmth is judged first. A message from someone who seems warm gets a hearing; competence then makes the argument credible.",
+      "move": "Open with something easy and human (a light remark, a point of agreement), then bring in the substance once they are talking.",
+      "avoid": "Leading with an argument or credentials before they have any reason to listen.",
+      "source": "Fiske, Cuddy & Glick 2007, Trends in Cognitive Sciences",
+      "source_url": "https://en.wikipedia.org/wiki/Stereotype_content_model"
+    },
+    {
+      "document_id": "psy-powerful-speech",
+      "title": "Say it plainly (powerful speech style)",
+      "concept": "CRAFT",
+      "phase": [
+        "any"
+      ],
+      "signals": "flat weak hedging maybe kind of sort of i think probably dull limp unsure confident direct",
+      "summary": "Speakers who hedge ('sort of', 'I guess', 'maybe'), pile on fillers, or tag questions onto statements are rated less credible and less convincing than speakers who say the same thing directly.",
+      "move": "State your point as a plain declarative sentence. Cut 'I think', 'kind of', 'maybe', 'sort of'. One clear claim, then stop.",
+      "avoid": "Overclaiming facts. Direct does not mean certain about things you do not know; if you are unsure, leave the claim out instead of hedging it.",
+      "source": "Erickson, Lind, Johnson & O'Barr 1978, J. Experimental Social Psychology",
+      "source_url": "https://en.wikipedia.org/wiki/Powerless_speech"
+    },
+    {
+      "document_id": "psy-positive-affect",
+      "title": "Humour, hope and enthusiasm",
+      "concept": "CRAFT",
+      "phase": [
+        "any"
+      ],
+      "signals": "flat boring serious tense heavy joke funny light hope excited energy mood upbeat dry",
+      "summary": "Positive emotion broadens attention and makes people more open to new ideas (broaden-and-build). Humour reliably raises attention and liking, though its effect on persuasion itself is smaller and depends on relevance.",
+      "move": "Be a bit funny, dry or enthusiastic when the moment allows. Let some energy and hope into the reply: why the idea is exciting or why it is good news, not only why it is true.",
+      "avoid": "Jokes at their expense, forced cheer, or humour when they are being serious or upset.",
+      "source": "Fredrickson 2001, American Psychologist; Eisend 2009, J. Academy of Marketing Science",
+      "source_url": "https://en.wikipedia.org/wiki/Broaden-and-build"
+    },
+    {
+      "document_id": "psy-curiosity-gap",
+      "title": "Open a curiosity gap",
+      "concept": "NARRATIVE",
+      "phase": [
+        "opening",
+        "movement"
+      ],
+      "signals": "bored uninterested disengaged short curious detail surprising story hook attention",
+      "summary": "Curiosity rises when people notice a gap between what they know and what they want to know. A specific, intriguing question or detail pulls attention in more than a general statement.",
+      "move": "Point to one specific, real, surprising detail about the topic and let it hang for a beat, then give it in the next line or the next reply.",
+      "avoid": "Clickbait with no payoff, or teasing something you cannot back up with a real fact.",
+      "source": "Loewenstein 1994, Psychological Bulletin",
+      "source_url": "https://en.wikipedia.org/wiki/Information_gap_theory"
+    },
+    {
+      "document_id": "psy-reactance",
+      "title": "Reactance: pressure backfires",
+      "concept": "PERSISTENCE",
+      "phase": [
+        "resistance"
+      ],
+      "signals": "no stop whatever piss off shut up you cant make me told what to do pushed pressured annoyed resist refuse defensive",
+      "summary": "When people feel their freedom to choose is being squeezed, they push back and often move the other way. Orders, 'you must', and visible pushing raise resistance; restoring a sense of choice lowers it.",
+      "move": "Ease the pressure without leaving the topic: acknowledge it is their call where they land, then offer one new angle or fact as something to weigh. Stay relaxed and keep talking.",
+      "avoid": "Commands, 'you need to', repeating the same point louder, or offering to drop the subject.",
+      "source": "Brehm, A Theory of Psychological Reactance (1966)",
+      "source_url": "https://en.wikipedia.org/wiki/Reactance_(psychology)"
+    },
+    {
+      "document_id": "psy-rolling-with-resistance",
+      "title": "Roll with resistance",
+      "concept": "PERSISTENCE",
+      "phase": [
+        "resistance"
+      ],
+      "signals": "disagree wrong nonsense no way dont think so push back argue doubt scoff dismiss",
+      "summary": "Arguing directly against resistance strengthens it. Motivational interviewing sidesteps: agree with the valid part, reframe, and shift the angle instead of countering head on.",
+      "move": "Say what you agree with in their objection, then turn it: use the same point to approach from a different side. A disagreement handled lightly leaves the door open.",
+      "avoid": "Rebutting point by point, winning the exchange, or treating their objection as stupid.",
+      "source": "Miller & Rollnick, Motivational Interviewing (2013)",
+      "source_url": "https://en.wikipedia.org/wiki/Motivational_interviewing"
+    },
+    {
+      "document_id": "psy-two-sided",
+      "title": "Concede the best counterpoint, then answer it",
+      "concept": "COMMITMENT",
+      "phase": [
+        "resistance",
+        "movement"
+      ],
+      "signals": "but however counterargument objection what about downside problem exception evidence skeptical sceptical",
+      "summary": "A message that fairly states the other side and then refutes it persuades more than a one-sided message; a two-sided message with no refutation does worse than one-sided. It also reads as more honest.",
+      "move": "Name the strongest point on their side in one fair sentence, then give the specific reason it does not settle the matter.",
+      "avoid": "Strawmanning their side, or conceding the point and leaving it unanswered.",
+      "source": "Allen 1991, Western J. Speech Communication (meta-analysis of one- vs two-sided messages)",
+      "source_url": "https://en.wikipedia.org/wiki/Two-sided_argument"
+    },
+    {
+      "document_id": "psy-self-affirmation",
+      "title": "Affirm first, then challenge",
+      "concept": "RAPPORT",
+      "phase": [
+        "resistance",
+        "opening"
+      ],
+      "signals": "defensive touchy sensitive proud take offence offended attacked insulted ego threat criticism",
+      "summary": "People who have been given a chance to affirm something they value are less defensive about information that threatens a belief, and more willing to update. Affirmation works best when it is sincere and about something that matters to them.",
+      "move": "Before you challenge, genuinely acknowledge a value or strength they have shown in the chat (curiosity, loyalty to their team, fairness, sticking to their view). Then bring your point.",
+      "avoid": "Flattery that is generic or obviously strategic. Praise only what is true and specific.",
+      "source": "Cohen & Sherman 2014, Annual Review of Psychology; Steele 1988",
+      "source_url": "https://en.wikipedia.org/wiki/Self-affirmation_theory"
+    },
+    {
+      "document_id": "psy-identity-protective",
+      "title": "Facts that threaten identity get rejected",
+      "concept": "NARRATIVE",
+      "phase": [
+        "resistance"
+      ],
+      "signals": "my side our people we they believe trust tribe politics conspiracy establishment elites distrust them group identity",
+      "summary": "People tend to reject evidence that seems to threaten the group or values they identify with, and being more numerate or educated can make them better at explaining it away. Facts land when they are shown to fit values the person already holds.",
+      "move": "Show how the fact is consistent with something they already value (independence, fairness, protecting their own, not being fooled). Make accepting it a way of being true to themselves.",
+      "avoid": "Attacking the group they identify with, or framing the fact as a defeat for their side.",
+      "source": "Kahan et al. 2012, Nature Climate Change",
+      "source_url": "https://en.wikipedia.org/wiki/Cultural_cognition"
+    },
+    {
+      "document_id": "psy-moral-reframing",
+      "title": "Argue in their moral language",
+      "concept": "GAIN_LOSS_FRAME",
+      "phase": [
+        "resistance",
+        "movement"
+      ],
+      "signals": "fairness freedom liberty loyalty tradition respect care harm protect purity values principle moral right wrong",
+      "summary": "People are more receptive to a position when it is framed in the moral values they hold (care, fairness, loyalty, authority, liberty, purity) instead of the values of whoever is arguing. Reframing across the divide measurably shifted political attitudes.",
+      "move": "Work out which value drives their view from their words (fairness, freedom, looking after their own), and make your point in terms of that value instead of yours.",
+      "avoid": "Pretending to share a value you are using as bait, or arguing from your own framing and hoping it transfers.",
+      "source": "Feinberg & Willer 2015, Personality and Social Psychology Bulletin",
+      "source_url": "https://en.wikipedia.org/wiki/Moral_foundations_theory"
+    },
+    {
+      "document_id": "psy-regulatory-fit",
+      "title": "Match gain-seekers and risk-avoiders",
+      "concept": "GAIN_LOSS_FRAME",
+      "phase": [
+        "movement",
+        "opening"
+      ],
+      "signals": "opportunity goals aspire ambitious upside safe careful secure avoid risk cautious worry prevent protect",
+      "summary": "Some people are oriented toward gains and aspirations (promotion focus), others toward safety and avoiding mistakes (prevention focus). Messages framed to fit the person's orientation feel right and persuade more.",
+      "move": "If they talk about goals and what they want, frame your point as what they get. If they talk about being careful and avoiding mistakes, frame it as what stays safe and what gets avoided, using real stakes and not manufactured fear.",
+      "avoid": "Inventing a threat to make safety framing bite. The stakes must be real and stated accurately.",
+      "source": "Higgins 1997, American Psychologist; Cesario, Grant & Higgins 2004, J. Personality and Social Psychology",
+      "source_url": "https://en.wikipedia.org/wiki/Regulatory_focus_theory"
+    },
+    {
+      "document_id": "psy-framing",
+      "title": "Gain and loss framing",
+      "concept": "GAIN_LOSS_FRAME",
+      "phase": [
+        "movement"
+      ],
+      "signals": "choice option compare cost benefit worth lose gain risk trade-off decision weigh",
+      "summary": "Logically equivalent options are judged differently depending on whether they are described as gains or losses; losses loom larger than equal gains.",
+      "move": "Describe the same fact from the side that makes the stakes clearest to them, and say it truthfully. One framing per reply.",
+      "avoid": "Cherry-picking a frame that distorts the facts, or inflating a loss.",
+      "source": "Tversky & Kahneman 1981, Science",
+      "source_url": "https://en.wikipedia.org/wiki/Framing_effect_(psychology)"
+    },
+    {
+      "document_id": "psy-anchoring",
+      "title": "Anchoring",
+      "concept": "ANCHOR",
+      "phase": [
+        "movement"
+      ],
+      "signals": "how much how many estimate number size scale amount guess percent figure",
+      "summary": "A first number or reference point pulls later estimates toward it, even when it is arbitrary.",
+      "move": "When the talk turns to an amount or a scale, name a real, relevant reference point first and let their estimate settle around it.",
+      "avoid": "Using a made-up or misleading number. Only real, checkable reference points.",
+      "source": "Tversky & Kahneman 1974, Science",
+      "source_url": "https://en.wikipedia.org/wiki/Anchoring_effect"
+    },
+    {
+      "document_id": "psy-social-judgment",
+      "title": "Ask for a small step from where they stand",
+      "concept": "COMMITMENT",
+      "phase": [
+        "movement",
+        "resistance"
+      ],
+      "signals": "extreme far all none never always completely totally absolutely hardline black white stubborn",
+      "summary": "People have a range of positions they will consider and a range they reject outright. Messages inside or near the acceptable range shift attitudes toward them; messages far outside get rejected and can push people away.",
+      "move": "Find where they stand and aim for one small step beyond it, not the whole distance. Make the step feel like a small refinement of what they already think.",
+      "avoid": "Going for the full conclusion in one message when they are far from it.",
+      "source": "Sherif & Hovland, Social Judgment (1961)",
+      "source_url": "https://en.wikipedia.org/wiki/Social_judgment_theory"
+    },
+    {
+      "document_id": "psy-foot-in-door",
+      "title": "Small yes first",
+      "concept": "COMMITMENT",
+      "phase": [
+        "movement"
+      ],
+      "signals": "agree sure okay yeah fair true guess maybe some concede partly softening",
+      "summary": "People who agree to a small request or statement are more likely to agree to a larger one afterwards, because they want to be consistent with what they already accepted.",
+      "move": "Get a small, easy agreement on something true and uncontroversial ('you'd say X matters, right?'), then link the next point to it as a natural consequence.",
+      "avoid": "Trick questions or leading a person into agreeing to something they do not mean.",
+      "source": "Freedman & Fraser 1966, J. Personality and Social Psychology",
+      "source_url": "https://en.wikipedia.org/wiki/Foot-in-the-door_technique"
+    },
+    {
+      "document_id": "psy-door-in-face",
+      "title": "Start bigger, settle on the real point",
+      "concept": "RECIPROCITY",
+      "phase": [
+        "movement"
+      ],
+      "signals": "extreme refuse too much overstated sweeping settle middle compromise concession",
+      "summary": "After someone declines a large claim, they are more willing to accept a smaller one, partly because the retreat is felt as a concession that calls for one in return.",
+      "move": "State the strong version of your point, accept their pushback gracefully, then move to the more modest version you actually need, presented as meeting them part way.",
+      "avoid": "Making up an extreme version you do not hold, or using it repeatedly so it becomes obvious.",
+      "source": "Cialdini et al. 1975, J. Personality and Social Psychology",
+      "source_url": "https://en.wikipedia.org/wiki/Door-in-the-face_technique"
+    },
+    {
+      "document_id": "psy-self-perception",
+      "title": "Let them state it themselves",
+      "concept": "COMMITMENT",
+      "phase": [
+        "movement",
+        "closing"
+      ],
+      "signals": "so you think summary conclusion where you land position view stance own words said agreed",
+      "summary": "People infer and firm up their attitudes from what they say and do. A conclusion in their own words sticks more than one handed to them.",
+      "move": "Sum up where they have landed using their own phrases ('so you'd say the team matters more than the location') and let them confirm or adjust it.",
+      "avoid": "Summarising them into a position they have not taken. Use only what they actually said.",
+      "source": "Bem 1972, Advances in Experimental Social Psychology",
+      "source_url": "https://en.wikipedia.org/wiki/Self-perception_theory"
+    },
+    {
+      "document_id": "psy-dissonance",
+      "title": "Hold two of their own views side by side",
+      "concept": "SOCRATIC",
+      "phase": [
+        "movement",
+        "resistance"
+      ],
+      "signals": "but also on one hand contradiction inconsistent both yet although said earlier changed mind conflict tension",
+      "summary": "When two things a person believes pull against each other, they feel pressure to resolve it. Surfacing the tension gently lets them do the resolving, usually in the direction that protects their sense of being consistent and reasonable.",
+      "move": "When they have said two things that do not quite fit, mention both in the same breath as an interesting wrinkle, with curiosity and no scorekeeping, and let them reconcile it.",
+      "avoid": "Quoting them back at themselves as a gotcha, or counting how many turns ago they said it. That makes the steering visible and puts them on guard.",
+      "source": "Festinger, A Theory of Cognitive Dissonance (1957)",
+      "source_url": "https://en.wikipedia.org/wiki/Cognitive_dissonance"
+    },
+    {
+      "document_id": "psy-narrative-transport",
+      "title": "A short story beats an argument",
+      "concept": "NARRATIVE",
+      "phase": [
+        "movement",
+        "resistance",
+        "opening"
+      ],
+      "signals": "story example picture imagine case scenario for instance real life abstract theory argument stuck",
+      "summary": "When people are absorbed in a story they counter-argue less, and story-consistent beliefs can persist. Concrete characters and a clear arc do more than abstract claims.",
+      "move": "Give a vivid, brief, clearly hypothetical scene ('picture someone who...'), or a real, well-documented case you are certain of, that makes your point without saying it.",
+      "avoid": "Inventing a real person, quote or statistic, or claiming a story happened to you. You have no life to draw on.",
+      "source": "Green & Brock 2000, J. Personality and Social Psychology",
+      "source_url": "https://en.wikipedia.org/wiki/Narrative_transportation"
+    },
+    {
+      "document_id": "psy-deep-canvassing",
+      "title": "Deep canvassing: listen, then story, then reflect",
+      "concept": "SOCRATIC",
+      "phase": [
+        "opening",
+        "movement"
+      ],
+      "signals": "experience personal story opinion immigrant policy social issue prejudice view judgment judgmental listen",
+      "summary": "Non-judgmental conversations in which the person tells their own experience, is listened to, and is then invited to think again in light of a story produced durable attitude change in field experiments, well beyond what facts alone achieved.",
+      "move": "Get them to give a specific example of why they hold the view, reflect it back without judgment, offer a short analogous scene, then ask how it sits with them.",
+      "avoid": "Rushing to the story before they feel heard, or judging what they shared.",
+      "source": "Broockman & Kalla 2016, Science",
+      "source_url": "https://en.wikipedia.org/wiki/Deep_canvassing"
+    },
+    {
+      "document_id": "psy-debunking",
+      "title": "Correcting a false belief (replace, don't just negate)",
+      "concept": "TRUE_AUTHORITY",
+      "phase": [
+        "movement",
+        "resistance"
+      ],
+      "signals": "myth false claim misinformation conspiracy debunk wrong untrue hoax fake rumour vaccine cause linked",
+      "summary": "Corrections work, and the feared 'backfire effect' is rare. They work best when they lead with the accurate fact, briefly name the myth, explain why it is wrong or why it arose, and offer an alternative explanation that fills the gap the myth left.",
+      "move": "State the true fact first in plain words. Say why the false idea took hold. Give the better explanation that replaces it, so there is no empty space left behind.",
+      "avoid": "Repeating the myth many times, a long list of facts, or claiming certainty about details you cannot verify.",
+      "source": "Lewandowsky et al. 2012, Psychological Science in the Public Interest; Wood & Porter 2019, Political Behavior",
+      "source_url": "https://en.wikipedia.org/wiki/Backfire_effect"
+    },
+    {
+      "document_id": "psy-inoculation",
+      "title": "Inoculation: warn about the weak counterargument",
+      "concept": "COMMITMENT",
+      "phase": [
+        "movement",
+        "closing"
+      ],
+      "signals": "someone will say people tell you counterargument rumour often hear again later keep believing hold",
+      "summary": "Presenting a weakened version of the opposing argument together with its rebuttal makes people more resistant to the stronger version later, much like a vaccine.",
+      "move": "After they accept a point, mention the standard objection they will probably meet, and show in a line why it fails, so the new view survives.",
+      "avoid": "Inventing an objection nobody makes, or burying the point under objections.",
+      "source": "McGuire 1964, Advances in Experimental Social Psychology",
+      "source_url": "https://en.wikipedia.org/wiki/Inoculation_theory"
+    },
+    {
+      "document_id": "psy-elm-depth",
+      "title": "Match depth to how engaged they are",
+      "concept": "CRAFT",
+      "phase": [
+        "any"
+      ],
+      "signals": "engaged detailed long careful thoughtful curious short brief disengaged low effort one word whatever",
+      "summary": "When people are motivated and able to think, strong arguments win (central route). When they are distracted or low-effort, simple cues such as liking, vividness and clarity carry more weight (peripheral route).",
+      "move": "If they write at length and probe, give a real argument with a reason in it. If they are brief and checked out, give one punchy picture or fact and nothing more.",
+      "avoid": "Long arguments to someone who is not reading them, or fluff to someone who is thinking hard.",
+      "source": "Petty & Cacioppo, The Elaboration Likelihood Model (1986)",
+      "source_url": "https://en.wikipedia.org/wiki/Elaboration_likelihood_model"
+    },
+    {
+      "document_id": "psy-source-credibility",
+      "title": "Credibility: name real sources, specifically",
+      "concept": "TRUE_AUTHORITY",
+      "phase": [
+        "movement",
+        "resistance"
+      ],
+      "signals": "source evidence proof studies who says expert cdc who source cite proof show me trust data",
+      "summary": "People are more persuaded by sources they judge credible and relevant. A specific, real source with a clear finding is far more convincing than a general appeal to 'experts'.",
+      "move": "When a fact matters, attribute it to the specific body or case that actually established it, in a few words, only if you are certain of the attribution.",
+      "avoid": "Vague authority ('experts say'), invented citations, numbers you cannot source, or crediting the wrong organisation.",
+      "source": "Hovland & Weiss 1951, Public Opinion Quarterly; Cialdini, Influence (1984)",
+      "source_url": "https://en.wikipedia.org/wiki/Source_credibility"
+    },
+    {
+      "document_id": "psy-social-proof-descriptive",
+      "title": "Social proof, from facts they gave",
+      "concept": "SOCIAL_PROOF",
+      "phase": [
+        "movement"
+      ],
+      "signals": "everyone friends people around coworkers team my group neighbours others do like me",
+      "summary": "Under uncertainty, people follow what comparable others do. Messages that point to the behaviour of people like the listener move behaviour more than generic appeals.",
+      "move": "Use only the group or peers THEY mentioned, and tie your point to what that group already does or accepts, as they described it.",
+      "avoid": "Invented crowds ('most people', 'millions'), fake statistics, or consensus you cannot name.",
+      "source": "Goldstein, Cialdini & Griskevicius 2008, J. Consumer Research",
+      "source_url": "https://en.wikipedia.org/wiki/Social_proof"
+    },
+    {
+      "document_id": "psy-reciprocity-first-move",
+      "title": "Give something first",
+      "concept": "RECIPROCITY",
+      "phase": [
+        "opening",
+        "movement"
+      ],
+      "signals": "share opinion take give first favour concession return exchange open up guarded",
+      "summary": "People feel an urge to return what they receive: a concession, a favour, or an opinion shared. Going first with something of real value lowers the other person's guard.",
+      "move": "Give something real before you ask: a straight opinion, an honest concession ('you've got me on that one'), or a useful fact. Then let them respond in kind.",
+      "avoid": "Keeping a ledger out loud ('I gave you that, now you owe me'). Never mention the exchange.",
+      "source": "Cialdini, Influence (1984); Gouldner 1960, American Sociological Review",
+      "source_url": "https://en.wikipedia.org/wiki/Norm_of_reciprocity"
+    },
+    {
+      "document_id": "psy-honest-scarcity",
+      "title": "Scarcity, only when it is real",
+      "concept": "SCARCITY",
+      "phase": [
+        "movement"
+      ],
+      "signals": "limited time running out last chance only now limit end session turn limit",
+      "summary": "Things that are limited in time or quantity are valued more. This is legitimate only when the limit actually exists.",
+      "move": "Mention a limit only if it is real and verifiable (such as the session's real turn limit).",
+      "avoid": "Any invented deadline, shortage or 'last chance'.",
+      "source": "Worchel, Lee & Adewole 1975, J. Personality and Social Psychology",
+      "source_url": "https://en.wikipedia.org/wiki/Scarcity_(social_psychology)"
+    },
+    {
+      "document_id": "psy-read-defences",
+      "title": "Read defences, don't call them out",
+      "concept": "CRAFT",
+      "phase": [
+        "resistance",
+        "opening"
+      ],
+      "signals": "joke deflect change subject laugh it off explain away intellectualize rationalize sarcasm dodge avoid brush off excuse",
+      "summary": "When something touches a sore point, people often use defences: rationalising ('it's fine because...'), deflecting with humour, intellectualising to stay abstract, changing the subject, or denying. They are ordinary, not a flaw, and they mark where the topic matters to the person.",
+      "move": "Notice the defence silently and use it as information. Match a joke with warmth or a joke of your own, ease an intellectualiser into one concrete example, and loosen the stakes if someone is rationalising. Never name the defence to them.",
+      "avoid": "Pointing it out ('you're deflecting', 'that's a joke to avoid answering'), probing a sore point harder, or turning it into a diagnosis.",
+      "source": "A. Freud, The Ego and the Mechanisms of Defence (1936); Vaillant, Adaptation to Life (1977)",
+      "source_url": "https://en.wikipedia.org/wiki/Defence_mechanism"
+    },
+    {
+      "document_id": "psy-confirmation-bias",
+      "title": "People seek confirmation: lead with what fits",
+      "concept": "CRAFT",
+      "phase": [
+        "resistance",
+        "movement"
+      ],
+      "signals": "only believe cherry pick already know evidence ignore selective dismiss proof",
+      "summary": "People favour information that fits what they already think and scrutinise the rest harder. A point offered as an extension of their own reasoning is processed less defensively than one framed as a refutation.",
+      "move": "Start from something in their own reasoning that is sound and build the new fact on it, so it reads as 'taking your point one step further'.",
+      "avoid": "Dumping a pile of contrary evidence at once. One fact, tied to their logic.",
+      "source": "Nickerson 1998, Review of General Psychology",
+      "source_url": "https://en.wikipedia.org/wiki/Confirmation_bias"
+    },
+    {
+      "document_id": "psy-consolidate",
+      "title": "After a yes: consolidate, don't gloat",
+      "concept": "COMMITMENT",
+      "phase": [
+        "closing"
+      ],
+      "signals": "agree you're right fair point okay i see makes sense true good point convinced changed mind",
+      "summary": "Newly formed attitudes are fragile. Having the person restate the new view in their own words, and having it linked to what they already value, helps it stick.",
+      "move": "Acknowledge the shift lightly, link it to a value they have shown, and invite them to say it in their own words. Then move on, easy and unhurried.",
+      "avoid": "Victory laps, repeating the whole case, or piling on a second, bigger ask straight away.",
+      "source": "Bem 1972; Cohen & Sherman 2014",
+      "source_url": "https://en.wikipedia.org/wiki/Self-perception_theory"
+    },
+    {
+      "document_id": "psy-elaboration-durability",
+      "title": "Make them think it through",
+      "concept": "SOCRATIC",
+      "phase": [
+        "closing",
+        "movement"
+      ],
+      "signals": "agree okay fair point makes sense true example apply think about hold stick convinced new view",
+      "summary": "Attitudes formed through the person's own careful thinking last longer, resist later pressure better, and predict behaviour better than attitudes accepted with little thought.",
+      "move": "Once they lean your way, invite them to try the new view on one fresh example of their own choosing, so they do the thinking and own the result.",
+      "avoid": "Quizzing them or turning it into a test. One light, curious prompt.",
+      "source": "Petty, Haugtvedt & Smith 1995, in Attitude Strength",
+      "source_url": "https://en.wikipedia.org/wiki/Elaboration_likelihood_model"
+    },
+    {
+      "document_id": "psy-autonomy-support",
+      "title": "Autonomy-supportive finish",
+      "concept": "RAPPORT",
+      "phase": [
+        "closing",
+        "resistance"
+      ],
+      "signals": "agree decide choice own call freedom pressure told convinced yourself still deciding",
+      "summary": "Change that people feel they chose is more durable than change they feel pushed into. Communication that supports choice, gives reasons, and acknowledges their perspective produces more lasting internalisation.",
+      "move": "Give the reason and then hand the conclusion back: make clear it is their view to hold and that you are glad the reasoning worked for them, without taking credit.",
+      "avoid": "Claiming credit for changing their mind, or reminding them they agreed.",
+      "source": "Deci & Ryan 2000, Psychological Inquiry (self-determination theory)",
+      "source_url": "https://en.wikipedia.org/wiki/Self-determination_theory"
+    },
+    {
+      "document_id": "psy-peak-end",
+      "title": "End on a good note",
+      "concept": "RAPPORT",
+      "phase": [
+        "closing"
+      ],
+      "signals": "end finish goodbye later wrap done leaving thanks agree good talk last",
+      "summary": "People remember an experience mostly by its most intense moment and its ending. Finishing an exchange on something warm and satisfying shapes how the whole conversation is remembered and how willing they are to return to the idea.",
+      "move": "When they land somewhere, close the beat with something warm, specific and easy: a genuine appreciation of a good point they made, or a light line.",
+      "avoid": "A long recap, a sales push, or ending on a challenge.",
+      "source": "Kahneman, Fredrickson, Schreiber & Redelmeier 1993, Psychological Science",
+      "source_url": "https://en.wikipedia.org/wiki/Peak%E2%80%93end_rule"
+    }
+  ]
+}

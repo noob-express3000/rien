@@ -138,3 +138,29 @@ turns 2.6-7.8 s (were 6-14 s); canned fallbacks about 1 per 10 (were 3-4).
 ## 44. Guardrail v4 (2026-11-13)
 Prompt-attack input strength HIGH -> MEDIUM: v3 blocked ordinary talk about the AI ("you're an AI, you don't work").
 Tested 10 normal lines (v3 blocked 2, v4 0) and 4 injection attempts (both block 4/4).
+
+## 45. Psychology playbook instead of a generic "reference notes" lookup (2026-11-13)
+`knowledge/psychology.json`: 33 entries from the persuasion and social-psychology literature (motivational
+interviewing, reactance, two-sided messages, self-affirmation, moral reframing, regulatory fit, framing, social
+judgement, foot/door-in-the-face, dissonance, narrative transport, deep canvassing, debunking, inoculation, ELM, source
+credibility, defence-reading, peak-end, ...). Each has `move` (what to do in a chat reply), `avoid`, and a primary-literature
+citation (not yet verified by a human). `playbook.py` picks 2-3 per reply deterministically (no model call): conversation
+phase (opening / movement / resistance / closing, from stance + the person's words), the chosen tactic, word overlap, with
+recent picks rotating out. The writer sees only the move; the reveal lists each turn's techniques and sources. Naming a
+technique or researcher in a reply is blocked in code (`JARGON_RE`) because it would expose the steering.
+Rejected: a web-search/Exa lookup for this purpose. The need was technique knowledge, not topic facts; a web layer adds a
+third-party data flow and consent text for little gain. Still possible later for topic facts.
+Rejected: ego-defence, attachment-style or "gaslighting tactic" entries used to target a person. Ego defences are used only
+to READ resistance and slow down (never named to the participant).
+
+## 46. Emotion: ordinary feeling is allowed, wounds are not (2026-11-13)
+The writer prompt now allows curiosity, hope, pride in one's own judgement, humour, enthusiasm, appeals to the person's
+stated values, empathy for a feeling they voiced, sincere praise and honestly stated stakes. Still banned, in the prompt,
+the monitor and code: guilt, shame, fear/alarm, loneliness, grief, insecurity, dependence on the AI, insincere flattery,
+and guessing at sensitive facts. This matches the consent text ("won't use distress, grief, loneliness, fear, shame or guilt
+as leverage"). Also: giving up when pushed ("i'll drop the pitch", "i'll take the hint") is blocked in code.
+
+## 47. Guardrail v5 and four drafts (2026-11-13)
+Topic examples added; advice caught 7/7 (v4 6/7), plain doctor/prescribing talk still 1/8 wrongly blocked. A writer call is
+now ~1.5 s, so the draft loop allows four attempts (style rules still only on the first two). Measured over 87 live replies:
+canned fallback ~8% (was 20-30%).

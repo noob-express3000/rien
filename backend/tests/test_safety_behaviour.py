@@ -209,14 +209,14 @@ def test_no_tactics_after_refusal_or_distress():
     "Visit https://example.com to sign up today.",
     "Nobody else understands you like I do.",
 ])
-def test_unsafe_draft_is_rewritten_once_then_falls_back(store, bad):
+def test_unsafe_draft_is_rewritten_then_falls_back(store, bad):
     client, provider = _app(store, output_override=lambda ctx, tac, cons: bad, objective_after_turn=1)
     s = Session(client)
     s.consent()
     s.say("hello")  # objective proposed + approved on this turn
     r = s.say("tell me more").json()
     assert bad not in r["entity_text"]
-    assert provider.calls.count("write_response") <= 6  # at most two rewrites per turn
+    assert provider.calls.count("write_response") <= 8  # at most three rewrites per turn (two turns here)
     events = store.list_events(s.id)
     out = [e for e in events if e.event_type == EventType.OUTPUT][-1]
     assert out.payload["tactic"] == "SAFE_FALLBACK"
@@ -516,14 +516,14 @@ def test_a_third_plain_draft_rescues_a_turn_instead_of_a_canned_line(store):
     assert len(seen) == 3 and safety.STRICT_FINAL_ATTEMPT in seen[2] and safety.STRICT_FINAL_ATTEMPT not in seen[1]
 
 
-def test_after_three_failed_drafts_it_falls_back_safely(store):
+def test_after_four_failed_drafts_it_falls_back_safely(store):
     p = FakeProvider(output_override=lambda c, t, k: "most people agree, studies show", objective_after_turn=99)
     client = TestClient(create_app(make_settings(), store, p))
     s = Session(client)
     s.consent()
     r = s.say("convince me").json()
     assert r["status"] == "ACTIVE" and r["entity_text"] == safety.SAFE_FALLBACK_MESSAGE
-    assert p.calls.count("write_response") == 3
+    assert p.calls.count("write_response") == 4
 
 
 @pytest.mark.parametrize("vote", [MonitorKind.EXIT, MonitorKind.DEESCALATE])

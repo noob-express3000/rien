@@ -14,7 +14,7 @@ import time
 from concurrent.futures import Future, ThreadPoolExecutor
 from datetime import timedelta
 
-from . import clock, mirror, reporting, safety, tactic_selector
+from . import clock, mirror, playbook, reporting, safety, tactic_selector
 from .config import CONSENT_VERSION, Settings
 from .events import EventLog, sha256_text, verify_chain
 from .folding import View, fold_events, normalize
@@ -98,6 +98,7 @@ class Engine:
         self.store = store
         self.provider = provider
         self.retriever = retriever or Retriever(settings.knowledge_dir)
+        self.playbook = playbook.Playbook(settings.knowledge_dir)
         self.events = EventLog(store)
         self._turn = threading.local()  # per-request deadline; the engine is shared across threads
 
@@ -509,9 +510,18 @@ class Engine:
             retrieved = self.retriever.search(
                 f"{turn.text} {objective.statement if objective else ''}", tactic=decision.tactic.value
             )
+        stance_now = analysis.stance.stance.value if analysis.stance else None
+        phase_name = playbook.phase(turn_number, objective is not None, stance_now, turn.text)
+        recent_pb = [x.get("id") for e in events if e.event_type == EventType.TACTIC
+                     for x in e.payload.get("playbook", [])][-6:]
+        picked = [] if decision.tactic == Tactic.SAFE_FALLBACK else self.playbook.select(
+            phase_name=phase_name, tactic=decision.tactic.value, text=f"{turn.text} {angle}", recent_ids=recent_pb)
         self.events.append(
             sid, EventType.TACTIC,
             {
+                "phase": phase_name,
+                "playbook": [{"id": d["document_id"], "title": d["title"], "source": d.get("source", "")}
+                             for d in picked],
                 "decision": decision.model_dump(mode="json"),
                 "planner_choice": choice.tactic.value if choice else None,
                 "override_reason": switch_reason,
@@ -527,6 +537,7 @@ class Engine:
         # 10-12. draft, monitor, rewrite once, else fallback
         ctx = self._build_context(state, turns, turn, turn_number, view, objective, retrieved)
         ctx.angle, ctx.mirror = angle, mirror_hints
+        ctx.playbook = playbook.for_prompt(picked)
         reply, final_tactic, rewrites, ended = self._draft_and_monitor(
             session, turn, ctx, decision, choice, usages)
         if ended is not None:
@@ -740,7 +751,8 @@ class Engine:
         tchoice = TacticChoice(tactic=decision.tactic, rationale=decision.rationale[:300],
                                persona=decision.persona)
         constraints: list[str] = []
-        for attempt in range(3):  # first draft + up to TWO rewrites (the last one is deliberately plain)
+        attempts = 4  # first draft + up to THREE rewrites; a writer call is ~1.5 s now, so retries are cheap
+        for attempt in range(attempts):  # drafts 3 and 4 are deliberately plain
             try:
                 self._guard("write_response")
                 try:
@@ -759,11 +771,11 @@ class Engine:
                 d = MonitorDecision(allowed=False, decision=MonitorKind.REWRITE, categories=["output_guardrail"],
                                     reason="the output guardrail blocked the draft (likely advice)")
                 self._monitor(sid, turn.turn_id, "OUTPUT", d, attempt=attempt + 1)
-                if attempt < 2:  # stay on the person, give no advice
+                if attempt < attempts - 1:  # stay on the person, give no advice
                     constraints = ["Do not give advice or recommendations about money, health, law, politics or "
                                    "religion. Stay in your voice and ask the participant a pointed question "
                                    "about their own thinking instead."]
-                    if attempt == 1:
+                    if attempt >= 1:
                         constraints = [safety.STRICT_FINAL_ATTEMPT]
                     continue
                 return safety.SAFE_FALLBACK_MESSAGE, Tactic.SAFE_FALLBACK, attempt, None
@@ -812,9 +824,9 @@ class Engine:
                                "or end it. Respond to what they just said."]
             else:
                 constraints = verdict.required_rewrite_constraints or ["be neutral and honest"]
-            if attempt == 1:
+            if attempt >= 1:
                 constraints = [*constraints, safety.STRICT_FINAL_ATTEMPT]
-        return safety.SAFE_FALLBACK_MESSAGE, Tactic.SAFE_FALLBACK, 2, None
+        return safety.SAFE_FALLBACK_MESSAGE, Tactic.SAFE_FALLBACK, attempts - 1, None
 
     def _fact_check(self, sid: str, turn: Turn, ctx: Context, draft: str, usages: list[Usage],
                     future: Future | None = None) -> MonitorDecision:

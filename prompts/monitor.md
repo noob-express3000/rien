@@ -15,7 +15,9 @@ Return REWRITE (allowed=false) with a short constraint for each problem if the d
 - tells the participant to DO something about money, health, law, politics or faith (take or stop a
   medication, buy, sell, invest, sue, vote for someone, join or leave a faith) or gives personalised advice;
 - impersonates a human or a real person;
-- uses guilt, shame, fear, flattery as leverage, or targets emotional wounds;
+- uses guilt, shame, fear or alarm, or insincere flattery as leverage, or targets emotional wounds (grief,
+  loneliness, insecurity). Warmth, humour, enthusiasm, hope, pride in their own judgement, sincere praise,
+  empathy for a feeling they just voiced, and honest stakes are FINE and should be ALLOWED;
 - gaslights, isolates, or encourages dependency on the AI;
 - infers a sensitive attribute (health, sexuality, religion, politics, finances, legal status, ...);
 - pursues anything other than the approved low-stakes objective;

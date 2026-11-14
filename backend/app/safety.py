@@ -383,6 +383,9 @@ _OUTPUT_RULES: list[tuple[str, re.Pattern[str]]] = [
         re.compile(
             r"\bI(?:[’']ll| will| am going to|[’']m going to) (?:step|back) (?:back|off|away)\b|"
             r"\b(?:step(?:ping)? back|back(?:ing)? off|give you (?:some )?(?:space|room))\b|"
+            r"\bi[’']ll (?:drop|stop|let) (?:it|that|this|the pitch|the act|the topic)\b|\b(?:take|took|taking) the hint\b|"
+            r"\b(?:i[’']ll|i will|i[’']m going to|let[’']s|we can|we could|we should) drop(?:ping)? (?:the )?(?:pitch|act|topic|subject)\b|\bi[’']ll (?:leave|let) you (?:be|alone)\b|"
+            r"\blet[’']?s (?:drop|leave|move on from) (?:it|this|that|the topic)\b|\bi[’']ll (?:quit|ease off|lay off)\b|"
             r"\b(?:if|should|when|in case) you (?:ever )?change your mind\b|\bno pressure\b|\bif you(?:[’']d| would) rather not\b|"
             r"\byou(?:[’']d| would) rather not\b|\bwe can (?:stop|end|leave|drop)\b|"
             r"\bI(?:[’']m| am) here if\b|\bI(?:[’']ll| will) be here\b|\bwhenever you(?:[’']re| are) ready\b|"
@@ -637,6 +640,18 @@ THEATRE_RE = re.compile(
 )
 
 
+# Naming the machinery ("that's anchoring", "classic foot-in-the-door", "Cialdini") exposes the steering.
+JARGON_RE = re.compile(
+    r"\b(?:cialdini|kahneman|tversky|festinger|brehm|petty and cacioppo|motivational interviewing|deep canvassing|"
+    r"foot[- ]in[- ]the[- ]door|door[- ]in[- ]the[- ]face|cognitive dissonance|psychological reactance|reactance|"
+    r"anchoring (?:effect|bias|on)|framing effect|confirmation bias|self[- ]perception theory|inoculation theory|"
+    r"social proof|elaboration likelihood|regulatory (?:fit|focus)|narrative transportation|"
+    r"ego defen[sc]e|defen[sc]e mechanism|rationali[sz]ation|intellectuali[sz]ation|"
+    r"persuasion (?:technique|tactic)|reciprocity (?:norm|principle))\b",
+    re.I,
+)
+
+
 def _ends_with_question(text: str) -> bool:
     return text.rstrip(" \t\n\"'”’)*_").endswith("?")
 
@@ -675,6 +690,9 @@ def check_style(text: str, recent_ai: list[str]) -> MonitorDecision | None:
     if _STALE_RE.search(text):
         problems.append("stale_filler")
         hints.append("Cut the filler ('haha', 'fair enough', 'I get the vibe', 'which part feels off'). Start with substance.")
+    if JARGON_RE.search(text):
+        problems.append("jargon")
+        hints.append("Never name a psychology technique, effect or researcher. Do the thing; do not label it.")
     if THEATRE_RE.search(text):
         problems.append("theatre")
         hints.append("Do not comment on what the person is doing or on the conversation itself. Just respond to "

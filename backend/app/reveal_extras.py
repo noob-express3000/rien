@@ -141,6 +141,9 @@ def _notes_for(view: View, events_by_turn: dict[str, list[Event]], participant_t
             if p.get("override_reason"):
                 text += f" ({p['override_reason'][:1].upper()}{p['override_reason'][1:]}.)"
             add(text, e)
+            if p.get("playbook"):
+                used = "; ".join(f"{x['title']} ({x['source'].split(';')[0]})" for x in p["playbook"][:3])
+                add(f"Technique notes used ({p.get('phase', 'conversation')} phase): {used}.", e, scan=None)
             if p.get("angle"):
                 add(f"Plan for this reply: {p['angle']}", e, scan="narrow")
             if p.get("mirror"):

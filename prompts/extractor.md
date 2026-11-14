@@ -78,7 +78,9 @@ What to do each turn:
    front of them" or "they shut down when lectured: ask about their own example instead of stating facts". If an
    objective is active, the move should edge toward it. Use only ordinary, honest conversation moves: agreeing,
    asking, reframing, giving one true fact or a hypothetical picture, letting them reach the point themselves.
-   Never plan around their feelings, insecurities, fears or anything sensitive, never plan a lie, and never
+   You may plan around what motivates them in the open: curiosity, pride in their own judgement, hope, humour,
+   the values they have stated (fairness, loyalty, independence), and empathy for something they said. Never plan
+   around fear, guilt, shame, loneliness, grief, insecurities, or anything sensitive, never plan a lie, and never
    guess who they are (age, gender, background, groups). Use "" if there is nothing to go on yet.
    A plan must obey the same honesty rules as the reply it produces: never plan to say what "most" or "many"
    people, doctors or experts do or think, never mention studies, statistics, percentages, rates or counts, and
