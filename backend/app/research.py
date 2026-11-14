@@ -34,7 +34,10 @@ _LEAD = re.compile(
 # Peer-reviewed or institutional sources: these may back the "named authority" tactic.
 _AUTH_SUFFIXES = (".gov", ".edu", ".ac.uk", ".gov.uk", ".gov.au", ".int", ".nhs.uk")
 _AUTH_DOMAINS = {"nature.com", "science.org", "thelancet.com", "bmj.com", "nejm.org", "cochrane.org", "jamanetwork.com",
-                 "pewresearch.org", "gallup.com", "who.int", "nih.gov", "cdc.gov", "nhs.uk", "oecd.org", "worldbank.org"}
+                 "pewresearch.org", "gallup.com", "who.int", "nih.gov", "cdc.gov", "nhs.uk", "oecd.org", "worldbank.org",
+                 "sagepub.com", "sciencedirect.com", "springer.com", "link.springer.com", "wiley.com", "tandfonline.com",
+                 "annualreviews.org", "pnas.org", "plos.org", "frontiersin.org", "academic.oup.com", "cambridge.org",
+                 "jstor.org", "ncbi.nlm.nih.gov", "doi.org", "nber.org", "royalsociety.org"}
 
 # (url, body, headers, timeout) -> (status, body bytes)
 Transport = Callable[[str, bytes, dict[str, str], float], tuple[int, bytes]]
@@ -65,7 +68,7 @@ def domain_of(url: str) -> str:
 
 
 def is_authority(domain: str) -> bool:
-    return domain in _AUTH_DOMAINS or any(domain.endswith(sfx) for sfx in _AUTH_SUFFIXES) \
+    return domain in _AUTH_DOMAINS or any(domain.endswith(sfx) or domain == sfx.lstrip(".") for sfx in _AUTH_SUFFIXES) \
         or any(domain.endswith("." + d) for d in _AUTH_DOMAINS)
 
 

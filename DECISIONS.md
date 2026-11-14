@@ -164,3 +164,11 @@ as leverage"). Also: giving up when pushed ("i'll drop the pitch", "i'll take th
 Topic examples added; advice caught 7/7 (v4 6/7), plain doctor/prescribing talk still 1/8 wrongly blocked. A writer call is
 now ~1.5 s, so the draft loop allows four attempts (style rules still only on the first two). Measured over 87 live replies:
 canned fallback ~8% (was 20-30%).
+
+## 48. Exa topic research (2026-11-14)
+Key in Secrets Manager `RIEN_EXA` (eu-north-1, stored by the agent from a user-pasted key; to be rotated). One search per
+approved objective, run beside the objective monitor (0.5-1.9 s measured). Only the topic phrase (+ "evidence and research")
+is sent; sensitive topics are never sent; the query and sources read are in the TACTIC event and the reveal. Results are
+cleaned, off-topic/injection-looking pages dropped, institutions and peer-reviewed publishers ranked first. Known gap:
+web pages can contradict the consensus (the current CDC autism page does); prompts say to credit a source only for what its
+excerpt says, but a live run still credited the CDC for "no link" from the model's own memory. Not yet fixed.

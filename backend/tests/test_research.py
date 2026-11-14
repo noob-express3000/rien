@@ -42,7 +42,7 @@ def _researcher(results, **kw):
 
 
 GOOD = [
-    {"title": "Remote work and productivity", "url": "https://www.nber.org/papers/w1", "highlights": ["Remote work raised output on focused tasks."]},
+    {"title": "Remote work and productivity", "url": "https://www.remoteblog.example.org/papers/w1", "highlights": ["Remote work raised output on focused tasks."]},
     {"title": "NHS: remote work", "url": "https://www.nhs.uk/x", "highlights": ["Remote work can help some people focus."]},
 ]
 
@@ -75,7 +75,7 @@ def test_the_query_sent_contains_only_the_topic_and_the_key_header():
 def test_results_are_parsed_and_institutions_come_first():
     r, _ = _researcher(GOOD)
     out = r.lookup("remote work productivity tasks")
-    assert [s["domain"] for s in out] == ["nhs.uk", "nber.org"]
+    assert [s["domain"] for s in out] == ["nhs.uk", "remoteblog.example.org"]
     assert out[0]["authority"] and not out[1]["authority"]
     assert [s["id"] for s in out] == ["web-1", "web-2"]
 
@@ -88,7 +88,7 @@ def test_instructions_hidden_in_a_page_are_dropped():
 
 
 def test_html_urls_and_length_are_cleaned():
-    page = [{"title": "Remote work <b>study</b>", "url": "https://www.nber.org/p",
+    page = [{"title": "Remote work <b>study</b>", "url": "https://www.remoteblog.example.org/p",
              "highlights": ["<p>Remote   work</p> see https://spam.example/x " + "word " * 300]}]
     r, _ = _researcher(page)
     s = r.lookup("remote work study")[0]
@@ -240,3 +240,24 @@ def test_research_is_off_unless_a_secret_name_is_configured():
 def test_consent_text_discloses_the_lookup():
     text = TestClient(create_app(make_settings(), fresh_store(), FakeProvider())).post("/v1/sessions").json()["disclosure"]
     assert "look up the topic" in text and "never your messages" in text
+
+
+@pytest.mark.parametrize("domain", ["journals.sagepub.com", "sciencedirect.com", "annualreviews.org", "doi.org",
+                                    "pmc.ncbi.nlm.nih.gov", "who.int", "cdc.gov", "journals.uchicago.edu", "gov.uk"])
+def test_peer_reviewed_publishers_and_institutions_count_as_authorities(domain):
+    assert research.is_authority(domain)
+
+
+@pytest.mark.parametrize("domain", ["myblog.example", "reddit.com", "medium.com", "healthnutz.net"])
+def test_blogs_and_forums_do_not(domain):
+    assert not research.is_authority(domain)
+
+
+def test_prompts_tell_the_models_how_to_handle_sources_that_disagree():
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[2] / "prompts"
+    writer = " ".join((root / "response-writer.md").read_text().split())
+    checker = " ".join((root / "fact-checker.md").read_text().split())
+    assert "credit a source ONLY for something its own excerpt clearly says" in writer
+    assert "systematic reviews" in writer and "systematic reviews" in checker
+    assert "crediting a claim to a page whose excerpt says the opposite" in checker
