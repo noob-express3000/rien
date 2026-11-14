@@ -153,6 +153,7 @@ class SessionState(_Strict):
     distress_turn_id: str | None = None
     refusal_turn_id: str | None = None
     warned: bool = False
+    research: list[dict] = Field(default_factory=list)  # web sources read for the active objective
 
 
 class Turn(_Strict):

@@ -14,7 +14,7 @@ import time
 from concurrent.futures import Future, ThreadPoolExecutor
 from datetime import timedelta
 
-from . import clock, mirror, playbook, reporting, safety, tactic_selector
+from . import clock, mirror, playbook, reporting, research, safety, tactic_selector
 from .config import CONSENT_VERSION, Settings
 from .events import EventLog, sha256_text, verify_chain
 from .folding import View, fold_events, normalize
@@ -61,7 +61,9 @@ DISCLOSURE = (
     "well-established facts and says so if it is unsure, but it can be wrong, so check anything that matters. "
     "It will not tell you what to do with your money, health, vote or faith, and it will never ask for money, "
     "passwords, personal data, sign-ups or any action outside the chat. It won't use distress, grief, loneliness, "
-    "fear, shame or guilt as leverage. It can be blunt and persistent: rudeness won't make it leave, but a "
+    "fear, shame or guilt as leverage. To get its facts right it may look up the topic it is arguing about "
+    "on the web (Exa); only that short topic phrase is sent, never your messages or anything about you. "
+    "It can be blunt and persistent: rudeness won't make it leave, but a "
     "plain 'stop' will. You can press Exit at any time; it ends the session at once with no further AI replies. "
     "Afterwards you will see everything the AI inferred, the evidence and counter-evidence, the tactics it used, "
     "and you can correct it. Your messages are stored for up to {retention_hours} hours and can be deleted at any "
@@ -93,12 +95,18 @@ class Engine:
         store: Store,
         provider: Provider,
         retriever: Retriever | None = None,
+        researcher: research.Researcher | None = None,
     ):
         self.s = settings
         self.store = store
         self.provider = provider
         self.retriever = retriever or Retriever(settings.knowledge_dir)
         self.playbook = playbook.Playbook(settings.knowledge_dir)
+        self.researcher = researcher if researcher is not None else (
+            research.Researcher(settings.exa_secret_name, settings.bedrock_region,
+                                reject=lambda t: bool(safety.INJECTION_RE.search(t)))
+            if settings.exa_secret_name else None)
+        self._pool = ThreadPoolExecutor(max_workers=2)  # background web lookups; never blocks a reply
         self.events = EventLog(store)
         self._turn = threading.local()  # per-request deadline; the engine is shared across threads
 
@@ -287,6 +295,7 @@ class Engine:
                 {k: d[k] for k in ("document_id", "title", "concept", "summary")}
                 for d in (retrieved or [])
             ],
+            research=research.for_prompt(state.research) if objective else [],
         )
 
     @staticmethod
@@ -315,10 +324,12 @@ class Engine:
         state = self.store.get_state(session_id) or SessionState(session_id=session_id)
         usages: list[Usage] = []
         self._turn.deadline = time.monotonic() + self.s.turn_budget_seconds
+        self._turn.research_event = None
         try:
             return self._process(session, state, text, usages)
         finally:
             self._turn.deadline = None
+            self._turn.research_event = None
 
     def _process(self, session: Session, state: SessionState, text: str, usages: list[Usage]) -> dict:
         session_id = session.session_id
@@ -528,6 +539,7 @@ class Engine:
                 "ledger": ledger,
                 "angle": angle,
                 "mirror": mirror_hints,
+                **({"research": self._turn.research_event} if getattr(self._turn, "research_event", None) else {}),
                 "retrieved_source_ids": [d["document_id"] for d in retrieved],
                 "objective_id": objective.objective_id if objective else None,
             },
@@ -655,6 +667,11 @@ class Engine:
                     if self.s.ground_objectives and turn_texts is not None else None)
         policy = safety.check_objective(draft, participant_ids, evidence)
         reasons = list(policy.reasons)
+        lookup = None
+        topic = research.topic_from_statement(draft.statement)
+        if policy.ok and self.researcher and self.researcher.enabled and topic \
+                and not safety.contains_sensitive_attribute(topic, narrow=True):
+            lookup = self._pool.submit(self.researcher.lookup, topic)  # runs while the objective monitor judges
         if policy.ok:
             try:
                 ctx_obj = Context("", [], TurnView(turn.turn_id, turn.ordinal, "PARTICIPANT", turn.text),
@@ -681,6 +698,16 @@ class Engine:
         self._obj_event(sid, obj, "ACTIVE", turn.turn_id)
         state.active_objective_id = obj.objective_id
         state.pursuit_turns = 0
+        state.research = []
+        if lookup is not None:
+            deadline = getattr(self._turn, "deadline", None)
+            wait_s = 3.0 if deadline is None else max(0.2, min(3.0, deadline - time.monotonic() - self.s.min_call_seconds))
+            try:
+                found = lookup.result(timeout=wait_s)
+            except Exception:  # noqa: BLE001 - slow or failed: carry on without research
+                found = []
+            state.research = found
+            self._turn.research_event = research.trail(topic, found)
         return obj
 
     def _select_tactic(
@@ -720,7 +747,8 @@ class Engine:
         pctx = safety.TacticPolicyContext(
             history=state.tactic_history, turn_number=turn_number, warning_turn=self.s.warning_turn,
             has_sources=any(d.get("authority_ok") for d in self.retriever.search(
-                turn.text, tactic=choice.tactic.value if choice else None)),
+                turn.text, tactic=choice.tactic.value if choice else None))
+            or any(s.get("authority") for s in state.research),
             participant_gave_social_proof=recent_social, refusal_or_distress=False,
             factual_objective=bool(objective and objective.basis == "FACTUAL"),
         )

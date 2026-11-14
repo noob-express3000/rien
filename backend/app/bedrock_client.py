@@ -68,6 +68,7 @@ def _ctx_json(ctx: Context, **extra: Any) -> str:
         **({"angle": ctx.angle} if ctx.angle else {}),
         **({"mirror": ctx.mirror} if ctx.mirror else {}),
         **({"playbook": ctx.playbook} if ctx.playbook else {}),
+        **({"research_notes": ctx.research} if ctx.research else {}),
         **extra,
     }
     return json.dumps(payload, ensure_ascii=False)
@@ -213,5 +214,6 @@ class BedrockProvider:
     def check_facts(self, ctx: Context, text: str):
         # the bigger model: it needs to actually KNOW whether a cited study, date or case is real
         return self._structured(
-            self.s.entity_model_id, self.prompts["fact-checker"], json.dumps({"draft_reply": text}),
+            self.s.entity_model_id, self.prompts["fact-checker"],
+            json.dumps({"draft_reply": text, **({"reference_notes": ctx.research} if ctx.research else {})}),
             "check_facts", FactCheck, max_tokens=700)

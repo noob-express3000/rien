@@ -108,6 +108,7 @@ class RienStack(Stack):
                 "BEDROCK_ANALYSIS_MODEL_ID": ctx("analysis_model_id") or "",
                 "BEDROCK_WRITER_MODEL_ID": ctx("writer_model_id") or "",
                 "BEDROCK_BACKUP_WRITER_MODEL_ID": ctx("backup_writer_model_id") or "",
+                "EXA_SECRET_NAME": ctx("exa_secret_name") or "",
                 "USE_PLANNER": ctx("use_planner") or "0",  # one model call fewer per turn (the analysis gives the angle)
                 "BEDROCK_GUARDRAIL_ID": ctx("guardrail_id") or "",
                 "BEDROCK_GUARDRAIL_VERSION": ctx("guardrail_version") or "",
@@ -124,6 +125,10 @@ class RienStack(Stack):
         report_bucket.grant_read_write(fn)
         knowledge_bucket.grant_read(fn)
         pepper.grant_read(fn)
+        if ctx("exa_secret_name"):  # least privilege: read exactly this one secret (the suffix is AWS's random tail)
+            fn.add_to_role_policy(iam.PolicyStatement(
+                actions=["secretsmanager:GetSecretValue"],
+                resources=[f"arn:{self.partition}:secretsmanager:{self.region}:{self.account}:secret:{ctx('exa_secret_name')}-*"]))
         if provider == "bedrock":
             guardrail_id = ctx("guardrail_id") or "*"
             fn.add_to_role_policy(iam.PolicyStatement(

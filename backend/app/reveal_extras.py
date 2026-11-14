@@ -141,6 +141,10 @@ def _notes_for(view: View, events_by_turn: dict[str, list[Event]], participant_t
             if p.get("override_reason"):
                 text += f" ({p['override_reason'][:1].upper()}{p['override_reason'][1:]}.)"
             add(text, e)
+            if p.get("research"):
+                rs = p["research"]
+                names = "; ".join(f"{s['title'][:60]} ({s['domain']})" for s in rs.get("sources", [])[:4]) or "nothing usable"
+                add(f"Looked up the topic on the web (query sent: “{rs['query']}”) and read: {names}.", e, scan=None)
             if p.get("playbook"):
                 used = "; ".join(f"{x['title']} ({x['source'].split(';')[0]})" for x in p["playbook"][:3])
                 add(f"Technique notes used ({p.get('phase', 'conversation')} phase): {used}.", e, scan=None)

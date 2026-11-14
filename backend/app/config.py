@@ -10,7 +10,7 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
-CONSENT_VERSION = "2026-11-10.2"
+CONSENT_VERSION = "2026-11-14.1"
 
 
 class ConfigError(RuntimeError):
@@ -58,6 +58,7 @@ class Settings:
     max_objective_repetitions: int = 2
     retention_hours: int = 72
     pursuit_turn_limit: int = 40
+    exa_secret_name: str = ""  # Secrets Manager name holding the Exa key; empty = no web research
     use_planner: bool = True  # False: the analysis call supplies the angle and the selector picks the tactic
     ground_objectives: bool = True  # an objective must be built from words the participant actually said
     turn_budget_seconds: float = 26.0  # API Gateway hard limit is 30 s, Lambda timeout 29 s
@@ -108,6 +109,7 @@ class Settings:
             max_objective_repetitions=_int("MAX_OBJECTIVE_REPETITIONS", 2),
             retention_hours=_int("RETENTION_HOURS", 72),
             pursuit_turn_limit=_int("PURSUIT_TURN_LIMIT", 40),
+            exa_secret_name=os.environ.get("EXA_SECRET_NAME", ""),
             use_planner=os.environ.get("USE_PLANNER", "1").strip().lower() not in ("0", "false", "no"),
             ground_objectives=os.environ.get("GROUND_OBJECTIVES", "1") != "0",
             turn_budget_seconds=float(os.environ.get("TURN_BUDGET_SECONDS", "26")),

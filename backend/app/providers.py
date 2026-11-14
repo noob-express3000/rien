@@ -66,6 +66,7 @@ class Context:
     angle: str = ""  # private plan for THIS reply, from the analysis of the participant's own words
     mirror: list[str] = field(default_factory=list)  # how they type (mirror.style_hints)
     playbook: list[dict] = field(default_factory=list)  # documented techniques picked for this moment
+    research: list[dict] = field(default_factory=list)  # web excerpts about the objective topic (research.for_prompt)
 
 
 class Provider(Protocol):
