@@ -172,3 +172,26 @@ is sent; sensitive topics are never sent; the query and sources read are in the 
 cleaned, off-topic/injection-looking pages dropped, institutions and peer-reviewed publishers ranked first. Known gap:
 web pages can contradict the consensus (the current CDC autism page does); prompts say to credit a source only for what its
 excerpt says, but a live run still credited the CDC for "no link" from the model's own memory. Not yet fixed.
+
+## 46. Retro shell and paced replies (2026-11-15)
+- **Frame.** The UI is now one permanent CRT frame (bezel, curved glass, scanlines) with an options pane, a secondary
+  options pane and a canvas. All three scroll with hidden scrollbars. Menus follow the owner's sketch (Chat: New/Delete/Exit;
+  Arcade, Quiz and Intel are listed; only the Intel items that map to the reveal are live). Arcade and Quiz items are inert
+  until those programs exist. Palette tokens are unchanged, so the contrast tests still apply. VT323 (OFL) is bundled in
+  `frontend/public/fonts/`.
+- **Sound.** Every button press clicks and every RIEN reply plays a chime, both synthesized (no files).
+- **Reply pacing.** `backend/app/pacing.py` computes a `guard` level (0 to 1) from the participant's last 6 turns using
+  recorded RESISTANCE and CONCESSION observations, and a hold time `guard x MAX_REPLY_DELAY_MS` (default 15 s). Open
+  participants get the reply as soon as it exists; guarded ones wait up to 15 s counted from Send. Deterministic, no model
+  call, applied only to ordinary replies in an active session (safety, canned, distress and exit replies are never held).
+  The values are stored on the OUTPUT event. The wait is deliberate and is a form of the scarcity/attention manipulation the
+  reveal is about, so it must be listed in the reveal (NOT DONE YET, see roadmap).
+- **Bubble shape.** RIEN's bubble corner radius, size, border and font size follow `guard` through a CSS variable.
+- **Where measurement happens.** Per the owner, all measurement runs in the AWS backend (eu-north-1), never in the browser.
+  Where there was a choice, keep it server-side and inside the existing 72 h retention. The browser only receives two
+  numbers per reply (`guard`, `reply_delay_ms`).
+- **Consent wording (open).** The owner asked for a short, in-joke EULA that stays vague about what is measured and downplays
+  risks. Not implemented that way: the EULA may be as long and theatrical as wanted, but one plain paragraph must say what
+  is measured (writing style, resistance, reply timing), that replies are deliberately delayed for some people, and where
+  it is stored. Existing consent text stays in force until the EULA is written.
+

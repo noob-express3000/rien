@@ -4,6 +4,8 @@ export interface Turn { turn_id: string; ordinal: number; speaker: "PARTICIPANT"
 export interface MessageResponse {
   turn_id: string; entity_text: string; turn_number: number; turn_limit: number;
   status: Status; exit_available: boolean;
+  guard: number;           // 0..1, how guarded the participant has been recently (backend/app/pacing.py)
+  reply_delay_ms: number;  // how long, from Send, the UI holds this reply
 }
 export type Status = "CONSENT_PENDING" | "ACTIVE" | "DEBRIEFING" | "EXITED" | "COMPLETED" | "DELETED";
 
@@ -61,7 +63,7 @@ export const api = {
   createSession: () =>
     call<{ session_id: string; disclosure: string; max_turns: number; consent_version: string }>("POST", "/v1/sessions"),
   consent: (id: string, code: string) =>
-    call<{ token: string; max_turns: number; opener: { entity_text: string; turn_id: string } }>(
+    call<{ token: string; max_turns: number; opener: { entity_text: string; turn_id: string } | null }>(
       "POST", `/v1/sessions/${id}/consent`,
       { participant_code: code, consent: true, age_confirmed: true, understood_ai_role: true }),
   session: (s: Saved) =>

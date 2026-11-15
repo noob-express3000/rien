@@ -92,6 +92,39 @@ export const sound = {
     o.start(t); n.start(t); o.stop(t + 1.7); n.stop(t + 1.3);
   },
 
+  /** Short relay click for every button press. Feedback only. */
+  click(): void {
+    const c = audio();
+    if (!c || !master || c.state !== "running") return;
+    const t = c.currentTime;
+    const o = c.createOscillator();
+    o.type = "square";
+    o.frequency.setValueAtTime(1800, t);
+    o.frequency.exponentialRampToValueAtTime(420, t + 0.025);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.22, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.04);
+    o.connect(g).connect(master);
+    o.start(t); o.stop(t + 0.045);
+  },
+
+  /** RIEN replied: a low two-note terminal chime, slightly detuned. */
+  reply(): void {
+    const c = audio();
+    if (!c || !master || c.state !== "running") return;
+    const t = c.currentTime;
+    [[392, 0], [277.2, 0.11]].forEach(([f, dt]) => {
+      const o = c.createOscillator(); const o2 = c.createOscillator();
+      o.type = "triangle"; o2.type = "sine";
+      o.frequency.value = f; o2.frequency.value = f * 1.006;
+      const g = c.createGain();
+      g.gain.setValueAtTime(0.0001, t + dt);
+      g.gain.exponentialRampToValueAtTime(0.45, t + dt + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dt + 0.32);
+      o.connect(g); o2.connect(g); g.connect(master!);
+      o.start(t + dt); o2.start(t + dt); o.stop(t + dt + 0.34); o2.stop(t + dt + 0.34);
+    });
+  },
+
   /** Soft typewriter tick for the Rewind. */
   tick(): void {
     const c = audio();

@@ -95,16 +95,16 @@ def main() -> int:
 
             # --- Spot it: flag two replies (one with a guess), cancel a third
             ai = page.locator(".bubble.ai")
-            ai.nth(1).get_by_role("button", name="⚠ You're doing something").click()
+            ai.nth(1).get_by_role("button", name="You're doing something").click()
             ai.nth(1).locator("select").select_option("RAPPORT")
             ai.nth(1).get_by_role("button", name="Flag it").click()
-            expect(ai.nth(1).locator(".spot.done")).to_have_text("⚠ Flagged: rapport building")
-            ai.nth(3).get_by_role("button", name="⚠ You're doing something").click()
+            expect(ai.nth(1).locator(".spot.done")).to_have_text("Flagged: rapport building")
+            ai.nth(3).get_by_role("button", name="You're doing something").click()
             ai.nth(3).get_by_role("button", name="Flag it").click()
-            expect(ai.nth(3).locator(".spot.done")).to_have_text("⚠ Flagged")
-            ai.nth(2).get_by_role("button", name="⚠ You're doing something").click()
+            expect(ai.nth(3).locator(".spot.done")).to_have_text("Flagged")
+            ai.nth(2).get_by_role("button", name="You're doing something").click()
             ai.nth(2).get_by_role("button", name="Cancel").click()
-            expect(ai.nth(2).get_by_role("button", name="⚠ You're doing something")).to_be_visible()
+            expect(ai.nth(2).get_by_role("button", name="You're doing something")).to_be_visible()
             expect(page.locator(".counter")).to_have_text(f"TURN {len(msgs)}")  # flags aren't turns
             page.screenshot(path=str(SHOTS / "2-chat.png"))
 

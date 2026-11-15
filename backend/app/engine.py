@@ -14,7 +14,7 @@ import time
 from concurrent.futures import Future, ThreadPoolExecutor
 from datetime import timedelta
 
-from . import clock, mirror, playbook, reporting, research, safety, tactic_selector
+from . import clock, mirror, pacing, playbook, reporting, research, safety, tactic_selector
 from .config import CONSENT_VERSION, Settings
 from .events import EventLog, sha256_text, verify_chain
 from .folding import View, fold_events, normalize
@@ -563,10 +563,12 @@ class Engine:
 
         # 13-14. persist output and update derived state
         state.tactic_history.append(final_tactic.value)
-        view_after = fold_events(self.events.store.list_events(sid))
+        events_after = self.events.store.list_events(sid)
+        view_after = fold_events(events_after)
         state.summary = self._summary(turn_number, view_after, objective)
         state.active_objective_id = objective.objective_id if objective else None
-        return self._emit(session, state, reply, final_tactic, usages, rewrites)
+        pace = pacing.pacing(events_after, self.s.max_reply_delay_ms)  # recorded on the OUTPUT event
+        return self._emit(session, state, reply, final_tactic, usages, rewrites, extra={"pacing": pace})
 
     def _record_observations(self, sid: str, turn: Turn, analysis: Analysis) -> None:
         kept = 0
@@ -902,7 +904,7 @@ class Engine:
         )
         self.store.put_state(state)
         self.store.put_session(session)
-        return self._response(session, entity)
+        return self._response(session, entity, (extra or {}).get("pacing"))
 
     def _canned_reply(self, session: Session, state: SessionState, turn: Turn, text: str,
                       why: str, usages: list[Usage]) -> dict:
@@ -948,8 +950,12 @@ class Engine:
         self.events.anchor(sid)
         return self._response(session, entity)
 
-    def _response(self, session: Session, entity: Turn) -> dict:
+    def _response(self, session: Session, entity: Turn, pace: dict | None = None) -> dict:
+        # Only ordinary replies in an active session are held; safety and canned replies are immediate.
+        hold = pace if pace and session.status == SessionStatus.ACTIVE else {}
         return {
+            "guard": hold.get("guard", 0.0),
+            "reply_delay_ms": hold.get("reply_delay_ms", 0),
             "turn_id": entity.turn_id,
             "entity_text": entity.text,
             "turn_number": session.turn_count,
