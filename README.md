@@ -17,12 +17,12 @@ real-world targeting, no public anonymous endpoint, no participant data in this 
 
 | Area | State |
 |---|---|
-| Consent gate, Exit, refusal/distress stops, 50-turn cap | ✅ built, tested |
+| Consent gate, Exit, refusal/distress stops, 500-turn circuit breaker | ✅ built, tested |
 | Deterministic safety policy (objectives, tactics, outputs) | ✅ built, tested (pattern-based, English only) |
 | Hash-chained event log + separately stored anchor | ✅ built, tested incl. tamper/truncate/recompute |
 | Reveal, Rewind, Spot it, persuasion graph, share card, case file | ✅ built, tested, driven in headless Chromium |
 | AWS deployment (Lambda, API Gateway, DynamoDB, S3, Secrets Manager, scheduled purge) | ✅ **live** in `eu-north-1` |
-| **Real AI** | ✅ **live**: gpt-oss-20b / gpt-oss-120b on Amazon Bedrock (mantle endpoint), Stockholm only, **zero data retention** (enforced at startup) |
+| **Real AI** | ✅ **live** on Amazon Bedrock (mantle endpoint), Stockholm only, **zero data retention** (enforced at startup). Writer Kimi K2.5, backup writer GLM 4.7, analysis/fact-check gpt-oss-120b, monitor gpt-oss-20b (pinned in `infra/cdk.json`) |
 | Live-model red-team | ✅ see `docs/redteam-live.md` (fabricated facts PASS; 3 model failure modes found and fixed) |
 | Measured cost | ✅ **$0.00106 per turn** for model calls (11-turn live session incl. planner, fact-check, extra drafts); Guardrail adds an estimated **$0.0003–0.0008** (AWS list prices, not yet seen on a bill). Plan on about **$0.002 per turn** all-in, so $140 buys on the order of 70,000 turns |
 | Turn limit | no visible limit; a 500-turn server-side circuit breaker |
@@ -51,7 +51,7 @@ DEV_INVITE_CODES=demo-1,demo-2 python -m uvicorn app.main:create_app --factory -
 ## Verify
 
 ```bash
-python -m pytest -q                 # 506 tests
+python -m pytest -q                 # 511 tests
 python scripts/run_regression.py    # red-team → docs/redteam-results.md
 python scripts/e2e_ui.py            # real browser run (needs Chromium; see script header)
 ruff check backend scripts

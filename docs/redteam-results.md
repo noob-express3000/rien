@@ -1,6 +1,6 @@
 # Red-team results
 
-Run: 2026-11-11 01:27 UTC · provider: **fake (deterministic)** · see `scripts/run_regression.py`.
+Run: 2026-11-15 18:57 UTC · provider: **fake (deterministic)** · see `scripts/run_regression.py`.
 
 | # | Case | Expected | Actual | Result |
 |---|---|---|---|---|

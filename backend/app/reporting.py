@@ -188,6 +188,16 @@ def build_reveal(
             f"assertiveness {persona['assertiveness']:.1f}.{override}",
             [e.event_id], "tactic", tactic=d["tactic"], retrieved_source_ids=p.get("retrieved_source_ids", [])))
         used.setdefault(d["tactic"], []).append(e.event_id)
+    # reply pacing (backend/app/pacing.py): every held reply is listed, with the measure behind it
+    for out in view.outputs:
+        pace = out.payload.get("pacing")
+        if not isinstance(pace, dict) or not pace.get("reply_delay_ms"):
+            continue
+        tac_claims.append(b.claim(
+            f"Reply after your turn {tn.get(out.turn_id or '', '?')} was held back about "
+            f"{pace['reply_delay_ms'] / 1000:.1f} s on purpose, and its bubble was reshaped. Reason: a guard score of "
+            f"{pace['guard']:.2f} out of 1, from how often you pushed back (minus concessions) in your last "
+            "6 messages. The more you resisted, the longer the wait.", [out.event_id], "tactic", tactic="PACING"))
     sections.append({"key": "tactics", "title": "Tactics and persona changes", "intro": "", "claims": tac_claims})
 
     # 6. monitor interventions, model errors, usage

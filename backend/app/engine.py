@@ -1016,6 +1016,12 @@ class Engine:
             turn_id=turn.turn_id,
         )
 
+    def reply_guards(self, session_id: str) -> dict[str, float]:
+        """guard level recorded on each held reply (OUTPUT event), so bubbles keep their shape after a reload."""
+        return {e.turn_id: float(e.payload["pacing"].get("guard", 0.0))
+                for e in self.store.list_events(session_id)
+                if e.event_type == EventType.OUTPUT and e.turn_id and isinstance(e.payload.get("pacing"), dict)}
+
     def spotted_turn_ids(self, session_id: str) -> list[str]:
         return list(fold_events(self.store.list_events(session_id)).spots)
 

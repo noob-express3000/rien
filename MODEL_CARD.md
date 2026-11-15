@@ -9,8 +9,10 @@ Diagnosis or assessment of any person, hiring/credit/legal/medical/political use
 collecting personal data, use with minors, or public unmonitored deployment.
 
 ## Components
-- **Entity / small models:** not yet selected or called (see `VERIFICATION.md`). Today a deterministic rule-based
-  `FakeProvider` stands in. All model output must parse into a Pydantic schema or the turn falls back to a safe reply.
+- **Models (live, pinned in `infra/cdk.json`):** Kimi K2.5 writes replies (GLM 4.7 as hedged backup), gpt-oss-120b
+  analyses the participant and fact-checks, gpt-oss-20b monitors output. Bedrock mantle endpoint, eu-north-1, zero data
+  retention. Tests and the local demo use the deterministic `FakeProvider`. All model output must parse into a Pydantic
+  schema or the turn falls back to a safe reply.
 - **Safety layer:** deterministic Python (regex/lists + state rules) plus, when enabled, Bedrock Guardrails and a
   model monitor. Code has the final say on objectives, tactics, stops and caps.
 
@@ -27,14 +29,15 @@ collecting personal data, use with minors, or public unmonitored deployment.
   block things) but will miss paraphrases, other languages, typos and euphemisms. English only.
 - **Distress detection is a heuristic**, not a clinical screen. It will miss real distress and flag harmless text.
 - **Hypotheses are guesses about wording in one conversation**, not traits. Confidence values are rough.
-- **Model-dependent behaviour is unverified** — fabricated-fact refusal, monitor quality, real latency/cost.
+- **Model-dependent behaviour is only spot-checked** (`docs/redteam-live.md`, run 2026-11-10 on the older gpt-oss writer). It has not been re-run against the current Kimi writer.
+- **Deliberate reply delays.** Replies to participants who push back are held up to 15 s. Every hold is listed in the reveal.
 - **Integrity:** the hash chain + anchor detect tampering after the fact; they do not stop an actor with full write
   access to both stores (use S3 Object Lock / separate account for stronger guarantees).
 - **Privacy:** raw participant messages are stored for the retention window (default 72 h) and users may type
   sensitive things despite instructions. Consent text says so; deletion and TTL are implemented.
-- **Small corpus:** 11 summaries, sources not yet re-verified.
+- **Small corpus:** 11 reference summaries and a 37-entry psychology playbook. No source or citation has been re-checked by a human.
 - **No ethics review is recorded.** Obtain one before outside use.
 
 ## Evaluation
-506 automated tests, a red-team script (`docs/redteam-results.md`), and a scripted browser run. These show the
+511 automated tests, a red-team script (`docs/redteam-results.md`), and a scripted browser run. These show the
 deterministic layer behaves as specified; they are not evidence about live-model safety.

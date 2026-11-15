@@ -39,7 +39,7 @@ def free_port() -> int:
 
 def main() -> int:
     SHOTS.mkdir(parents=True, exist_ok=True)
-    settings = Settings(invite_pepper="e2e-pepper")
+    settings = Settings(invite_pepper="e2e-pepper", max_reply_delay_ms=800)  # short holds keep the run fast
     store = InMemoryStore()
     store.add_invite(hash_code("e2e-invite", settings.invite_pepper))
     store.add_invite(hash_code("e2e-invite-2", settings.invite_pepper))
@@ -78,33 +78,29 @@ def main() -> int:
             begin.click()
 
             # --- chat
-            expect(page.locator(".bubble.ai").first).to_contain_text("I’m an AI")
-            expect(page.get_by_role("button", name="Exit")).to_be_visible()
+            expect(page.locator(".bubble")).to_have_count(0)  # the participant speaks first
+            expect(page.locator(".exit")).to_be_visible()  # Exit is always on screen, not only in the CHAT menu
             msgs = ["Usually I just scroll my phone, I guess.", "Maybe a coffee too.",
                     "Hmm, not sure it matters.", "Definitely, work is busy.",
                     "I suppose that makes sense."]
-            # the opener can never be flagged
-            expect(page.locator(".bubble.ai").first.locator(".spot")).to_have_count(0)
-            expect(page.locator(".hint")).to_contain_text("Flagging doesn't stop anything")
             for i, m in enumerate(msgs, start=1):
                 page.fill("#msg", m)
                 page.get_by_role("button", name="Send").click()
                 expect(page.locator(".counter")).to_have_text(f"TURN {i}")
                 expect(page.locator("#msg")).to_be_enabled()
-            expect(page.locator(".bubble.ai")).to_have_count(len(msgs) + 1)
+            expect(page.locator(".bubble.ai")).to_have_count(len(msgs))
 
-            # --- Spot it: flag two replies (one with a guess), cancel a third
+            # --- Spot it: "caught you?" opens tactic chips; picking one stamps the bubble
             ai = page.locator(".bubble.ai")
-            ai.nth(1).get_by_role("button", name="You're doing something").click()
-            ai.nth(1).locator("select").select_option("RAPPORT")
-            ai.nth(1).get_by_role("button", name="Flag it").click()
-            expect(ai.nth(1).locator(".spot.done")).to_have_text("Flagged: rapport building")
-            ai.nth(3).get_by_role("button", name="You're doing something").click()
-            ai.nth(3).get_by_role("button", name="Flag it").click()
-            expect(ai.nth(3).locator(".spot.done")).to_have_text("Flagged")
-            ai.nth(2).get_by_role("button", name="You're doing something").click()
-            ai.nth(2).get_by_role("button", name="Cancel").click()
-            expect(ai.nth(2).get_by_role("button", name="You're doing something")).to_be_visible()
+            ai.nth(1).get_by_role("button", name="Caught you? Flag this reply").click()
+            ai.nth(1).get_by_role("button", name="rapport building").click()
+            expect(ai.nth(1).locator(".spot.done")).to_have_text("Caught: rapport building")
+            ai.nth(3).get_by_role("button", name="Caught you? Flag this reply").click()
+            ai.nth(3).get_by_role("button", name="just a feeling").click()
+            expect(ai.nth(3).locator(".spot.done")).to_have_text("Caught")
+            ai.nth(2).get_by_role("button", name="Caught you? Flag this reply").click()
+            ai.nth(2).get_by_role("button", name="never mind").click()
+            expect(ai.nth(2).get_by_role("button", name="Caught you? Flag this reply")).to_be_visible()
             expect(page.locator(".counter")).to_have_text(f"TURN {len(msgs)}")  # flags aren't turns
             page.screenshot(path=str(SHOTS / "2-chat.png"))
 
@@ -223,12 +219,12 @@ def main() -> int:
             p2.fill("#msg", "Maybe, I guess.")
             p2.get_by_role("button", name="Send").click()
             expect(p2.locator(".counter")).to_have_text("TURN 1")
-            p2.get_by_role("button", name="Exit").click()
+            p2.locator(".exit").click()
             expect(p2.get_by_role("heading", name="Rewind: the case notes")).to_be_visible()
             expect(p2.locator(".rewind .note").last).to_be_visible()
             expect(p2.get_by_role("button", name="▶ Play")).to_be_hidden()
-            anim = p2.evaluate("getComputedStyle(document.querySelector('.title')).animationName")
-            assert anim in ("none", ""), f"title animates under reduced motion: {anim}"
+            anim = p2.evaluate("getComputedStyle(document.querySelector('.bubble.ai')).animationName")
+            assert anim in ("none", ""), f"bubbles animate under reduced motion: {anim}"
             rm.close()
             browser.close()
     except Exception as e:  # noqa: BLE001

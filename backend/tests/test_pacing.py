@@ -40,3 +40,25 @@ def test_resistant_participant_waits_longer_and_is_capped():
 def test_only_recent_turns_count():
     old = ["RESISTANCE"] * 10 + [None] * pacing.WINDOW
     assert pacing.guard_level(_turns(old)) == 0.0
+
+
+def test_held_replies_reach_the_api_reload_and_reveal(new_session):
+    s = new_session()
+    first = s.say("I like long walks in the evening.").json()
+    assert first["reply_delay_ms"] == 0  # nothing resisted yet
+    held = None
+    for text in ("No, I don't think so.", "Nope, that's wrong.", "No, I doubt it."):
+        r = s.say(text).json()
+        if r["status"] == "ACTIVE" and r["reply_delay_ms"] > 0:
+            held = r
+    assert held is not None and 0 < held["guard"] <= 1
+    assert held["reply_delay_ms"] <= 15000
+
+    turns = s.get("").json()["turns"]  # reload keeps the bubble shape
+    assert any(t["turn_id"] == held["turn_id"] and t["guard"] == held["guard"] for t in turns)
+
+    assert s.exit().status_code == 200
+    tactics = next(x for x in s.get("/reveal").json()["sections"] if x["key"] == "tactics")
+    pacing_claims = [c for c in tactics["claims"] if c["detail"].get("tactic") == "PACING"]
+    assert pacing_claims and all(c["event_ids"] for c in pacing_claims)
+    assert "held back" in pacing_claims[-1]["text"]

@@ -190,32 +190,41 @@ async function consentView(): Promise<void> {
 
 // ------------------------------------------------------------------ chat
 
+// "Caught you?": flag a RIEN reply you think is working on you. Opens into tactic chips; picking one stamps the
+// bubble. Recorded only (no model call), scored in the reveal. Flagging never stops anything; Exit does.
 function spotControl(s: Saved, turnId: string, already: boolean, isLocked: () => boolean): HTMLElement {
-  const box = el("div", {});
-  const flagged = (guess: string | null) => {
+  const box = el("div", { class: "spotbox" });
+  const stamp = (guess: string | null) => {
     clear(box);
-    box.append(el("span", { class: "spot done", role: "status" }, guess ? `Flagged: ${tacticName(guess)}` : "Flagged"));
+    box.closest(".bubble")?.classList.add("caught");
+    box.append(el("span", { class: "spot done", role: "status" }, guess ? `Caught: ${tacticName(guess)}` : "Caught"));
   };
-  if (already) { flagged(null); return box; }
-  const open = el("button", { class: "spot", type: "button", title: "Think this reply is trying to work on you? Flag it." },
-    "You're doing something");
+  if (already) { stamp(null); return box; }
+  const open = el("button", { class: "spot", type: "button", "aria-label": "Caught you? Flag this reply" }, "caught you?");
+  const closed = () => { clear(box); box.append(open); };
   open.addEventListener("click", () => {
     if (isLocked()) return;
-    const pick = el("select", { "aria-label": "Which tactic do you think it is?" },
-      el("option", { value: "" }, "Not sure what"),
-      ...Object.entries(TACTIC_NAMES).map(([k, v]) => el("option", { value: k }, v)));
     const msg = el("span", { class: "error" });
-    const go = el("button", { class: "primary", type: "button" }, "Flag it");
-    const cancel = el("button", { type: "button", class: "ghost" }, "Cancel");
-    go.addEventListener("click", async () => {
-      go.disabled = true;
-      try { await api.spot(s, turnId, pick.value || null); flagged(pick.value || null); }
-      catch (e) { msg.textContent = errorText(e); go.disabled = false; }
-    });
-    cancel.addEventListener("click", () => { clear(box); box.append(open); });
+    const pick = async (guess: string | null, b: HTMLButtonElement) => {
+      chips.querySelectorAll("button").forEach((x) => { (x as HTMLButtonElement).disabled = true; });
+      b.classList.add("on");
+      try { await api.spot(s, turnId, guess); sound.stamp(); stamp(guess); }
+      catch (e) { msg.textContent = errorText(e); chips.querySelectorAll("button").forEach((x) => { (x as HTMLButtonElement).disabled = false; }); }
+    };
+    const chip = (label: string, guess: string | null, cls = "chip") => {
+      const b = el("button", { class: cls, type: "button" }, label);
+      b.addEventListener("click", () => void pick(guess, b));
+      return b;
+    };
+    const chips: HTMLElement = el("div", { class: "spotform", role: "group", "aria-label": "What was it doing?" },
+      el("span", { class: "ask" }, "what was it?"),
+      ...Object.entries(TACTIC_NAMES).map(([k, v]) => chip(v, k)),
+      chip("just a feeling", null, "chip vague"),
+      el("button", { class: "chip never", type: "button", onclick: closed }, "never mind"),
+      msg);
     clear(box);
-    box.append(el("div", { class: "spotform" }, pick, go, cancel, msg));
-    pick.focus();
+    box.append(chips);
+    (chips.querySelector("button") as HTMLButtonElement).focus();
   });
   box.append(open);
   return box;
@@ -242,7 +251,7 @@ function chatView(s: Saved, turns: Turn[], count: number, status: Status, spotte
     log.scrollTop = log.scrollHeight;
     return b;
   };
-  turns.forEach((t) => bubble(t.speaker === "PARTICIPANT" ? "me" : "ai", t.text, t.turn_id));
+  turns.forEach((t) => { if (t.speaker === "ENTITY") guard = t.guard ?? 0; bubble(t.speaker === "PARTICIPANT" ? "me" : "ai", t.text, t.turn_id); });
   setCounter();
 
   const lock = (msg: string) => {
@@ -250,7 +259,7 @@ function chatView(s: Saved, turns: Turn[], count: number, status: Status, spotte
     input.disabled = true; send.disabled = true;
     sound.stopDrone();
     setSession(s, "DEBRIEFING", doExit);
-    log.querySelectorAll<HTMLButtonElement>(".spot:not(.done), .spotform button").forEach((b) => { b.disabled = true; });
+    log.querySelectorAll<HTMLButtonElement>("button.spot, .spotform button").forEach((b) => { b.disabled = true; });
     clear(banner);
     banner.append(el("p", {}, msg), el("button", { class: "primary", onclick: () => revealView(s) }, "Show me what happened"));
   };
@@ -297,10 +306,7 @@ function chatView(s: Saved, turns: Turn[], count: number, status: Status, spotte
     if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); form.requestSubmit(); }
   });
 
-  const body = shellWith({ left: counter, right: exitBtn }, log,
-    el("p", { class: "hint" }, "Think it's working on you? Press ", el("b", {}, "You're doing something"),
-      " on any reply. Flagging doesn't stop anything — ", el("b", {}, "Exit"), " does."),
-    banner, form);
+  const body = shellWith({ left: counter, right: exitBtn }, log, banner, form);
   body.classList.add("chat");
   setSession(s, status, doExit);
   if (locked) lock("The AI has stopped trying to influence you.");

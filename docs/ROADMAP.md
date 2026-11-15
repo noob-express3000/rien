@@ -1,6 +1,33 @@
 # Roadmap (as of 2026-11-15)
 
+**Rule (owner, 2026-11-15): fix the open issues below before building new features.**
+
 Submission window closes **2026-12-04** (official 2026 rules not yet verified by a human). Status key: DONE / IN PROGRESS / NOT STARTED / IDEA.
+
+## Fix first: open issues
+Ordered by what blocks what. "Here" means it can be fixed and tested without AWS; "live" needs the deployed model.
+
+| # | Issue | Needs | Status |
+|---|---|---|---|
+| 1 | Reply holds and bubble reshaping were not shown in the reveal | here | DONE: listed under "Tactics and persona changes", event-cited, tested |
+| 2 | Bubble shape reset to calm after a page reload | here | DONE: `GET /v1/sessions/{id}` returns each reply's recorded guard |
+| 3 | "Think it's working on you?" hint was clutter; flag button not self-explanatory | here | DONE: hint removed; "caught you?" tag opens tactic chips and stamps the bubble |
+| 4 | `scripts/e2e_ui.py` still expected an AI opener, the old flag button and the removed title | here | DONE in code; NOT RUN: the Playwright Python driver can't start in this sandbox (missing `libatomic`). Run it on a normal machine |
+| 5 | README and MODEL_CARD were stale (50-turn cap, 506 tests, "models not yet selected", gpt-oss as writer) | here | DONE |
+| 6 | `MODEL_PRICES` in `infra/cdk.json` has no prices for Kimi K2.5 or GLM 4.7, so per-turn cost is incomplete ("some prices unknown") | owner: confirm AWS list prices | NOT STARTED |
+| 7 | AI credited the CDC for "no link" from memory, not from its notes | live | NOT STARTED |
+| 8 | Replies too agreeable and soft; backs off under pushback | live | NOT STARTED |
+| 9 | About 8% canned replies (30 s request limit, slow model calls) | live | NOT STARTED |
+| 10 | Live red-team (`docs/redteam-live.md`) was run on the old gpt-oss writer; not re-run on Kimi K2.5. Offline case 3 is still NOT TESTED OFFLINE | live | NOT STARTED |
+| 11 | Exa API key was pasted in chat and must be rotated | owner | NOT STARTED |
+| 12 | "New" chat needs a fresh one-time invite code, so a returning user hits a dead end | owner decision (one code per person, or per session?) | NOT STARTED |
+| 13 | `VERIFICATION.md` checklist is out of date with what is live (models, guardrail v5, region) and still has human-only items open | owner | NOT STARTED |
+| 14 | Sounds have never been heard by a human | owner: listen once | NOT STARTED |
+| 15 | Knowledge sources (11) and psychology citations (37) not re-checked by a human | owner | NOT STARTED |
+| 16 | Hash-chain anchor: same Lambda role can write table and anchor (S3 Object Lock is the fix) | AWS | NOT STARTED |
+| 17 | Ethics review and competition rules not verified | owner | NOT STARTED |
+| 18 | Claude / Nova quota is 0 and not adjustable (AWS Support case) | AWS | BLOCKED |
+| - | Safety patterns are English-only | known limitation | ACCEPTED (documented in MODEL_CARD) |
 
 ## Core product (rien: "The Manipulator")
 | Item | Status |
@@ -8,23 +35,19 @@ Submission window closes **2026-12-04** (official 2026 rules not yet verified by
 | Consent, Exit, stop phrases, hash-chained event log, reveal, case file | DONE |
 | Real AI on AWS (Bedrock "mantle"), Kimi K2.5 writer, GLM 4.7 backup, gpt-oss-120b analysis/fact-check, gpt-oss-20b monitor | DONE (pinned in `infra/cdk.json`) |
 | Participant speaks first; covert voice; style mirror; private plan per reply | DONE |
-| 33-entry psychology playbook, phase-aware, shown in the reveal | DONE |
-| Exa topic research (key in Secrets Manager `RIEN_EXA`) | DONE; key must be rotated (it was pasted in chat) |
-| Fix: AI credited the CDC for "no link" from memory, not from its notes | NOT STARTED |
-| Fix: replies are still too agreeable and soft; backs off under pushback | NOT STARTED |
-| Fix: ~8% canned replies (30 s request limit, slow model calls) | NOT STARTED |
-| Claude / Nova quota (0, non-adjustable; needs an AWS Support case) | BLOCKED |
+| 37-entry psychology playbook, phase-aware, shown in the reveal | DONE |
+| Exa topic research (key in Secrets Manager `RIEN_EXA`) | DONE (key rotation is open issue 11) |
+| Topic offers as a tactic (`TOPIC_SHIFT`): after a bare hello, or after 2-3 flat replies with no active objective; curated low-stakes list; sourced facts; never becomes an objective unless the participant engages; listed in the reveal | PLANNED (after the fixes) |
+| RIEN messaging the user unprompted when they go idle | CUT for this iteration (owner) |
 
 ## Planned: "Rien OS" (retro computer shell) and arcade
 Mockups: `docs/mockups/` (`rien-os.png`, `select.png`, `fight.png`). Early, outdated drafts: the fighter is cut, and the layout and sprites will be redrawn by the owner.
 | Item | Status |
 |---|---|
 | Sprites: code-drawn 16x16 test sheet (`docs/mockups/sprites-test.png`) approved by the owner. Weak ones (spikes, claw, hole, paper, scissors, lock, jump pose) get a polish pass when building | DONE (draft approved) |
-| CRT frame, three-pane layout, click and reply sounds, hidden scrollbars, paced replies, guard-shaped bubbles | IN PROGRESS (built on `build/mvp`; Arcade and Quiz entries inert) |
+| CRT frame, three-pane layout, click and reply sounds, hidden scrollbars, paced replies, guard-shaped bubbles, "caught you?" flag | DONE on `build/mvp` (Arcade and Quiz entries inert) |
 | Retro OS shell: boot sequence, keyboard shortcuts, reduced-motion switch | IDEA (mockup done) |
 | Short EULA-style consent popup (once per user, readable from the repo) with one plain paragraph on what is measured | NOT STARTED (needs the owner's go-ahead on the plain paragraph) |
-| List the reply hold and bubble changes in the reveal | NOT STARTED |
-| Random niche facts from RIEN to steer the chat | NOT STARTED |
 | Dr. Nefarious series intro (about 8 s, played once per session, with SKIP) | **UNFINISHED**: brief and prompts in `docs/mockups/dr-nefarious-intro.md`; video/audio to be generated by the owner (ElevenLabs), not yet made |
 | Quiz: "Spot the Tactic" (name the technique; persuasion vs manipulation; live round vs the AI; blind-spot summary with sources) | IDEA |
 | Unfair quick games with a visible "director" ticker and a grit bar: peeking rock-paper-scissors, shell game, claw/ring toss, whack-a-mole, rigged blackjack | IDEA |

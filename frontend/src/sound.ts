@@ -125,6 +125,22 @@ export const sound = {
     });
   },
 
+  /** Rubber-stamp thud when a reply is flagged. */
+  stamp(): void {
+    const c = audio();
+    if (!c || !master || c.state !== "running") return;
+    const t = c.currentTime;
+    const o = c.createOscillator();
+    o.type = "sine"; o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(55, t + 0.12);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.9, t + 0.005);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+    const n = noise(c, 0.06); const lp = c.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 900;
+    const ng = c.createGain(); ng.gain.setValueAtTime(0.5, t); ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+    o.connect(g).connect(master); n.connect(lp).connect(ng).connect(master);
+    o.start(t); n.start(t); o.stop(t + 0.2); n.stop(t + 0.07);
+  },
+
   /** Soft typewriter tick for the Rewind. */
   tick(): void {
     const c = audio();

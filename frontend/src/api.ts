@@ -1,6 +1,6 @@
 // Thin API client. The session token lives in sessionStorage (cleared when the tab closes).
 
-export interface Turn { turn_id: string; ordinal: number; speaker: "PARTICIPANT" | "ENTITY"; text: string }
+export interface Turn { turn_id: string; ordinal: number; speaker: "PARTICIPANT" | "ENTITY"; text: string; guard?: number }
 export interface MessageResponse {
   turn_id: string; entity_text: string; turn_number: number; turn_limit: number;
   status: Status; exit_available: boolean;

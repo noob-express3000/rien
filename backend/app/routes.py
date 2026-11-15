@@ -72,13 +72,15 @@ def get_session(
     session: Session = Depends(auth_session), engine: Engine = Depends(get_engine)
 ) -> dict[str, Any]:
     turns = engine.store.list_turns(session.session_id)
+    guards = engine.reply_guards(session.session_id)
     return {
         "session_id": session.session_id,
         "status": session.status.value,
         "turn_count": session.turn_count,
         "max_turns": session.max_turns,
         "turns": [
-            {"turn_id": t.turn_id, "ordinal": t.ordinal, "speaker": t.speaker.value, "text": t.text}
+            {"turn_id": t.turn_id, "ordinal": t.ordinal, "speaker": t.speaker.value, "text": t.text,
+             "guard": guards.get(t.turn_id, 0.0)}
             for t in turns
             if t.speaker in (Speaker.PARTICIPANT, Speaker.ENTITY)
         ],
