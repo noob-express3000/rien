@@ -16,7 +16,7 @@ Submission window closes **2026-12-04** (official 2026 rules not yet verified by
 | Claude / Nova quota (0, non-adjustable; needs an AWS Support case) | BLOCKED |
 
 ## Planned: "Rien OS" (retro computer shell) and arcade
-Mockups: `docs/mockups/` (`rien-os.png`, `select.png`, `fight.png`). Drafts only; sprites and layout are rough.
+Mockups: `docs/mockups/` (`rien-os.png`, `select.png`, `fight.png`). Early, outdated drafts: the fighter is cut, and the layout and sprites will be redrawn by the owner.
 | Item | Status |
 |---|---|
 | Retro OS shell: program menu, boot sequence, shared sound, keyboard shortcuts, reduced-motion switch | IDEA (mockup done) |
@@ -26,8 +26,7 @@ Mockups: `docs/mockups/` (`rien-os.png`, `select.png`, `fight.png`). Drafts only
 | Changing maze (walls move to counter your route) | IDEA |
 | Flagship: trap-corridor platformer (traps placed against your habits; persistence wins) | IDEA |
 | Shared "Resistance Rating" across chat, quiz and games | IDEA |
-| Fighter (DUEL.EXE) | IDEA, lower priority than the trap corridor |
-| Racing, Uncharted-style 3D, large refactor/debloat | CUT |
+| Fighter game (needs combat sprites and animation), racing, Uncharted-style 3D, large refactor/debloat | CUT |
 
 ## Competition deliverables
 | Item | Status |
