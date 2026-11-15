@@ -36,6 +36,8 @@ real-world targeting, no public anonymous endpoint, no participant data in this 
 `FakeProvider` (rule-based, deterministic) is still used for tests, the local demo and the screenshots
 in `docs/screenshots/1-…7-`; screenshots `8-` and `9-` are from the live site with the real model.
 
+See [docs/ROADMAP.md](docs/ROADMAP.md) for what is done, planned and unfinished.
+
 ## Run it locally (no AWS needed)
 
 ```bash
