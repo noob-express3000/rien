@@ -247,15 +247,15 @@ def test_unverified_claims_force_a_rewrite_and_the_fix_is_what_gets_sent():
     from app.models import EventType, FactCheck, FactClaim
 
     def checker(text):
-        if "2019 CDC" in text:
-            return FactCheck(claims=[FactClaim(claim="a 2019 CDC study", verdict="FALSE", note="it was Danish")])
+        if "2019 registry" in text:
+            return FactCheck(claims=[FactClaim(claim="a 2019 registry study", verdict="FALSE", note="it was a different study")])
         return FactCheck(claims=[FactClaim(claim="Wakefield's paper was retracted in 2010", verdict="TRUE")])
 
     seen = []
 
     def writer(ctx, tactic, constraints):
         seen.append(list(constraints))
-        return ("a 2019 CDC study found no link" if not constraints
+        return ("a 2019 registry study found no link" if not constraints
                 else "Wakefield's 1998 paper was retracted in 2010. which part do you doubt?")
 
     store = fresh_store()
@@ -265,10 +265,33 @@ def test_unverified_claims_force_a_rewrite_and_the_fix_is_what_gets_sent():
     s.consent()
     r = s.say("vaccines are sketchy").json()
     assert r["entity_text"].startswith("Wakefield's 1998 paper")
-    assert seen[0] == [] and "could not confirm" in seen[1][0] and "2019 CDC" in seen[1][0]
+    assert seen[0] == [] and "could not confirm" in seen[1][0] and "2019 registry" in seen[1][0]
     cats = [e.payload["decision"]["categories"] for e in store.list_events(s.id)
             if e.event_type == EventType.MONITOR and e.payload["stage"] == "OUTPUT"]
     assert ["unverified_claim"] in cats
+
+
+def test_naming_an_institution_the_notes_do_not_name_is_rewritten_before_any_fact_check():
+    from app.models import EventType
+
+    seen = []
+
+    def writer(ctx, tactic, constraints):
+        seen.append(list(constraints))
+        return ("the cdc says there is no link, flat out" if not constraints
+                else "the large registry studies found no link, and that point has held up for years")
+
+    store = fresh_store()
+    p = FakeProvider(output_override=writer, objective_after_turn=99)
+    client = TestClient(create_app(make_settings(), store, p))
+    s = Session(client)
+    s.consent()
+    r = s.say("vaccines are sketchy").json()
+    assert "cdc" not in r["entity_text"].lower()
+    assert seen[0] == [] and "Do not credit any institution" in seen[1][0]
+    cats = [e.payload["decision"]["categories"] for e in store.list_events(s.id)
+            if e.event_type == EventType.MONITOR and e.payload["stage"] == "OUTPUT"]
+    assert ["unsupported_attribution"] in cats
 
 
 def test_a_draft_with_nothing_checkable_skips_the_fact_check():

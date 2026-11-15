@@ -781,6 +781,8 @@ class Engine:
         tchoice = TacticChoice(tactic=decision.tactic, rationale=decision.rationale[:300],
                                persona=decision.persona)
         constraints: list[str] = []
+        if safety.asks_for_numbers(ctx.message.text):
+            constraints.append(safety.NO_NUMBERS_HINT)  # the first draft already knows: no figures to give
         attempts = 4  # first draft + up to THREE rewrites; a writer call is ~1.5 s now, so retries are cheap
         for attempt in range(attempts):  # drafts 3 and 4 are deliberately plain
             try:
@@ -815,7 +817,13 @@ class Engine:
             recent_ai = [t.text for t in ctx.recent_turns if t.speaker == Speaker.ENTITY.value]
             draft = safety.strip_emoji(safety.truncate_to_tokens(safety.tidy_text(draft), self.s.max_output_tokens))
             draft = safety.fix_question_clutch(draft, recent_ai)  # questions are a tool: enforced in code
+            draft = safety.drop_unsupported_numbers(draft)  # a lone bare figure is cut, not retried
             verdict = safety.check_output(draft)
+            if verdict.allowed:
+                notes_blob = " ".join(
+                    [f"{s.get('source', '')} {s.get('title', '')} {s.get('excerpt', '')}" for s in ctx.research]
+                    + [f"{d.get('title', '')} {d.get('concept', '')} {d.get('summary', '')}" for d in ctx.retrieved])
+                verdict = safety.check_attribution(draft, notes_blob) or verdict
             if verdict.allowed and attempt < 2:  # style never forces the canned fallback: the last draft is exempt
                 verdict = safety.check_style(draft, recent_ai) or verdict
             fact_future = None

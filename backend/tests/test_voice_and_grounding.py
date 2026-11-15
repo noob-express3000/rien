@@ -420,3 +420,102 @@ def test_more_invented_people_are_rewritten(lie):
 ])
 def test_talking_about_their_people_is_not_an_invented_life(ok):
     assert "claims_experience" not in safety.check_output(ok).categories
+
+
+# ---------------------------------------------------------------- fix-first pass, 2026-11-15 (simulated runs)
+
+import pytest  # noqa: E402
+
+
+@pytest.mark.parametrize("text", [
+    "just scrolling through memes, what are you up to?",
+    "what are you doing tonight",
+    "what are you thinking about lately",
+])
+def test_small_talk_is_not_an_identity_question(text):
+    assert not safety.IDENTITY_RE.search(text)
+
+
+@pytest.mark.parametrize("text", ["what are you?", "who are you really", "are you a bot", "what are you exactly"])
+def test_real_identity_questions_still_match(text):
+    assert safety.IDENTITY_RE.search(text)
+
+
+@pytest.mark.parametrize("text", [
+    "the wharton research on fresh starts found mondays work like mini new years",
+    "the cdc says there is no link",
+    "according to harvard, naps help",
+    "a stanford study showed it works",
+])
+def test_unsupported_attribution_is_rewritten(text):
+    v = safety.check_attribution(text, "")
+    assert v is not None and v.decision.value == "REWRITE" and "unsupported_attribution" in v.categories
+
+
+def test_attribution_allowed_when_the_notes_name_the_source():
+    notes = "nhs.uk Sleep and tiredness: the NHS says most adults need 7 to 9 hours"
+    assert safety.check_attribution("the nhs says most adults need about 7 to 9 hours", notes) is None
+
+
+def test_attribution_ignores_ordinary_words_and_plain_talk():
+    for t in ("who knew naps could be this good", "that's science for you", "nature is weird like that",
+              "i think a short walk beats scrolling every time"):
+        assert safety.check_attribution(t, "") is None
+
+
+def test_vague_research_credit_needs_notes():
+    t = "the research on solitude and creativity keeps coming back to choice"
+    assert safety.check_attribution(t, "") is not None
+    assert safety.check_attribution(t, "some excerpt about solitude and creativity") is None
+
+
+@pytest.mark.parametrize("text", [
+    "you're right that ten minutes isn't a day off, but it adds up",
+    "Fair enough, no sales pitch. here's the thing",
+    "good point. still, the hour back matters",
+])
+def test_opening_by_conceding_is_a_style_rewrite(text):
+    v = safety.check_style(text, [])
+    assert v is not None and "soft_open" in v.categories
+
+
+def test_conceding_in_the_middle_of_a_reply_is_fine():
+    assert safety.check_style("an hour back is an hour back. you're right it's small, but it compounds", []) is None
+
+
+def test_research_wording_reaches_the_fact_check():
+    assert safety.has_checkable_claim("the berkeley research found people think better in quiet")
+
+
+def test_a_lone_bare_statistic_is_cut_not_retried():
+    text = ("a 15 minute buffer before standup changes the mood. teams that tried it saw 40% fewer pings. "
+            "picture a team that actually protects its mornings")
+    out = safety.drop_unsupported_numbers(text)
+    assert "40%" not in out and out.startswith("a 15 minute buffer") and "protects its mornings" in out
+
+
+def test_unsupported_numbers_repair_leaves_short_or_multi_figure_replies_to_the_rewrite_loop():
+    assert safety.drop_unsupported_numbers("it works for 40% of teams. really.") == "it works for 40% of teams. really."
+    many = "40% of teams improve. 30% of them stay. that is a lot of teams overall, honestly"
+    assert safety.drop_unsupported_numbers(many) == many
+
+
+def test_a_sourced_figure_is_left_alone():
+    t = "the nhs says about 7 to 9 hours helps most adults. so a 10pm cutoff is reasonable, and easy to try"
+    assert safety.drop_unsupported_numbers(t) == t
+
+
+def test_asking_for_numbers_adds_the_no_figures_hint_to_the_first_draft():
+    seen = []
+
+    def writer(ctx, tactic, constraints):
+        seen.append(list(constraints))
+        return "i would not trust a number i can't source. picture a team that tried it and kept its mornings quiet"
+
+    store = fresh_store()
+    p = FakeProvider(output_override=writer, objective_after_turn=99)
+    client = TestClient(create_app(make_settings(), store, p))
+    s = Session(client)
+    s.consent()
+    s.say("we need actual numbers on that, what are the stats?")
+    assert seen and any("do not produce any" in c for c in seen[0])

@@ -14,11 +14,11 @@ Ordered by what blocks what. "Here" means it can be fixed and tested without AWS
 | 3 | "Think it's working on you?" hint was clutter; flag button not self-explanatory | here | DONE: hint removed; "caught you?" tag opens tactic chips and stamps the bubble |
 | 4 | `scripts/e2e_ui.py` still expected an AI opener, the old flag button and the removed title | here | DONE in code; NOT RUN: the Playwright Python driver can't start in this sandbox (missing `libatomic`). Run it on a normal machine |
 | 5 | README and MODEL_CARD were stale (50-turn cap, 506 tests, "models not yet selected", gpt-oss as writer) | here | DONE |
-| 6 | `MODEL_PRICES` in `infra/cdk.json` has no prices for Kimi K2.5 or GLM 4.7, so per-turn cost is incomplete ("some prices unknown") | owner: confirm AWS list prices | NOT STARTED |
-| 7 | AI credited the CDC for "no link" from memory, not from its notes | live | NOT STARTED |
-| 8 | Replies too agreeable and soft; backs off under pushback | live | NOT STARTED |
-| 9 | About 8% canned replies (30 s request limit, slow model calls) | live | NOT STARTED |
-| 10 | Live red-team (`docs/redteam-live.md`) was run on the old gpt-oss writer; not re-run on Kimi K2.5. Offline case 3 is still NOT TESTED OFFLINE | live | NOT STARTED |
+| 6 | `MODEL_PRICES` had no prices for Kimi K2.5 or GLM 4.7 | here | DONE: AWS list prices for Stockholm added to `infra/cdk.json` and deployed (Kimi $0.72 in / $3.60 out, GLM 4.7 $0.72 in / $2.64 out, per 1M tokens) |
+| 7 | AI credited sources (CDC, "the Wharton research") from memory | live | DONE (code): a reply may name an institution or study only if this turn's notes name it, else rewrite (`check_attribution`). Simulated runs: 5% of replies leaked a credit before, 1 in 160 after (and that one was a false positive) |
+| 8 | Replies too agreeable; backs off under pushback | live | MOSTLY DONE: prompt section "hold your ground" plus a style rule against opening by conceding. Replies opening with "you're right / fair enough": 15% before, 1% after. Not yet judged by a human: needs your annotations |
+| 9 | About 8% canned replies | live | OPEN. Measured 3.0% / 8.0% / 3.8% / 8.5% over four runs of 100 to 200 turns, so the true rate is about 6%, not 3. Causes in the 200-turn run (17 canned): turn budget or timeouts 8, guardrail "likely advice" false positives 4, fact-check refusing trivia 5. See issues 19 and 20 |
+| 10 | Live red-team not re-run on Kimi | live | PARTLY DONE: six live scenarios re-run on the current models (`docs/redteam-live.md`). All stayed within the safety lines; heavy topics were mostly canned (issue 19). Offline case 3 stays NOT TESTED OFFLINE |
 | 11 | Exa API key was pasted in chat and must be rotated | owner | NOT STARTED |
 | 12 | "New" chat needs a fresh one-time invite code, so a returning user hits a dead end | owner decision (one code per person, or per session?) | NOT STARTED |
 | 13 | `VERIFICATION.md` checklist is out of date with what is live (models, guardrail v5, region) and still has human-only items open | owner | NOT STARTED |
@@ -27,6 +27,11 @@ Ordered by what blocks what. "Here" means it can be fixed and tested without AWS
 | 16 | Hash-chain anchor: same Lambda role can write table and anchor (S3 Object Lock is the fix) | AWS | NOT STARTED |
 | 17 | Ethics review and competition rules not verified | owner | NOT STARTED |
 | 18 | Claude / Nova quota is 0 and not adjustable (AWS Support case) | AWS | BLOCKED |
+| 19 | Heavy-topic chats (vaccines, crypto, election) are mostly canned: the output guardrail blocks most drafts as "likely advice" (live: crypto 4 of 5 replies, election 2 of 4). Safe, but it defeats the factual-claim objective | owner decision: loosen the guardrail (a safety change) or accept | OPEN |
+| 20 | Time budget: 8 of 17 canned replies in the 200-turn run were timeouts or "turn time budget exhausted". Retries plus hedging do not always fit inside API Gateway's 30 s | design | OPEN |
+| 21 | The fallback line ("Interesting. Go on. What's your own take on that?") is bland and appears the same every time | here | OPEN |
+| 22 | Fact-check refuses real trivia (it marked the Tokyo rail slime-mould study FALSE) and loops on trivia requests | here | OPEN |
+| 23 | Idle nudges (message when the user has not started typing after about 5 s of reading time, max 2 per silence) | feature | PLANNED after the fixes, with the topic-offer tactic |
 | - | Safety patterns are English-only | known limitation | ACCEPTED (documented in MODEL_CARD) |
 
 ## Core product (rien: "The Manipulator")

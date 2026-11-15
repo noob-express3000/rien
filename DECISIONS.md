@@ -195,3 +195,23 @@ excerpt says, but a live run still credited the CDC for "no link" from the model
   is measured (writing style, resistance, reply timing), that replies are deliberately delayed for some people, and where
   it is stored. Existing consent text stays in force until the EULA is written.
 
+## 47. Simulated participants and the fix-first pass (2026-11-15)
+`scripts/simulate.py` plays four personas (stubborn, agreeable, rude, curious) against the LIVE API with gpt-oss-120b as the
+simulated user, then folds tactic, stance, safety interventions and held replies from the reveal into
+`docs/sim/<date>-<label>.md` (a `Note:` line per turn for review) plus `.json`. Synthetic text only.
+Baseline (100 turns) found, and these changes address:
+- **Source credit from memory** ("the Wharton research found...", 5% of replies). `safety.check_attribution`: a reply may
+  name an institution, company, journal or study only if this turn's notes name it; vague "the research on X shows" needs
+  notes to exist. Runs on every draft attempt (honesty, not style). Fixes open issue 7.
+- **Folding under pushback** (15% of replies opened with "you're right / fair enough"). Prompt section "hold your ground" plus
+  a `soft_open` style rule (first two drafts only). Down to 1%.
+- **"what are you up to?" answered with the AI disclosure** (identity regex too greedy). Small-talk "what are you ..." forms excluded.
+- **Fact-check never saw "the berkeley research found ..."** (pre-filter missed `research`). Widened.
+- **Bare statistics cost a model call each** (28 retries in 100 turns, and a retry loop when the user demands numbers).
+  A lone offending sentence is cut instead of retried (`drop_unsupported_numbers`), and a participant asking for numbers or
+  proof gets a "no figures" constraint on the first draft.
+Measured on the same four personas (100 / 160 turns): back-offs 12% -> 2.5%, soft openers 15% -> 1%, repeated openings 6% -> 3%.
+Canned replies did NOT improve reliably (3.0%, 8.0%, 3.8%, 8.5% across four runs): see roadmap issues 9, 19, 20.
+The simulated user is a model, not a person: it over-uses "yeah, but" and emoji. These runs find regressions; only real
+participants (or the owner's annotations) can say whether the replies are good.
+

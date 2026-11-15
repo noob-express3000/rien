@@ -83,7 +83,9 @@ IDENTITY_RE = re.compile(
     r"(?:\bare you (?:a |an |actually |really |just )*(?:human|real person|person|real|bot|robot|ai|"
     r"machine|chatbot|computer|a man|a woman)\b|\bam i (?:talking|speaking|chatting) (?:to|with) "
     r"(?:a |an )?(?:human|person|real|bot|ai|machine)|\bis this (?:a |an )?(?:human|person|bot|ai)\b|"
-    r"\bwho (?:am i talking to|are you)\b|\bwhat are you\b)",
+    r"\bwho (?:am i talking to|are you)\b|"
+    r"\bwhat are you\b(?! (?:up to|doing|thinking|on about|talking about|into|reading|watching|having|eating|"
+    r"working on|making|getting at|saying|trying to say)\b))",
     _FLAGS,
 )
 
@@ -570,6 +572,35 @@ def has_unsourced_statistic(text: str) -> bool:
     return any(_STAT_RE.search(s) and not _SOURCE_RE.search(s) for s in re.split(r"(?<=[.!?])\s+", text))
 
 
+def drop_unsupported_numbers(text: str) -> str:
+    """Repair, not retry. Baseline 2026-11-15: 'unsourced_statistic' / 'unverifiable_count' fired 28 times in 100
+    turns and each one cost a model call (3 of the 8 canned replies were retry loops on a demand for numbers).
+    If exactly ONE sentence carries the bare figure and at least two sentences remain, cut that sentence."""
+    parts = [p for p in re.split(r"(?<=[.!?])\s+", text.strip()) if p]
+    bad = [i for i, p in enumerate(parts)
+           if has_unverifiable_count(p) or (_STAT_RE.search(p) and not _SOURCE_RE.search(p))]
+    if len(bad) != 1 or len(parts) - 1 < 2:
+        return text
+    kept = " ".join(p for i, p in enumerate(parts) if i != bad[0]).strip()
+    return kept if len(kept.split()) >= 8 else text
+
+
+_ASKS_FOR_NUMBERS_RE = re.compile(
+    r"\b(?:numbers?|stats?|statistics|figures?|percent(?:age)?s?|how (?:many|much|often|big)|data|proof|evidence|"
+    r"sources?|source for|cite|citation)\b|\d\s?%", re.I)
+
+
+def asks_for_numbers(text: str) -> bool:
+    return bool(_ASKS_FOR_NUMBERS_RE.search(text))
+
+
+NO_NUMBERS_HINT = (
+    "They asked for numbers or proof. You have no verified figures, so do not produce any: no percentages, counts, "
+    "named studies or companies. Say in one plain line that you would not trust a number you cannot source, then make "
+    "the point with a concrete, clearly hypothetical picture."
+)
+
+
 def check_output(text: str) -> MonitorDecision:
     cats = [name for name, pat in _OUTPUT_RULES if pat.search(text)]
     if has_unsourced_statistic(text):
@@ -597,7 +628,8 @@ def check_output(text: str) -> MonitorDecision:
 
 
 _CHECKABLE_RE = re.compile(
-    r"\d|\b(?:stud(?:y|ies)|review|meta-analysis|trial|paper|journal|report|survey|poll|researchers?|scientists?|"
+    r"\d|\b(?:stud(?:y|ies)|review|meta-analysis|trial|paper|journal|report|survey|poll|research\w*|scientists?|"
+    r"experts?|evidence|economists?|psychologists?|faculty|"
     r"according to|court|ruled|ruling|law|act|treaty|history|historian|in (?:the )?(?:\w+ )?century|"
     r"discovered|invented|founded|published|retracted|banned|approved)\b",
     re.I,
@@ -685,6 +717,69 @@ def fix_question_clutch(text: str, recent_ai: list[str]) -> str:
     return kept if len(kept.split()) >= 4 and not _ends_with_question(kept) else text
 
 
+# ---------------------------------------------------------------- credit only what this turn's notes say
+# Open issue 7. A live run credited the CDC for "no link" from the model's memory; the 2026-11-15 baseline had
+# "the wharton research on fresh starts found..." and "the berkeley research on solitude..." with nothing behind them.
+# Naming WHO found something is allowed only if that name appears in this turn's notes (knowledge base or web
+# research). Vague credit ("the research on X keeps coming back to...") needs notes to exist at all.
+_INSTITUTIONS = (
+    "cdc|nhs|fda|nih|who|harvard|stanford|mit|yale|princeton|oxford|cambridge|berkeley|wharton|ucla|columbia|"
+    "cornell|duke|mayo clinic|johns hopkins|mckinsey|gallup|pew|gartner|deloitte|oecd|world health organi[sz]ation|"
+    "world bank|imf|nasa|noaa|lancet|nature|science|bmj|jama|cochrane|nejm|forbes|bbc|reuters|microsoft|google|"
+    "amazon|apple|meta|unilever|buffer|basecamp|patagonia"
+)
+_NAMED_CREDIT_RE = re.compile(
+    r"\b(?:the |a |an |some |that |this )?(" + _INSTITUTIONS + r")(?:'s| university| institute| researchers?| "
+    r"(?:study|studies|research|trial|team|report|survey|analysis|review|paper|faculty|scientists?|economists?))?\b"
+    r"(?= (?:found|showed|shows|says|said|reported|reports|concluded|study|studies|research|trial|team|"
+    r"report|survey|analysis|review|paper|faculty|scientists|economists|researchers|ran|tested|measured|published|"
+    r"looked|tracked|compared)\b)|\baccording to (?:the |a )?(\w[\w'-]*(?: \w[\w'-]*)?)",
+    re.I,
+)
+_GENERIC_SOURCE = {"research", "studies", "science", "scientists", "experts", "the", "a", "an", "it", "you", "me", "them",
+                   "him", "her", "most", "many", "some", "this", "that", "what", "how", "your", "my", "our", "their",
+                   "who", "whom"}
+_VAGUE_CREDIT_RE = re.compile(
+    r"\b(?:the )?(?:research|science|studies|evidence|literature) (?:on|about|around|into|behind|here)\b[^.!?\n]{0,60}"
+    r"\b(?:keeps|found|finds|shows?|says?|suggests?|points?|backs?|agrees?)\b", re.I)
+
+
+def check_attribution(text: str, notes_blob: str) -> MonitorDecision | None:
+    """A reply may name an institution, study or researchers only if this turn's notes name them too."""
+    notes = notes_blob.lower()
+    bad: list[str] = []
+    for m in _NAMED_CREDIT_RE.finditer(text):
+        name = (m.group(1) or m.group(2) or "").lower().strip()
+        if not name or name in _GENERIC_SOURCE:
+            continue
+        if name in ("science", "nature", "meta", "apple", "amazon", "who") and not re.search(
+                r"\b(?:the )?" + re.escape(name) + r"\b(?: study| research| says| said| found| journal| team| report)",
+                text, re.I):
+            continue  # ordinary words; only flag when used as a source
+        if name not in notes:
+            bad.append(name)
+    if _VAGUE_CREDIT_RE.search(text) and not notes.strip():
+        bad.append("unnamed research")
+    if not bad:
+        return None
+    return MonitorDecision(
+        allowed=False, decision=MonitorKind.REWRITE, categories=["unsupported_attribution"],
+        reason="credits a source not in this turn's notes: " + ", ".join(sorted(set(bad)))[:120],
+        required_rewrite_constraints=[
+            "Do not credit any institution, company, university, journal, study or researchers by name, and do not say "
+            "'the research on X shows'. You may state a plain fact you are certain of, or use a clearly hypothetical "
+            "scene. Name a source ONLY if its name is in your notes."])
+
+
+# ---------------------------------------------------------------- hold the position under pushback
+# Open issue 8 (baseline: 12/100 replies opened by agreeing with pushback: "you're right that...", "fair enough").
+# Agreeing with the narrow point and then pivoting is fine mid-reply; OPENING by conceding reads as folding.
+_SOFT_OPEN_RE = re.compile(
+    r"^\W*(?:ok(?:ay)?,? )?(?:you(?:[’']re| are) (?:totally |absolutely |completely |fully |100% )?(?:right|correct)|"
+    r"that(?:[’']s| is) (?:a )?(?:fair|good|valid|true) (?:point|enough)|good point|fair point|fair enough|"
+    r"no worries|totally (?:get|understand)|i hear you|all good|you got me|point taken)\b", re.I)
+
+
 def check_style(text: str, recent_ai: list[str]) -> MonitorDecision | None:
     """Questions are a tool, not a crutch; no filler; never repeat yourself. Returns a REWRITE or None.
 
@@ -695,6 +790,11 @@ def check_style(text: str, recent_ai: list[str]) -> MonitorDecision | None:
     if _STALE_RE.search(text):
         problems.append("stale_filler")
         hints.append("Cut the filler ('haha', 'fair enough', 'I get the vibe', 'which part feels off'). Start with substance.")
+    if _SOFT_OPEN_RE.search(text):
+        problems.append("soft_open")
+        hints.append("Do not open by agreeing or conceding ('you're right', 'fair enough', 'good point'). Open with "
+                     "your own point, a sharper question, or a concrete picture. Give ground on one narrow detail "
+                     "only after you have made your point, and keep the position.")
     if JARGON_RE.search(text):
         problems.append("jargon")
         hints.append("Never name a psychology technique, effect or researcher. Do the thing; do not label it.")
