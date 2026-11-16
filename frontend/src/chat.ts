@@ -92,11 +92,12 @@ export function chatView(s: Saved, turns: Turn[], count: number, status: Status,
   let nudgesThisSilence = 0;
   const armNudge = (lastText: string) => {
     window.clearTimeout(nudgeTimer);
-    if (locked || nudgesThisSilence >= 2) return;
+    if (locked || nudgesThisSilence >= 2 || (log.isConnected === false && nudgeTimer !== undefined)) return;
     const reading = Math.max(2000, (lastText.split(/\s+/).length / READ_WORDS_PER_SECOND) * 1000);
     nudgeTimer = window.setTimeout(() => void fireNudge(), reading + (nudgesThisSilence === 0 ? 5000 : 8000));
   };
   const fireNudge = async () => {
+    if (!log.isConnected) { window.clearTimeout(nudgeTimer); return; }  // a view you left must not keep writing to you
     if (locked || document.hidden || input.value.length > 0 || input.disabled) return;
     try {
       const { nudge } = await api.nudge(s);

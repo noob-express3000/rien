@@ -71,6 +71,7 @@ def main() -> int:
             page = ctx.new_page()
             page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
             page.on("pageerror", lambda e: errors.append(str(e)))
+            page.on("response", lambda r: errors.append(f"HTTP {r.status} {r.request.method} {r.url.split('/v1/')[-1]}") if r.status == 409 else None)
 
             # --- boot sequence (skippable), then the agreement: Agree stays disabled until the end is reached and the
             # three boxes are ticked; then the invite-code screen
@@ -132,18 +133,29 @@ def main() -> int:
             expect(page.locator(".bubble.ai").nth(0).locator(".spot.done")).to_be_visible()
 
             # mute toggle persists
-            page.locator(".menu-btn").click()  # settings live behind one menu button
-            mute = page.locator(".mute").first
+            def group(name):  # open the drawer and expand one group; returns the group
+                if not page.locator(".drawer").count():
+                    page.locator(".mark").click()
+                g = page.locator(".drawer details.group", has=page.locator("summary", has_text=name))
+                g.evaluate("e => { e.open = true; }")
+                return g
+
+            def nav(name, item):  # everything lives in the drawer, in collapsible groups
+                group(name).get_by_role("button", name=re.compile(rf"^{item}\b")).click()
+                expect(page.locator(".drawer")).to_have_count(0)  # choosing closes it
+
+            expect(page.locator(".case").first).to_contain_text(re.compile(r"CASE [0-9A-F]{4} · ACTIVE"))
+            mute = group("SYSTEM").locator(".mute").first  # settings live in the SYSTEM group
             before = mute.inner_text()
             mute.click()
             expect(mute).not_to_have_text(before)
+            page.keyboard.press("Escape")
+            expect(page.locator(".drawer")).to_have_count(0)
             page.reload()
-            page.locator(".menu-btn").click()
-            expect(page.locator(".mute").first).not_to_have_text(before)
-            page.locator(".mute").first.click()
+            expect(group("SYSTEM").locator(".mute").first).not_to_have_text(before)
+            group("SYSTEM").locator(".mute").first.click()
             expect(page.locator(".mute").first).to_have_text(before)
-            page.locator(".menu-btn").click()  # close it again
-            expect(page.locator(".menu-pop")).to_be_hidden()
+            page.keyboard.press("Escape")
 
             # the safety net: an unexpected error is announced once, with a reload, and can be dismissed
             page.evaluate("setTimeout(() => { Promise.reject(new Error('e2e: deliberate unhandled rejection')); }, 0)")
@@ -159,20 +171,18 @@ def main() -> int:
             assert page.locator(".bubble.me img").count() == 0
 
             # --- the quiz: cards (name it, then fair or foul), then back to the chat with the conversation intact
-            page.locator(".opts button", has_text="QUIZ").click()
-            page.locator(".picker button", has_text="CARDS").click()
+            nav("TRAINING", "CARDS")
             expect(page.get_by_role("heading", name="Cards", exact=True)).to_be_visible()
             page.locator(".quizopts button").first.click()
             page.get_by_role("button", name="fair persuasion").click()
             expect(page.get_by_role("button", name="Next")).to_be_visible()
-            page.locator(".opts button", has_text="CHAT").click()
+            nav("CONVERSE", "CHAT")
             expect(page.locator(".bubble.ai").first).to_be_visible()  # the conversation is back
             expect(page.locator("#msg")).to_be_enabled()
 
             # --- the arcade: RPS to the end (it cheats, and it can be won), the others open and respond to input
             def open_game(name):
-                page.locator(".opts button", has_text="ARCADE").click()
-                page.locator(".picker button", has_text=name).click()
+                nav("ARCADE", name)
                 expect(page.locator(".gamecard")).to_be_visible()  # every game opens on its own card
                 page.get_by_role("button", name="START").click()
 
@@ -201,9 +211,9 @@ def main() -> int:
             open_game("POKER")
             expect(page.get_by_role("heading", name="POKER")).to_be_visible()
             page.locator(".quizopts button").first.click()
-            page.get_by_role("button", name="DRAW").click()
+            page.get_by_role("button", name="DRAW", exact=True).click()
             expect(page.get_by_text("Its.").or_(page.get_by_text("Yours.")).or_(page.get_by_text("A tie goes to the house."))).to_be_visible()
-            page.locator(".opts button", has_text="CHAT").click()
+            nav("CONVERSE", "CHAT")
             expect(page.locator("#msg")).to_be_enabled()
 
             # --- a phone: the tab bar sits at the bottom, Exit stays on screen, nothing overflows sideways
@@ -211,16 +221,19 @@ def main() -> int:
             expect(page.locator(".exit")).to_be_visible()
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"), "page scrolls sideways on a phone"
             page.screenshot(path=str(SHOTS / "7-phone-chat.png"))
-            page.locator(".opts button", has_text="ARCADE").click()
-            expect(page.locator(".picker")).to_be_visible()
-            page.screenshot(path=str(SHOTS / "7-phone-arcade.png"))
+            group("ARCADE")
+            expect(page.locator(".drawer-panel")).to_be_visible()
+            box = page.locator(".drawer-panel").bounding_box()
+            assert box and box["x"] >= 0, f"the drawer is off screen: {box}"
+            page.screenshot(path=str(SHOTS / "7-phone-drawer.png"))
+            page.keyboard.press("Escape")
             open_game("POKER")
             page.screenshot(path=str(SHOTS / "7-phone-poker.png"))
             open_game("MAZE")
             expect(page.locator("canvas.mazecanvas")).to_be_visible()  # the 3D chunk loads on demand
             page.wait_for_timeout(900)
             page.screenshot(path=str(SHOTS / "7-phone-maze.png"))
-            page.locator(".opts button", has_text="CHAT").click()
+            nav("CONVERSE", "CHAT")
             expect(page.locator("#msg")).to_be_enabled()
             page.set_viewport_size({"width": 1280, "height": 800})
 

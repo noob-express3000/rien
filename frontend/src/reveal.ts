@@ -1,8 +1,8 @@
 // The reveal: score, stance graph, rewind, the full record, corrections, the case file and the share card.
-import { api, saved, type Claim, type Reveal, type Saved, type Section } from "./api";
+import { api, type Claim, type Reveal, type Saved, type Section } from "./api";
 import { downloadCard } from "./card";
 import { el } from "./dom";
-import { errorText, setSession, shell } from "./frame";
+import { errorText, newChat, setSession, shell } from "./frame";
 import { stanceGraph } from "./graph";
 import { rewindPlayer } from "./rewind";
 import { sound } from "./sound";
@@ -93,10 +93,7 @@ export function renderReveal(s: Saved, r: Reveal, first: boolean, anchor = ""): 
   const report = el("button", { type: "button", onclick: async () => {
     try { window.open((await api.report(s)).url, "_blank", "noopener"); } catch (e) { note.textContent = errorText(e); }
   } }, "Open the case file");
-  const del = el("button", { class: "danger", type: "button", onclick: async () => {
-    if (!confirm("Delete this session and everything stored about it?")) return;
-    try { await api.remove(s); saved.clear(); location.reload(); } catch (e) { note.textContent = errorText(e); }
-  } }, "Delete my data");
+  const del = el("button", { class: "danger", type: "button", onclick: () => void newChat() }, "New chat (erases this one)");
 
   let record: HTMLElement;
   const refresh = async () => {
