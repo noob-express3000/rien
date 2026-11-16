@@ -13,22 +13,22 @@ Built for Kiroween 2026.
 **This is not** a diagnostic, clinical, political, financial, legal, or safety system. It never pushes a real-world
 action, a candidate or party, a religion or a mental-health topic. No participant data is in this repository.
 
-![chat](docs/screenshots/os-chat.png)
+<img src="docs/screenshots/os-chat.png" alt="the chat on a phone" width="320">
 
 ## Status (honest)
 
 | Area | State |
 |---|---|
-| Consent gate (v2026-11-16.3), Exit, "stop" and distress stops, 500-turn circuit breaker | ✅ built, tested |
+| Consent gate (v2026-11-16.5, one box, then straight into the chat), Exit, "stop" and distress stops, 500-turn circuit breaker | ✅ built, tested |
 | Deterministic safety policy (`backend/app/safety/`) | ✅ built, tested (pattern-based, English only) |
 | Hash-chained event log + separately stored anchor | ✅ built, tested incl. tamper, truncate, recompute |
-| Reveal, Rewind, "caught you?" flag, stance graph, share card, case file | ✅ built and tested; `scripts/e2e_ui.py` drives a real Chromium through consent, chat, quiz, games and reveal (last run: 68 events recorded) |
-| Retro CRT interface (frame, menus, sounds, delayed replies, bubbles that change with resistance) | ✅ built, with boot sequence, shortcuts (F1, Alt+1..4, Alt+X), reduced-motion switch and an optional intro player; sounds never heard by a person |
+| Reveal, Rewind, "caught you?" flag, stance graph, share card, case file | ✅ built and tested; `scripts/e2e_ui.py` drives a real Chromium through consent, chat, quiz, games and reveal (last run: 78 events recorded); `scripts/live_ui_check.py` walks the live site at phone size |
+| Minimal retro interface | ✅ one top bar (RIEN mark, case name, Exit) and a drawer with collapsible groups (CONVERSE, ARCADE, TRAINING, INTEL, SYSTEM); every view full screen; New chat erases the old one; boot sequence, shortcuts (F1, Alt+M, Alt+1..4, Alt+X), reduced-motion switch, optional intro player; sounds never heard by a person |
 | AWS deployment (Lambda, API Gateway, DynamoDB, S3, Secrets Manager, scheduled purge) | ✅ **live** in `eu-north-1` |
 | **Real AI** | ✅ **live** on Amazon Bedrock (bedrock-mantle endpoint), Stockholm only, zero data retention (enforced at startup). Writer Kimi K2.5, backup writer GLM 4.7, analysis and fact-check gpt-oss-120b, monitor gpt-oss-20b (pinned in `infra/cdk.json`). **Not Claude or Nova**: their token quota is 0 in this account |
 | Idle nudges | ✅ up to two unprompted messages per silence, after the participant's reading time plus 5 s; never after stop or distress; disclosed in consent |
 | Agreement popup | ✅ long in-voice EULA shown once per browser; the plain disclosure it ends with is what is recorded as consent ([docs/EULA.md](docs/EULA.md)) |
-| Quiz and arcade | ✅ Study, Cards and live Chat rounds; rock-paper-scissors, poker, maze, trail with a server-set cheat level, a shared Resistance Rating and a reveal section. Minimal graphics; covered by server tests and the e2e smoke run only |
+| Quiz and arcade | ✅ Study, Cards and live Chat rounds; rock-paper-scissors, poker, a first-person 3D maze and a 3D trail (Three.js, loaded on demand, flat fallback). A separate game model (`game_model_id`) plays live from game moves only; code keeps every game legal and winnable (property-tested). Playable without the agreement ("Arcade only") |
 | Objectives | ✅ anchored (something they said) or from a 30-item vetted catalogue chosen by casual probe questions, scored by movability, fit and relevance; stall switch and ladder |
 | Second goal | ✅ keep them talking for a target time (default 15 min), disclosed in consent, tallied in the reveal, never touches Exit |
 | Fact-check | ✅ second model call on drafts with checkable claims; benchmark 9/9 true accepted, 13/13 bad flagged |

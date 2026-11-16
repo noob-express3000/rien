@@ -46,7 +46,6 @@ h2 { font-weight: 400; color: var(--accent); letter-spacing: .04em; border-botto
 .disclosure { white-space: pre-wrap; color: var(--text); }
 .check { display: flex; gap: .6rem; align-items: flex-start; margin: .5rem 0; cursor: pointer; }
 .check input { accent-color: var(--accent); width: 1.1rem; height: 1.1rem; margin-top: .25rem; }
-.field { display: block; margin: 1rem 0 .4rem; color: var(--dim); }
 input[type=text], textarea, select { width: 100%; background: #030503; color: var(--text); border: 1px solid var(--line);
   border-radius: 6px; padding: .6rem .7rem; font: inherit; }
 select { width: auto; }
@@ -76,7 +75,7 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .counter { color: var(--dim); font: 600 14px system-ui; letter-spacing: .08em; font-variant-numeric: tabular-nums; }
 .log { flex: 1; min-height: 0; overflow-y: auto; padding: .8rem; background: var(--panel); border: 1px solid var(--line);
   border-radius: 10px; }
-.bubble { max-width: 85%; margin: .7rem 0; padding: .55rem .9rem; border-radius: 10px; border: 1px solid var(--line); }
+.bubble { max-width: 85%; margin: .7rem 0; padding: .45rem .9rem; border-radius: 10px; border: 1px solid var(--line); }
 /* RIEN's bubble reshapes with --guard (0..1, measured server-side from how resistant the participant has been).
    Calm at 0; at 1 the corners skew, the border brightens and the bubble grows. Always readable. */
 .bubble.ai { --guard: 0; max-width: calc(78% + var(--guard) * 20%);
@@ -176,7 +175,7 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .canvas .counter, .canvas .bubble .who, .canvas .status { font-family: inherit; }
 .canvas .card { box-shadow: none; border-radius: 8px; }
 .canvas .composer { margin-top: .5rem; }
-.canvas .composer textarea { resize: none; font: inherit; font-size: 1.25rem; }
+.canvas .composer textarea { resize: none; font: inherit; font-size: 1.25rem; min-height: 2.9rem; }
 .canvas button, .canvas input, .canvas select, .canvas textarea { font-family: inherit; }
 .canvas .primary, .canvas .ghost, .canvas .danger { font-size: 1.1rem; }
 .canvas .exit { font-size: 1.1rem; padding: .15rem .9rem; }
@@ -217,7 +216,7 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .picker { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: .8rem; padding-top: .3rem; }
 .pick { display: flex; flex-direction: column; align-items: flex-start; gap: .25rem; text-align: left; min-height: 6rem;
   padding: 1rem 1.1rem; background: #070b06; border: 1px solid var(--line); border-radius: 12px; color: var(--text); font-family: inherit; }
-.pick:hover:not(:disabled), .pick:focus-visible { border-color: var(--accent); box-shadow: 0 0 18px #8cff0033; }
+.pick:hover:not(:disabled), .pick:focus-visible { border-color: var(--accent); }
 .pick-t { font-size: 1.6rem; letter-spacing: .12em; color: var(--accent); }
 .pick-n { font-size: 1.05rem; line-height: 1.2; color: var(--dim); }
 .pick:disabled .pick-t { color: var(--dim); }
@@ -248,7 +247,8 @@ button.small, .canvas button.small { font-size: 1rem; padding: .15rem .7rem; let
 .pcard.on { border-color: var(--accent); transform: translateY(-8px); box-shadow: 0 8px 18px #8cff0055; }
 .pcard.on .held { visibility: visible; color: #0a0d05; }
 .stage { display: flex; flex-direction: column; gap: .7rem; }
-.mazecanvas { width: 100%; height: auto; touch-action: none; }
+.mazecanvas { display: block; width: 100%; height: auto; touch-action: none; border: 1px solid var(--line); image-rendering: pixelated;
+  background: #030503; }
 .mazecanvas.hit { border-color: var(--warn); box-shadow: 0 0 22px #ff3b3b88; }
 .dpad { display: grid; grid-template-columns: repeat(3, 4.4rem); grid-template-rows: repeat(2, 3.6rem); gap: .4rem; justify-content: center; }
 .dir { min-height: 0; font-size: 1.15rem; }
@@ -256,7 +256,7 @@ button.small, .canvas button.small { font-size: 1rem; padding: .15rem .7rem; let
 .move3 .tile { min-height: 4rem; font-size: 1.1rem; letter-spacing: .06em; padding-inline: .2rem; }
 .dir.up { grid-column: 2; grid-row: 1; } .dir.left { grid-column: 1; grid-row: 2; }
 .dir.down { grid-column: 2; grid-row: 2; } .dir.right { grid-column: 3; grid-row: 2; }
-.tile.jump { min-height: 5rem; font-size: 1.8rem; letter-spacing: .2em; background: #12200c; border-color: var(--accent); color: var(--accent); }
+.tile.jump { min-height: 5rem; font-size: 1.8rem; letter-spacing: .2em; background: transparent; border-color: var(--accent); color: var(--accent); }
 .endcard { margin-top: 1rem; padding: 1rem 1.1rem; border-radius: 12px; border: 1px solid var(--line); background: #070b06; text-align: center; }
 .endcard.won { border-color: var(--accent); } .endcard.lost { border-color: var(--warn); }
 .verdict { font-size: 1.7rem; margin: .2rem 0 .6rem; }
@@ -271,7 +271,6 @@ button.small, .canvas button.small { font-size: 1rem; padding: .15rem .7rem; let
   .canvas { border-radius: 0; border-width: 0; }
   .canvas .bar { padding: .3rem .5rem; gap: .5rem; }
   .mark { letter-spacing: .18em; font-size: 1.2rem; padding-inline: .45rem .3rem; }
-  .bar .case-st { display: none; }
   .canvas-body { padding: .6rem .7rem .8rem; }
   .bubble { max-width: 92%; }
   .bubble.ai { max-width: calc(88% + var(--guard) * 8%); }
@@ -326,10 +325,8 @@ blockquote { margin: .4rem 0; padding: .4rem .8rem; border-left: 3px solid var(-
 .grit { position: relative; height: 1.1rem; margin-top: .8rem; border: 1px solid var(--line); border-radius: 3px; overflow: hidden; }
 .gritfill { display: block; height: 100%; width: 0; background: var(--accent); transition: width .3s; }
 .gritlabel { position: absolute; inset: 0; display: grid; place-items: center; font-size: .85rem; letter-spacing: .3em; mix-blend-mode: difference; color: #fff; }
-.mazecanvas { display: block; max-width: 100%; border: 1px solid var(--line); image-rendering: pixelated; background: #030503; }
-.dpad { display: flex; gap: .4rem; margin-top: .5rem; flex-wrap: wrap; }
 
-/* the safety net: one small bar above the tab bar */
+/* the safety net: one small bar at the bottom */
 .toast { position: fixed; left: .6rem; right: .6rem; bottom: calc(.8rem + env(safe-area-inset-bottom)); z-index: 120; display: flex; gap: .6rem;
   align-items: center; flex-wrap: wrap; padding: .6rem .8rem; background: #1a0707; border: 1px solid var(--warn); border-radius: 10px;
   font-family: "VT323", ui-monospace, monospace; font-size: 1.15rem; max-width: 40rem; margin-inline: auto; }
@@ -338,15 +335,13 @@ blockquote { margin: .4rem 0; padding: .4rem .8rem; border-left: 3px solid var(-
 /* the machine does not need to try: sharp corners and no glow on controls (the chat bubbles keep their guard shape) */
 button, .tile, .pick, .card, .eula, .endcard, .pill, .log, input[type=text], textarea, select { border-radius: 2px; }
 .primary, .primary:hover:not(:disabled) { box-shadow: none; }
-.pick:hover:not(:disabled), .pick:focus-visible { box-shadow: none; }
-.tile.jump { background: transparent; }
 
 /* chat: less on screen. "caught?" shows on the newest reply, or when you touch or hover a bubble; stamps always show. */
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .bubble.ai .spot:not(.done) { opacity: 0; transition: opacity .15s; }
 .bubble.ai.latest .spot, .bubble.ai:hover .spot, .bubble.ai:focus-within .spot, .bubble.ai:active .spot { opacity: 1; }
-.bubble { padding-block: .45rem; }
 .bar .case-st { display: none; }
-.canvas .composer textarea { min-height: 2.9rem; }
 .card.narrow { max-width: 26rem; margin: 2rem auto; }
 .card.narrow input { margin: .4rem 0; }
+
+.eula-scroll:focus-visible { outline: 1px solid var(--line); outline-offset: 4px; }

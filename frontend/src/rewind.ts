@@ -9,7 +9,7 @@ interface Step { node: HTMLElement; text?: string }
 
 const CHARS_PER_SECOND = 60;
 
-export function prefersReducedMotion(): boolean {
+function prefersReducedMotion(): boolean {
   return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 }
 

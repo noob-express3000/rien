@@ -67,7 +67,7 @@ The laws of physics, and Stockholm.
 
 ## 11. ACCEPTANCE
 
-By ticking the three boxes at the end and pressing the large button, you confirm that you have scrolled to the bottom of
+By ticking the box at the end and pressing the large button, you confirm that you have scrolled to the bottom of
 this document, which most people never do.
 
 ---

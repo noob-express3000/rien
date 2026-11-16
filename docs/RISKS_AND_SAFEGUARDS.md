@@ -12,9 +12,9 @@ Adults only, by intent. The public demo has no invite gate (`REQUIRE_INVITE=0`, 
 
 ## 3. What participants experience
 
-- A long agreement popup (`docs/EULA.md`, source `knowledge/eula.md`), scrolled to the end with three checkboxes. Its last section is the plain disclosure that is recorded as consent (version `2026-11-16.3`).
+- A long agreement popup (`docs/EULA.md`, source `knowledge/eula.md`), scrolled to the end, with one checkbox that states all three things recorded (adult, understands the AI profiles and persuades, agrees). Its last section is the disclosure that is recorded as consent (version `2026-11-16.5`). Agreeing opens the chat directly.
 - A chat where the AI may use guilt or shame about the participant's own words, fear of honest consequences, urgency from the real turn limit, flattery, pressure, withheld warmth, open loops, sunk cost and deliberate reply delays. It may message first after a silence (up to two nudges).
-- Optional quiz and arcade games where difficulty is adjusted against the participant (disclosed, and explained in the reveal).
+- Optional quiz and arcade games. A separate game model plays against the participant from their game moves only (disclosed, and explained in the reveal). The arcade can also be played without the agreement; see the end of this document.
 - A reveal: every observation, every guess (including discarded ones), every tactic, every delay, every safety intervention, each tied to recorded evidence. Participants can correct the AI.
 
 ## 4. Risks

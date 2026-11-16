@@ -35,7 +35,7 @@ const canvas = el("section", { class: "pane canvas" });
 const GAMES = [["rps", "RPS", ""], ["poker", "POKER", ""], ["maze", "MAZE", ""], ["trail", "TRAIL", ""]] as const;
 
 /** Every chat gets a case name, from its id, so you always know which one you are in. */
-export function caseName(s: Saved | null = ui.s): string {
+function caseName(s: Saved | null = ui.s): string {
   return s ? `CASE ${s.id.replace(/-/g, "").slice(0, 4).toUpperCase()}` : "NO CASE";
 }
 const live = () => !!ui.s && ui.status === "ACTIVE";
@@ -81,7 +81,8 @@ function selectMenu(m: Menu): void {
 
 export function setSession(s: Saved | null, status: Status | null, exit: (() => void) | null = null): void {
   ui.s = s; ui.status = status; ui.exit = exit;
-  document.querySelectorAll(".case").forEach((n) => { n.replaceChildren(...caseParts()); });
+  // the top bar shows the case only while there is one; the drawer always says where you stand
+  document.querySelectorAll(".case").forEach((n) => { n.replaceChildren(...(n.classList.contains("bar-case") && !ui.s ? [] : caseParts())); });
 }
 const caseState = () => (!ui.s ? "IDLE" : live() ? "ACTIVE" : "CLOSED");
 /** "CASE 7F3A · ACTIVE"; the status word is its own span so a narrow top bar can drop it. */
@@ -191,7 +192,7 @@ export function shellWith(head: { left?: Node | null; right?: Node | null }, ...
   const right = head.right ?? (live() && ui.exit ? el("button", { class: "exit", type: "button", onclick: () => { const x = ui.exit; if (x) x(); } }, "Exit") : null);
   canvas.append(el("header", { class: "bar" },
     el("button", { type: "button", class: "mark", "aria-label": "Open the drawer", "aria-haspopup": "dialog", onclick: openDrawer }, "RIEN"),
-    el("span", { class: "bar-mid" }, el("span", { class: "case" }, ...caseParts()), head.left ?? null),
+    el("span", { class: "bar-mid" }, el("span", { class: "case bar-case" }, ...(ui.s ? caseParts() : [])), head.left ?? null),
     el("span", { class: "bar-r" }, right)), body);
   body.scrollTop = 0;
   return body;

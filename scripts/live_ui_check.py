@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import sys
+import tempfile
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
@@ -22,8 +23,11 @@ def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     errors: list[str] = []
     with sync_playwright() as p:
+        home = tempfile.mkdtemp(prefix="rien-live-")  # same launch settings as scripts/e2e_ui.py
         b = p.chromium.launch(executable_path=CHROMIUM if Path(CHROMIUM).exists() else None,
-                              args=["--disable-crash-reporter", "--no-sandbox"])
+                              args=["--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage", "--no-zygote",
+                                    f"--crash-dumps-dir={home}", "--disable-features=Crashpad"],
+                              env={"HOME": home, "XDG_CONFIG_HOME": home, "PATH": "/usr/bin:/bin"})
         ctx = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2)
         page = ctx.new_page()
         page.on("pageerror", lambda e: errors.append(str(e)))
@@ -38,7 +42,7 @@ def main() -> int:
         expect(page.locator("#msg")).to_be_enabled(timeout=20000)  # straight into the chat: no second screen
         page.fill("#msg", "honestly i think notifications are fine")
         page.get_by_role("button", name="Send").click()
-        expect(page.locator(".bubble.ai")).to_have_count(1, timeout=40000)
+        expect(page.locator(".bubble.ai:not(.typing)")).to_have_count(1, timeout=60000)
         page.screenshot(path=str(OUT / "2-chat.png"))
         page.locator(".mark").click()
         page.screenshot(path=str(OUT / "3-drawer.png"))

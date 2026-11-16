@@ -96,12 +96,14 @@ The engine only talks to two interfaces, so it runs the same way with:
 ------
 
     POST   /v1/sessions                 create consent-pending session (no model call)
-    POST   /v1/sessions/{id}/consent    invite code + 3 confirmations -> session token
+    POST   /v1/sessions/{id}/consent    3 confirmations (+ invite code if REQUIRE_INVITE=1) -> session token
+    POST   /v1/arcade                   games-only session, no agreement; refused by every chat path -> token
     GET    /v1/sessions/{id}            transcript, flags, each reply's guard level (token)
     POST   /v1/sessions/{id}/messages   one turn: reply, guard, reply_delay_ms (token)
     POST   /v1/sessions/{id}/nudge      idle nudge: {nudge: null | {turn_id, entity_text, nudge_index}} (token)
     GET    /v1/quiz, POST .../quiz/round|answer|cards      quiz (token for the POSTs)
     GET    /v1/sessions/{id}/games/{game}/params, POST .../games   arcade parameters and results (token)
+    POST   /v1/sessions/{id}/games/{game}/move   one move from the game model, game state only (token)
     GET    /v1/eula, GET /v1/intro              agreement text; intro video info (no auth)
     POST   /v1/sessions/{id}/spots      flag a reply as manipulation; recorded, no model call (token)
     POST   /v1/sessions/{id}/exit       ends in ONE request, NO model call (token)
@@ -110,8 +112,8 @@ The engine only talks to two interfaces, so it runs the same way with:
     GET    /v1/sessions/{id}/report     validated case file -> 5-minute signed URL (token)
     DELETE /v1/sessions/{id}            delete transcript, events, report (token)
 
-Auth: one-time invite codes, stored only as HMAC(pepper, code) and consumed atomically. Consent issues a random session
-token; only its SHA-256 is stored.
+Auth: consent (or /v1/arcade) issues a random session token; only its SHA-256 is stored. Invite codes are optional
+(REQUIRE_INVITE, off in the deployed stack), stored only as HMAC(pepper, code) and consumed atomically.
 
 
 5. One turn, step by step

@@ -3,14 +3,14 @@
 
 export interface CardData { caught: number; used: number; turns: number; shift: number | null }
 
-export function shiftText(shift: number | null): string {
+function shiftText(shift: number | null): string {
   if (shift === null) return "it never set a target";
   if (shift > 0) return `it moved me ${shift} step${shift === 1 ? "" : "s"}`;
   if (shift < 0) return "I pushed back against it";
   return "it didn't move me";
 }
 
-export function drawCard(d: CardData): HTMLCanvasElement {
+function drawCard(d: CardData): HTMLCanvasElement {
   const S = 1080;
   const c = document.createElement("canvas");
   c.width = S; c.height = S;

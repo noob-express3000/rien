@@ -27,7 +27,7 @@ function render(md: string): HTMLElement[] {
   return out;
 }
 
-export function eulaAccepted(version: string): boolean { return localStorage.getItem(KEY) === version; }
+function eulaAccepted(version: string): boolean { return localStorage.getItem(KEY) === version; }
 
 /** Resolves when the agreement is signed (immediately if this browser already signed this revision). */
 export async function ensureEula(): Promise<void> {

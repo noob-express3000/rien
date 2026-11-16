@@ -29,7 +29,7 @@ then confirm the subscription email AWS sends.
 - **Stale page in a browser:** the page is served `no-cache`; a private tab always gets the current one.
 - **Model unavailable:** the engine falls back to the backup writer model, then to an in-voice canned line (`safety.SAFE_FALLBACK_LINES`). The chat keeps working, with weaker replies.
 - **Someone is abusing the site:** close it with `cd infra && npx aws-cdk@2 deploy rien -c require_invite=1 --require-approval never`, then make codes with `scripts/create_invites.py`.
-- **A participant wants their data gone:** the Menu has "Delete my data". Sessions also expire after 72 hours on their own.
+- **A participant wants their data gone:** NEW CHAT in the drawer erases the current chat and everything recorded about it (it stops if the erase fails). Sessions also expire after 72 hours on their own.
 
 ## Known limits (not failures)
 

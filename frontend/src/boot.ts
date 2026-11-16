@@ -11,7 +11,7 @@ const LINES = [
   "LOADING CONSCIENCE ..... FAILED", "CONTINUING ANYWAY", "",
 ];
 
-export const reducedMotion = (): boolean =>
+const reducedMotion = (): boolean =>
   document.documentElement.classList.contains("reduce-motion") || (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false);
 
 function overlayWith(child: HTMLElement): HTMLElement {
