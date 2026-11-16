@@ -323,4 +323,6 @@ in a browser.
 - **Citations** checked by a sub-agent (`docs/CITATIONS.md`): 48 sources, none fabricated. Fixed manifest `authority` (now Source_credibility) and `narrative` (now Transportation theory), reworded the unsupported claims in `persistence` and `rapport`, corrected two psychology source strings. A model checked them, not a person.
 - **S3 Object Lock still rejected** (conflicts with deleting a participant's data). Latency stays a documented limit.
 - **e2e runs again** (system Node, private HOME, Crashpad off).
-- **Gap found while writing the ethics packet:** the app has no adult confirmation. Left for the owner to decide.
+- **Adult confirmation:** it exists, as a self-attested box in the agreement (the earlier note saying there was none was wrong). The owner chose open access with no invite gate (`REQUIRE_INVITE=0`, 2026-11-10 session).
+- **Exa key not rotated (owner decision).** The key was pasted in a chat once; the owner lacks access to rotate it. Accepted risk: worst case is someone using the Exa quota. The key is not in git. `scripts/rotate_exa_key.sh` stays for later.
+- **Concurrency:** no reserved-concurrency cap (the account limit of 10 equals the AWS minimum unreserved pool).

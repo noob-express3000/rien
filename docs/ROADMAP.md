@@ -10,7 +10,7 @@ Everything an agent can build or fix is done. What remains needs a person or AWS
 | # | Item | Status | Who | Notes |
 |---|---|---|---|---|
 | 2 | Sounds (drone, click, chime, stamp, sting) never heard by a person | OWNER | owner | Listen once |
-| 3 | Exa API key was pasted in a chat | OWNER | owner | `scripts/rotate_exa_key.sh` is ready; it needs the new key |
+| 3 | Exa API key was pasted in a chat | OWNER | owner | ACCEPTED RISK (owner, no access to rotate); `scripts/rotate_exa_key.sh` stays ready |
 | 5 | Ethics review and competition rules | OWNER | owner | `docs/ETHICS_REVIEW_PACKET.md` and `docs/KIROWEEN.md` prepare both; approval is yours |
 | 7 | Hash-chain anchor: the Lambda role can write both table and anchor | LIMIT | design | S3 Object Lock would fix it but locked anchors cannot be deleted, which breaks the "delete my data" promise. Revisit if the promise changes |
 | 8 | Claude and Nova quota is 0 | BLOCKED | AWS Support | The app does not use them |
@@ -60,7 +60,7 @@ This milestone:
 | Consent, Exit, stop phrases, hash-chained event log, reveal, case file | DONE |
 | Real AI on AWS (Bedrock "mantle"): Kimi K2.5 writer, GLM 4.7 backup, gpt-oss-120b analysis and fact-check, gpt-oss-20b monitor | DONE (pinned in `infra/cdk.json`) |
 | Participant speaks first; style mirror; private plan per reply; psychology playbook | DONE |
-| Exa topic research | DONE (rotate the key) |
+| Exa topic research | DONE (key not rotated, accepted risk) |
 | Topic offers as a named move (`topic_probe`) | DONE |
 | RIEN messaging the user unprompted when idle | DONE |
 

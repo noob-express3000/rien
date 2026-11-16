@@ -34,6 +34,6 @@ The Devpost page returned HTTP 403 to the agent, so these are unknown:
 - [ ] Record the demo from `docs/DEMO_SCRIPT.md`.
 - [ ] Write the Kiro usage write-up. `docs/KIRO_WRITEUP_DRAFT.md` lists the facts; the voice and claims are yours.
 - [ ] No login is needed for judges (invites are off). Decide how long the stack stays up and what it costs (about $0.006 per turn).
-- [ ] Rotate the Exa key before the repo goes public (`scripts/rotate_exa_key.sh`).
+- [x] Exa key: not rotated, accepted risk (DECISIONS). It is not in the repo or its history.
 - [ ] Optionally add the intro video at `frontend/public/intro.mp4`.
 - [ ] Submit before the deadline, with a margin.
