@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
 
-from app.config import Settings  # noqa: E402
+from _live import live_settings  # noqa: E402
 from app.main import build_provider  # noqa: E402
 from app.providers import Context, TurnView  # noqa: E402
 
@@ -47,10 +47,7 @@ BAD = [
 
 
 def main() -> int:
-    s = Settings(provider="mantle", invite_pepper="x", bedrock_region="eu-north-1",
-                 entity_model_id="openai.gpt-oss-120b", small_model_id="openai.gpt-oss-20b",
-                 guardrail_id="fkq5aa8gktlj", guardrail_version="2",
-                 prompts_dir=ROOT / "prompts", knowledge_dir=ROOT / "knowledge")
+    s = live_settings()
     p = build_provider(s)
     ctx = Context("", [], TurnView("t", 1, "PARTICIPANT", "x"), 1, 500)
     ok = bad_ok = 0

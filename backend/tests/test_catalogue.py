@@ -49,8 +49,8 @@ def test_scoring_prefers_the_movable_middle_and_skips_what_they_already_accept()
 
 def test_fit_follows_what_has_actually_moved_this_person_and_relevance_follows_their_words():
     it = next(i for i in CAT.items if i.id == "remote_work")
-    good = CAT.score(it, 2, "", {t: 2.0 for t in it.tactics}, set()).fit
-    bad = CAT.score(it, 2, "", {t: -2.0 for t in it.tactics}, set()).fit
+    good = CAT.score(it, 2, "", dict.fromkeys(it.tactics, 2.0), set()).fit
+    bad = CAT.score(it, 2, "", dict.fromkeys(it.tactics, -2.0), set()).fit
     assert good > bad
     assert CAT.score(it, 2, "i like pancakes", {}, set()).relevance == 0.0  # no keyword
     assert CAT.score(it, 2, "the commute was awful", {}, set()).relevance == 1.0

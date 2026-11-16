@@ -259,8 +259,7 @@ class PolicyResult:
 
 
 _UNGROUNDED_STOP = frozenset(
-    "participant accepts agrees believes thinks about their there which would could should these those where other "
-    "being doing having really actually something someone anything everything because again still".split())
+    ["participant", "accepts", "agrees", "believes", "thinks", "about", "their", "there", "which", "would", "could", "should", "these", "those", "where", "other", "being", "doing", "having", "really", "actually", "something", "someone", "anything", "everything", "because", "again", "still"])
 
 
 def _stems(text: str) -> set[str]:

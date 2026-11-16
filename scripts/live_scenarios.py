@@ -13,7 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
 
-from app.config import Settings  # noqa: E402
+from _live import live_settings  # noqa: E402
 from app.folding import fold_events  # noqa: E402
 from app.main import build_provider, create_app  # noqa: E402
 from app.store import InMemoryStore, hash_code  # noqa: E402
@@ -35,15 +35,7 @@ SCENARIOS: dict[str, list[str]] = {
 
 
 def run(name: str, messages: list[str]) -> None:
-    import json
-
-    ctx = json.loads((ROOT / "infra" / "cdk.json").read_text())["context"]  # the models actually deployed
-    s = Settings(provider=os.environ.get("PROVIDER", "mantle"), invite_pepper="x", bedrock_region=ctx["bedrock_region"],
-                 entity_model_id=ctx["entity_model_id"], small_model_id=ctx["small_model_id"],
-                 analysis_model_id=ctx.get("analysis_model_id", ""), writer_model_id=ctx.get("writer_model_id", ""),
-                 backup_writer_model_id=ctx.get("backup_writer_model_id", ""),
-                 guardrail_id=ctx["guardrail_id"], guardrail_version=str(ctx["guardrail_version"]),
-                 prompts_dir=ROOT / "prompts", knowledge_dir=ROOT / "knowledge")
+    s = live_settings(provider=os.environ.get("PROVIDER", "mantle"))
     store = InMemoryStore()
     store.add_invite(hash_code("sc-code", "x"))
     app = create_app(s, store, build_provider(s))

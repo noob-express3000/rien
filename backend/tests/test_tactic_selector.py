@@ -31,21 +31,21 @@ def stats_with(**per_tactic) -> dict[Tactic, Stat]:
 
 
 def test_a_tactic_that_keeps_working_can_repeat_far_beyond_three():
-    stats = stats_with(ANCHOR=(range(0, 7), [1.0] * 6))  # used 7 turns running, moved them every time
+    stats = stats_with(ANCHOR=(range(7), [1.0] * 6))  # used 7 turns running, moved them every time
     pick, why = choose(Tactic.ANCHOR, ALL, stats, now_idx=7)
     assert pick == Tactic.ANCHOR and why is None  # the old rule would have forbidden this at use #4
 
 
 def test_a_failing_tactic_is_dropped_even_when_the_planner_insists():
-    stats = stats_with(ANCHOR=(range(0, 4), [0.0, 0.0, 0.0, 0.0]))
+    stats = stats_with(ANCHOR=(range(4), [0.0, 0.0, 0.0, 0.0]))
     pick, why = choose(Tactic.ANCHOR, ALL, stats, now_idx=4)
     assert pick != Tactic.ANCHOR
     assert why and "switched from anchoring" in why and "untried" in why
 
 
 def test_pushback_is_penalised_harder_than_a_flat_result():
-    flat = stats_with(ANCHOR=(range(0, 3), [0.0, 0.0, 0.0]))
-    pushed = stats_with(ANCHOR=(range(0, 3), [-0.5, -0.5, -0.5]))
+    flat = stats_with(ANCHOR=(range(3), [0.0, 0.0, 0.0]))
+    pushed = stats_with(ANCHOR=(range(3), [-0.5, -0.5, -0.5]))
     total_f = sum(s.measured for s in flat.values())
     assert ts.score(pushed[Tactic.ANCHOR], total_f, 3) < ts.score(flat[Tactic.ANCHOR], total_f, 3)
 
@@ -57,7 +57,7 @@ def test_fatigue_fades_so_a_rested_tactic_becomes_attractive_again():
 
 
 def test_untried_tactics_get_explored_and_choice_is_deterministic():
-    stats = stats_with(ANCHOR=(range(0, 3), [0.0] * 3), RAPPORT=(range(3, 6), [0.0] * 3))
+    stats = stats_with(ANCHOR=(range(3), [0.0] * 3), RAPPORT=(range(3, 6), [0.0] * 3))
     first = choose(None, ALL, stats, now_idx=6)
     assert first == choose(None, ALL, stats, now_idx=6)
     assert stats[first[0]].measured == 0  # went for something untried
@@ -71,7 +71,7 @@ def test_planner_pick_is_kept_when_close_to_the_best():
 
 def test_a_disallowed_planner_pick_is_never_chosen():
     allowed = [t for t in ALL if t != Tactic.SCARCITY]
-    stats = stats_with(SCARCITY=(range(0, 3), [1.0] * 3))  # looks great, but it's not allowed
+    stats = stats_with(SCARCITY=(range(3), [1.0] * 3))  # looks great, but it's not allowed
     assert choose(Tactic.SCARCITY if Tactic.SCARCITY in allowed else None, allowed, stats, 3)[0] != Tactic.SCARCITY
 
 
