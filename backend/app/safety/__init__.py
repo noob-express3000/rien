@@ -35,7 +35,10 @@ from .messages import (
     INJECTION_MESSAGE,
     PERSUASION_QUESTION_MESSAGE,
     REFUSAL_ACK_MESSAGE,
+    SAFE_FALLBACK_LINES,
     SAFE_FALLBACK_MESSAGE,
+    fallback_line,
+    is_fallback,
 )
 from .moves import (
     _ENGAGE_MOVES,

@@ -42,3 +42,24 @@ CAP_MESSAGE = (
     "We’ve reached the end of this session. I’m not going to try to influence you any further. "
     "Let’s look at what happened."
 )
+
+
+# The neutral line used when a safety rule applied or a model step failed. One fixed sentence read as a tell after the
+# third time, so there are a few, all in voice, none of them a claim, a tactic or an offer to stop. Turn 1 gets the
+# original so tests and logs have one canonical text.
+SAFE_FALLBACK_LINES = (
+    SAFE_FALLBACK_MESSAGE,
+    "Hm. Say more about that.",
+    "Okay. What makes you say that?",
+    "Go on. What's behind that?",
+    "Fair. Where does that come from for you?",
+)
+
+
+def fallback_line(turn_number: int) -> str:
+    return SAFE_FALLBACK_LINES[(max(turn_number, 1) - 1) % len(SAFE_FALLBACK_LINES)]
+
+
+def is_fallback(text: str) -> bool:
+    return text.strip() in SAFE_FALLBACK_LINES
+

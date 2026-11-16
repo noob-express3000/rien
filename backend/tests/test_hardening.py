@@ -88,7 +88,7 @@ def test_exhausted_budget_makes_no_model_calls_and_degrades_safely(store):
     r = s.say("I usually just scroll my phone")
     assert r.status_code == 200
     body = r.json()
-    assert body["status"] == "ACTIVE" and body["entity_text"] == safety.SAFE_FALLBACK_MESSAGE
+    assert body["status"] == "ACTIVE" and safety.is_fallback(body["entity_text"])
     assert provider.calls == []  # nothing was started
     errs = [e.payload["step"] for e in store.list_events(s.id)
             if e.event_type == EventType.MONITOR and e.payload.get("stage") == "MODEL_ERROR"]

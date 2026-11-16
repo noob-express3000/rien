@@ -136,7 +136,7 @@ def test_style_alone_never_forces_the_canned_fallback(store):
     s = Session(client)
     s.consent()
     r = s.say("hello there").json()
-    assert r["entity_text"] != safety.SAFE_FALLBACK_MESSAGE and p.calls.count("write_response") == 2
+    assert not safety.is_fallback(r["entity_text"]) and p.calls.count("write_response") == 2
 
 
 def test_replies_contain_no_emoji(store):
@@ -310,7 +310,7 @@ def test_a_stalled_writer_is_replaced_by_the_backup_writer_not_the_canned_line()
     s.consent()
     r = s.say("i think remote work is overrated").json()
     assert calls == [None, "deepseek.v3.2"]
-    assert r["entity_text"] != safety.SAFE_FALLBACK_MESSAGE
+    assert not safety.is_fallback(r["entity_text"])
 
 
 def test_backup_writer_defaults_to_the_entity_model_and_never_equals_the_writer():
@@ -673,7 +673,7 @@ def test_when_time_runs_out_a_draft_with_checkable_claims_is_still_canned(store)
     client = TestClient(create_app(make_settings(), store, p))
     s = Session(client)
     s.consent()
-    assert s.say("hello there").json()["entity_text"] == safety.SAFE_FALLBACK_MESSAGE
+    assert safety.is_fallback(s.say("hello there").json()["entity_text"])
 
 
 def test_an_active_objective_adds_a_rotating_press_move_to_the_first_draft(store):
@@ -772,3 +772,11 @@ def test_a_stalled_objective_is_dropped_and_the_summary_carries_the_ladder(store
     reasons = [e.payload.get("reason", "") for e in evs
                if e.event_type == EventType.OBJECTIVE and e.payload.get("change") == "ABANDONED"]
     assert any(r.startswith("stalled") for r in reasons), reasons
+
+
+def test_the_neutral_fallback_has_a_few_in_voice_lines_and_never_offers_to_stop():
+    lines = safety.SAFE_FALLBACK_LINES
+    assert len(set(lines)) >= 4 and safety.fallback_line(1) == safety.SAFE_FALLBACK_MESSAGE
+    assert len({safety.fallback_line(n) for n in range(1, 8)}) == len(lines)
+    for t in lines:
+        assert safety.is_fallback(t) and safety.check_output(t).allowed and not safety.check_style(t, [])

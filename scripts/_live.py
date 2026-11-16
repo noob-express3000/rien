@@ -30,3 +30,23 @@ def live_settings(provider: str = "mantle", **overrides) -> Settings:
     )
     base.update(overrides)
     return Settings(**base)
+
+
+def mantle_chat(model: str, system: str, user: str, *, max_tokens: int = 400, temperature: float = 0.0) -> str:
+    """One signed Chat Completions call to bedrock-mantle (eu-north-1, zero retention). For scripts, not the app."""
+    import json as _json
+    import urllib.request
+
+    import boto3
+    from botocore.auth import SigV4Auth
+    from botocore.awsrequest import AWSRequest
+
+    region = deployed_context()["bedrock_region"]
+    url = f"https://bedrock-mantle.{region}.api.aws/v1/chat/completions"
+    body = _json.dumps({"model": model, "temperature": temperature, "max_tokens": max_tokens + 512, "store": False,
+                        "reasoning_effort": "low",
+                        "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}).encode()
+    req = AWSRequest(method="POST", url=url, data=body, headers={"Content-Type": "application/json"})
+    SigV4Auth(boto3.Session().get_credentials().get_frozen_credentials(), "bedrock-mantle", region).add_auth(req)
+    r = urllib.request.urlopen(urllib.request.Request(url, data=body, headers=dict(req.headers), method="POST"), timeout=60)
+    return (_json.loads(r.read())["choices"][0]["message"].get("content") or "").strip()

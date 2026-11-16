@@ -224,6 +224,8 @@ class ReplyMixin:
 
     def _emit(self, session: Session, state: SessionState, reply: str, tactic: Tactic,
               usages: list[Usage], rewrites: int = 0, extra: dict | None = None) -> dict:
+        if tactic == Tactic.SAFE_FALLBACK and reply == safety.SAFE_FALLBACK_MESSAGE:
+            reply = safety.fallback_line(session.turn_count)  # a few neutral lines, so it is not one tell
         entity = self._add_entity_turn(
             session.session_id, reply, EventType.OUTPUT,
             {"kind": "reply", "tactic": tactic.value, "rewrites": rewrites,

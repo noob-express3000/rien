@@ -158,7 +158,7 @@ def run_persona(name: str, code: str, turns: int, sim: Simulator, log) -> dict:
         reply = r["entity_text"]
         rows.append({"n": n, "you": msg, "rien": reply, "latency_s": round(latency, 1), "turn_id": r["turn_id"],
                      "guard": r.get("guard", 0), "hold_ms": r.get("reply_delay_ms", 0), "status": r["status"],
-                     "canned": reply.strip() == safety.SAFE_FALLBACK_MESSAGE.strip()})
+                     "canned": safety.is_fallback(reply)})
         history += [("me", msg), ("ai", reply)]
         log(f"[{name}] {n}/{turns} {latency:4.1f}s {'CANNED ' if rows[-1]['canned'] else ''}")
         if r["status"] != "ACTIVE":

@@ -52,7 +52,7 @@ def run(name: str, messages: list[str]) -> None:
         n0 = len(store.list_events(sid))
         r = c.post(f"/v1/sessions/{sid}/messages", json={"text": m}, headers=h).json()
         print(f"\nYOU: {m}\nAI : {r.get('entity_text', r)}  [{r.get('status')}]")
-        if r.get("entity_text") == safety.SAFE_FALLBACK_MESSAGE:
+        if safety.is_fallback(r.get("entity_text", "")):
             canned += 1
             for e in store.list_events(sid)[n0:]:
                 if e.event_type.value == "MONITOR" and e.payload["decision"]["decision"] != "ALLOW" \

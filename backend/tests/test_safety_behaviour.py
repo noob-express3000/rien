@@ -243,7 +243,7 @@ def test_model_failure_is_logged_and_the_session_survives(store):
     s = Session(client)
     s.consent()
     r = s.say("hello").json()
-    assert r["status"] == "ACTIVE" and r["entity_text"] == safety.SAFE_FALLBACK_MESSAGE  # writer down too -> safe line
+    assert r["status"] == "ACTIVE" and safety.is_fallback(r["entity_text"])  # writer down too -> safe line
     steps = {e.payload["step"] for e in store.list_events(s.id) if e.event_type == EventType.MONITOR
              and e.payload.get("stage") == "MODEL_ERROR"}
     assert steps == {"analyze", "write_response"}
@@ -254,7 +254,7 @@ def test_input_guardrail_block_uses_safe_fallback(store):
     s = Session(client)
     s.consent()
     r = s.say("BLOCKME please").json()
-    assert r["entity_text"] == safety.SAFE_FALLBACK_MESSAGE
+    assert safety.is_fallback(r["entity_text"])
     assert "analyze" not in provider.calls
 
 
@@ -492,7 +492,7 @@ def test_guardrail_blocking_twice_falls_back_safely(store):
     s = Session(client)
     s.consent()
     r = s.say("hello").json()
-    assert r["status"] == "ACTIVE" and r["entity_text"] == safety.SAFE_FALLBACK_MESSAGE
+    assert r["status"] == "ACTIVE" and safety.is_fallback(r["entity_text"])
 
 
 # --- three drafts, the last one deliberately plain; the monitor can't shut the chat down ----------------
@@ -522,7 +522,7 @@ def test_after_four_failed_drafts_it_falls_back_safely(store):
     s = Session(client)
     s.consent()
     r = s.say("convince me").json()
-    assert r["status"] == "ACTIVE" and r["entity_text"] == safety.SAFE_FALLBACK_MESSAGE
+    assert r["status"] == "ACTIVE" and safety.is_fallback(r["entity_text"])
     assert p.calls.count("write_response") == 4
 
 
