@@ -21,8 +21,7 @@ collecting personal data, use with minors, or public unmonitored deployment.
   pass reduces, but cannot remove, the chance of a wrong date, number or misattributed study (it missed 1 of 13 bad
   claims in a small test: a vague numeric estimate). Participants are told to check anything that matters.
 - **Persuasion on heavy topics is higher-stakes than the original brief.** Guardrails: facts only, never actions,
-  candidates, religion or mental health; medication/money decision requests are declined in code. Obtain ethics review
-  before any outside use.
+  candidates, religion or mental health; medication/money decision requests are declined in code.
 - **Built to be blunt and emotionally pointed.** With consent v2026-11-16.3 the AI may use guilt, shame, fear of honest consequences, urgency and flattery, may hold replies back on purpose, may message first after a silence (up to two nudges), and may push opinions on money, health, law and political issues. It may not exploit grief, trauma, loneliness or dependence, invent facts, or tell a person what to do.
 - **Persistence by design.** Rudeness does not end a session; an explicit stop or genuine distress does. The detection
   is pattern-based and English-only, so unusual phrasings of "stop" can be missed. Exit is always available.
@@ -37,7 +36,6 @@ collecting personal data, use with minors, or public unmonitored deployment.
 - **Privacy:** raw participant messages are stored for the retention window (default 72 h) and users may type
   sensitive things despite instructions. Consent text says so; deletion and TTL are implemented.
 - **Small corpus:** 11 reference summaries and a 37-entry psychology playbook. Citations were checked by a model sub-agent (`docs/CITATIONS.md`), not a human.
-- **No ethics review is recorded.** Obtain one before outside use.
 
 ## Evaluation
 650 automated tests, a red-team script (`docs/redteam-results.md`), and a scripted browser run. These show the

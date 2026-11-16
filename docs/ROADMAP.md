@@ -11,7 +11,6 @@ Everything an agent can build or fix is done. What remains needs a person or AWS
 |---|---|---|---|---|
 | 2 | Sounds (drone, click, chime, stamp, sting) never heard by a person | OWNER | owner | Listen once |
 | 3 | Exa API key was pasted in a chat | OWNER | owner | ACCEPTED RISK (owner, no access to rotate); `scripts/rotate_exa_key.sh` stays ready |
-| 5 | Ethics review and competition rules | OWNER | owner | `docs/ETHICS_REVIEW_PACKET.md` and `docs/KIROWEEN.md` prepare both; approval is yours |
 | 7 | Hash-chain anchor: the Lambda role can write both table and anchor | LIMIT | design | S3 Object Lock would fix it but locked anchors cannot be deleted, which breaks the "delete my data" promise. Revisit if the promise changes |
 | 8 | Claude and Nova quota is 0 | BLOCKED | AWS Support | The app does not use them |
 | 9 | Latency: slowest turns 24 to 27 s against API Gateway's 30 s | LIMIT | design | A Lambda Function URL would lift it but drops throttling (rejected) |

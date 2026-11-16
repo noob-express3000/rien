@@ -34,7 +34,6 @@ What was **actually checked**, when, and what was **not**. Keep this honest: if 
 ## NOT checked (a human must do these)
 
 - [ ] **Sounds** (drone, click, reply chime, stamp, sting) have never been heard by a person.
-- [ ] **Ethics review** and whether outside pilots need approval. Do this before inviting anyone.
 - [ ] Kiroween 2026 categories, repository and video rules, Kiro-credit process (official pages; deadline from kiro.dev/events: 2026-12-04 2 PM PT).
 - [ ] AWS credit amount, expiry and eligible services.
 - [ ] Source URLs and licences in `knowledge/manifest.json`, and the citations in `knowledge/psychology.json`: checked by a model

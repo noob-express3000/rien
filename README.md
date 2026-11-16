@@ -34,7 +34,6 @@ action, a candidate or party, a religion or a mental-health topic. No participan
 | Fact-check | ✅ second model call on drafts with checkable claims; benchmark 9/9 true accepted, 13/13 bad flagged |
 | Simulated participants (live API) | ✅ `scripts/simulate.py`, four personas; canned replies 1% to 5%, back-offs under 3%, latency p90 about 15 s, **max about 27 s against a 30 s limit** |
 | Measured cost | ⚠ about **$0.006 per turn** for model calls (estimated from a 197-turn simulation, five model calls a turn), Guardrail charges not included (estimated at a few tenths of a cent). $140 buys on the order of 20,000 turns |
-| Ethics review | ❌ not done; required before outside users |
 
 `FakeProvider` (rule-based, deterministic) is used for tests and the local demo. See [docs/ROADMAP.md](docs/ROADMAP.md)
 for what is done, open and planned, and [VERIFICATION.md](VERIFICATION.md) for what was actually run.

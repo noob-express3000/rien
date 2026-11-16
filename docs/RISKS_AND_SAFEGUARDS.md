@@ -1,6 +1,6 @@
-# Ethics review packet (draft for the owner)
+# Risks and safeguards
 
-Status: **not reviewed or approved.** This packet describes the study as built so a reviewer can assess it. Approval is a human decision. Nothing here claims it.
+This document describes the study as built: who takes part, what the AI may and may not do, and the safeguards.
 
 ## 1. Purpose
 

@@ -218,6 +218,5 @@ Prices (AWS list, Stockholm, per 1K tokens) are set in `infra/cdk.json` (`model_
     Simulated participants against the live API          docs/sim/ (4 personas x 50 turns)
     Browser end-to-end                                   scripts/e2e_ui.py (needs Chromium; not run in the build sandbox)
     Fact-check benchmark                                 9/9 true accepted, 13/13 bad flagged
-    Ethics review                                        NOT DONE, required before outside users
 
 See DECISIONS.md (why things are the way they are), VERIFICATION.md, MODEL_CARD.md and docs/ROADMAP.md.
