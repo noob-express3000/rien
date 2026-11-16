@@ -237,15 +237,6 @@ button.small, .canvas button.small { font-size: 1rem; padding: .15rem .7rem; let
 .tile { font: inherit; font-size: 1.4rem; letter-spacing: .1em; min-height: 4.6rem; border-radius: 12px; background: #0f170d; color: var(--text);
   border: 1px solid var(--line); touch-action: manipulation; }
 .tile:hover:not(:disabled), .tile:active { border-color: var(--accent); color: var(--accent); }
-.pcards { display: grid; grid-template-columns: repeat(5, 1fr); gap: .5rem; margin: .6rem 0 .9rem; }
-.pcard { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .1rem;
-  min-height: 7.2rem; padding: .3rem; border-radius: 10px; background: #e9f2dc; color: #0a0d05; border: 3px solid transparent; font-family: inherit; }
-.pcard.red { color: #b3121b; }
-.pcard .rank { font-size: 2.2rem; line-height: 1; font-weight: 700; }
-.pcard .suit { font-size: 1.3rem; line-height: 1; letter-spacing: .1em; }
-.pcard .held { position: absolute; bottom: .15rem; font-size: .8rem; letter-spacing: .12em; visibility: hidden; }
-.pcard.on { border-color: var(--accent); transform: translateY(-8px); box-shadow: 0 8px 18px #8cff0055; }
-.pcard.on .held { visibility: visible; color: #0a0d05; }
 .stage { display: flex; flex-direction: column; gap: .7rem; }
 .mazecanvas { display: block; width: 100%; height: auto; touch-action: none; border: 1px solid var(--line); image-rendering: pixelated;
   background: #030503; }
@@ -277,7 +268,6 @@ button.small, .canvas button.small { font-size: 1rem; padding: .15rem .7rem; let
   .canvas .composer textarea { font-size: 1.15rem; }
   .canvas .composer .primary { min-height: 3rem; padding-inline: 1.2rem; }
   .eula { max-height: 96dvh; }
-  .pcard { min-height: 5.6rem; } .pcard .rank { font-size: 1.7rem; } .pcard .suit { font-size: 1.4rem; }
 }
 
 /* Motion only for people who haven't asked to reduce it. Nothing flashes faster than 3 times a second: the bubble
@@ -321,8 +311,8 @@ button.small, .canvas button.small { font-size: 1rem; padding: .15rem .7rem; let
 blockquote { margin: .4rem 0; padding: .4rem .8rem; border-left: 3px solid var(--accent); background: #070b06; }
 
 /* arcade */
-.director { color: var(--warn); letter-spacing: .12em; margin: .2rem 0 .6rem; min-height: 1.4em; }
-.grit { position: relative; height: 1.1rem; margin-top: .8rem; border: 1px solid var(--line); border-radius: 3px; overflow: hidden; }
+.director { color: var(--warn); letter-spacing: .1em; font-size: 1rem; margin: .1rem 0 0; min-height: 1.2em; opacity: .85; }
+.grit { position: relative; height: .9rem; margin-top: .6rem; border: 1px solid var(--line); border-radius: 3px; overflow: hidden; }
 .gritfill { display: block; height: 100%; width: 0; background: var(--accent); transition: width .3s; }
 .gritlabel { position: absolute; inset: 0; display: grid; place-items: center; font-size: .85rem; letter-spacing: .3em; mix-blend-mode: difference; color: #fff; }
 
@@ -345,3 +335,64 @@ button, .tile, .pick, .card, .eula, .endcard, .pill, .log, input[type=text], tex
 .card.narrow input { margin: .4rem 0; }
 
 .eula-scroll:focus-visible { outline: 1px solid var(--line); outline-offset: 4px; }
+
+/* ---------------------------------------------------------------- games: one layout, the stage fills, controls at the bottom */
+.canvas-body.game { display: flex; flex-direction: column; gap: .5rem; }
+.g-head { display: flex; flex-direction: column; gap: .3rem; }
+.g-title { margin: 0; padding: 0; border: 0; font-size: 1.15rem; letter-spacing: .2em; color: var(--dim); }
+.g-head .hud { margin: 0; }
+.g-stage { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; }
+.g-foot { padding-bottom: calc(.8rem + env(safe-area-inset-bottom)); }
+.pips { display: inline-flex; gap: .25rem; margin-left: .5rem; vertical-align: middle; }
+.pips i { width: .55rem; height: .55rem; border: 1px solid currentColor; display: inline-block; }
+.pips i.on { background: currentColor; }
+
+/* rock paper scissors */
+.rps-arena { display: flex; flex-direction: column; align-items: center; gap: .6rem; }
+.rps-faces { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: .6rem; width: 100%; }
+.rps-side { display: flex; flex-direction: column; align-items: center; gap: .3rem; padding: .8rem .4rem; border: 1px solid var(--line); background: #070b06; }
+.rps-side.win { border-color: var(--accent); color: var(--accent); }
+.rps-side.lose { border-color: #3a1010; opacity: .55; }
+.rps-who { font-size: .95rem; letter-spacing: .24em; color: var(--dim); }
+.rps-ico { width: 6.5rem; height: 6.5rem; display: grid; place-items: center; color: var(--text); }
+.rps-side.win .rps-ico { color: var(--accent); }
+.rps-ico .hand-ico { width: 100%; height: 100%; }
+.rps-q { font-size: 3.4rem; color: var(--dim); }
+.rps-vs { color: var(--dim); letter-spacing: .2em; }
+.rps-trail { display: flex; gap: .3rem; min-height: .7rem; }
+.rps-trail span { width: .7rem; height: .7rem; border: 1px solid var(--line); }
+.rps-trail .w { background: var(--accent); border-color: var(--accent); }
+.rps-trail .l { background: var(--warn); border-color: var(--warn); }
+.rps-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .2rem; font-size: 1.05rem; }
+.rps-btn .hand-ico { width: 2.4rem; height: 2.4rem; }
+.tiles.busy .rps-btn { opacity: .55; }
+
+/* poker */
+.ptable { display: flex; flex-direction: column; gap: .9rem; }
+.prow { display: flex; flex-direction: column; gap: .35rem; }
+.prow.best .plabel { color: var(--accent); }
+.plabel { font-size: 1rem; letter-spacing: .16em; color: var(--dim); }
+.pcards { display: grid; grid-template-columns: repeat(5, 1fr); gap: .4rem; }
+.pcard { position: relative; display: grid; place-items: center; aspect-ratio: 5 / 7; padding: 0; background: #e9f2dc; color: #0a0d05;
+  border: 2px solid transparent; font-family: inherit; transition: transform .12s; }
+.pcard.red { color: #b3121b; }
+.pcard .corner { position: absolute; top: .2rem; left: .3rem; display: flex; flex-direction: column; align-items: center; font-size: 1.15rem;
+  line-height: 1; font-weight: 700; }
+.pcard .suit-sm { width: .8rem; height: .8rem; }
+.pcard .suit-lg { width: 48%; height: 48%; margin-top: 12%; }
+.pcard .held { position: absolute; bottom: .15rem; font-size: .8rem; letter-spacing: .12em; visibility: hidden; color: #0a0d05; }
+.pcard.on { border-color: var(--accent); transform: translateY(-6px); }
+.pcard.on .held { visibility: visible; }
+.pcard.back { background: repeating-linear-gradient(45deg, #12260a 0 6px, #0a1606 6px 12px); border-color: #2f5a14; }
+.ptable .verdict { text-align: center; margin: .2rem 0 0; }
+button.wide { width: 100%; }
+
+/* maze and trail */
+.maze-stage { position: relative; }
+.minimap { position: absolute; top: .4rem; right: .4rem; width: 32%; height: auto; image-rendering: pixelated; background: rgba(0, 0, 0, .6);
+  border: 1px solid var(--line); pointer-events: none; }
+.trail-meter { display: grid; grid-template-columns: repeat(16, 1fr); gap: 2px; margin-top: .4rem; }
+.trail-meter i { height: .45rem; border: 1px solid var(--line); }
+.trail-meter i.on { background: var(--accent); border-color: var(--accent); }
+.g-foot .tile.jump { width: 100%; }
+.g-foot .move3 { margin-bottom: .2rem; }

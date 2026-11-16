@@ -1,12 +1,47 @@
 // The 3D renderers for MAZE and TRAIL (Three.js). Loaded with a dynamic import, so the first page load does not carry it.
 // They only draw: the rules, the director and the results stay in games.ts, which also owns the flat fallback.
 import {
-  AmbientLight, BoxGeometry, Color, ConeGeometry, FogExp2, InstancedMesh, Mesh, MeshStandardMaterial, Object3D,
-  PerspectiveCamera, PlaneGeometry, PointLight, Scene, WebGLRenderer,
+  AmbientLight, BoxGeometry, CanvasTexture, Color, ConeGeometry, FogExp2, InstancedMesh, Mesh, MeshStandardMaterial, NearestFilter,
+  Object3D, PerspectiveCamera, PlaneGeometry, PointLight, RepeatWrapping, Scene, SRGBColorSpace, WebGLRenderer,
 } from "three";
 import type { Cell, Grid } from "./mazecore.ts";
 
 const BG = 0x030503;
+
+/** A small drawn texture: a base colour with a line pattern, so surfaces read as surfaces instead of flat green. */
+function lined(base: string, line: string, kind: "panel" | "grid", repeat: [number, number] = [1, 1]): CanvasTexture {
+  const c = document.createElement("canvas");
+  c.width = c.height = 64;
+  const g = c.getContext("2d") as CanvasRenderingContext2D;
+  g.fillStyle = base; g.fillRect(0, 0, 64, 64);
+  g.strokeStyle = line; g.lineWidth = 2;
+  if (kind === "grid") { g.strokeRect(1, 1, 62, 62); }
+  else {  // a wall panel: a frame, a seam, and faint scanlines
+    g.strokeRect(2, 2, 60, 60);
+    g.beginPath(); g.moveTo(2, 40); g.lineTo(62, 40); g.stroke();
+    g.globalAlpha = 0.1;
+    for (let y = 0; y < 64; y += 4) { g.beginPath(); g.moveTo(0, y); g.lineTo(64, y); g.stroke(); }
+  }
+  const tex = new CanvasTexture(c);
+  tex.colorSpace = SRGBColorSpace;
+  tex.magFilter = NearestFilter;  // keep it chunky, like the rest of the screen
+  tex.wrapS = tex.wrapT = RepeatWrapping;
+  tex.repeat.set(...repeat);
+  return tex;
+}
+
+/** A vertical gradient for a sky: dark at the top, a green glow at the horizon. */
+function horizon(): CanvasTexture {
+  const c = document.createElement("canvas");
+  c.width = 4; c.height = 128;
+  const g = c.getContext("2d") as CanvasRenderingContext2D;
+  const grad = g.createLinearGradient(0, 0, 0, 128);
+  grad.addColorStop(0, "#020402"); grad.addColorStop(0.62, "#0a1a06"); grad.addColorStop(0.8, "#2c5a10"); grad.addColorStop(1, "#0a1405");
+  g.fillStyle = grad; g.fillRect(0, 0, 4, 128);
+  const tex = new CanvasTexture(c);
+  tex.colorSpace = SRGBColorSpace;
+  return tex;
+}
 
 let webgl: boolean | null = null;
 /** True when this browser can make a WebGL context at all. Checked once. */
@@ -65,7 +100,8 @@ export function createMazeView(g: Grid, exit: Cell, onLost: () => void): MazeVie
   const cam = new PerspectiveCamera(72, 16 / 10, 0.05, 40);
   scene.add(cam);
 
-  const wallMat = new MeshStandardMaterial({ color: 0x244d10, roughness: 0.95 });
+  const wallTex = lined("#16300b", "#3c7a1b", "panel");
+  const wallMat = new MeshStandardMaterial({ map: wallTex, roughness: 0.95 });
   const walls = new InstancedMesh(new BoxGeometry(1, WALL, 1), wallMat, W * H);
   const dummy = new Object3D();
   const cur = new Float32Array(W * H), target = new Float32Array(W * H);
@@ -80,11 +116,13 @@ export function createMazeView(g: Grid, exit: Cell, onLost: () => void): MazeVie
   walls.instanceMatrix.needsUpdate = true;
   scene.add(walls);
 
-  const floorMat = new MeshStandardMaterial({ color: 0x14290a, roughness: 1 });
+  const floorTex = lined("#0b1806", "#2e6a14", "grid", [W, H]);
+  const floorMat = new MeshStandardMaterial({ map: floorTex, roughness: 1 });
+  const ceilMat = new MeshStandardMaterial({ color: 0x050a03, roughness: 1 });
   const floor = new Mesh(new PlaneGeometry(W, H), floorMat);
   floor.rotation.x = -Math.PI / 2;
   floor.position.set(W / 2 - 0.5, 0, H / 2 - 0.5);
-  const ceiling = new Mesh(new PlaneGeometry(W, H), floorMat);
+  const ceiling = new Mesh(new PlaneGeometry(W, H), ceilMat);
   ceiling.rotation.x = Math.PI / 2;
   ceiling.position.set(W / 2 - 0.5, WALL, H / 2 - 0.5);
   scene.add(floor, ceiling, new AmbientLight(0x3a7a1a, 0.35));
@@ -128,7 +166,8 @@ export function createMazeView(g: Grid, exit: Cell, onLost: () => void): MazeVie
     if (dead) return;
     dead = true;
     cancelAnimationFrame(raf);
-    walls.geometry.dispose(); wallMat.dispose(); floor.geometry.dispose(); ceiling.geometry.dispose(); floorMat.dispose();
+    walls.geometry.dispose(); wallMat.dispose(); wallTex.dispose(); floor.geometry.dispose(); ceiling.geometry.dispose();
+    floorMat.dispose(); floorTex.dispose(); ceilMat.dispose();
     exitBox.geometry.dispose(); exitMat.dispose();
     renderer.dispose();
     renderer.forceContextLoss();
@@ -168,13 +207,15 @@ export function createTrailView(onLost: () => void): TrailView3D {
   const lost = () => { if (!dead) onLost(); };
   const renderer = makeRenderer(canvas, lost);
   const scene = new Scene();
-  scene.background = new Color(BG);
-  scene.fog = new FogExp2(BG, 0.075);
-  const cam = new PerspectiveCamera(62, 16 / 10, 0.1, 80);
-  cam.position.set(0, 1.5, 4.2);
-  cam.lookAt(0, 0.7, -7);
+  const sky = horizon();
+  scene.background = sky;
+  scene.fog = new FogExp2(0x0a1a06, 0.06);
+  const cam = new PerspectiveCamera(60, 16 / 10, 0.1, 80);
+  cam.position.set(0, 1.25, 3.4);
+  cam.lookAt(0, 0.9, -8);
 
-  const floorMat = new MeshStandardMaterial({ color: 0x1b3a0d, roughness: 1 });
+  const floorTex = lined("#0d1f07", "#3a7d18", "grid", [9, 70]);
+  const floorMat = new MeshStandardMaterial({ map: floorTex, roughness: 1 });
   const floor = new Mesh(new PlaneGeometry(9, 70), floorMat);
   floor.rotation.x = -Math.PI / 2;
   floor.position.set(0, 0, -30);
@@ -187,10 +228,10 @@ export function createTrailView(onLost: () => void): TrailView3D {
   const stripes = Array.from({ length: STRIPES }, () => { const m = new Mesh(stripeGeo, stripeMat); m.position.y = 0.011; scene.add(m); return m; });
 
   const runnerMat = new MeshStandardMaterial({ color: 0xb6ff00, emissive: 0x6fa000, emissiveIntensity: 0.9 });
-  const runner = new Mesh(new BoxGeometry(0.5, 0.8, 0.5), runnerMat);
+  const runner = new Mesh(new BoxGeometry(0.62, 1.0, 0.62), runnerMat);
   const coneMat = new MeshStandardMaterial({ color: 0xff3b3b, emissive: 0x8a1010, emissiveIntensity: 0.9 });
-  const coneGeo = new ConeGeometry(0.6, 1.3, 4);
-  const cones = Array.from({ length: POOL }, () => { const m = new Mesh(coneGeo, coneMat); m.visible = false; m.position.y = 0.65; scene.add(m); return m; });
+  const coneGeo = new ConeGeometry(0.75, 1.6, 4);
+  const cones = Array.from({ length: POOL }, () => { const m = new Mesh(coneGeo, coneMat); m.visible = false; m.position.y = 0.8; scene.add(m); return m; });
   const glow = new PointLight(0xc8ff3a, 30, 22, 2);
   glow.position.set(0, 4, 3);
   scene.add(floor, railL, railR, runner, glow, new AmbientLight(0x4a9a22, 1.6));
@@ -198,7 +239,7 @@ export function createTrailView(onLost: () => void): TrailView3D {
   function dispose(): void {
     if (dead) return;
     dead = true;
-    for (const o of [floor.geometry, railGeo, stripeGeo, coneGeo, runner.geometry, floorMat, railMat, stripeMat, runnerMat, coneMat]) o.dispose();
+    for (const o of [floor.geometry, railGeo, stripeGeo, coneGeo, runner.geometry, floorMat, floorTex, sky, railMat, stripeMat, runnerMat, coneMat]) o.dispose();
     renderer.dispose();
     renderer.forceContextLoss();
   }
@@ -208,10 +249,13 @@ export function createTrailView(onLost: () => void): TrailView3D {
       if (dead) return;
       if (!canvas.isConnected) { dispose(); return; }
       fit(renderer, cam, canvas);
-      runner.position.set(0, 0.4 + Math.max(0, -s.y) / 60, 0);
+      const air = Math.max(0, -s.y) / 60;
+      runner.position.set(0, 0.5 + air, 0);
+      runner.scale.set(1 - air * 0.06, 1 + air * 0.08, 1 - air * 0.06);  // a little stretch in the air
       runner.rotation.y = s.t * 0.4;
       const off = (s.t * s.speed) / UNIT;
       stripes.forEach((m, i) => { m.position.z = 4 - ((i * 4 + off) % (STRIPES * 4)); });
+      floorTex.offset.y = off / 70 * 9;  // the grid streams toward you
       cones.forEach((m, i) => {
         const o = s.obstacles[i];
         m.visible = !!o;

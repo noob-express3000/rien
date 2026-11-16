@@ -4,8 +4,9 @@
 // Each game is self-contained: an intro card, a HUD, big controls, an end card, and a way back to the arcade.
 import { api, arcadeSaved, saved, type GameMove, type GameParams, type GameState, type Saved } from "./api";
 import { el } from "./dom";
-import { ENDED, errorText, openHome, shellWith } from "./frame";
+import { ENDED, errorText, openHome, shellWith, sleep } from "./frame";
 import { carveMaze, shiftCandidates, shiftWalls, type Cell } from "./mazecore.ts";
+import { hand, suit } from "./icons";
 import { sound } from "./sound";
 import type { TrailState } from "./game3d.ts";  // a type only: the 3D code itself loads on demand
 
@@ -17,19 +18,33 @@ class Run {
   wins = 0; losses = 0; rounds = 0; retries = 0; acts = 0; lastLost = false;
   readonly ticker: string[] = [];
   private readonly t0 = Date.now();
-  readonly line = el("p", { class: "director", "aria-live": "polite" }, Run.take() ?? "THE DIRECTOR IS WATCHING");
+  // what Rien says, and when it cheats: one quiet line under the score, never an instruction
+  readonly line = el("p", { class: "director", "aria-live": "polite" }, Run.take() ?? "");
+  // grit: how often you came back after losing; it is what wears the director down
   readonly fill = el("span", { class: "gritfill" });
-  readonly bar = el("div", { class: "grit", title: "grit" }, el("span", { class: "gritlabel" }, "GRIT"), this.fill);
+  readonly bar = el("div", { class: "grit", title: "Grit: rounds you played on after a loss" }, el("span", { class: "gritlabel" }, "GRIT"), this.fill);
   readonly you = el("span", { class: "pill you" }, "YOU 0");
   readonly rien = el("span", { class: "pill rien" }, "RIEN 0");
   readonly hud = el("div", { class: "hud" }, this.you, this.rien);
+  /** First-to-N games show pips instead of a bare number. */
+  pips(need: number): void { this.need = need; this.score(); }
+  private need = 0;
   /** `ss` is the session the game runs under: the live chat (results go into its reveal) or the arcade-only session. */
   constructor(readonly p: GameParams, readonly ss: Saved) {}
   say(msg: string): void {
     this.ticker.push(msg); this.line.textContent = msg;
     if (this.ticker.length > 30) this.ticker.shift();
   }
-  score(): void { this.you.textContent = `YOU ${this.wins}`; this.rien.textContent = `RIEN ${this.losses}`; }
+  score(): void {
+    const fill = (pill: HTMLElement, who: string, n: number) => {
+      if (!this.need) { pill.textContent = `${who} ${n}`; return; }
+      pill.replaceChildren(document.createTextNode(who),  // pips are drawn, not glyphs: the font has no dots
+        el("span", { class: "pips", "aria-label": `${n} of ${this.need}` },
+          ...Array.from({ length: this.need }, (_, i) => el("i", { class: i < n ? "on" : "" }))));
+    };
+    fill(this.you, "YOU", this.wins);
+    fill(this.rien, "RIEN", this.losses);
+  }
   cheats(): boolean { const c = Math.random() < this.p.cheat; if (c) { this.acts += 1; this.say("DIRECTOR: ADJUSTING"); } return c; }
   /** Call once per finished round. A round played after a loss is grit, and each one makes the director less sure. */
   round(won: boolean): void {
@@ -106,8 +121,13 @@ function intro(game: Game, begin: () => void): void {
     el("button", { class: "primary cta", type: "button", onclick: () => { sound.click(); begin(); } }, "START")));
 }
 
-function play(game: Game, run: Run, ...stage: HTMLElement[]): void {
-  shellWith({ left: backButton() }, el("h2", {}, TITLES[game][0]), run.line, ...stage, run.bar);
+/** One layout for every game: title and score on top, the game in the middle, the controls at the bottom (thumb reach). */
+function play(game: Game, run: Run, hud: HTMLElement, stage: HTMLElement, controls?: HTMLElement): void {
+  const body = shellWith({ left: backButton() },
+    el("div", { class: "g-head" }, el("h2", { class: "g-title" }, TITLES[game][0]), hud, run.line),
+    el("div", { class: "g-stage" }, stage),
+    el("div", { class: "g-foot" }, controls ?? null, run.bar));
+  body.classList.add("game");
 }
 
 /** The live chat if there is one, otherwise the arcade-only session (made on first use; no agreement needed). */
@@ -153,24 +173,48 @@ const beats = (a: number, b: number) => (a + 1) % 3 === b ? false : a !== b;  //
 
 function rps(run: Run): void {
   const need = run.p.rounds_to_win;
+  run.pips(need);
+  const slot = (who: string) => {
+    const icon = el("div", { class: "rps-ico" }, el("span", { class: "rps-q" }, "?"));
+    return { box: el("div", { class: "rps-side" }, el("span", { class: "rps-who" }, who), icon), icon };
+  };
+  const me = slot("YOU"), it = slot("RIEN");
   const status = el("p", { class: "versus", "aria-live": "polite" }, `First to ${need}.`);
+  const trail = el("div", { class: "rps-trail", "aria-hidden": "true" });
+  const arena = el("div", { class: "rps-arena" }, el("div", { class: "rps-faces" }, me.box, el("span", { class: "rps-vs" }, "VS"), it.box), status, trail);
   const pad = el("div", { class: "tiles" });
   const opp = new Opponent("rps", run);
   const history: string[] = [];
   const think = () => opp.ask({ history: history.slice(-20), wins: run.wins, losses: run.losses });
   think();  // it reads your pattern while you decide
-  let done = false;
-  MOVES.forEach((m, mine) => {
-    const b = el("button", { class: "tile", type: "button" }, m);
-    b.addEventListener("click", () => {
-      if (done) return;
+  const calm = () => document.documentElement.classList.contains("reduce-motion") || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const show = (s: { icon: HTMLElement }, move: number | null, text = "?") =>
+    s.icon.replaceChildren(move === null ? el("span", { class: "rps-q" }, text) : hand(move));
+  let done = false, busy = false;
+  const buttons = MOVES.map((m, mine) => {
+    const b = el("button", { class: "tile rps-btn", type: "button" }, hand(mine), el("span", {}, m));
+    b.addEventListener("click", async () => {
+      if (done || busy) return;
+      busy = true;  // taps during the half-second reveal are ignored, not queued
+      pad.classList.add("busy");
       sound.click();
+      me.box.className = it.box.className = "rps-side";
+      if (!calm()) for (const beat of ["ROCK", "PAPER", "SCISSORS"]) {  // the count, on both sides
+        show(me, null, beat[0]); show(it, null, beat[0]); status.textContent = beat;
+        await sleep(170);
+      }
       const predicted = opp.take()?.move;
       const theirs = run.cheats() ? (mine + 1) % 3  // a peek: the move that beats yours
         : predicted ? MOVES.indexOf(predicted as typeof MOVES[number]) : Math.floor(Math.random() * 3);
       history.push(m);
+      show(me, mine); show(it, theirs);
       const won = beats(mine, theirs), drew = mine === theirs;
+      trail.append(el("span", { class: drew ? "d" : won ? "w" : "l" }));
+      while (trail.childElementCount > 12) trail.firstElementChild?.remove();
+      busy = false;
+      pad.classList.remove("busy");
       if (drew) { status.textContent = `${m} against ${MOVES[theirs]}. Nothing.`; think(); return; }
+      me.box.classList.add(won ? "win" : "lose"); it.box.classList.add(won ? "lose" : "win");
       run.round(won);
       status.textContent = `${m} against ${MOVES[theirs]}. ${won ? "You take it." : "It takes it."}`;
       if (run.wins >= need || run.losses >= need || run.rounds >= 25) {
@@ -180,9 +224,10 @@ function rps(run: Run): void {
         pad.replaceWith(ending("rps", w, w ? "You won." : "It won."));
       } else think();
     });
-    pad.append(b);
+    return b;
   });
-  play("rps", run, run.hud, status, pad);
+  pad.append(...buttons);
+  play("rps", run, run.hud, arena, pad);
 }
 
 // ------------------------------------------------------------------ poker (five-card draw, one draw)
@@ -202,10 +247,22 @@ function handValue(h: Card[]): number {
 }
 const HAND = ["high card", "a pair", "two pair", "three of a kind", "a straight", "a flush", "a full house", "four of a kind", "a straight flush"];
 
+const RED = (c: Card) => c.s === 1 || c.s === 2;
+const rankText = (c: Card) => (RANKS[c.r] === "T" ? "10" : RANKS[c.r]);
+/** A card face: rank in the corner, a big drawn suit in the middle. */
+function face(c: Card, tag: "button" | "div" = "div"): HTMLElement {
+  return el(tag, { class: `pcard${RED(c) ? " red" : ""}`, ...(tag === "button" ? { type: "button", "aria-pressed": "false" } : {}),
+    "aria-label": label(c) },
+    el("span", { class: "corner" }, rankText(c), suit(c.s, "suit-sm")), suit(c.s, "suit-lg"), el("span", { class: "held" }, "KEEP"));
+}
+const back = () => el("div", { class: "pcard back", "aria-label": "face down" });
+
 function poker(run: Run): void {
   const need = run.p.rounds_to_win;
+  run.pips(need);
   const opp = new Opponent("poker", run);
-  const wrap = el("div", {});
+  const table = el("div", { class: "ptable" });
+  const foot = el("div", { class: "pfoot" });
   const deal = () => {
     const deck: Card[] = [];
     for (let r = 0; r < 13; r++) for (let s = 0; s < 4; s++) deck.push({ r, s });
@@ -214,13 +271,16 @@ function poker(run: Run): void {
     const hold = [false, false, false, false, false];
     opp.ask({ hand: theirs.map(label), wins: run.wins, losses: run.losses });  // it decides its discards while you choose yours
     const cards = el("div", { class: "pcards quizopts" });
-    const draw = el("button", { class: "primary cta", type: "button" }, "DRAW");
     mine.forEach((c, i) => {
-      const b = el("button", { class: `pcard${c.s === 1 || c.s === 2 ? " red" : ""}`, type: "button", "aria-pressed": "false", "aria-label": label(c) },
-        el("span", { class: "rank" }, RANKS[c.r] === "T" ? "10" : RANKS[c.r]), el("span", { class: "suit" }, "SHDC"[c.s]), el("span", { class: "held" }, "KEEP"));
+      const b = face(c, "button");
       b.addEventListener("click", () => { hold[i] = !hold[i]; b.classList.toggle("on", hold[i]); b.setAttribute("aria-pressed", String(hold[i])); sound.click(); });
       cards.append(b);
     });
+    const draw = el("button", { class: "primary cta wide", type: "button" }, "DRAW");
+    table.replaceChildren(
+      el("div", { class: "prow" }, el("span", { class: "plabel" }, "RIEN"), el("div", { class: "pcards" }, ...theirs.map(back))),
+      el("div", { class: "prow" }, el("span", { class: "plabel" }, "YOU · TAP TO KEEP"), cards));
+    foot.replaceChildren(draw);
     draw.addEventListener("click", () => {
       const cheat = run.cheats();
       const pick = (best: "low" | "high") => {  // a peek: look at three cards and take the one that hurts (or helps) most
@@ -234,19 +294,22 @@ function poker(run: Run): void {
       theirs.forEach((_, i) => { if (throwAway(i)) theirs[i] = cheat ? pick("high") : deck.shift() as Card; });
       const a = handValue(mine), b = handValue(theirs);
       run.round(a > b);
-      wrap.replaceChildren(el("p", { class: "versus" }, `You: ${mine.map(label).join(" ")} (${HAND[Math.floor(a / 1e6)]})`),
-        el("p", { class: "versus" }, `Rien: ${theirs.map(label).join(" ")} (${HAND[Math.floor(b / 1e6)]})`),
-        el("p", { class: a > b ? "mine" : "error" }, a === b ? "A tie goes to the house." : a > b ? "Yours." : "Its."));
+      const verdict = a === b ? "A tie goes to the house." : a > b ? "Yours." : "Its.";
+      table.replaceChildren(
+        el("div", { class: `prow${a < b || a === b ? " best" : ""}` }, el("span", { class: "plabel" }, `RIEN · ${HAND[Math.floor(b / 1e6)]}`),
+          el("div", { class: "pcards" }, ...theirs.map((c) => face(c)))),
+        el("div", { class: `prow${a > b ? " best" : ""}` }, el("span", { class: "plabel" }, `YOU · ${HAND[Math.floor(a / 1e6)]}`),
+          el("div", { class: "pcards" }, ...mine.map((c) => face(c)))),
+        el("p", { class: `verdict ${a > b ? "mine" : "error"}` }, verdict));
       if (run.wins >= need || run.losses >= need) {
         const w = run.wins >= need;
         void run.finish("poker", w);
-        wrap.append(ending("poker", w, w ? "Table is yours." : "Table is its."));
-      } else wrap.append(el("button", { class: "primary cta", type: "button", onclick: deal }, "Next hand"));
+        foot.replaceChildren(ending("poker", w, w ? "Table is yours." : "Table is its."));
+      } else foot.replaceChildren(el("button", { class: "primary cta wide", type: "button", onclick: deal }, "Next hand"));
     });
-    wrap.replaceChildren(el("p", { class: "k" }, "Tap to keep."), cards, draw);
   };
   deal();
-  play("poker", run, run.hud, wrap);
+  play("poker", run, run.hud, table, foot);
 }
 
 // ------------------------------------------------------------------ maze (the walls move)
@@ -269,7 +332,7 @@ async function maze(run: Run): Promise<void> {
   const ctx = flat.getContext("2d") as CanvasRenderingContext2D;
   const canvas = view3 ? view3.canvas : flat;
   const draw = () => {
-    if (view3) { view3.setView(me.x, me.y, turns); return; }
+    if (view3) { view3.setView(me.x, me.y, turns); look(); drawMini(); return; }
     ctx.fillStyle = "#030503"; ctx.fillRect(0, 0, flat.width, flat.height);
     g.forEach((row, y) => row.forEach((v, x) => { if (v) { ctx.fillStyle = "#1c3a0c"; ctx.fillRect(x * C, y * C, C - 1, C - 1); } }));
     ctx.fillStyle = "#ffb000"; ctx.fillRect(exit.x * C + 4, exit.y * C + 4, C - 8, C - 8);
@@ -288,7 +351,37 @@ async function maze(run: Run): Promise<void> {
     if (shifts >= 8) { run.p.cheat = 0; run.say("DIRECTOR: LOSING INTEREST"); }
   };
   const counter = el("span", { class: "pill" }, "MOVES 0");
-  const stage = el("div", { class: "stage" });
+  const stage = el("div", { class: "stage maze-stage" });
+  // first person only: a corner map of what you have seen (straight lines of sight from each cell you stood on)
+  const MC = 5;
+  const mini = view3 ? el("canvas", { width: W * MC, height: H * MC, class: "minimap", "aria-hidden": "true" }) as HTMLCanvasElement : null;
+  const seen = new Set<string>();
+  const look = () => {
+    seen.add(`${me.x},${me.y}`);
+    for (const [dx, dy] of VEC) {
+      for (let k = 1; k < 30; k++) {
+        const x = me.x + dx * k, y = me.y + dy * k;
+        if (g[y]?.[x] === undefined) break;
+        seen.add(`${x},${y}`);
+        if (g[y][x] === 1) break;
+      }
+    }
+  };
+  const drawMini = () => {
+    if (!mini) return;
+    const m = mini.getContext("2d") as CanvasRenderingContext2D;
+    m.clearRect(0, 0, mini.width, mini.height);
+    for (const key of seen) {
+      const [x, y] = key.split(",").map(Number);
+      m.fillStyle = g[y][x] === 1 ? "#2f6a12" : "#0b1a07";
+      m.fillRect(x * MC, y * MC, MC, MC);
+    }
+    if (seen.has(`${exit.x},${exit.y}`)) { m.fillStyle = "#ffb000"; m.fillRect(exit.x * MC, exit.y * MC, MC, MC); }
+    m.fillStyle = "#d4ff4a";
+    m.fillRect(me.x * MC, me.y * MC, MC, MC);
+    const [fx, fy] = VEC[facing()];  // a tick for where you face
+    m.fillRect(me.x * MC + MC / 2 - 1 + fx * MC, me.y * MC + MC / 2 - 1 + fy * MC, 2, 2);
+  };
   const step = (dx: number, dy: number) => {
     if (over || g[me.y + dy]?.[me.x + dx] !== 0) return;
     me.x += dx; me.y += dy; moves += 1;
@@ -304,6 +397,7 @@ async function maze(run: Run): Promise<void> {
       over = true; run.rounds = moves; run.wins = 1; run.losses = shifts;
       void run.finish("maze", true);
       view3?.dispose();
+      pad.remove();
       stage.replaceChildren(ending("maze", true, `Out, in ${moves} moves.`));
     }
   };
@@ -341,8 +435,8 @@ async function maze(run: Run): Promise<void> {
       arrow("", "RIGHT", "turn right", () => turn(1)), arrow("", "BACK", "step back", back))
     : el("div", { class: "dpad" }, arrow("up", "UP", "up", () => step(0, -1)), arrow("left", "LEFT", "left", () => step(-1, 0)),
       arrow("down", "DOWN", "down", () => step(0, 1)), arrow("right", "RIGHT", "right", () => step(1, 0)));
-  stage.append(canvas, pad);
-  play("maze", run, el("div", { class: "hud" }, counter), stage);
+  stage.append(canvas, ...(mini ? [mini] : []));
+  play("maze", run, el("div", { class: "hud" }, counter), stage, pad);
   draw();
 }
 
@@ -404,6 +498,8 @@ async function trail(run: Run): Promise<void> {
   canvas.addEventListener("pointerdown", jump);
   const jumpBtn = el("button", { class: "tile jump", type: "button", onclick: jump }, "JUMP");
   const progress = el("span", { class: "pill" }, `0 / ${GOAL}`);
+  const meter = el("div", { class: "trail-meter", "aria-hidden": "true" }, ...Array.from({ length: GOAL }, () => el("i", {})));
+  const mark = (n: number) => meter.querySelectorAll("i").forEach((s, i) => s.classList.toggle("on", i < n));
   let last = performance.now();
   const frame = (now: number) => {
     if (over) return;
@@ -419,21 +515,22 @@ async function trail(run: Run): Promise<void> {
         run.round(false); cleared = 0; obstacles.length = 0; nextAt = t + 1.6; run.say("YOU FELL");
         run.fill.style.width = `${Math.min(100, run.retries * 12.5)}%`;
         canvas.classList.add("hit"); window.setTimeout(() => canvas.classList.remove("hit"), 220);
-        progress.textContent = `0 / ${GOAL}`;
+        progress.textContent = `0 / ${GOAL}`; mark(0);
         break;
       }
-      if (!o.passed && o.x <= 30) { o.passed = true; cleared += 1; progress.textContent = `${cleared} / ${GOAL}`; }
+      if (!o.passed && o.x <= 30) { o.passed = true; cleared += 1; progress.textContent = `${cleared} / ${GOAL}`; mark(cleared); }
     }
     while (obstacles.length && obstacles[0].x < -30) obstacles.shift();
     if (cleared >= GOAL) {
       over = true; run.round(true);
       view.dispose();
+      jumpBtn.remove();
       void run.finish("trail", true); stage.replaceChildren(ending("trail", true, "You made it.")); return;
     }
     view.draw({ y, obstacles, speed: v, t });
     requestAnimationFrame(frame);
   };
-  stage.append(canvas, jumpBtn);
-  play("trail", run, el("div", { class: "hud" }, progress, run.you, run.rien), stage);
+  stage.append(canvas, meter);
+  play("trail", run, el("div", { class: "hud" }, progress, run.you, run.rien), stage, jumpBtn);
   requestAnimationFrame((n) => { last = n; frame(n); });
 }

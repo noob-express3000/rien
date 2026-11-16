@@ -192,6 +192,7 @@ def main() -> int:
                 if page.get_by_role("button", name="Again").count():
                     break
                 page.get_by_role("button", name="ROCK", exact=True).click()
+                page.wait_for_selector(".tiles:not(.busy), .endcard")  # let the reveal finish, as a person would
             expect(page.get_by_role("button", name="Again")).to_be_visible()
             open_game("MAZE")
             expect(page.get_by_role("heading", name="MAZE")).to_be_visible()
@@ -328,6 +329,7 @@ def main() -> int:
                 if page.get_by_role("button", name="Again").count():
                     break
                 page.get_by_role("button", name="ROCK", exact=True).click()
+                page.wait_for_selector(".tiles:not(.busy), .endcard")  # let the reveal finish, as a person would
             expect(page.get_by_role("button", name="Again")).to_be_visible()
             assert any("/v1/arcade" in u for u in sent) and any("/move" in u for u in sent), f"no arcade model play: {sent}"
             nav("INTEL", "DEBRIEF")
