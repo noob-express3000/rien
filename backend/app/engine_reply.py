@@ -31,15 +31,9 @@ log = logging.getLogger(__name__)
 
 
 class ReplyMixin:
-    def _draft_and_monitor(
-        self, session: Session, turn: Turn, ctx: Context, decision: TacticDecision,
-        choice: TacticChoice | None, usages: list[Usage],
-    ) -> tuple[str, Tactic, int, tuple[str, str, MonitorKind] | None]:
-        sid = session.session_id
-        if decision.tactic == Tactic.SAFE_FALLBACK:
-            return safety.SAFE_FALLBACK_MESSAGE, Tactic.SAFE_FALLBACK, 0, None
-        tchoice = TacticChoice(tactic=decision.tactic, rationale=decision.rationale[:300],
-                               persona=decision.persona)
+    def _first_draft_constraints(self, session: Session, ctx: Context) -> list[str]:
+        """What the writer is told on the first draft: no figures if they asked for proof, a probe question, a pressing
+        move, an engagement move. The chosen moves and the engagement tally are recorded for the reveal."""
         constraints: list[str] = []
         if safety.asks_for_numbers(ctx.message.text):
             constraints.append(safety.NO_NUMBERS_HINT)  # the first draft already knows: no figures to give
@@ -64,6 +58,52 @@ class ReplyMixin:
             moves.append(eng[0])
         self._turn.moves = moves
         self._turn.engagement = {"elapsed_s": round(elapsed_min * 60), "target_s": round(self.s.engagement_target_minutes * 60)}
+        return constraints
+
+    def _write(self, sid: str, turn: Turn, ctx: Context, tchoice: TacticChoice, constraints: list[str]):
+        """One draft from the primary writer; if that fails (not a guardrail block), one from the backup writer."""
+        self._guard("write_response")
+        try:
+            return self.provider.write_response(ctx, tchoice, constraints)
+        except GuardrailBlocked:
+            raise
+        except ProviderError as e:
+            backup = getattr(self.provider, "backup_writer_model", None)
+            if not backup:
+                raise
+            self._model_error(sid, turn.turn_id, "write_response", e)
+            self._guard("write_response_backup")  # still inside the API Gateway limit
+            return self.provider.write_response(ctx, tchoice, constraints, model_id=backup)
+
+    def _repair(self, draft: str, recent_ai: list[str]) -> str:
+        """Cheap fixes in code, so a model retry is not spent on them."""
+        draft = safety.strip_emoji(safety.truncate_to_tokens(safety.tidy_text(draft), self.s.max_output_tokens))
+        draft = safety.fix_question_clutch(draft, recent_ai)  # questions are a tool: enforced in code
+        draft = safety.drop_unsupported_numbers(draft)  # a lone bare figure is cut, not retried
+        draft = safety.fix_run_on(draft)  # long replies are trimmed in code, not retried
+        return safety.fix_soft_open(draft)  # a leading concession is cut in code, not retried
+
+    @staticmethod
+    def _code_verdict(draft: str, ctx: Context):
+        """Every deterministic rule: the output policy, then source credit (only what this turn's notes name)."""
+        verdict = safety.check_output(draft)
+        if verdict.allowed:
+            notes_blob = " ".join(
+                [f"{s.get('source', '')} {s.get('title', '')} {s.get('excerpt', '')}" for s in ctx.research]
+                + [f"{d.get('title', '')} {d.get('concept', '')} {d.get('summary', '')}" for d in ctx.retrieved])
+            verdict = safety.check_attribution(draft, notes_blob) or verdict
+        return verdict
+
+    def _draft_and_monitor(
+        self, session: Session, turn: Turn, ctx: Context, decision: TacticDecision,
+        choice: TacticChoice | None, usages: list[Usage],
+    ) -> tuple[str, Tactic, int, tuple[str, str, MonitorKind] | None]:
+        sid = session.session_id
+        if decision.tactic == Tactic.SAFE_FALLBACK:
+            return safety.SAFE_FALLBACK_MESSAGE, Tactic.SAFE_FALLBACK, 0, None
+        tchoice = TacticChoice(tactic=decision.tactic, rationale=decision.rationale[:300],
+                               persona=decision.persona)
+        constraints = self._first_draft_constraints(session, ctx)
         attempts = 4  # first draft + up to THREE rewrites; a writer call is ~1.5 s now, so retries are cheap
         # 2026-11-16 simulation: 8 of 10 canned replies were the turn budget running out AFTER a draft had already
         # cleared the output guardrail and every code rule. Such a draft is kept, and sent if time runs out, provided
@@ -81,18 +121,7 @@ class ReplyMixin:
 
         for attempt in range(attempts):  # drafts 3 and 4 are deliberately plain
             try:
-                self._guard("write_response")
-                try:
-                    draft, u = self.provider.write_response(ctx, tchoice, constraints)
-                except GuardrailBlocked:
-                    raise
-                except ProviderError as e:
-                    backup = getattr(self.provider, "backup_writer_model", None)
-                    if not backup:
-                        raise
-                    self._model_error(sid, turn.turn_id, "write_response", e)
-                    self._guard("write_response_backup")  # still inside the API Gateway limit
-                    draft, u = self.provider.write_response(ctx, tchoice, constraints, model_id=backup)
+                draft, u = self._write(sid, turn, ctx, tchoice, constraints)
                 usages.append(u)
             except GuardrailBlocked:
                 d = MonitorDecision(allowed=False, decision=MonitorKind.REWRITE, categories=["output_guardrail"],
@@ -111,17 +140,8 @@ class ReplyMixin:
                 return out_of_time("write_response", e) or (
                     safety.SAFE_FALLBACK_MESSAGE, Tactic.SAFE_FALLBACK, attempt, None)
             recent_ai = [t.text for t in ctx.recent_turns if t.speaker == Speaker.ENTITY.value]
-            draft = safety.strip_emoji(safety.truncate_to_tokens(safety.tidy_text(draft), self.s.max_output_tokens))
-            draft = safety.fix_question_clutch(draft, recent_ai)  # questions are a tool: enforced in code
-            draft = safety.drop_unsupported_numbers(draft)  # a lone bare figure is cut, not retried
-            draft = safety.fix_run_on(draft)  # long replies are trimmed in code, not retried
-            draft = safety.fix_soft_open(draft)  # a leading concession is cut in code, not retried
-            verdict = safety.check_output(draft)
-            if verdict.allowed:
-                notes_blob = " ".join(
-                    [f"{s.get('source', '')} {s.get('title', '')} {s.get('excerpt', '')}" for s in ctx.research]
-                    + [f"{d.get('title', '')} {d.get('concept', '')} {d.get('summary', '')}" for d in ctx.retrieved])
-                verdict = safety.check_attribution(draft, notes_blob) or verdict
+            draft = self._repair(draft, recent_ai)
+            verdict = self._code_verdict(draft, ctx)
             if verdict.allowed and draft and not safety.has_checkable_claim(draft):
                 spare = draft  # cleared the guardrail (inside write_response) and every deterministic rule
             if verdict.allowed and attempt < 1:  # style costs at most ONE retry: time is the scarcest thing in a turn
