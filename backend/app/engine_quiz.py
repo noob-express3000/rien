@@ -1,0 +1,93 @@
+"""Quiz and games activity inside a session: live rounds, card results, and game results, all as recorded events.
+
+A mixin like the others: it relies on the attributes Engine sets in __init__. Nothing here changes how the chat works.
+"""
+
+from __future__ import annotations
+
+import random
+
+from . import quiz, safety
+from .engine_common import EngineError
+from .folding import fold_events
+from .models import EventType, SessionStatus, Speaker, Tactic, TacticChoice
+from .providers import GuardrailBlocked, ProviderError
+
+
+class QuizMixin:
+    _rng = random.Random()
+
+    def _active(self, session_id: str):
+        session = self.get_session(session_id)
+        if session.status != SessionStatus.ACTIVE or not session.consent_at:
+            raise EngineError(409, "session_not_active", "this needs an active session")
+        return session
+
+    def quiz_round(self, session_id: str) -> dict:
+        """A live round: RIEN writes a short message with a secret tactic; the participant names it."""
+        session = self._active(session_id)
+        topic_item = self._rng.choice(self.catalogue.items) if self.catalogue.items else None
+        topic = topic_item.probe if topic_item else "how people spend their evenings"
+        turns = self.store.list_turns(session_id)
+        last = next((t for t in reversed(turns) if t.speaker == Speaker.PARTICIPANT), None)
+        for _ in range(3):
+            tactic = self._rng.choice(quiz.LIVE_TACTICS)
+            name = tactic.replace("_", " ").lower()
+            hint = quiz.QUIZ_HINT.format(name=name, explanation=explain(tactic), topic=topic)
+            try:
+                state = self.store.get_state(session_id)
+                view = fold_events(self.store.list_events(session_id))
+                if last is None:  # a quiz before any chat: a stand-in context is enough, the hint carries the job
+                    from .models import Turn
+                    last = Turn(session_id=session_id, ordinal=0, speaker=Speaker.PARTICIPANT, text="hello")
+                ctx = self._build_context(state, turns, last, session.turn_count, view, None)
+                choice = TacticChoice(tactic=Tactic(tactic), rationale="quiz round",
+                                      persona=TacticChoice(tactic=Tactic.RAPPORT, rationale="").persona)
+                text, usage = self.provider.write_response(ctx, choice, [hint])
+            except (GuardrailBlocked, ProviderError):
+                continue
+            text = self._repair(text, [])
+            if not self._code_verdict(text, ctx).allowed or safety.has_checkable_claim(text) or len(text.split()) > 60:
+                continue
+            round_id = self.events.append(
+                session_id, EventType.QUIZ_ROUND,
+                {"tactic": tactic, "text": text, "usage": self._usage_payload([usage])}).event_id
+            options = {tactic, *self._rng.sample([t for t in quiz.LIVE_TACTICS if t != tactic], 3)}
+            return {"round_id": round_id, "text": text, "options": sorted(options)}
+        raise EngineError(503, "quiz_unavailable", "could not write a round just now; try again")
+
+    def quiz_answer(self, session_id: str, round_id: str, guess: str) -> dict:
+        self._active(session_id)
+        events = self.store.list_events(session_id)
+        rnd = next((e for e in events if e.event_type == EventType.QUIZ_ROUND and e.event_id == round_id), None)
+        if rnd is None:
+            raise EngineError(404, "no_such_round", "unknown quiz round")
+        if any(e.event_type == EventType.QUIZ_ANSWER and e.payload.get("round_id") == round_id for e in events):
+            raise EngineError(409, "already_answered", "this round was already answered")
+        answer = rnd.payload["tactic"]
+        correct = guess == answer
+        self.events.append(session_id, EventType.QUIZ_ANSWER,
+                           {"round_id": round_id, "guess": guess, "answer": answer, "correct": correct})
+        return {"correct": correct, "answer": answer, "explanation": explain(answer)}
+
+    def quiz_cards(self, session_id: str, results: list[dict]) -> dict:
+        """Card results (fixed cards, answered in the browser) recorded so the reveal and the rating can use them."""
+        self._active(session_id)
+        known = {c["id"]: c for c in quiz.load(self.s.knowledge_dir)["cards"]}
+        rows = []
+        for r in results[:60]:
+            card = known.get(r.get("card_id"))
+            if card is None:
+                continue
+            rows.append({"card_id": card["id"], "tactic": card["tactic"], "guess": r.get("guess"),
+                         "fair_guess": r.get("fair_guess"), "tactic_correct": r.get("guess") == card["tactic"],
+                         "fair_correct": r.get("fair_guess") == card["fair"]})
+        if rows:
+            self.events.append(session_id, EventType.QUIZ_CARDS, {"results": rows})
+        return {"recorded": len(rows)}
+
+
+def explain(tactic: str) -> str:
+    from .reveal_text import TACTIC_EXPLANATIONS
+
+    return TACTIC_EXPLANATIONS.get(tactic, tactic)

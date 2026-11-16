@@ -19,6 +19,7 @@ from .reveal_sections import (
     make_ctx,
     monitor_section,
     objectives_section,
+    quiz_section,
     tactics_section,
     techniques_section,
     timeline_section,
@@ -44,8 +45,10 @@ def build_reveal(
         tactics,
         monitor_section(c),
         techniques_section(c, used),
+        quiz_section(c),
         limitations_section(c),
     ]
+    sections = [x for x in sections if x]
     errors = verify_chain(events, anchor)
     items = [{"item_id": hid, "type": "HYPOTHESIS", "label": h.label, "rating": c.latest_rating.get(hid)}
              for hid, h in view.hypotheses.items()]

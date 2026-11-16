@@ -10,7 +10,9 @@ export const ENDED: Status[] = ["DEBRIEFING", "EXITED", "COMPLETED"];
 export const routes: {
   consent: () => Promise<void>;
   reveal: (s: Saved, anchor?: string) => Promise<void>;
-} = { consent: async () => {}, reveal: async () => {} };
+  quiz: (mode: "study" | "cards" | "chat") => Promise<void>;
+  resume: () => Promise<void>;
+} = { consent: async () => {}, reveal: async () => {}, quiz: async () => {}, resume: async () => {} };
 
 // Browsers only allow audio after a gesture; any click (e.g. after a reload) unlocks it.
 document.addEventListener("pointerdown", () => sound.unlock(), { once: false, passive: true });
@@ -42,7 +44,8 @@ function subItems(m: Menu): Sub[] {
       { label: "Exit", run: ui.exit ?? undefined },
     ];
     case "ARCADE": return [{ label: "RPS" }, { label: "Poker" }, { label: "Maze" }, { label: "Trail" }];
-    case "QUIZ": return [{ label: "Chat" }, { label: "Cards" }, { label: "Study" }];
+    case "QUIZ": return [{ label: "Chat", run: () => void routes.quiz("chat") }, { label: "Cards", run: () => void routes.quiz("cards") },
+      { label: "Study", run: () => void routes.quiz("study") }];
     case "INTEL": {
       const go = (anchor: string) => (s && ended ? () => void routes.reveal(s, anchor) : undefined);
       return [{ label: "Logs", run: go("logs") }, { label: "Debrief", run: go("") },
@@ -55,7 +58,10 @@ function renderMenus(): void {
   clear(optsPane);
   (["CHAT", "ARCADE", "QUIZ", "INTEL"] as Menu[]).forEach((m) => {
     const b = el("button", { type: "button", class: `opt${ui.menu === m ? " on" : ""}`, "aria-pressed": String(ui.menu === m) }, m);
-    b.addEventListener("click", () => { ui.menu = m; renderMenus(); });
+    b.addEventListener("click", () => {
+      ui.menu = m; renderMenus();
+      if (m === "CHAT" && !document.querySelector(".canvas .log")) void routes.resume();  // back from a program: restore the chat
+    });
     optsPane.append(b);
   });
   clear(subPane);

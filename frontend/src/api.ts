@@ -31,6 +31,11 @@ export interface Reveal {
   integrity: { chain_valid: boolean; event_count: number; head_hash: string | null; anchored: boolean };
 }
 
+export interface QuizContent {
+  cards: { id: string; tactic: string; text: string; fair: boolean; why: string }[];
+  tactics: Record<string, { explanation: string; sources: { title: string; source: string; summary: string }[] }>;
+}
+
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string) { super(message); }
 }
@@ -76,6 +81,12 @@ export const api = {
   exit: (s: Saved) =>
     call<{ status: Status; debrief: Reveal }>("POST", `/v1/sessions/${s.id}/exit`, undefined, s.token),
   intro: () => call<{ available: boolean; bytes: number }>("GET", "/v1/intro"),
+  quiz: () => call<QuizContent>("GET", "/v1/quiz"),
+  quizRound: (s: Saved) => call<{ round_id: string; text: string; options: string[] }>("POST", `/v1/sessions/${s.id}/quiz/round`, {}, s.token),
+  quizAnswer: (s: Saved, round_id: string, guess: string) =>
+    call<{ correct: boolean; answer: string; explanation: string }>("POST", `/v1/sessions/${s.id}/quiz/answer`, { round_id, guess }, s.token),
+  quizCards: (s: Saved, results: { card_id: string; guess: string | null; fair_guess: boolean | null }[]) =>
+    call<{ recorded: number }>("POST", `/v1/sessions/${s.id}/quiz/cards`, { results }, s.token),
   eula: () => call<{ version: string; text: string }>("GET", "/v1/eula"),
   nudge: (s: Saved) =>
     call<{ nudge: { turn_id: string; entity_text: string; nudge_index: number } | null }>(

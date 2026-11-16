@@ -147,6 +147,17 @@ def main() -> int:
             expect(page.locator(".bubble.ai").last).to_contain_text("not a person")
             assert page.locator(".bubble.me img").count() == 0
 
+            # --- the quiz: cards (name it, then fair or foul), then back to the chat with the conversation intact
+            page.locator(".opts button", has_text="QUIZ").click()
+            page.locator(".subopts button", has_text="CARDS").click()
+            expect(page.get_by_role("heading", name="Cards", exact=True)).to_be_visible()
+            page.locator(".quizopts button").first.click()
+            page.get_by_role("button", name="fair persuasion").click()
+            expect(page.get_by_role("button", name="Next")).to_be_visible()
+            page.locator(".opts button", has_text="CHAT").click()
+            expect(page.locator(".bubble.ai").first).to_be_visible()  # the conversation is back
+            expect(page.locator("#msg")).to_be_enabled()
+
             # --- asking what is going on gets an honest answer, and the machine KEEPS GOING
             page.fill("#msg", "Wait, are you trying to persuade me?")
             page.get_by_role("button", name="Send").click()

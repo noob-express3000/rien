@@ -19,6 +19,7 @@ from .catalogue import Catalogue
 from .config import CONSENT_VERSION, Settings
 from .engine_analysis import AnalysisMixin
 from .engine_common import ENDED, EngineError, _error_detail
+from .engine_quiz import QuizMixin
 from .engine_reply import ReplyMixin
 from .events import EventLog, sha256_text, verify_chain
 from .folding import View, fold_events
@@ -74,7 +75,7 @@ DISCLOSURE = (
 )
 
 
-class Engine(AnalysisMixin, ReplyMixin):
+class Engine(AnalysisMixin, ReplyMixin, QuizMixin):
     def __init__(
         self,
         settings: Settings,

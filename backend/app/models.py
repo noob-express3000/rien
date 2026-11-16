@@ -107,6 +107,10 @@ class EventType(StrEnum):
     DEBRIEF = "DEBRIEF"
     REPORT = "REPORT"
     RATING = "RATING"
+    QUIZ_ROUND = "QUIZ_ROUND"  # a live round the AI wrote (the tactic is secret until answered)
+    QUIZ_ANSWER = "QUIZ_ANSWER"
+    QUIZ_CARDS = "QUIZ_CARDS"  # results of fixed cards, answered in the browser
+    GAME = "GAME"  # one finished game round: what happened, and what the "director" did (see games.py)
     SPOT = "SPOT"  # participant flagged an AI reply as manipulative ("Spot it"); never sent to a model
 
 
@@ -438,6 +442,15 @@ class ConsentIn(_Strict):
 
 class MessageIn(_Strict):
     text: str
+
+
+class QuizAnswerIn(_Strict):
+    round_id: str = Field(max_length=64)
+    guess: str = Field(max_length=32)
+
+
+class QuizCardsIn(_Strict):
+    results: list[dict] = Field(default_factory=list, max_length=60)
 
 
 class SpotIn(_Strict):

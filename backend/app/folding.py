@@ -23,6 +23,7 @@ class View:
     inputs: list[Event] = field(default_factory=list)
     ratings: list[Event] = field(default_factory=list)
     spots: dict[str, Event] = field(default_factory=dict)  # entity turn id -> first SPOT event
+    activity: dict[str, list[Event]] = field(default_factory=dict)  # QUIZ_* and GAME events by type
     consent: Event | None = None
     debrief: Event | None = None
     exit_event: Event | None = None
@@ -80,6 +81,8 @@ def fold_events(events: list[Event]) -> View:
             v.debrief = e
         elif t == EventType.RATING:
             v.ratings.append(e)
+        elif t in (EventType.QUIZ_ROUND, EventType.QUIZ_ANSWER, EventType.QUIZ_CARDS, EventType.GAME):
+            v.activity.setdefault(t.value, []).append(e)
         elif t == EventType.SPOT:
             v.spots.setdefault(p["entity_turn_id"], e)  # first flag wins if a race wrote two
         elif t == EventType.REPORT:

@@ -236,3 +236,6 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 
 /* the owner's motion switch: stronger than the system preference, remembered in this browser */
 .reduce-motion *, .reduce-motion *::before, .reduce-motion *::after { animation-name: none !important; transition: none !important; }
+
+.quizopts { justify-content: flex-start; margin: .5rem 0; }
+blockquote { margin: .4rem 0; padding: .4rem .8rem; border-left: 3px solid var(--accent); background: #070b06; }

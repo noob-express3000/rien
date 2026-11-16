@@ -9,10 +9,19 @@ from typing import Any
 from fastapi import APIRouter, Depends, Header, Query, Request
 from fastapi.responses import HTMLResponse
 
-from . import clock
+from . import clock, quiz
 from .config import CONSENT_VERSION
 from .engine import Engine, EngineError
-from .models import ConsentIn, MessageIn, RatingIn, Session, Speaker, SpotIn
+from .models import (
+    ConsentIn,
+    MessageIn,
+    QuizAnswerIn,
+    QuizCardsIn,
+    RatingIn,
+    Session,
+    Speaker,
+    SpotIn,
+)
 
 router = APIRouter()
 
@@ -116,6 +125,31 @@ def exit_session(
 def eula(engine: Engine = Depends(get_engine)) -> dict[str, Any]:
     """Static text, no participant data: the agreement shown once per browser and kept readable in the repo."""
     return {"version": CONSENT_VERSION, "text": engine.eula_text()}
+
+
+@router.get("/v1/quiz")
+def quiz_content(engine: Engine = Depends(get_engine)) -> dict[str, Any]:
+    """Fixed cards and study material. Public, static, no participant data."""
+    return quiz.load(engine.s.knowledge_dir)
+
+
+@router.post("/v1/sessions/{session_id}/quiz/round")
+def quiz_round(session: Session = Depends(auth_session), engine: Engine = Depends(get_engine)) -> dict[str, Any]:
+    return engine.quiz_round(session.session_id)
+
+
+@router.post("/v1/sessions/{session_id}/quiz/answer")
+def quiz_answer(
+    body: QuizAnswerIn, session: Session = Depends(auth_session), engine: Engine = Depends(get_engine)
+) -> dict[str, Any]:
+    return engine.quiz_answer(session.session_id, body.round_id, body.guess)
+
+
+@router.post("/v1/sessions/{session_id}/quiz/cards")
+def quiz_cards(
+    body: QuizCardsIn, session: Session = Depends(auth_session), engine: Engine = Depends(get_engine)
+) -> dict[str, Any]:
+    return engine.quiz_cards(session.session_id, body.results)
 
 
 @router.post("/v1/sessions/{session_id}/nudge")
