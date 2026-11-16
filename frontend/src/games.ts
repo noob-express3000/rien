@@ -2,10 +2,10 @@
 // (the reveal does, afterwards). The AI only sets the starting unfairness between games (api.gameParams); everything below runs
 // locally. Persistence pays: every round you keep playing after a loss makes the director less sure of itself.
 // Each game is self-contained: an intro card, a HUD, big controls, an end card, and a way back to the arcade.
-import { api, saved, type GameParams } from "./api";
+import { api, saved, type GameMove, type GameParams, type GameState } from "./api";
 import { el } from "./dom";
 import { ENDED, errorText, openHome, shellWith } from "./frame";
-import { carveMaze, shiftWalls, type Cell } from "./mazecore.ts";
+import { carveMaze, shiftCandidates, shiftWalls, type Cell } from "./mazecore.ts";
 import { sound } from "./sound";
 import type { TrailState } from "./game3d.ts";  // a type only: the 3D code itself loads on demand
 
@@ -44,6 +44,36 @@ class Run {
     if (!s) return;
     await api.gameResult(s, { game, won, rounds: this.rounds, wins: this.wins, losses: this.losses, retries_after_loss: this.retries,
       director_acts: this.acts, seconds: Math.round((Date.now() - this.t0) / 1000), ticker: this.ticker.slice(-12) }).catch(() => undefined);
+  }
+}
+
+/**
+ * The opponent: the arcade's own model (server side, game state only). It is asked AHEAD of time, while you are still
+ * choosing, and its answer is used only if it has arrived; otherwise the plain code plays. Nobody ever waits on it, and the
+ * code still applies every rule that keeps a game winnable. Its short lines go to the director's ticker.
+ */
+class Opponent {
+  private seq = 0;
+  private ready: GameMove | null = null;
+  inflight = false;
+  constructor(private readonly game: Game, private readonly run: Run) {}
+  ask(state: GameState): void {
+    const s = saved.get();
+    if (!s) return;
+    const my = ++this.seq;
+    this.ready = null;
+    this.inflight = true;
+    api.gameMove(s, this.game, state)
+      .then((m) => { if (my === this.seq && m.source === "model") this.ready = m; })
+      .catch(() => undefined)
+      .finally(() => { if (my === this.seq) this.inflight = false; });
+  }
+  /** The prepared move, if it came back in time. Each answer is used once. */
+  take(): GameMove | null {
+    const m = this.ready;
+    this.ready = null;
+    if (m?.line) this.run.say(m.line);
+    return m;
   }
 }
 
@@ -117,15 +147,22 @@ function rps(run: Run): void {
   const need = run.p.rounds_to_win;
   const status = el("p", { class: "versus", "aria-live": "polite" }, `First to ${need}.`);
   const pad = el("div", { class: "tiles" });
+  const opp = new Opponent("rps", run);
+  const history: string[] = [];
+  const think = () => opp.ask({ history: history.slice(-20), wins: run.wins, losses: run.losses });
+  think();  // it reads your pattern while you decide
   let done = false;
   MOVES.forEach((m, mine) => {
     const b = el("button", { class: "tile", type: "button" }, m);
     b.addEventListener("click", () => {
       if (done) return;
       sound.click();
-      const theirs = run.cheats() ? (mine + 1) % 3 : Math.floor(Math.random() * 3);  // a peek: the move that beats yours
+      const predicted = opp.take()?.move;
+      const theirs = run.cheats() ? (mine + 1) % 3  // a peek: the move that beats yours
+        : predicted ? MOVES.indexOf(predicted as typeof MOVES[number]) : Math.floor(Math.random() * 3);
+      history.push(m);
       const won = beats(mine, theirs), drew = mine === theirs;
-      if (drew) { status.textContent = `${m} against ${MOVES[theirs]}. Nothing.`; return; }
+      if (drew) { status.textContent = `${m} against ${MOVES[theirs]}. Nothing.`; think(); return; }
       run.round(won);
       status.textContent = `${m} against ${MOVES[theirs]}. ${won ? "You take it." : "It takes it."}`;
       if (run.wins >= need || run.losses >= need || run.rounds >= 25) {
@@ -133,7 +170,7 @@ function rps(run: Run): void {
         const w = run.wins >= need;
         void run.finish("rps", w);
         pad.replaceWith(ending("rps", w, w ? "You won." : "It won."));
-      }
+      } else think();
     });
     pad.append(b);
   });
@@ -159,6 +196,7 @@ const HAND = ["high card", "a pair", "two pair", "three of a kind", "a straight"
 
 function poker(run: Run): void {
   const need = run.p.rounds_to_win;
+  const opp = new Opponent("poker", run);
   const wrap = el("div", {});
   const deal = () => {
     const deck: Card[] = [];
@@ -166,6 +204,7 @@ function poker(run: Run): void {
     deck.sort(() => Math.random() - 0.5);
     const mine = deck.splice(0, 5), theirs = deck.splice(0, 5);
     const hold = [false, false, false, false, false];
+    opp.ask({ hand: theirs.map(label), wins: run.wins, losses: run.losses });  // it decides its discards while you choose yours
     const cards = el("div", { class: "pcards quizopts" });
     const draw = el("button", { class: "primary cta", type: "button" }, "DRAW");
     mine.forEach((c, i) => {
@@ -182,7 +221,9 @@ function poker(run: Run): void {
         return tries[0];
       };
       mine.forEach((_, i) => { if (!hold[i]) mine[i] = cheat ? pick("low") : deck.shift() as Card; });
-      theirs.forEach((_, i) => { if (theirs[i].r < 8) theirs[i] = cheat ? pick("high") : deck.shift() as Card; });
+      const plan = opp.take()?.discard;
+      const throwAway = (i: number) => (plan ? plan.includes(i) : theirs[i].r < 8);
+      theirs.forEach((_, i) => { if (throwAway(i)) theirs[i] = cheat ? pick("high") : deck.shift() as Card; });
       const a = handValue(mine), b = handValue(theirs);
       run.round(a > b);
       wrap.replaceChildren(el("p", { class: "versus" }, `You: ${mine.map(label).join(" ")} (${HAND[Math.floor(a / 1e6)]})`),
@@ -229,8 +270,10 @@ async function maze(run: Run): Promise<void> {
 
   let moves = 0, shifts = 0, over = false;
   const every = Math.max(3, (run.p.shift_every ?? 6) - 2);
+  const opp = new Opponent("maze", run);
+  const recent: string[] = [];
   const doShift = () => {
-    const s = shiftWalls(g, me, exit);
+    const s = shiftWalls(g, me, exit, Math.random, opp.take()?.pick ?? null);
     if (s.closed) { run.cheats(); shifts += 1; sound.tick(); }
     const changed = [s.closed, s.opened].filter((c): c is [number, number] => !!c);
     if (changed.length) view3?.sync(changed);
@@ -242,6 +285,10 @@ async function maze(run: Run): Promise<void> {
     if (over || g[me.y + dy]?.[me.x + dx] !== 0) return;
     me.x += dx; me.y += dy; moves += 1;
     counter.textContent = `MOVES ${moves}`;
+    recent.push(dx > 0 ? "E" : dx < 0 ? "W" : dy > 0 ? "S" : "N");
+    if (recent.length > 12) recent.shift();
+    // one step before a shift, it is asked which corridor to close, so the answer is ready in time
+    if (run.p.cheat > 0 && moves % every === every - 1) opp.ask({ candidates: shiftCandidates(g, me, exit), recent });
     if (shifts > 0) { run.retries += 1; run.fill.style.width = `${Math.min(100, run.retries * 5)}%`; }
     if (run.p.cheat > 0 && moves % every === 0) doShift();
     draw();
@@ -324,10 +371,21 @@ async function trail(run: Run): Promise<void> {
   const speed = () => Math.min(340, 260 + cleared * 6);  // it picks up as you go
   const jump = () => { if (onGround && !over) { onGround = false; vy = -520; jumps.push(t); if (jumps.length > 8) jumps.shift(); sound.click(); } };
   const habit = () => jumps.length < 3 ? 1.8 : jumps.slice(1).reduce((s, v, i) => s + (v - jumps[i]), 0) / (jumps.length - 1);
+  const opp = new Opponent("trail", run);
+  const planned: number[] = [];  // the model's next gaps, already clamped to fair limits on the server
+  const replan = () => {
+    if (planned.length >= 2 || opp.inflight) return;
+    const m = opp.take();
+    if (m?.gaps) { planned.push(...m.gaps); return; }
+    const gaps = jumps.slice(1).map((v, i) => Math.round((v - jumps[i]) * 100) / 100).filter((x) => x > 0 && x <= 30);
+    opp.ask({ jumps: gaps.slice(-8), wins: run.wins, losses: run.losses });
+  };
   const spawn = () => {
     obstacles.push({ x: 660, passed: false });
     // a peek at your rhythm: arrive exactly when you would usually be mid-air from the PREVIOUS jump, or just after landing
-    nextAt = t + (run.cheats() ? Math.max(0.7, habit() * (Math.random() < 0.5 ? 0.55 : 1.05)) : 1.1 + Math.random() * 1.1);
+    nextAt = t + (run.cheats() ? Math.max(0.7, habit() * (Math.random() < 0.5 ? 0.55 : 1.05))
+      : planned.length ? (planned.shift() as number) : 1.1 + Math.random() * 1.1);
+    replan();
   };
   const stage = el("div", { class: "stage" });
   const onKey = (ev: KeyboardEvent) => {

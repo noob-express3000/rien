@@ -111,6 +111,7 @@ class EventType(StrEnum):
     QUIZ_ANSWER = "QUIZ_ANSWER"
     QUIZ_CARDS = "QUIZ_CARDS"  # results of fixed cards, answered in the browser
     GAME = "GAME"  # one finished game round: what happened, and what the "director" did (see games.py)
+    GAME_MOVE = "GAME_MOVE"  # the game model chose a move (its input is the game state only, never the chat)
     SPOT = "SPOT"  # participant flagged an AI reply as manipulative ("Spot it"); never sent to a model
 
 
@@ -447,6 +448,32 @@ class MessageIn(_Strict):
 class QuizAnswerIn(_Strict):
     round_id: str = Field(max_length=64)
     guess: str = Field(max_length=32)
+
+
+class GameMoveIn(_Strict):
+    """The game state the game model may see. Bounded and game-only: no chat text ever goes to the game model."""
+
+    history: list[str] = Field(default_factory=list, max_length=30)  # rps: their earlier moves
+    hand: list[str] = Field(default_factory=list, max_length=5)  # poker: the model's own cards, e.g. "QS"
+    candidates: list[int] = Field(default_factory=list, max_length=6)  # maze: steps ahead where a corridor could close
+    recent: list[str] = Field(default_factory=list, max_length=20)  # maze: their last moves, N E S W
+    jumps: list[float] = Field(default_factory=list, max_length=8)  # trail: seconds between their recent jumps
+    wins: int = Field(default=0, ge=0, le=200)
+    losses: int = Field(default=0, ge=0, le=200)
+
+    @field_validator("history", "hand", "recent")
+    @classmethod
+    def _short_tokens(cls, v: list[str]) -> list[str]:
+        if any(len(x) > 10 for x in v):
+            raise ValueError("game tokens are short")
+        return v
+
+    @field_validator("jumps")
+    @classmethod
+    def _sane_jumps(cls, v: list[float]) -> list[float]:
+        if any(not (0 <= x <= 30) for x in v):
+            raise ValueError("jump gaps are seconds between 0 and 30")
+        return v
 
 
 class GameResultIn(_Strict):

@@ -79,6 +79,25 @@ class QuizMixin:
         earlier = [e.payload for e in events if e.event_type == EventType.GAME]
         return games.director_params(game, pacing.guard_level(events), earlier)
 
+    def game_move(self, session_id: str, game: str, body) -> dict:
+        """One live move from the game model, from the game state only (never the chat). The browser asks ahead of time, so
+        nobody waits on it; on any failure, or past the per-session cap, it answers source="code" and the plain code plays."""
+        self._active(session_id)
+        if game not in games.GAMES:
+            raise EngineError(404, "no_such_game", "unknown game")
+        events = self.store.list_events(session_id)
+        if sum(1 for e in events if e.event_type == EventType.GAME_MOVE) >= games.MOVE_LIMIT:
+            return {"source": "code"}
+        state = body.model_dump()
+        try:
+            raw, usage = self.provider.play_game(game, state)
+        except ProviderError:
+            return {"source": "code"}
+        move = games.clean_move(game, raw if isinstance(raw, dict) else {}, state)
+        self.events.append(session_id, EventType.GAME_MOVE,
+                           {"game": game, "state": state, "move": move, "usage": self._usage_payload([usage])})
+        return {"source": "model", **move}
+
     def game_result(self, session_id: str, body) -> dict:
         self._active(session_id)
         if body.game not in games.GAMES:

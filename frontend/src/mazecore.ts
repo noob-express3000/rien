@@ -60,12 +60,22 @@ export interface Shift { closed: [number, number] | null; opened: [number, numbe
  * The director's move: close a corridor on the route ahead of you (unless that would seal it), then quietly open one interior
  * wall elsewhere, because persistence pays. Mutates `g` and reports exactly which cells changed.
  */
-export function shiftWalls(g: Grid, me: Cell, exit: Cell, rnd: Rnd = Math.random): Shift {
+/** How many steps ahead the director may close a corridor right now (3, 4, 5, ...). The game model picks among these. */
+export function shiftCandidates(g: Grid, me: Cell, exit: Cell): number[] {
+  const p = shortestPath(g, me, exit);
+  if (!p || p.length < 6) return [];
+  return Array.from({ length: Math.min(3, p.length - 4) }, (_, i) => 3 + i);
+}
+
+export function shiftWalls(g: Grid, me: Cell, exit: Cell, rnd: Rnd = Math.random, pick: number | null = null): Shift {
   const H = g.length, W = g[0].length;
   const out: Shift = { closed: null, opened: null };
   const p = shortestPath(g, me, exit);
   if (!p || p.length < 6) return out;
-  const ahead = p[3 + Math.floor(rnd() * Math.min(3, p.length - 4))];
+  const n = Math.min(3, p.length - 4);
+  // the game model may choose which of the candidates to close; anything out of range is ignored and chance decides
+  const i = pick !== null && Number.isInteger(pick) && pick >= 0 && pick < n ? pick : Math.floor(rnd() * n);
+  const ahead = p[3 + i];
   const [ax, ay] = ahead;
   if (g[ay][ax] === 0 && !(ax === exit.x && ay === exit.y) && !(ax === me.x && ay === me.y)) {
     g[ay][ax] = 1;

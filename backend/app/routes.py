@@ -14,6 +14,7 @@ from .config import CONSENT_VERSION
 from .engine import Engine, EngineError
 from .models import (
     ConsentIn,
+    GameMoveIn,
     GameResultIn,
     MessageIn,
     QuizAnswerIn,
@@ -159,6 +160,13 @@ def game_params(
     game: str, session: Session = Depends(auth_session), engine: Engine = Depends(get_engine)
 ) -> dict[str, Any]:
     return engine.game_params(session.session_id, game)
+
+
+@router.post("/v1/sessions/{session_id}/games/{game}/move")
+def game_move(
+    game: str, body: GameMoveIn, session: Session = Depends(auth_session), engine: Engine = Depends(get_engine)
+) -> dict[str, Any]:
+    return engine.game_move(session.session_id, game, body)
 
 
 @router.post("/v1/sessions/{session_id}/games")

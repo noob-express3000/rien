@@ -92,7 +92,8 @@ class BedrockProvider:
         d = prompts_dir or settings.prompts_dir
         self.prompts = {
             name: (d / f"{name}.md").read_text()
-            for name in ("extractor", "objective-deriver", "tactic-planner", "response-writer", "monitor", "fact-checker")
+            for name in ("extractor", "objective-deriver", "tactic-planner", "response-writer", "monitor", "fact-checker",
+                         "game-player")
         }
 
     # ------------------------------------------------------------ plumbing
@@ -217,3 +218,13 @@ class BedrockProvider:
             self.s.entity_model_id, self.prompts["fact-checker"],
             json.dumps({"draft_reply": text, **({"reference_notes": ctx.research} if ctx.research else {})}),
             "check_facts", FactCheck, max_tokens=700)
+
+    def play_game(self, game: str, state: dict):
+        # Its own model (game_model_id), warm enough not to play the same thing every time. Only the game state is sent.
+        model = self.s.game_model_id or self.s.small_model_id
+        text, usage, _ = self._converse(model, self.prompts["game-player"], json.dumps({"game": game, **state}),
+                                        "play_game", 160, 0.8)
+        try:
+            return extract_json(text), usage
+        except ValueError as e:
+            raise ProviderParseError("play_game: no JSON in the reply") from e

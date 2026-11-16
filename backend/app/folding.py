@@ -81,7 +81,7 @@ def fold_events(events: list[Event]) -> View:
             v.debrief = e
         elif t == EventType.RATING:
             v.ratings.append(e)
-        elif t in (EventType.QUIZ_ROUND, EventType.QUIZ_ANSWER, EventType.QUIZ_CARDS, EventType.GAME):
+        elif t in (EventType.QUIZ_ROUND, EventType.QUIZ_ANSWER, EventType.QUIZ_CARDS, EventType.GAME, EventType.GAME_MOVE):
             v.activity.setdefault(t.value, []).append(e)
         elif t == EventType.SPOT:
             v.spots.setdefault(p["entity_turn_id"], e)  # first flag wins if a race wrote two

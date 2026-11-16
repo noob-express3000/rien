@@ -359,6 +359,12 @@ def main() -> int:
         print("unexpected browser console/page errors:", *errors, sep="\n  ")
         return 1
     ev = store.list_events(next(iter(store._events)))
+    game_moves = [e for sid in store._events for e in store.list_events(sid) if e.event_type.value == "GAME_MOVE"]
+    by_game = sorted({e.payload["game"] for e in game_moves})
+    if not {"rps", "poker"} <= set(by_game):
+        print(f"the game model never played rps and poker (it played: {by_game})")
+        return 1
+    print(f"game model moves: {len(game_moves)} ({', '.join(by_game)})")
     print(f"E2E OK — {len(ev)} events recorded; screenshots in {SHOTS.relative_to(ROOT)}")
     return 0
 

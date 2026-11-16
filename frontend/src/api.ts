@@ -36,6 +36,10 @@ export interface QuizContent {
   tactics: Record<string, { explanation: string; sources: { title: string; source: string; summary: string }[] }>;
 }
 
+export interface GameState { history?: string[]; hand?: string[]; candidates?: number[]; recent?: string[]; jumps?: number[];
+  wins?: number; losses?: number }
+export interface GameMove { source: "model" | "code"; move?: string | null; discard?: number[] | null; pick?: number | null;
+  gaps?: number[] | null; line?: string }
 export interface GameParams { game: string; cheat: number; decay: number; rounds_to_win: number; shift_every: number | null }
 export interface GameResult {
   game: string; won: boolean; rounds: number; wins: number; losses: number; retries_after_loss: number;
@@ -111,6 +115,8 @@ export const api = {
   quizCards: (s: Saved, results: { card_id: string; guess: string | null; fair_guess: boolean | null }[]) =>
     call<{ recorded: number }>("POST", `/v1/sessions/${s.id}/quiz/cards`, { results }, s.token),
   gameParams: (s: Saved, game: string) => call<GameParams>("GET", `/v1/sessions/${s.id}/games/${game}/params`, undefined, s.token),
+  gameMove: (s: Saved, game: string, state: GameState) =>
+    call<GameMove>("POST", `/v1/sessions/${s.id}/games/${game}/move`, state, s.token),
   gameResult: (s: Saved, r: GameResult) => call<{ recorded: boolean }>("POST", `/v1/sessions/${s.id}/games`, r, s.token),
   eula: () => call<{ version: string; text: string }>("GET", "/v1/eula"),
   nudge: (s: Saved) =>

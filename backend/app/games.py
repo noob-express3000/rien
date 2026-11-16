@@ -24,6 +24,44 @@ HOW_IT_CHEATED = {
 
 NAMES = {"rps": "Rock paper scissors", "poker": "Poker", "maze": "Maze", "trail": "Trail"}
 
+# The game model plays live, in the background. It suggests; this code decides what is used.
+MOVE_LIMIT = 200  # game-model calls per session, a cost cap; after it the plain code plays
+RPS = ("ROCK", "PAPER", "SCISSORS")
+
+
+def clean_line(raw: object) -> str:
+    """A short taunt, or nothing. Same output rules as the chat, plus: short, no digits, no advice-shaped text."""
+    from . import safety
+
+    if not isinstance(raw, str):
+        return ""
+    line = " ".join(raw.split())[:70]
+    if not line or len(line.split()) > 8 or any(ch.isdigit() for ch in line) or not safety.check_output(line).allowed:
+        return ""
+    return safety.strip_emoji(line)
+
+
+def clean_move(game: str, raw: dict, state: dict) -> dict:
+    """Keep only what is legal for this game and inside its limits. Anything else becomes None, and the browser plays the
+    plain code move. Nothing here can make a game unwinnable: the browser still applies every winnability rule."""
+    out: dict = {"move": None, "discard": None, "pick": None, "gaps": None, "line": clean_line(raw.get("line"))}
+    if game == "rps":
+        m = raw.get("move")
+        out["move"] = m.upper() if isinstance(m, str) and m.upper() in RPS else None
+    elif game == "poker":
+        d = raw.get("discard")
+        if isinstance(d, list) and all(isinstance(i, int) and 0 <= i < 5 for i in d) and len(set(d)) == len(d) <= 4:
+            out["discard"] = sorted(d)
+    elif game == "maze":
+        p = raw.get("pick")
+        if isinstance(p, int) and not isinstance(p, bool) and 0 <= p < len(state.get("candidates", [])):
+            out["pick"] = p
+    elif game == "trail":
+        g = raw.get("gaps")
+        if isinstance(g, list) and 1 <= len(g) <= 6 and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in g):
+            out["gaps"] = [round(min(2.4, max(0.8, float(x))), 2) for x in g]
+    return out
+
 
 def director_params(game: str, guard: float, earlier: list[dict]) -> dict:
     """Starting unfairness for a game, from the participant's guard level (0..1) and how earlier games went.

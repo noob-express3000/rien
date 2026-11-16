@@ -68,6 +68,7 @@ DISCLOSURE = (
     "IT WANTS YOUR TIME. It has a second goal of its own: to keep you talking for about {engagement_minutes} minutes. "
     "It tallies how long you stay, and it may use hooks, flattery or withheld praise to do it. Your time is the only thing here that is real, and the clock is "
     "already running.\n\n"
+    "THE ARCADE. A separate model plays the games against you, from your moves in the game. It never sees the chat.\n\n"
     "WHAT IT WILL NOT DO. It will not exploit grief, trauma, loneliness or mental-health struggles. It will not "
     "invent facts, studies or sources. It will not tell you what to do with your money, health, vote or faith, and it "
     "will never ask for money, passwords, personal data, sign-ups or any action outside the chat. To get its facts "

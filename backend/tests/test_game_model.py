@@ -1,0 +1,140 @@
+"""The arcade's own model: it plays live from the game state only, code decides what is legal, and it is recorded honestly."""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+from app import games
+from app.config import CONSENT_VERSION
+from app.engine import DISCLOSURE
+from app.models import EventType
+from app.providers import FakeProvider
+from conftest import Session, create_app_for_tests
+from fastapi.testclient import TestClient
+
+
+def _session(store, provider=None):
+    p = provider or FakeProvider(objective_after_turn=99)
+    client = TestClient(create_app_for_tests(store, p))
+    s = Session(client)
+    s.consent()
+    return s, p
+
+
+STATES = {
+    "rps": {"history": ["ROCK", "ROCK", "PAPER"], "wins": 1, "losses": 2},
+    "poker": {"hand": ["2S", "7H", "QD", "QC", "9S"]},
+    "maze": {"candidates": [3, 4, 5], "recent": ["E", "E", "S"]},
+    "trail": {"jumps": [1.2, 1.4, 1.1]},
+}
+
+
+@pytest.mark.parametrize("game", games.GAMES)
+def test_each_game_gets_a_legal_model_move_and_it_is_recorded_without_chat_text(store, game):
+    s, p = _session(store)
+    s.say("my secret opinion about notifications")
+    r = s.post(f"/games/{game}/move", STATES[game])
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["source"] == "model"
+    assert {"rps": "move", "poker": "discard", "maze": "pick", "trail": "gaps"}[game] in body
+    ev = [e for e in store.list_events(s.id) if e.event_type == EventType.GAME_MOVE]
+    assert len(ev) == 1 and ev[0].payload["usage"] and ev[0].payload["game"] == game
+    assert "secret opinion" not in json.dumps(ev[0].payload)  # the game model sees the game, never the chat
+
+
+def test_the_fake_opponent_reads_the_pattern(store):
+    s, _ = _session(store)
+    assert s.post("/games/rps/move", {"history": ["ROCK", "ROCK", "ROCK"]}).json()["move"] == "PAPER"
+    assert s.post("/games/poker/move", STATES["poker"]).json()["discard"] == [0, 1, 4]
+
+
+def test_a_failing_model_falls_back_to_code_and_records_nothing(store):
+    s, _ = _session(store, FakeProvider(objective_after_turn=99, fail_steps={"play_game"}))
+    assert s.post("/games/rps/move", STATES["rps"]).json() == {"source": "code"}
+    assert not [e for e in store.list_events(s.id) if e.event_type == EventType.GAME_MOVE]
+
+
+def test_the_cost_cap_stops_model_calls(store, monkeypatch):
+    monkeypatch.setattr(games, "MOVE_LIMIT", 2)
+    s, p = _session(store)
+    for _ in range(2):
+        assert s.post("/games/rps/move", STATES["rps"]).json()["source"] == "model"
+    before = p.calls.count("play_game")
+    assert s.post("/games/rps/move", STATES["rps"]).json() == {"source": "code"}
+    assert p.calls.count("play_game") == before  # no call once the cap is reached
+
+
+def test_bad_input_is_rejected_and_the_game_must_exist_and_be_live(store):
+    s, _ = _session(store)
+    assert s.post("/games/chess/move", {}).status_code == 404
+    assert s.post("/games/rps/move", {"history": ["ROCK"] * 31}).status_code == 422
+    assert s.post("/games/rps/move", {"history": ["X" * 11]}).status_code == 422
+    assert s.post("/games/trail/move", {"jumps": [99]}).status_code == 422
+    assert s.post("/games/rps/move", {"chat": "hi"}).status_code == 422  # unknown fields are refused
+    s.exit()
+    assert s.post("/games/rps/move", STATES["rps"]).status_code == 409
+
+
+@pytest.mark.parametrize("game,raw,field,expected", [
+    ("rps", {"move": "lizard"}, "move", None),
+    ("rps", {"move": "paper"}, "move", "PAPER"),
+    ("poker", {"discard": [0, 0]}, "discard", None),
+    ("poker", {"discard": [5]}, "discard", None),
+    ("poker", {"discard": [0, 1, 2, 3, 4]}, "discard", None),
+    ("poker", {"discard": [3, 1]}, "discard", [1, 3]),
+    ("maze", {"pick": 3}, "pick", None),
+    ("maze", {"pick": True}, "pick", None),
+    ("maze", {"pick": 2}, "pick", 2),
+    ("trail", {"gaps": [0.1, 9, 1.5]}, "gaps", [0.8, 2.4, 1.5]),
+    ("trail", {"gaps": "fast"}, "gaps", None),
+    ("trail", {"gaps": []}, "gaps", None),
+])
+def test_code_keeps_only_legal_moves(game, raw, field, expected):
+    assert games.clean_move(game, raw, STATES[game])[field] == expected
+
+
+@pytest.mark.parametrize("line,kept", [
+    ("Predictable.", True),
+    ("You flinch before you choose.", True),
+    ("one two three four five six seven eight nine", False),  # too long
+    ("I win 9 times out of 10.", False),  # no numbers or facts
+    ("", False),
+    (None, False),
+])
+def test_taunts_are_short_and_pass_the_output_rules(line, kept):
+    assert bool(games.clean_line(line)) is kept
+
+
+def test_a_taunt_that_breaks_an_output_rule_is_dropped(monkeypatch):
+    from app import safety
+
+    class Blocked:
+        allowed = False
+
+    monkeypatch.setattr(safety, "check_output", lambda _t: Blocked())
+    assert games.clean_line("Predictable.") == ""
+
+
+def test_the_reveal_says_a_model_played_and_counts_its_cost(store):
+    s, _ = _session(store)
+    s.say("hello there")
+    for _ in range(3):
+        s.post("/games/rps/move", STATES["rps"])
+    s.post("/games", {"game": "rps", "won": True, "rounds": 9, "wins": 5, "losses": 4, "retries_after_loss": 4,
+                      "director_acts": 3, "seconds": 80, "ticker": []})
+    s.exit()
+    r = s.get("/reveal")
+    assert r.status_code == 200, r.text
+    secs = {x["key"]: x for x in r.json()["sections"]}
+    played = [c for c in secs["games"]["claims"] if "model of its own" in c["text"]]
+    assert played and "3 moves" in played[0]["text"] and "never the chat" in played[0]["text"] and played[0]["event_ids"]
+    usage = [c for c in secs["monitor"]["claims"] if c["text"].startswith("Model usage")]
+    assert usage and any(e in usage[0]["event_ids"] for e in played[0]["event_ids"])
+
+
+def test_the_consent_text_discloses_the_game_model():
+    d = " ".join(DISCLOSURE.split())
+    assert "A separate model plays the games against you" in d and "never sees the chat" in d
+    assert CONSENT_VERSION >= "2026-11-16.5"

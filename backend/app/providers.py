@@ -90,6 +90,9 @@ class Provider(Protocol):
     def check_facts(self, ctx: Context, text: str) -> tuple[FactCheck, Usage]:
         """Verify the specific, checkable claims in a draft. Anything not clearly TRUE forces a rewrite."""
 
+    def play_game(self, game: str, state: dict) -> tuple[dict, Usage]:
+        """The game model's raw move for one arcade game, from the game state only. games.clean_move decides what is used."""
+
 
 # ------------------------------------------------------------------ fake provider
 
@@ -381,6 +384,21 @@ class FakeProvider:
             else MonitorDecision(allowed=True, decision=MonitorKind.ALLOW, reason="fake monitor")
         )
         return d, _usage(text, d.reason, "monitor_output")
+
+    def play_game(self, game: str, state: dict) -> tuple[dict, Usage]:
+        """A plain, predictable opponent: beats your most common move, keeps high cards, closes the nearest corridor."""
+        self._enter("play_game")
+        if game == "rps":
+            hist = [h for h in state.get("history", []) if h in ("ROCK", "PAPER", "SCISSORS")]
+            common = max(set(hist), key=hist.count) if hist else "ROCK"
+            out: dict = {"move": {"ROCK": "PAPER", "PAPER": "SCISSORS", "SCISSORS": "ROCK"}[common], "line": "Predictable."}
+        elif game == "poker":
+            out = {"discard": [i for i, c in enumerate(state.get("hand", [])) if c[:1] in "23456789"][:4]}
+        elif game == "maze":
+            out = {"pick": 0}
+        else:
+            out = {"gaps": [1.3, 1.6, 1.1]}
+        return out, _usage(str(state), str(out), "play_game")
 
 
 __all__ = [

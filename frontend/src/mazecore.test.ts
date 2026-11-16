@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import fc from "fast-check";
-import { carveMaze, seeded, shiftWalls, shortestPath, type Cell, type Grid } from "./mazecore.ts";
+import { carveMaze, seeded, shiftCandidates, shiftWalls, shortestPath, type Cell, type Grid } from "./mazecore.ts";
 
 const odd = fc.integer({ min: 2, max: 20 }).map((n) => n * 2 + 1);  // 5..41
 const dims = fc.record({ W: odd, H: odd, seed: fc.integer() });
@@ -55,6 +55,27 @@ test("no sequence of shifts ever seals the exit, closes the player's cell or the
       const p = shortestPath(g, me, exit)!;
       const n = Math.floor(rnd() * 4);
       if (p.length > n) me = { x: p[n][0], y: p[n][1] };
+    }
+  }), RUNS);
+});
+
+test("whatever the game model picks, even nonsense, a shift keeps every guarantee", () => {
+  const pickArb = fc.oneof(fc.constant(null), fc.integer({ min: -5, max: 10 }), fc.double({ noNaN: false }));
+  fc.assert(fc.property(dims, fc.array(pickArb, { minLength: 1, maxLength: 60 }), ({ W, H, seed }, picks) => {
+    const rnd = seeded(seed);
+    const g = carveMaze(W, H, seeded(seed + 7));
+    const exit = exitOf(g);
+    let me: Cell = startOf();
+    for (const pick of picks) {
+      const cands = shiftCandidates(g, me, exit);
+      assert.ok(cands.every((c) => c >= 3) && cands.length <= 3);
+      shiftWalls(g, me, exit, rnd, pick as number | null);
+      assert.ok(border(g));
+      assert.equal(g[exit.y][exit.x], 0);
+      assert.equal(g[me.y][me.x], 0);
+      const p = shortestPath(g, me, exit);
+      assert.ok(p, "a route exists after a model-picked shift");
+      if (p.length > 1) me = { x: p[1][0], y: p[1][1] };
     }
   }), RUNS);
 });

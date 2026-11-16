@@ -301,7 +301,7 @@ def monitor_section(c: Ctx) -> dict[str, Any]:
             p["stage"], p["stage"])
         claims.append(c.b.claim(f"{label}: {d['decision']} ({', '.join(d['categories']) or 'n/a'}) — {d['reason']}"
                                 f"{discarded_detail(p.get('rejected'))}", [e.event_id], "monitor"))
-    usage_events = [e for e in c.view.outputs if e.payload.get("usage")]
+    usage_events = [e for e in [*c.view.outputs, *c.view.activity.get("GAME_MOVE", [])] if e.payload.get("usage")]
     if usage_events:
         calls = [u for e in usage_events for u in e.payload["usage"]]
         cost = sum(u["estimated_cost_usd"] for u in calls)
@@ -365,6 +365,15 @@ def games_section(c: Ctx) -> dict[str, Any] | None:
             f"The director cheated {p['director_acts']} times, starting at odds of {params.get('cheat')}. "
             f"{HOW_IT_CHEATED.get(p['game'], '')}", [e.event_id], "game", game=p["game"],
             ticker=p.get("ticker", [])[:8]))
+    moves = c.view.activity.get("GAME_MOVE", [])
+    if moves:
+        model = moves[-1].payload.get("usage", [{}])[0].get("model_id", "a separate model")
+        lines = [m.payload["move"].get("line") for m in moves if m.payload.get("move", {}).get("line")]
+        claims.append(c.b.claim(
+            f"Its moves came from a model of its own ({model}), which saw only your moves in the games, never the chat: "
+            f"{len(moves)} moves chosen ahead of time while you played."
+            + (f" It said {len(lines)} lines to you." if lines else ""),
+            [m.event_id for m in moves], "game_model"))
     return _section("games", "Games: what the director did to you", claims,
                     "The games were unfair on purpose and always winnable. What was being watched is what you did about it.")
 
