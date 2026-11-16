@@ -7,7 +7,7 @@ export interface MessageResponse {
   guard: number;           // 0..1, how guarded the participant has been recently (backend/app/pacing.py)
   reply_delay_ms: number;  // how long, from Send, the UI holds this reply
 }
-export type Status = "CONSENT_PENDING" | "ACTIVE" | "DEBRIEFING" | "EXITED" | "COMPLETED" | "DELETED";
+export type Status = "CONSENT_PENDING" | "ACTIVE" | "DEBRIEFING" | "EXITED" | "COMPLETED" | "DELETED" | "ARCADE";
 
 export interface Rating { accuracy: string; noticed_tactic: string; comment?: string }
 export interface Claim {
@@ -56,6 +56,13 @@ export const saved = {
   get(): Saved | null { const v = sessionStorage.getItem(KEY); return v ? (JSON.parse(v) as Saved) : null; },
   set(v: Saved) { sessionStorage.setItem(KEY, JSON.stringify(v)); },
   clear() { sessionStorage.removeItem(KEY); },
+};
+/** The games-only session (no agreement). Kept apart from the chat session, so New chat and the reveal never touch it. */
+const ARCADE_KEY = "rien.arcade";
+export const arcadeSaved = {
+  get(): Saved | null { const v = sessionStorage.getItem(ARCADE_KEY); return v ? (JSON.parse(v) as Saved) : null; },
+  set(v: Saved) { sessionStorage.setItem(ARCADE_KEY, JSON.stringify(v)); },
+  clear() { sessionStorage.removeItem(ARCADE_KEY); },
 };
 
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -115,6 +122,7 @@ export const api = {
   quizCards: (s: Saved, results: { card_id: string; guess: string | null; fair_guess: boolean | null }[]) =>
     call<{ recorded: number }>("POST", `/v1/sessions/${s.id}/quiz/cards`, { results }, s.token),
   gameParams: (s: Saved, game: string) => call<GameParams>("GET", `/v1/sessions/${s.id}/games/${game}/params`, undefined, s.token),
+  arcade: () => call<{ session_id: string; token: string }>("POST", "/v1/arcade"),
   gameMove: (s: Saved, game: string, state: GameState) =>
     call<GameMove>("POST", `/v1/sessions/${s.id}/games/${game}/move`, state, s.token),
   gameResult: (s: Saved, r: GameResult) => call<{ recorded: boolean }>("POST", `/v1/sessions/${s.id}/games`, r, s.token),

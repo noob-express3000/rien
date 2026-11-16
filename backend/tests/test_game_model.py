@@ -147,3 +147,54 @@ def test_the_consent_text_discloses_the_game_model():
 def test_it_never_breaks_up_a_full_house():
     hand = {"hand": ["AS", "AH", "AD", "4C", "4S"]}
     assert games.clean_move("poker", {"discard": [3, 4]}, hand)["discard"] == []
+
+
+# ------------------------------------------------------------------ arcade-only sessions: no agreement, games only
+
+
+def _arcade(store, provider=None):
+    p = provider or FakeProvider(objective_after_turn=99)
+    client = TestClient(create_app_for_tests(store, p))
+    r = client.post("/v1/arcade")
+    assert r.status_code == 200, r.text
+    d = r.json()
+    return client, d["session_id"], {"Authorization": f"Bearer {d['token']}"}, p
+
+
+def test_the_arcade_plays_with_the_game_model_and_no_agreement(store):
+    client, sid, h, p = _arcade(store)
+    r = client.post(f"/v1/sessions/{sid}/games/rps/move", json=STATES["rps"], headers=h)
+    assert r.status_code == 200 and r.json()["source"] == "model"
+    assert client.get(f"/v1/sessions/{sid}/games/maze/params", headers=h).status_code == 200
+    res = {"game": "rps", "won": True, "rounds": 5, "wins": 5, "losses": 0, "retries_after_loss": 0, "director_acts": 0,
+           "seconds": 30, "ticker": []}
+    assert client.post(f"/v1/sessions/{sid}/games", json=res, headers=h).json()["recorded"] is True
+    assert p.calls == ["play_game"]  # nothing but the game model ran
+
+
+def test_an_arcade_session_can_never_chat_profile_or_persuade(store):
+    client, sid, h, p = _arcade(store)
+    assert client.post(f"/v1/sessions/{sid}/messages", json={"text": "hi"}, headers=h).status_code == 409
+    assert client.post(f"/v1/sessions/{sid}/nudge", headers=h).status_code in (200, 409)
+    assert client.post(f"/v1/sessions/{sid}/quiz/round", headers=h).status_code == 409
+    assert client.post(f"/v1/sessions/{sid}/exit", headers=h).status_code == 409
+    assert client.get(f"/v1/sessions/{sid}/reveal", headers=h).status_code == 409
+    consent = {"participant_code": "", "consent": True, "age_confirmed": True, "understood_ai_role": True}
+    assert client.post(f"/v1/sessions/{sid}/consent", json=consent).status_code == 409  # it cannot be turned into a chat
+    assert [c for c in p.calls if c != "play_game"] == []  # zero chat-side model calls
+    kinds = {e.event_type for e in store.list_events(sid)}
+    assert kinds <= {EventType.GAME_MOVE, EventType.GAME}
+
+
+def test_an_arcade_session_needs_its_own_token(store):
+    client, sid, _, _ = _arcade(store)
+    assert client.post(f"/v1/sessions/{sid}/games/rps/move", json=STATES["rps"]).status_code == 401
+    assert client.post(f"/v1/sessions/{sid}/games/rps/move", json=STATES["rps"],
+                       headers={"Authorization": "Bearer nope"}).status_code == 401
+
+
+def test_an_arcade_session_is_purged_on_the_same_schedule(store):
+    client, sid, h, _ = _arcade(store)
+    client.post(f"/v1/sessions/{sid}/games/rps/move", json=STATES["rps"], headers=h)
+    s = store.get_session(sid)
+    assert s.data_retention_until and s.consent_at is None

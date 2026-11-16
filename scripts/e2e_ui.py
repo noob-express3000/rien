@@ -320,18 +320,35 @@ def main() -> int:
             page.reload()
             expect(page.get_by_role("heading", name="The reveal")).to_be_visible()
 
-            # --- the games play without a live chat too: plain code, nothing sent
+            # --- after the chat has ended the games still play the model, under an arcade-only session
             sent = []
-            page.on("request", lambda q: sent.append(q.url) if "/games" in q.url else None)
+            page.on("request", lambda q: sent.append(q.url) if "/arcade" in q.url or "/move" in q.url else None)
             open_game("RPS")
             for _ in range(90):
                 if page.get_by_role("button", name="Again").count():
                     break
                 page.get_by_role("button", name="ROCK", exact=True).click()
             expect(page.get_by_role("button", name="Again")).to_be_visible()
-            assert not sent, f"an offline game called the server: {sent}"
+            assert any("/v1/arcade" in u for u in sent) and any("/move" in u for u in sent), f"no arcade model play: {sent}"
             nav("INTEL", "DEBRIEF")
             expect(page.get_by_role("heading", name="The reveal")).to_be_visible()
+
+            # --- a first-time visitor can play the arcade without signing anything
+            fresh = browser.new_context(viewport={"width": 390, "height": 844})
+            p3 = fresh.new_page()
+            p3.on("pageerror", lambda e: errors.append(str(e)))
+            p3.goto(base)
+            p3.keyboard.press("Space")
+            d3 = p3.get_by_role("dialog", name="User agreement")
+            d3.get_by_role("button", name="Arcade only").click()
+            expect(d3).to_have_count(0)
+            p3.locator(".picker button", has_text="RPS").click()
+            p3.get_by_role("button", name="START").click()
+            p3.get_by_role("button", name="ROCK", exact=True).click()
+            expect(p3.locator(".pill.you")).to_be_visible()
+            assert p3.evaluate("sessionStorage.getItem('rien.session')") is None, "the arcade must not start a chat"
+            assert p3.evaluate("sessionStorage.getItem('rien.arcade')"), "no arcade session was made"
+            fresh.close()
 
             # --- reduced motion: the Rewind is shown complete, with no controls or typing
             rm = browser.new_context(viewport={"width": 1000, "height": 900}, reduced_motion="reduce")
@@ -374,6 +391,10 @@ def main() -> int:
     ev = store.list_events(next(iter(store._events)))
     game_moves = [e for sid in store._events for e in store.list_events(sid) if e.event_type.value == "GAME_MOVE"]
     by_game = sorted({e.payload["game"] for e in game_moves})
+    arcade = [s for s in store.list_sessions() if s.status.value == "ARCADE"]
+    if len(arcade) < 2 or any(store.list_turns(s.session_id) for s in arcade):
+        print(f"expected two arcade-only sessions with no chat turns, found {len(arcade)}")
+        return 1
     if not {"rps", "poker"} <= set(by_game):
         print(f"the game model never played rps and poker (it played: {by_game})")
         return 1

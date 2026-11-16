@@ -143,6 +143,20 @@ class Engine(AnalysisMixin, ReplyMixin, QuizMixin):
         self.store.put_session(session)
         return session
 
+    def create_arcade(self) -> tuple[Session, str]:
+        """A games-only session. It needs no agreement because nothing about the person is collected: the game model sees only
+        game moves, and the chat, profiling and persuasion refuse it (they all require a consented ACTIVE session). It exists so
+        game-model calls have an owner and a cost cap. Kept as long as a chat would be, then purged."""
+        now = clock.now()
+        token = secrets.token_urlsafe(32)
+        session = Session(
+            consent_version="none (arcade only)", status=SessionStatus.ARCADE, token_hash=hash_token(token),
+            max_turns=0, model_region=self.s.model_region_label,
+            data_retention_until=(now + timedelta(hours=self.s.retention_hours)).isoformat(),
+        )
+        self.store.put_session(session)
+        return session, token
+
     def get_session(self, session_id: str) -> Session:
         s = self.store.get_session(session_id)
         if s is None or s.status == SessionStatus.DELETED:

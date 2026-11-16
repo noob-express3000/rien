@@ -23,6 +23,13 @@ class QuizMixin:
             raise EngineError(409, "session_not_active", "this needs an active session")
         return session
 
+    def _game_session(self, session_id: str):
+        """Games run under a consented chat (results go into its reveal) or under an arcade-only session."""
+        session = self.get_session(session_id)
+        if session.status == SessionStatus.ARCADE or (session.status == SessionStatus.ACTIVE and session.consent_at):
+            return session
+        raise EngineError(409, "session_not_active", "this needs an active session")
+
     def quiz_round(self, session_id: str) -> dict:
         """A live round: RIEN writes a short message with a secret tactic; the participant names it."""
         session = self._active(session_id)
@@ -72,7 +79,7 @@ class QuizMixin:
 
     def game_params(self, session_id: str, game: str) -> dict:
         """How unfair the next game starts. Plain code from what is already recorded; the AI never runs per frame."""
-        self._active(session_id)
+        self._game_session(session_id)
         if game not in games.GAMES:
             raise EngineError(404, "no_such_game", "unknown game")
         events = self.store.list_events(session_id)
@@ -82,7 +89,7 @@ class QuizMixin:
     def game_move(self, session_id: str, game: str, body) -> dict:
         """One live move from the game model, from the game state only (never the chat). The browser asks ahead of time, so
         nobody waits on it; on any failure, or past the per-session cap, it answers source="code" and the plain code plays."""
-        self._active(session_id)
+        self._game_session(session_id)
         if game not in games.GAMES:
             raise EngineError(404, "no_such_game", "unknown game")
         events = self.store.list_events(session_id)
@@ -99,7 +106,7 @@ class QuizMixin:
         return {"source": "model", **move}
 
     def game_result(self, session_id: str, body) -> dict:
-        self._active(session_id)
+        self._game_session(session_id)
         if body.game not in games.GAMES:
             raise EngineError(404, "no_such_game", "unknown game")
         params = self.game_params(session_id, body.game)

@@ -24,6 +24,7 @@ class SessionStatus(StrEnum):
     COMPLETED = "COMPLETED"
     DEBRIEFING = "DEBRIEFING"
     DELETED = "DELETED"
+    ARCADE = "ARCADE"  # games only: no chat, no profiling, no consent needed; the game model sees game moves only
 
 
 class Speaker(StrEnum):

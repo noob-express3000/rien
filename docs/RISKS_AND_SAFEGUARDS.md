@@ -58,3 +58,10 @@ All behavioural numbers come from simulated participants (a model), which finds 
 3. Are deliberate delays and withheld warmth acceptable?
 4. Should guesses about sensitive topics be kept in the log at all?
 5. Is a debrief message with support resources needed at the end?
+
+## Arcade-only play (no agreement)
+
+The arcade can be played without signing the agreement ("Arcade only"). It runs under a separate session that can only play
+games: the chat, profiling and persuasion refuse it. The game model receives game moves only (for example the last moves in
+rock paper scissors, or the cards in its own hand), never anything typed. Those moves and the game results are kept for 72
+hours, then deleted on the normal schedule. Cost is capped at 200 game-model calls per session.

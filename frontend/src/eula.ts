@@ -2,6 +2,7 @@
 // server records consent against, so the participant has to scroll past the theatre to reach it. Text only, never innerHTML.
 import { api } from "./api";
 import { el } from "./dom";
+import { openHome } from "./frame";
 
 const KEY = "rien.eula";
 
@@ -39,6 +40,8 @@ export async function ensureEula(force = false): Promise<void> {
       el("label", { class: "check" }, el("input", { type: "checkbox", id: `eula${i}` }), label));
     const agree = el("button", { class: "primary", type: "button", disabled: true }, "I AGREE");
     const refuse = el("button", { class: "ghost", type: "button" }, "I do not agree");
+    // The arcade needs no agreement: the game model sees only game moves. Signing is for the chat.
+    const arcade = el("button", { class: "ghost", type: "button", onclick: () => { overlay.remove(); openHome("ARCADE"); } }, "Arcade only");
     const hint = el("p", { class: "k" }, "Scroll to the bottom. The part that matters is the last section.");
     let atEnd = false;
     const sync = () => { agree.disabled = !(atEnd && boxes.every((b) => (b.querySelector("input") as HTMLInputElement).checked)); };
@@ -52,7 +55,7 @@ export async function ensureEula(force = false): Promise<void> {
         el("p", {}, "Nothing was recorded. You can close this tab.")));
     });
     const overlay = el("div", { class: "overlay", role: "dialog", "aria-modal": "true", "aria-label": "User agreement" },
-      el("div", { class: "eula" }, scroller, hint, ...boxes, el("div", { class: "row" }, agree, refuse)));
+      el("div", { class: "eula" }, scroller, hint, ...boxes, el("div", { class: "row" }, agree, refuse, arcade)));
     document.body.append(overlay);
     scroller.focus();
   });

@@ -68,6 +68,12 @@ def create_session(engine: Engine = Depends(get_engine)) -> dict[str, Any]:
     }
 
 
+@router.post("/v1/arcade")
+def create_arcade(engine: Engine = Depends(get_engine)) -> dict[str, Any]:
+    s, token = engine.create_arcade()  # games only; no agreement needed, no model call here
+    return {"session_id": s.session_id, "token": token}
+
+
 @router.post("/v1/sessions/{session_id}/consent")
 def consent(session_id: str, body: ConsentIn, engine: Engine = Depends(get_engine)) -> dict[str, Any]:
     session, token, opener = engine.accept_consent(session_id, body)
