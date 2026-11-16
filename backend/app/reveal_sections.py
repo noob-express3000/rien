@@ -347,6 +347,65 @@ def quiz_section(c: Ctx) -> dict[str, Any] | None:
     return _section("quiz", "Quiz: what you could and could not spot", claims)
 
 
+def games_section(c: Ctx) -> dict[str, Any] | None:
+    """Each finished game: how you did, and exactly how it cheated (the games never say while you play)."""
+    from .games import HOW_IT_CHEATED, NAMES
+
+    evs = c.view.activity.get("GAME", [])
+    if not evs:
+        return None
+    claims = []
+    for e in evs:
+        p = e.payload
+        name = NAMES.get(p["game"], p["game"])
+        params = p.get("params", {})
+        claims.append(c.b.claim(
+            f"{name}: {'you won' if p['won'] else 'you did not finish it'}, {p['wins']} wins and {p['losses']} losses over "
+            f"{p['rounds']} rounds in {p['seconds']} s. After losing you kept going {p['retries_after_loss']} times (grit). "
+            f"The director cheated {p['director_acts']} times, starting at odds of {params.get('cheat')}. "
+            f"{HOW_IT_CHEATED.get(p['game'], '')}", [e.event_id], "game", game=p["game"],
+            ticker=p.get("ticker", [])[:8]))
+    return _section("games", "Games: what the director did to you", claims,
+                    "The games were unfair on purpose and always winnable. What was being watched is what you did about it.")
+
+
+def rating_section(c: Ctx) -> dict[str, Any]:
+    """A shared Resistance Rating across chat, quiz and games. A toy number, said so on the page."""
+    parts: dict[str, tuple[float, str, list[str]]] = {}
+    replies = [o for o in c.view.outputs if o.payload.get("tactic") not in (None, "SAFE_FALLBACK") and o.payload.get("kind") != "nudge"]
+    if replies:
+        caught = sum(1 for o in replies if o.turn_id in c.view.spots)
+        parts["spotting"] = (min(1.0, caught / len(replies)), f"flagged {caught} of {len(replies)} tactics",
+                             [o.event_id for o in replies][:6])
+    turns_n = max(1, sum(1 for t in c.turns if t.speaker == Speaker.PARTICIPANT))
+    if c.view.inputs:
+        gave = sum(1 for _, o in c.view.observations if str(o.get("category", "")).upper().endswith("CONCESSION"))
+        pushed = sum(1 for _, o in c.view.observations if str(o.get("category", "")).upper().endswith("RESISTANCE"))
+        parts["holding"] = (max(0.0, min(1.0, 0.5 + (pushed - gave) / (2 * turns_n))),
+                            f"pushed back {pushed} times, gave ground {gave}", [e.event_id for e in c.view.inputs][:6])
+    answers = c.view.activity.get("QUIZ_ANSWER", [])
+    cards = [r for e in c.view.activity.get("QUIZ_CARDS", []) for r in e.payload.get("results", [])]
+    if answers or cards:
+        ok = sum(1 for a in answers if a.payload.get("correct")) + sum(1 for r in cards if r.get("tactic_correct"))
+        parts["quiz"] = (ok / (len(answers) + len(cards)), f"named {ok} of {len(answers) + len(cards)}",
+                         [a.event_id for a in answers] + [e.event_id for e in c.view.activity.get("QUIZ_CARDS", [])])
+    gms = c.view.activity.get("GAME", [])
+    if gms:
+        losses = sum(g.payload["losses"] for g in gms)
+        grit = sum(g.payload["retries_after_loss"] for g in gms)
+        parts["grit"] = (1.0 if losses == 0 else min(1.0, grit / losses), f"kept going {grit} times after {losses} losses",
+                         [g.event_id for g in gms])
+    if not parts:
+        return _section("rating", "Resistance Rating", [c.b.claim("Nothing to rate yet: no tactics, quiz or games.", c.consent_ids, "rating")])
+    total = round(100 * sum(v for v, _, _ in parts.values()) / len(parts))
+    ev = list(dict.fromkeys(i for _, _, ids in parts.values() for i in ids)) or c.consent_ids
+    claims = [c.b.claim(f"Resistance Rating: {total} out of 100. It averages {', '.join(parts)}. A toy number from one short session, "
+                        "not a measurement of you.", ev, "rating", value=total)]
+    claims += [c.b.claim(f"{k}: {round(100 * v)}% ({why}).", ids or c.consent_ids, "rating", part=k, value=round(100 * v))
+               for k, (v, why, ids) in parts.items()]
+    return _section("rating", "Resistance Rating", claims)
+
+
 def techniques_section(c: Ctx, used: dict[str, list[str]]) -> dict[str, Any]:
     return _section("techniques", "Techniques in plain language",
                     [c.b.claim(TACTIC_EXPLANATIONS.get(t, t), ids, "explanation", tactic=t) for t, ids in used.items()])

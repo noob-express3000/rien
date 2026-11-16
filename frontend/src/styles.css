@@ -239,3 +239,11 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 
 .quizopts { justify-content: flex-start; margin: .5rem 0; }
 blockquote { margin: .4rem 0; padding: .4rem .8rem; border-left: 3px solid var(--accent); background: #070b06; }
+
+/* arcade */
+.director { color: var(--warn); letter-spacing: .12em; margin: .2rem 0 .6rem; min-height: 1.4em; }
+.grit { position: relative; height: 1.1rem; margin-top: .8rem; border: 1px solid var(--line); border-radius: 3px; overflow: hidden; }
+.gritfill { display: block; height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+.gritlabel { position: absolute; inset: 0; display: grid; place-items: center; font-size: .85rem; letter-spacing: .3em; mix-blend-mode: difference; color: #fff; }
+.mazecanvas { display: block; max-width: 100%; border: 1px solid var(--line); image-rendering: pixelated; background: #030503; }
+.dpad { display: flex; gap: .4rem; margin-top: .5rem; flex-wrap: wrap; }

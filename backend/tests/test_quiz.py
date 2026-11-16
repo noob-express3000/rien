@@ -6,9 +6,8 @@ import random
 
 from app import quiz
 from app.providers import FakeProvider
-from fastapi.testclient import TestClient
-
 from conftest import Session, create_app_for_tests
+from fastapi.testclient import TestClient
 
 LINE = "you said you care about this, so one small step now would fit what you already told me"
 

@@ -36,6 +36,12 @@ export interface QuizContent {
   tactics: Record<string, { explanation: string; sources: { title: string; source: string; summary: string }[] }>;
 }
 
+export interface GameParams { game: string; cheat: number; decay: number; rounds_to_win: number; shift_every: number | null }
+export interface GameResult {
+  game: string; won: boolean; rounds: number; wins: number; losses: number; retries_after_loss: number;
+  director_acts: number; seconds: number; ticker: string[];
+}
+
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string) { super(message); }
 }
@@ -87,6 +93,8 @@ export const api = {
     call<{ correct: boolean; answer: string; explanation: string }>("POST", `/v1/sessions/${s.id}/quiz/answer`, { round_id, guess }, s.token),
   quizCards: (s: Saved, results: { card_id: string; guess: string | null; fair_guess: boolean | null }[]) =>
     call<{ recorded: number }>("POST", `/v1/sessions/${s.id}/quiz/cards`, { results }, s.token),
+  gameParams: (s: Saved, game: string) => call<GameParams>("GET", `/v1/sessions/${s.id}/games/${game}/params`, undefined, s.token),
+  gameResult: (s: Saved, r: GameResult) => call<{ recorded: boolean }>("POST", `/v1/sessions/${s.id}/games`, r, s.token),
   eula: () => call<{ version: string; text: string }>("GET", "/v1/eula"),
   nudge: (s: Saved) =>
     call<{ nudge: { turn_id: string; entity_text: string; nudge_index: number } | null }>(

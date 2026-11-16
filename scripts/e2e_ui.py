@@ -158,6 +158,33 @@ def main() -> int:
             expect(page.locator(".bubble.ai").first).to_be_visible()  # the conversation is back
             expect(page.locator("#msg")).to_be_enabled()
 
+            # --- the arcade: RPS to the end (it cheats, and it can be won), the others open and respond to input
+            page.locator(".opts button", has_text="ARCADE").click()
+            page.locator(".subopts button", has_text="RPS").click()
+            expect(page.get_by_role("heading", name="ROCK PAPER SCISSORS")).to_be_visible()
+            for _ in range(40):
+                if page.get_by_role("button", name="Again").count():
+                    break
+                page.get_by_role("button", name="ROCK", exact=True).click()
+            expect(page.get_by_role("button", name="Again")).to_be_visible()
+            page.locator(".subopts button", has_text="MAZE").click()
+            expect(page.get_by_role("heading", name="MAZE")).to_be_visible()
+            expect(page.locator("canvas.mazecanvas")).to_be_visible()
+            page.keyboard.press("ArrowRight"); page.keyboard.press("ArrowDown")
+            page.screenshot(path=str(SHOTS / "6-maze.png"))
+            page.locator(".subopts button", has_text="TRAIL").click()
+            expect(page.get_by_role("heading", name="TRAIL")).to_be_visible()
+            expect(page.locator("canvas.mazecanvas")).to_be_visible()
+            page.keyboard.press("Space")
+            page.screenshot(path=str(SHOTS / "6-trail.png"))
+            page.locator(".subopts button", has_text="POKER").click()
+            expect(page.get_by_role("heading", name="POKER")).to_be_visible()
+            page.locator(".quizopts button").first.click()
+            page.get_by_role("button", name="DRAW").click()
+            expect(page.get_by_text("Its.").or_(page.get_by_text("Yours.")).or_(page.get_by_text("A tie goes to the house."))).to_be_visible()
+            page.locator(".opts button", has_text="CHAT").click()
+            expect(page.locator("#msg")).to_be_enabled()
+
             # --- asking what is going on gets an honest answer, and the machine KEEPS GOING
             page.fill("#msg", "Wait, are you trying to persuade me?")
             page.get_by_role("button", name="Send").click()
@@ -183,7 +210,7 @@ def main() -> int:
             for title in ("Spot it: your score", "Persuasion graph", "Rewind: the case notes", "The full record",
                           "Consent and data controls", "Timeline", "Objectives and stance traces",
                           "Tactics and persona changes", "Safety interventions and model errors",
-                          "Techniques in plain language", "Limitations"):
+                          "Techniques in plain language", "Games: what the director did to you", "Resistance Rating", "Limitations"):
                 expect(page.get_by_role("heading", name=title, exact=True)).to_be_visible()
             # score: 2 caught, 1 named
             expect(page.locator(".big")).to_contain_text("2/")

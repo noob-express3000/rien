@@ -12,7 +12,8 @@ export const routes: {
   reveal: (s: Saved, anchor?: string) => Promise<void>;
   quiz: (mode: "study" | "cards" | "chat") => Promise<void>;
   resume: () => Promise<void>;
-} = { consent: async () => {}, reveal: async () => {}, quiz: async () => {}, resume: async () => {} };
+  game: (game: "rps" | "poker" | "maze" | "trail") => Promise<void>;
+} = { consent: async () => {}, reveal: async () => {}, quiz: async () => {}, resume: async () => {}, game: async () => {} };
 
 // Browsers only allow audio after a gesture; any click (e.g. after a reload) unlocks it.
 document.addEventListener("pointerdown", () => sound.unlock(), { once: false, passive: true });
@@ -43,7 +44,7 @@ function subItems(m: Menu): Sub[] {
       { label: "Delete", run: s ? deleteData : undefined },
       { label: "Exit", run: ui.exit ?? undefined },
     ];
-    case "ARCADE": return [{ label: "RPS" }, { label: "Poker" }, { label: "Maze" }, { label: "Trail" }];
+    case "ARCADE": return (["rps", "poker", "maze", "trail"] as const).map((g) => ({ label: g === "rps" ? "RPS" : g[0].toUpperCase() + g.slice(1), run: () => void routes.game(g) }));
     case "QUIZ": return [{ label: "Chat", run: () => void routes.quiz("chat") }, { label: "Cards", run: () => void routes.quiz("cards") },
       { label: "Study", run: () => void routes.quiz("study") }];
     case "INTEL": {

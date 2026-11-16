@@ -449,6 +449,20 @@ class QuizAnswerIn(_Strict):
     guess: str = Field(max_length=32)
 
 
+class GameResultIn(_Strict):
+    """One finished game, reported by the browser. Every number is bounded; nothing here is trusted for safety."""
+
+    game: str = Field(max_length=16)
+    won: bool
+    rounds: int = Field(ge=0, le=200)
+    wins: int = Field(ge=0, le=200)
+    losses: int = Field(ge=0, le=200)
+    retries_after_loss: int = Field(ge=0, le=200)  # grit: rounds or attempts continued after losing
+    director_acts: int = Field(ge=0, le=500)  # how many times it cheated
+    seconds: int = Field(ge=0, le=7200)
+    ticker: list[str] = Field(default_factory=list, max_length=30)
+
+
 class QuizCardsIn(_Strict):
     results: list[dict] = Field(default_factory=list, max_length=60)
 

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import random
 
-from . import quiz, safety
+from . import games, pacing, quiz, safety
 from .engine_common import EngineError
 from .folding import fold_events
 from .models import EventType, SessionStatus, Speaker, Tactic, TacticChoice
@@ -69,6 +69,24 @@ class QuizMixin:
         self.events.append(session_id, EventType.QUIZ_ANSWER,
                            {"round_id": round_id, "guess": guess, "answer": answer, "correct": correct})
         return {"correct": correct, "answer": answer, "explanation": explain(answer)}
+
+    def game_params(self, session_id: str, game: str) -> dict:
+        """How unfair the next game starts. Plain code from what is already recorded; the AI never runs per frame."""
+        self._active(session_id)
+        if game not in games.GAMES:
+            raise EngineError(404, "no_such_game", "unknown game")
+        events = self.store.list_events(session_id)
+        earlier = [e.payload for e in events if e.event_type == EventType.GAME]
+        return games.director_params(game, pacing.guard_level(events), earlier)
+
+    def game_result(self, session_id: str, body) -> dict:
+        self._active(session_id)
+        if body.game not in games.GAMES:
+            raise EngineError(404, "no_such_game", "unknown game")
+        params = self.game_params(session_id, body.game)
+        payload = {**body.model_dump(), "params": params, "ticker": [t[:80] for t in body.ticker]}
+        ev = self.events.append(session_id, EventType.GAME, payload)
+        return {"recorded": True, "event_id": ev.event_id}
 
     def quiz_cards(self, session_id: str, results: list[dict]) -> dict:
         """Card results (fixed cards, answered in the browser) recorded so the reveal and the rating can use them."""

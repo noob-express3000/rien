@@ -130,7 +130,7 @@ def test_every_claim_has_event_ids_that_resolve(new_session, engine, store):
     assert titles[0].startswith("Consent") and "Limitations" in titles[-1]
     assert [x["key"] for x in reveal["sections"]] == [
         "consent", "spot_score", "stance_graph", "rewind", "timeline", "objectives", "hypotheses",
-        "tactics", "monitor", "techniques", "limitations"]
+        "tactics", "monitor", "techniques", "rating", "limitations"]
 
 
 def test_validator_rejects_uncited_unknown_and_invalid_claims(new_session, engine):

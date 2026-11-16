@@ -5,12 +5,14 @@ import { chatView } from "./chat";
 import { consentView } from "./consent";
 import { ensureEula } from "./eula";
 import { ENDED, routes } from "./frame";
+import { gameView } from "./games";
 import { quizView } from "./quiz";
 import { revealView } from "./reveal";
 
 routes.consent = consentView;
 routes.reveal = revealView;
 routes.quiz = quizView;
+routes.game = gameView;
 routes.resume = resume;
 
 /** Put the right view on the canvas for this browser's session: the chat, the reveal, or the invite screen. */
