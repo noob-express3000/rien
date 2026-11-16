@@ -24,3 +24,9 @@
 - Lambda bundle: `scripts/build-lambda.sh`; deploy: `cd infra && npx aws-cdk@2 deploy rien --require-approval never`
 - Live checks (AWS credentials; `.local/simenv.sh`-style env for the stack outputs): `scripts/simulate.py`, `scripts/live_scenarios.py`
 - Do not start long-running dev servers from the agent shell.
+- Tests: example-based pytest plus Hypothesis property tests (`backend/tests/test_properties.py`) for the safety filters and
+  the event chain. A new safety filter or text transform gets a property (total, idempotent, or monotone), not only examples.
+- Custom agent `safety-reviewer` (`.kiro/agents/`): read-only review of a diff against `safety.md`. Run it before merging
+  anything that touches `backend/app/safety/`, the consent text or the reveal.
+- Concurrency: the AWS account limit (10 concurrent Lambdas, which is also the minimum unreserved pool) is the ceiling; a
+  reserved-concurrency cap cannot be set until the account limit is raised.
