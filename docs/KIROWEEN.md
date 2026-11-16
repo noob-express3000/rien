@@ -6,7 +6,7 @@ Written 2026-11-16. Nothing here replaces reading the official rules.
 
 | Fact | Source | Note |
 |---|---|---|
-| Submissions open Oct 30; due **Dec 4, 2026, 2:00 PM PT** | kiro.dev/events | Convert to your local time; 2 PM PT is 23:00 in Stockholm |
+| Submissions open Oct 30; due **Dec 4, 2026, 2:00 PM PT** | kiro.dev/events | Convert to your local time; 2 PM PT is Dec 5, 00:00 in GMT+2 |
 | Project must be built during Oct 30 to Dec 4, 2026 | Devpost listing snippet | The repo history (58 commits at time of writing; the first is dated 2026-11-10) supports this |
 | $100,000 in prizes | Devpost listing snippet | |
 
