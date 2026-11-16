@@ -434,7 +434,7 @@ class FactCheck(_Strict):
 
 
 class ConsentIn(_Strict):
-    participant_code: str = Field(min_length=4, max_length=128)
+    participant_code: str = Field(default="", max_length=128)  # only needed when the server requires an invite
     consent: bool
     age_confirmed: bool
     understood_ai_role: bool

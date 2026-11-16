@@ -72,6 +72,7 @@ class Settings:
     min_call_seconds: float = 11.0  # never START a model call with less time than this left
     purge_interval_minutes: int = 30
     invite_pepper: str = ""
+    require_invite: bool = True  # False: anyone who signs the agreement may start (public demo)
     allowed_origins: tuple[str, ...] = ()
     report_url_ttl_seconds: int = 300
     model_prices: dict[str, dict[str, float]] = field(default_factory=dict)
@@ -130,6 +131,7 @@ class Settings:
             min_call_seconds=float(os.environ.get("MIN_CALL_SECONDS", "11")),
             purge_interval_minutes=_int("PURGE_INTERVAL_MINUTES", 30),
             invite_pepper=pepper,
+            require_invite=os.environ.get("REQUIRE_INVITE", "1").strip().lower() not in ("0", "false", "no"),
             allowed_origins=tuple(
                 o for o in os.environ.get("ALLOWED_ORIGINS", "").split(",") if o
             ),

@@ -73,7 +73,7 @@ python scripts/factcheck_bench.py                     # fact-checker benchmark
 2. `scripts/build-lambda.sh` (no Docker needed).
 3. `cd infra && npx aws-cdk@2 deploy rien --require-approval never`. The models, guardrail and prices come from
    `infra/cdk.json`. With `-c provider=fake` the whole shell runs on AWS with zero Bedrock cost.
-4. Create invite codes: `python scripts/create_invites.py 10` (with the stack outputs exported as env vars).
+4. The deployed stack is open by default. To require invite codes, deploy with `-c require_invite=1` and create them with `python scripts/create_invites.py 10` (stack outputs exported as env vars).
 5. Tear down a named stack only: `scripts/destroy.sh <stack-name>`.
 
 ## How it works

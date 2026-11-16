@@ -72,7 +72,7 @@ async function call<T>(method: string, path: string, body?: unknown, token?: str
 
 export const api = {
   createSession: () =>
-    call<{ session_id: string; disclosure: string; max_turns: number; consent_version: string }>("POST", "/v1/sessions"),
+    call<{ session_id: string; disclosure: string; max_turns: number; consent_version: string; invite_required: boolean }>("POST", "/v1/sessions"),
   consent: (id: string, code: string) =>
     call<{ token: string; max_turns: number; opener: { entity_text: string; turn_id: string } | null }>(
       "POST", `/v1/sessions/${id}/consent`,

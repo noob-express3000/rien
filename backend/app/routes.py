@@ -63,6 +63,7 @@ def create_session(engine: Engine = Depends(get_engine)) -> dict[str, Any]:
         "consent_version": s.consent_version,
         "disclosure": engine.disclosure_text(),
         "max_turns": s.max_turns,
+        "invite_required": engine.s.require_invite,
     }
 
 

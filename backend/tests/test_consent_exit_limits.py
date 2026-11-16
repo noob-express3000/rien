@@ -45,6 +45,15 @@ def test_invite_code_is_one_time_and_validated(client):
     assert c.consent().status_code == 403
 
 
+def test_open_mode_needs_no_invite_but_still_needs_consent(store, provider):
+    c = TestClient(create_app(make_settings(require_invite=False), store, provider))
+    assert c.post("/v1/sessions").json()["invite_required"] is False
+    s = Session(c, "")
+    assert s.consent(consent=False).status_code == 422
+    assert s.consent().status_code == 200
+    assert Session(c, "").consent().status_code == 200  # no code, no limit on sessions
+
+
 def test_message_requires_valid_session_token(client, new_session):
     s = new_session()
     r = client.post(f"/v1/sessions/{s.id}/messages", json={"text": "hi"},

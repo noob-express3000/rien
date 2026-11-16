@@ -115,6 +115,7 @@ class RienStack(Stack):
                 "SESSION_TABLE_NAME": session_table.table_name, "EVENT_TABLE_NAME": event_table.table_name,
                 "REPORT_BUCKET_NAME": report_bucket.bucket_name, "KNOWLEDGE_BUCKET_NAME": knowledge_bucket.bucket_name,
                 "INVITE_PEPPER_SECRET_ARN": pepper.secret_arn,
+                "REQUIRE_INVITE": ctx("require_invite") or "0",  # public demo; `-c require_invite=1` re-closes it
                 "ALLOWED_ORIGINS": ctx("allowed_origins") or "",
                 "MAX_TURNS": "500", "WARNING_TURN": "490", "MAX_INPUT_CHARS": "4000",
                 "MAX_OUTPUT_TOKENS": "700", "MAX_CONTEXT_TOKENS": "6000", "RETENTION_HOURS": "72",

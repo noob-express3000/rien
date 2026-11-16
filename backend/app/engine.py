@@ -161,9 +161,11 @@ class Engine(AnalysisMixin, ReplyMixin, QuizMixin):
                 "consent_incomplete",
                 "consent, age confirmation and understanding of the AI role are all required",
             )
-        code_hash = hash_code(body.participant_code, self.s.invite_pepper)
-        if not self.store.consume_invite(code_hash, session_id):
-            raise EngineError(403, "invalid_code", "invalid or already used invite code")
+        code_hash: str | None = None
+        if self.s.require_invite:
+            code_hash = hash_code(body.participant_code, self.s.invite_pepper)
+            if len(body.participant_code) < 4 or not self.store.consume_invite(code_hash, session_id):
+                raise EngineError(403, "invalid_code", "invalid or already used invite code")
 
         now = clock.now_iso()
         token = secrets.token_urlsafe(32)

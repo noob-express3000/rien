@@ -1,4 +1,4 @@
-// The invite-code screen. Consent itself (three boxes, the full disclosure) is the signed agreement in eula.ts.
+// The last step before the chat (an invite code too, when the server asks for one). Consent itself (three boxes, the full disclosure) is the signed agreement in eula.ts.
 import { api, saved, type Saved, type Turn } from "./api";
 import { chatView } from "./chat";
 import { el } from "./dom";
@@ -18,16 +18,17 @@ export async function consentView(): Promise<void> {
   code.value = sessionStorage.getItem("rien.code") ?? "";  // "New chat" after a multi-use code: no dead end
   const begin = el("button", { class: "primary", disabled: true, type: "submit" }, "Begin");
   const err = el("p", { class: "error", role: "alert" });
-  const sync = () => { begin.disabled = code.value.trim().length < 4; };
+  const needCode = created.invite_required;
+  const sync = () => { begin.disabled = needCode && code.value.trim().length < 4; };
   code.addEventListener("input", sync);
   sync();
 
   // The long agreement was signed before this screen (eula.ts); its last section is the exact disclosure below.
   const form = el("form", { class: "card" },
-    el("h2", {}, "Invite code"),
-    el("p", { class: "k" }, "You signed the agreement. Enter your invite code to begin."),
+    el("h2", {}, needCode ? "Invite code" : "Ready"),
+    el("p", { class: "k" }, needCode ? "You signed the agreement. Enter your invite code to begin." : "You signed the agreement. Press Begin when you are ready."),
     el("details", {}, el("summary", {}, "What exactly you agreed to"), el("p", { class: "disclosure" }, created.disclosure)),
-    el("label", { class: "field" }, "Invite code", code),
+    ...(needCode ? [el("label", { class: "field" }, "Invite code", code)] : []),
     err,
     el("div", { class: "row" },
       begin,
@@ -39,7 +40,7 @@ export async function consentView(): Promise<void> {
     begin.disabled = true;
     err.textContent = "";
     try {
-      const r = await api.consent(created.session_id, code.value.trim());
+      const r = await api.consent(created.session_id, needCode ? code.value.trim() : "");
       const s: Saved = { id: created.session_id, token: r.token };
       saved.set(s);
       sessionStorage.setItem("rien.code", code.value.trim());

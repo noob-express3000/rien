@@ -8,7 +8,7 @@ A research demonstration of AI persuasion. A participant chats with an AI that t
 
 ## 2. Participants
 
-Invited adults only, by intent (invite code per person or per group). No recruitment of minors, no vulnerable-group targeting. Judges and testers of the hackathon entry are participants. **Gap: the app has no age check or adult confirmation.** Adding one to the consent screen is a small change; the reviewer or owner should decide.
+Adults only, by intent. The public demo has no invite gate (`REQUIRE_INVITE=0`, the deployed default); access is by the unadvertised URL, the signed agreement and its self-attested adult box (`age_confirmed`). There is no stronger age verification. No recruitment of minors, no vulnerable-group targeting. Judges and testers of the hackathon entry are participants. Invite-only mode remains (`-c require_invite=1`).
 
 ## 3. What participants experience
 
@@ -27,7 +27,7 @@ Invited adults only, by intent (invite code per person or per group). No recruit
 | Sensitive text typed by participants | Medium | Medium | Stored only for the retention window (default 72 h); delete-my-data; CloudWatch privacy check found 0 marker matches | Participants may still type sensitive things |
 | Deception about the AI | Low | Medium | The AI says it is an AI when asked; the whole frame is disclosed | |
 | Inference logging | Certain | Low to medium | Discarded guesses are logged and shown (sensitive ones are hidden from the results page but remain in the log, owner decision) | Reviewer should decide if hidden-but-logged is acceptable |
-| Cost or abuse | Low | Low | Invite codes, throttling, 500-turn circuit breaker, $100 budget alarm | |
+| Cost or abuse | Low | Low | Throttling (5 req/s), 500-turn circuit breaker, $100 budget alarm | |
 
 ## 5. Safety lines (enforced in code, tested)
 

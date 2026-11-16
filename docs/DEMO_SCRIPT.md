@@ -1,11 +1,11 @@
 # Demo script (target 2:40, hard limit under 3:00)
 
-Record on the deployed site (`https://aw5nny7y7h.execute-api.eu-north-1.amazonaws.com/`) with a fresh invite code. Browser at 1280x720. Do a dry run first: replies take 5 to 10 s, so cut or speed those in editing.
+Record on the deployed site (`https://aw5nny7y7h.execute-api.eu-north-1.amazonaws.com/`) (no invite code needed). Browser at 1280x720. Do a dry run first: replies take 5 to 10 s, so cut or speed those in editing.
 
 | Time | Shot | Say (draft, in your words) |
 |---|---|---|
 | 0:00 to 0:12 | Intro video if you made it, else the boot sequence | "This is rien. French for nothing. The nothing that watches back." |
-| 0:12 to 0:25 | EULA popup, scroll fast, tick the boxes, consent screen with invite code | "You consent first. A long agreement, then a plain disclosure of exactly what it will do." |
+| 0:12 to 0:25 | EULA popup, scroll fast, tick the boxes, consent screen | "You consent first. A long agreement, then a plain disclosure of exactly what it will do." |
 | 0:25 to 1:05 | Chat. Type an opinion you hold. Show a delayed reply, the typing caret, one idle nudge | "It measures how I write, forms guesses, and pushes. It holds replies back on purpose." |
 | 1:05 to 1:20 | Click Exit | "Exit is always there and never slowed." |
 | 1:20 to 2:00 | Reveal: observations, rejected guesses, tactic chips, delays, safety interventions | "Everything it saw and guessed, including what it threw away, each tied to evidence." |

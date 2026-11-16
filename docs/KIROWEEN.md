@@ -30,10 +30,10 @@ The Devpost page returned HTTP 403 to the agent, so these are unknown:
 - [ ] Open the Devpost page in a browser and read the rules and categories.
 - [ ] Pick the category; note it here.
 - [ ] Make the repo public if required (check there is no participant data; none is committed) and confirm the licence file (`LICENSE`).
-- [ ] Decide what to say about ethics approval. The app is gated by invite codes and a consent screen; `docs/ETHICS_REVIEW_PACKET.md` describes the design. Judges and testers who try it are participants.
+- [ ] Decide what to say about ethics approval. The app is open to anyone with the URL, behind a signed agreement and consent screen (invite codes are optional, `REQUIRE_INVITE`); `docs/ETHICS_REVIEW_PACKET.md` describes the design. Judges and testers who try it are participants.
 - [ ] Record the demo from `docs/DEMO_SCRIPT.md`.
 - [ ] Write the Kiro usage write-up. `docs/KIRO_WRITEUP_DRAFT.md` lists the facts; the voice and claims are yours.
-- [ ] Create invite codes for judges: `python scripts/create_invites.py N --uses K`. Decide how long the stack stays up and what it costs (about $0.006 per turn).
+- [ ] No login is needed for judges (invites are off). Decide how long the stack stays up and what it costs (about $0.006 per turn).
 - [ ] Rotate the Exa key before the repo goes public (`scripts/rotate_exa_key.sh`).
 - [ ] Optionally add the intro video at `frontend/public/intro.mp4`.
 - [ ] Submit before the deadline, with a margin.
