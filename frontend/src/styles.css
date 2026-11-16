@@ -239,6 +239,8 @@ button.small, .canvas button.small { font-size: 1rem; padding: .15rem .7rem; let
 .mazecanvas.hit { border-color: var(--warn); box-shadow: 0 0 22px #ff3b3b88; }
 .dpad { display: grid; grid-template-columns: repeat(3, 4.4rem); grid-template-rows: repeat(2, 3.6rem); gap: .4rem; justify-content: center; }
 .dir { min-height: 0; font-size: 1.15rem; }
+.move3 { display: grid; grid-template-columns: 1fr 1.7fr 1fr 1fr; gap: .4rem; }
+.move3 .tile { min-height: 4rem; font-size: 1.1rem; letter-spacing: .06em; padding-inline: .2rem; }
 .dir.up { grid-column: 2; grid-row: 1; } .dir.left { grid-column: 1; grid-row: 2; }
 .dir.down { grid-column: 2; grid-row: 2; } .dir.right { grid-column: 3; grid-row: 2; }
 .tile.jump { min-height: 5rem; font-size: 1.8rem; letter-spacing: .2em; background: #12200c; border-color: var(--accent); color: var(--accent); }

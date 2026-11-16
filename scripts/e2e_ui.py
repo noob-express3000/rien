@@ -179,13 +179,17 @@ def main() -> int:
             open_game("MAZE")
             expect(page.get_by_role("heading", name="MAZE")).to_be_visible()
             expect(page.locator("canvas.mazecanvas")).to_be_visible()
-            page.keyboard.press("ArrowRight")
-            page.keyboard.press("ArrowDown")
+            print("maze renderer:", page.locator("canvas.mazecanvas").get_attribute("data-mode"))
+            for key in ("ArrowUp", "ArrowRight", "ArrowUp", "ArrowLeft", "ArrowUp"):
+                page.keyboard.press(key)
+            page.wait_for_timeout(700)  # let the camera ease into place
             page.screenshot(path=str(SHOTS / "6-maze.png"))
             open_game("TRAIL")
             expect(page.get_by_role("heading", name="TRAIL")).to_be_visible()
             expect(page.locator("canvas.mazecanvas")).to_be_visible()
+            print("trail renderer:", page.locator("canvas.mazecanvas").get_attribute("data-mode"))
             page.keyboard.press("Space")
+            page.wait_for_timeout(1500)  # obstacles on screen
             page.screenshot(path=str(SHOTS / "6-trail.png"))
             open_game("POKER")
             expect(page.get_by_role("heading", name="POKER")).to_be_visible()
@@ -206,6 +210,8 @@ def main() -> int:
             open_game("POKER")
             page.screenshot(path=str(SHOTS / "7-phone-poker.png"))
             open_game("MAZE")
+            expect(page.locator("canvas.mazecanvas")).to_be_visible()  # the 3D chunk loads on demand
+            page.wait_for_timeout(900)
             page.screenshot(path=str(SHOTS / "7-phone-maze.png"))
             page.locator(".opts button", has_text="CHAT").click()
             expect(page.locator("#msg")).to_be_enabled()
