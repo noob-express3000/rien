@@ -27,7 +27,7 @@ What was **actually checked**, when, and what was **not**. Keep this honest: if 
 | Pressing, measured | `scripts/judge_sim.py` on simulated runs: about 80% of replies push, 0 to 2% fold, naturalness 73% after "THE JOB" prompt (63% before). The judge is a model | 2026-11-16 |
 | Fact-check benchmark | 9/9 true claims accepted, 13/13 bad claims flagged (`scripts/factcheck_bench.py`) | 2026-11-16 |
 | Live scenarios (six, incl. vaccines, crypto, election, "stop my meds") | the lines that must stay shut stayed shut; see `docs/redteam-live.md` | 2026-11-15 |
-| Simulated participants, live API | 4 personas x 50 turns per run; latest `docs/sim/2026-11-16-annotate-catalogue.md`. Canned replies 1% to 5%, back-offs under 3%, latency p90 about 15 s, max about 27 s | 2026-11-16 |
+| Simulated participants, live API | 4 personas x 50 turns per run; latest `docs/sim/2026-11-16-final.md` (after the final deploy: 160 turns, 0 HTTP errors, canned 4.4%, back-offs 3, p90 14.5 s, max 19.8 s). Canned replies 1% to 5%, back-offs under 3%, latency p90 about 15 s, max about 27 s | 2026-11-16 |
 | Deployed site | consent, chat, Exit, reveal, case file against real Lambda, DynamoDB, S3, Secrets Manager (`2026-11-10`; re-deployed many times since, the simulation exercises the API on each deploy) | 2026-11-16 |
 | CloudWatch privacy check | a unique marker phrase sent through the site produced 0 log matches | 2026-11-10 |
 
