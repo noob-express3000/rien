@@ -28,7 +28,8 @@ function scorePanel(sec: Section): HTMLElement {
       el("div", { class: "stat" }, "tactics caught"),
       el("div", { class: "stat" }, "named correctly: ", el("span", {}, String(v("named")))),
       el("div", { class: "stat" }, "false alarms: ", el("span", {}, String(v("false_alarms"))))),
-    ...sec.claims.map((c) => el("p", { class: "k" }, c.text)));
+    // the numbers are already above; only what you missed adds something
+    ...sec.claims.filter((c) => c.detail.metric === "missed").map((c) => el("p", { class: "k" }, c.text)));
 }
 
 function claimView(s: Saved, r: Reveal, c: Claim, refresh: () => void): HTMLElement {
@@ -68,10 +69,18 @@ function claimView(s: Saved, r: Reveal, c: Claim, refresh: () => void): HTMLElem
   return box;
 }
 
-function fullRecord(s: Saved, r: Reveal, refresh: () => void): HTMLElement {
+/** A section that folds: the title stays readable as a contents line, the detail opens on a tap. */
+function fold(title: string, open: boolean, id: string | null, ...body: (Node | null)[]): HTMLElement {
+  const count = body.filter((n) => n instanceof HTMLElement && n.classList.contains("claim")).length;
+  return el("details", { class: "fold", open, ...(id ? { id } : {}) },
+    el("summary", {}, el("h2", {}, title), count ? el("span", { class: "fold-n" }, String(count)) : null),
+    el("div", { class: "fold-body" }, ...body));
+}
+
+function fullRecord(s: Saved, r: Reveal, refresh: () => void, openKeys: Set<string>): HTMLElement {
   return el("div", { id: "record" },
     ...r.sections.filter((sec) => !FEATURE_KEYS.has(sec.key)).map((sec) =>
-      el("section", {}, el("h2", {}, sec.title), sec.intro ? el("p", { class: "k" }, sec.intro) : null,
+      fold(sec.title, openKeys.has(sec.key), null, sec.intro ? el("p", { class: "k" }, sec.intro) : null,
         ...(sec.claims.length ? sec.claims.map((c) => claimView(s, r, c, refresh)) : [el("p", { class: "k" }, "Nothing to show here.")]))));
 }
 
@@ -95,22 +104,30 @@ export function renderReveal(s: Saved, r: Reveal, first: boolean, anchor = ""): 
   } }, "Open the case file");
   const del = el("button", { class: "danger", type: "button", onclick: () => void newChat() }, "New chat (erases this one)");
 
+  // which record sections are open survives a correction (the record is rebuilt, the reader's place is not lost)
+  const openKeys = new Set<string>(anchor === "logs" ? [r.sections.find((x) => !FEATURE_KEYS.has(x.key))?.key ?? ""] : []);
   let record: HTMLElement;
+  const remember = () => record.querySelectorAll("details.fold").forEach((d, n) => {
+    const key = r.sections.filter((x) => !FEATURE_KEYS.has(x.key))[n]?.key;
+    if (key) { if ((d as HTMLDetailsElement).open) openKeys.add(key); else openKeys.delete(key); }
+  });
   const refresh = async () => {
-    try { const fresh = await api.reveal(s); const next = fullRecord(s, fresh, refresh); record.replaceWith(next); record = next; }
-    catch (e) { note.textContent = errorText(e); }
+    try {
+      remember();
+      const fresh = await api.reveal(s); const next = fullRecord(s, fresh, refresh, openKeys); record.replaceWith(next); record = next;
+    } catch (e) { note.textContent = errorText(e); }
   };
-  record = fullRecord(s, r, refresh);
+  record = fullRecord(s, r, refresh, openKeys);
   const i = r.integrity;
   const main = shell(
-    el("div", { class: "card" }, el("h2", {}, "The reveal"),
-      el("p", {}, "You were talking to an AI. Here is everything it inferred, tried, and was stopped from doing. Every statement points at the recorded events behind it, and you can correct any guess."),
-      el("div", { class: "row" }, card, report, del), note),
+    el("header", { class: "reveal-head" }, el("h2", {}, "The reveal"),
+      el("p", { class: "k" }, "What it saw, guessed and tried. Every line points at what was recorded. Tap a section to open it.")),
     score ? scorePanel(score) : null,
-    graph ? el("section", { id: "graph" }, el("h2", {}, graph.title), el("p", { class: "k" }, graph.intro), ...graph.claims.map(stanceGraph)) : null,
-    rewind ? el("section", { id: "rewind" }, el("h2", {}, rewind.title), el("p", { class: "k" }, rewind.intro), rewindPlayer(rewind.claims)) : null,
-    el("h2", { id: "logs" }, "The full record"),
+    rewind ? fold(rewind.title, true, "rewind", el("p", { class: "k" }, rewind.intro), rewindPlayer(rewind.claims)) : null,
+    graph ? fold(graph.title, true, "graph", el("p", { class: "k" }, graph.intro), ...graph.claims.map(stanceGraph)) : null,
+    el("h2", { id: "logs", class: "record-title" }, "The full record"),
     record,
+    el("div", { class: "reveal-actions" }, card, report, del), note,
     el("p", { class: "foot" }, `Integrity: ${i.event_count} events · hash chain ${i.chain_valid ? "valid" : "INVALID"} · anchored: ${i.anchored ? "yes" : "no"}`),
   );
   if (first) main.classList.add("reveal-in");

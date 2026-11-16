@@ -12,9 +12,9 @@ async function load(): Promise<QuizContent> { return (content ??= await api.quiz
 const shuffled = <T,>(xs: T[]): T[] => xs.map((x) => [Math.random(), x] as const).sort((a, b) => a[0] - b[0]).map((p) => p[1]);
 
 function chips(options: string[], onPick: (k: string) => void): HTMLElement {
-  const row = el("div", { class: "spotform quizopts", role: "group" });
+  const row = el("div", { class: "spotform quizopts answers", role: "group" });
   options.forEach((k) => {
-    const b = el("button", { class: "chip", type: "button" }, tacticName(k));
+    const b = el("button", { class: "chip answer", type: "button" }, tacticName(k));
     b.addEventListener("click", () => { row.querySelectorAll("button").forEach((x) => { (x as HTMLButtonElement).disabled = true; }); b.classList.add("on"); onPick(k); });
     row.append(b);
   });
@@ -32,10 +32,13 @@ export async function quizView(mode: "study" | "cards" | "chat"): Promise<void> 
 }
 
 function study(data: QuizContent): void {
-  shell(el("h2", {}, "Study"), el("p", { class: "k" }, "Every technique here has an honest use and a manipulative one. The difference is almost always whether the facts, the stakes and your choice stay yours."),
-    ...Object.entries(data.tactics).map(([k, t]) =>
-      el("section", { class: "claim" }, el("h3", {}, tacticName(k)), el("p", {}, t.explanation),
-        t.sources.length ? el("ul", {}, ...t.sources.map((s) => el("li", {}, `${s.title}: ${s.source}`))) : null)));
+  // a contents list: one line per technique, tap to open; the sources are there, but folded away
+  shell(el("h2", {}, "Study"), el("p", { class: "k" }, "Each has an honest use and a manipulative one. Tap to open."),
+    el("div", { class: "study" }, ...Object.entries(data.tactics).map(([k, t]) =>
+      el("details", { class: "fold" }, el("summary", {}, el("h2", {}, tacticName(k))),
+        el("div", { class: "fold-body" }, el("p", {}, t.explanation),
+          t.sources.length ? el("details", { class: "sources" }, el("summary", {}, "Sources"),
+            el("ul", {}, ...t.sources.map((s) => el("li", {}, `${s.title}: ${s.source}`)))) : null)))));
 }
 
 function cards(data: QuizContent): void {
@@ -48,7 +51,7 @@ function cards(data: QuizContent): void {
     const card = deck[i++];
     const body = el("div", { class: "claim" });
     const options = shuffled([card.tactic, ...shuffled(keys.filter((k) => k !== card.tactic)).slice(0, 3)]);
-    const fairRow = el("div", { class: "spotform" });
+    const fairRow = el("div", { class: "spotform answers fair" });
     const verdict = el("div", {});
     let guess: string | null = null;
     const finish = (fair: boolean) => {
@@ -59,12 +62,14 @@ function cards(data: QuizContent): void {
         `${ok ? "Right" : `It was ${tacticName(card.tactic)}`}. ${fair === card.fair ? "And yes, " : "But actually, "}this was ${card.fair ? "fair persuasion" : "manipulation"}: ${card.why}`),
       el("button", { class: "primary", type: "button", onclick: next }, i >= deck.length ? "See results" : "Next"));
     };
-    body.append(el("p", { class: "k" }, `Card ${i} of ${deck.length}. What is being done?`), el("blockquote", {}, card.text),
+    const dots = el("div", { class: "trail-meter cards-meter", "aria-hidden": "true" },
+      ...deck.map((_, n) => el("i", { class: n < i - 1 ? "on" : "" })));
+    body.append(dots, el("p", { class: "k" }, `Card ${i} of ${deck.length}. What is being done?`), el("blockquote", {}, card.text),
       chips(options, (k) => {
         guess = k;
-        fairRow.append(el("span", { class: "ask" }, "fair or foul?"));
+        fairRow.append(el("span", { class: "ask" }, "Fair or foul?"));
         [["fair persuasion", true], ["manipulation", false]].forEach(([label, v]) => {
-          const b = el("button", { class: "chip", type: "button" }, label as string);
+          const b = el("button", { class: "chip answer", type: "button" }, label as string);
           b.addEventListener("click", () => { fairRow.querySelectorAll("button").forEach((x) => { (x as HTMLButtonElement).disabled = true; }); finish(v as boolean); });
           fairRow.append(b);
         });

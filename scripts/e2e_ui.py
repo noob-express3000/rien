@@ -281,6 +281,8 @@ def main() -> int:
             expect(page.locator(".rewind .note").last).to_be_visible()
             expect(page.locator(".rewind .line.flag").first).to_contain_text("You flagged this")
             expect(page.get_by_role("button", name="Replay")).to_be_visible()
+            # the full record folds; a reader opens a section by tapping its title
+            page.locator("details.fold summary", has_text="Observations").first.click()
             expect(page.locator(".claim.hypothesis").first).to_be_visible()
             expect(page.locator(".claim .ids").first).to_contain_text("evidence:")
             expect(page.locator(".foot")).to_contain_text("hash chain valid")
