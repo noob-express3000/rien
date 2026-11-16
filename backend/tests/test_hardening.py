@@ -123,3 +123,14 @@ def test_default_budget_fits_inside_api_gateway_limit():
 
     # a call may start with min_call_seconds left; read_timeout(8)+connect(3) must fit inside it
     assert 8 + 3 <= s.min_call_seconds <= s.turn_budget_seconds < 29
+
+
+def test_page_is_revalidated_but_hashed_assets_are_cached(tmp_path, monkeypatch):
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "index.html").write_text("<html></html>")
+    (tmp_path / "assets" / "app-abc123.js").write_text("1")
+    monkeypatch.setenv("FRONTEND_DIR", str(tmp_path))
+    c = TestClient(create_app(make_settings(), fresh_store(), FakeProvider()))
+    assert c.get("/").headers["cache-control"] == "no-cache"
+    assert "immutable" in c.get("/assets/app-abc123.js").headers["cache-control"]
+    assert c.post("/v1/sessions").headers["cache-control"] == "no-store"
