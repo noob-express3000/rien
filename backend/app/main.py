@@ -71,8 +71,13 @@ def create_app(
         resp = await call_next(request)
         resp.headers.setdefault("X-Content-Type-Options", "nosniff")
         resp.headers.setdefault("Referrer-Policy", "no-referrer")
-        if request.url.path.startswith("/v1/"):
+        path = request.url.path
+        if path.startswith("/v1/"):
             resp.headers.setdefault("Cache-Control", "no-store")
+        elif path.startswith("/assets/"):  # Vite names these by content hash, so they never change
+            resp.headers.setdefault("Cache-Control", "public, max-age=31536000, immutable")
+        else:  # index.html and the rest: always revalidate (the Lambda zip stamps files 1980, which browsers cache for years)
+            resp.headers.setdefault("Cache-Control", "no-cache")
         return resp
 
     app.include_router(router)
