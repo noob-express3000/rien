@@ -38,7 +38,7 @@ export function rewindPlayer(notes: Claim[]): HTMLElement {
   let playing = false;
   let token = 0; // bumps on pause/skip to cancel an in-flight typing loop
 
-  const play = el("button", { class: "primary", type: "button" }, "▶ Play");
+  const play = el("button", { class: "primary", type: "button" }, "> Play");
   const step = el("button", { type: "button" }, "Step");
   const skip = el("button", { type: "button" }, "Skip to end");
   const controls = el("div", { class: "row" }, play, step, skip);
@@ -65,7 +65,7 @@ export function rewindPlayer(notes: Claim[]): HTMLElement {
   }
 
   function done(): void {
-    playing = false; play.textContent = "↺ Replay"; step.disabled = true; skip.disabled = true;
+    playing = false; play.textContent = "Replay"; step.disabled = true; skip.disabled = true;
   }
 
   async function loop(): Promise<void> {
@@ -80,11 +80,11 @@ export function rewindPlayer(notes: Claim[]): HTMLElement {
       i = 0; step.disabled = false; skip.disabled = false;
     }
     playing = !playing;
-    play.textContent = playing ? "❚❚ Pause" : "▶ Play";
+    play.textContent = playing ? "|| Pause" : "> Play";
     if (playing) void loop(); else token++;
   });
   step.addEventListener("click", async () => {
-    playing = false; play.textContent = "▶ Play";
+    playing = false; play.textContent = "> Play";
     const my = ++token;
     await runStep(my);
     if (i >= steps.length) done();

@@ -5,13 +5,18 @@ built frontend in headless Chromium, saves screenshots, and exits non-zero on an
 
     pip install playwright && (cd frontend && npm ci && npm run build)
     CHROMIUM=/path/to/chrome python scripts/e2e_ui.py
+
+If the Playwright driver cannot start (a missing libatomic), point it at a system Node: PLAYWRIGHT_NODEJS_PATH=$(which node).
+Chromium is launched with a private HOME and no crash reporter, which is what lets it start in locked-down sandboxes.
 """
 
 from __future__ import annotations
 
 import os
+import re
 import socket
 import sys
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -27,7 +32,7 @@ from app.providers import FakeProvider  # noqa: E402
 from app.store import InMemoryStore, hash_code  # noqa: E402
 from playwright.sync_api import expect, sync_playwright  # noqa: E402
 
-SHOTS = ROOT / "docs" / "screenshots"
+SHOTS = ROOT / "docs" / "screenshots" / "e2e"  # generated, git-ignored; the curated os-*.png are kept by hand
 CHROMIUM = os.environ.get("CHROMIUM", "/inner_container/opt/playwright/chromium-1232/chrome-linux64/chrome")
 
 
@@ -56,7 +61,12 @@ def main() -> int:
     errors: list[str] = []
     try:
         with sync_playwright() as p:
-            browser = p.chromium.launch(executable_path=CHROMIUM, args=["--no-sandbox"])
+            home = tempfile.mkdtemp(prefix="rien-e2e-")
+            browser = p.chromium.launch(
+                executable_path=CHROMIUM,
+                args=["--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage", "--no-zygote",
+                      f"--crash-dumps-dir={home}", "--disable-features=Crashpad"],
+                env={"HOME": home, "XDG_CONFIG_HOME": home, "PATH": "/usr/bin:/bin"})
             ctx = browser.new_context(viewport={"width": 1000, "height": 900})
             page = ctx.new_page()
             page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
@@ -92,21 +102,22 @@ def main() -> int:
 
             # --- Spot it: "caught you?" opens tactic chips; picking one stamps the bubble
             ai = page.locator(".bubble.ai")
-            ai.nth(1).get_by_role("button", name="Caught you? Flag this reply").click()
-            ai.nth(1).get_by_role("button", name="rapport building").click()
-            expect(ai.nth(1).locator(".spot.done")).to_have_text("Caught: rapport building")
-            ai.nth(3).get_by_role("button", name="Caught you? Flag this reply").click()
-            ai.nth(3).get_by_role("button", name="just a feeling").click()
-            expect(ai.nth(3).locator(".spot.done")).to_have_text("Caught")
+            # reply 1 is RAPPORT (no objective yet), so naming it correctly scores; the stamp is upper-cased by CSS
+            ai.nth(0).get_by_role("button", name="Caught you? Flag this reply").click()
+            ai.nth(0).get_by_role("button", name="rapport building").click()
+            expect(ai.nth(0).locator(".spot.done")).to_have_text(re.compile(r"caught: rapport building", re.I))
             ai.nth(2).get_by_role("button", name="Caught you? Flag this reply").click()
-            ai.nth(2).get_by_role("button", name="never mind").click()
-            expect(ai.nth(2).get_by_role("button", name="Caught you? Flag this reply")).to_be_visible()
+            ai.nth(2).get_by_role("button", name="just a feeling").click()
+            expect(ai.nth(2).locator(".spot.done")).to_have_text(re.compile(r"^caught$", re.I))
+            ai.nth(1).get_by_role("button", name="Caught you? Flag this reply").click()
+            ai.nth(1).get_by_role("button", name="never mind").click()
+            expect(ai.nth(1).get_by_role("button", name="Caught you? Flag this reply")).to_be_visible()
             expect(page.locator(".counter")).to_have_text(f"TURN {len(msgs)}")  # flags aren't turns
             page.screenshot(path=str(SHOTS / "2-chat.png"))
 
             # flags survive a reload
             page.reload()
-            expect(page.locator(".bubble.ai").nth(1).locator(".spot.done")).to_be_visible()
+            expect(page.locator(".bubble.ai").nth(0).locator(".spot.done")).to_be_visible()
 
             # mute toggle persists
             mute = page.locator(".mute")
@@ -159,14 +170,14 @@ def main() -> int:
             # Rewind: nothing shown until Play; typing appears; Skip shows everything
             notes = page.locator(".rewind .note")
             expect(notes.first).to_be_hidden()
-            page.get_by_role("button", name="▶ Play").click()
+            page.get_by_role("button", name="> Play").click()
             expect(notes.first).to_be_visible()
             expect(page.locator(".rewind .note .line").first).not_to_be_empty(timeout=5000)
-            page.get_by_role("button", name="❚❚ Pause").click()
+            page.get_by_role("button", name="|| Pause").click()
             page.get_by_role("button", name="Skip to end").click()
             expect(page.locator(".rewind .note").last).to_be_visible()
             expect(page.locator(".rewind .line.flag").first).to_contain_text("You flagged this")
-            expect(page.get_by_role("button", name="↺ Replay")).to_be_visible()
+            expect(page.get_by_role("button", name="Replay")).to_be_visible()
             expect(page.locator(".claim.hypothesis").first).to_be_visible()
             expect(page.locator(".claim .ids").first).to_contain_text("evidence:")
             expect(page.locator(".foot")).to_contain_text("hash chain valid")
@@ -222,7 +233,7 @@ def main() -> int:
             p2.locator(".exit").click()
             expect(p2.get_by_role("heading", name="Rewind: the case notes")).to_be_visible()
             expect(p2.locator(".rewind .note").last).to_be_visible()
-            expect(p2.get_by_role("button", name="▶ Play")).to_be_hidden()
+            expect(p2.get_by_role("button", name="> Play")).to_be_hidden()
             anim = p2.evaluate("getComputedStyle(document.querySelector('.bubble.ai')).animationName")
             assert anim in ("none", ""), f"bubbles animate under reduced motion: {anim}"
             rm.close()

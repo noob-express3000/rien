@@ -13,3 +13,4 @@ cdk.out/
 build/
 *.egg-info/
 docs/sim/*.json
+docs/screenshots/e2e/
