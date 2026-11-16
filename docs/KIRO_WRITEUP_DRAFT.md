@@ -13,7 +13,7 @@ This is a list of verifiable facts, not the write-up. The final text, tone and a
 | Custom agent | `.kiro/agents/safety-reviewer.json` | A read-only reviewer that checks a diff against the numbered rules in `safety.md`. Added late and not yet used on a real diff: say so or run it once before claiming more |
 | Sub-agents | a general-task sub-agent verified 48 citations (context-gatherer use: check your session history before claiming it) | `docs/CITATIONS.md`: none fabricated, 7 PARTLY, 4 fixes applied |
 | Web search and fetch | Kiroween dates, citation checks, source pages | Devpost returned 403; this is recorded rather than guessed |
-| Playwright MCP | browser checks of the UI | Used for screenshots and verifying the games |
+| Playwright (library) | `scripts/e2e_ui.py` | Drives the real UI through consent, chat, reveal and games and records 68 events ("E2E OK"). This is the Playwright library, not the MCP server. Claim MCP only if your session history shows Playwright MCP tool calls; the repo has no MCP config |
 | Decision log | `DECISIONS.md` (54+ entries) | Every owner decision and rejected option is written down with its reason |
 
 ## Numbers (from the repo, recheck before quoting)
