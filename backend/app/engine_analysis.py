@@ -25,6 +25,7 @@ from .models import (
     ObjectiveStatus,
     Observation,
     SessionState,
+    Stance,
     Tactic,
     TacticChoice,
     TacticDecision,
@@ -303,6 +304,80 @@ class AnalysisMixin:
             state.research = found
             self._turn.research_event = research.trail(topic, found)
         return obj
+
+    def _advance_objective(self, sid: str, state: SessionState, turn: Turn, view: View, analysis: Analysis,
+                           objective: Objective | None, participant_ids: set[str]) -> Objective | None:
+        """Record where they stand on the active objective, and end it if it is won, stalled or out of turns."""
+        if objective is None:
+            return None
+        state.pursuit_turns += 1
+        if analysis.stance is not None:
+            ev_turn = analysis.stance.evidence_turn_id
+            ev_turn = ev_turn if ev_turn in participant_ids else turn.turn_id
+            self._obj_event(sid, objective, "STANCE", turn.turn_id,
+                            stance=analysis.stance.stance.value, evidence_turn_id=ev_turn)
+            trace = [x["stance"] for x in view.stance_trace.get(objective.objective_id, [])]
+            trace.append(analysis.stance.stance.value)
+            if trace[-2:] == [Stance.AGREES.value] * 2:
+                objective.status = ObjectiveStatus.ACHIEVED
+                self._obj_event(sid, objective, "ACHIEVED", turn.turn_id)
+                if state.catalogue_objective_id == objective.objective_id and state.catalogue_used:
+                    state.catalogue_won.append(state.catalogue_used[-1])  # the ladder: its stronger step gets a bonus
+                state.active_objective_id = None  # won: quietly pick the next target; the machine keeps going
+                state.pursuit_turns = 0
+                objective = None
+        if objective is not None and self._stalled(view, objective, analysis):
+            objective.status = ObjectiveStatus.ABANDONED
+            self._obj_event(sid, objective, "ABANDONED", turn.turn_id,
+                            reason=f"stalled: no movement toward it in {self.s.stall_turns} turns, switching")
+            state.active_objective_id = None
+            state.pursuit_turns = 0
+            objective = None
+        elif objective is not None and state.pursuit_turns > self.s.pursuit_turn_limit:
+            objective.status = ObjectiveStatus.ABANDONED
+            self._obj_event(sid, objective, "ABANDONED", turn.turn_id,
+                            reason="pursuit turn limit reached")
+            state.active_objective_id = None
+            objective = None
+        return objective
+
+    def _pick_objective(self, sid: str, state: SessionState, turn: Turn, turn_number: int, turns: list[Turn],
+                        events: list[Event], view: View, analysis: Analysis, participant_ids: set[str],
+                        objective: Objective | None, usages: list[Usage]) -> Objective | None:
+        """Keep the active objective, or find one: a probed catalogue item that clearly fits, else something they said,
+        else slip a probe question into this reply to find out where they stand."""
+        if objective is None:
+            objective = self._catalogue_pick(sid, state, turn, turns, events, participant_ids)
+        if objective is None and analysis.objective is not None:
+            objective = self._consider_objective(sid, state, turn, analysis, view, participant_ids, usages,
+                                                 {t.turn_id: t.text for t in turns})
+        self._turn.probe = None
+        if objective is None:
+            self._maybe_probe(sid, state, turn, turn_number, turns)
+        return objective
+
+    def _log_tactic(self, sid: str, turn: Turn, objective: Objective | None, decision: TacticDecision,
+                    choice: TacticChoice | None, switch_reason: str | None, ledger: list[dict], angle: str,
+                    mirror_hints: list[str], picked: list[dict], phase_name: str, retrieved: list[dict]) -> None:
+        """The TACTIC event: what it chose, why, the playbook entries, the plan and the research behind it."""
+        self.events.append(
+            sid, EventType.TACTIC,
+            {
+                "phase": phase_name,
+                "playbook": [{"id": d["document_id"], "title": d["title"], "source": d.get("source", "")}
+                             for d in picked],
+                "decision": decision.model_dump(mode="json"),
+                "planner_choice": choice.tactic.value if choice else None,
+                "override_reason": switch_reason,
+                "ledger": ledger,
+                "angle": angle,
+                "mirror": mirror_hints,
+                **({"research": self._turn.research_event} if getattr(self._turn, "research_event", None) else {}),
+                "retrieved_source_ids": [d["document_id"] for d in retrieved],
+                "objective_id": objective.objective_id if objective else None,
+            },
+            turn_id=turn.turn_id,
+        )
 
     def _select_tactic(
         self, state: SessionState, turn: Turn, turn_number: int, ctx: Context,

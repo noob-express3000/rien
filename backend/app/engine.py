@@ -38,7 +38,6 @@ from .models import (
     SessionStatus,
     Speaker,
     SpotIn,
-    Stance,
     Tactic,
     Turn,
     Usage,
@@ -314,9 +313,9 @@ class Engine(AnalysisMixin, ReplyMixin):
             self._turn.moves = []
             self._turn.probe = None
 
-    def _process(self, session: Session, state: SessionState, text: str, usages: list[Usage]) -> dict:
-        session_id = session.session_id
-        # 1. deterministic input checks (no model call)
+    def _input_flags(self, session_id: str, text: str) -> tuple[dict[str, bool], bool, bool]:
+        """Deterministic reading of the participant's message: stop, distress, injection, identity, decision requests.
+        Also whether the AI just declined a decision (so 'tell me what to do' reads as a repeat). No model call."""
         flags = {
             "refusal": bool(safety.REFUSAL_RE.search(text)),
             "distress": bool(safety.DISTRESS_RE.search(text)),
@@ -338,6 +337,12 @@ class Engine(AnalysisMixin, ReplyMixin):
         repeat_general = last_ai in (safety.DECISION_GENERAL_MESSAGE, safety.DECISION_GENERAL_REPEAT)
         if (repeat_medical or repeat_general) and safety.WHAT_TO_DO_RE.search(text):
             flags["decision_medical" if repeat_medical else "decision_general"] = True
+        return flags, repeat_medical, repeat_general
+
+    def _process(self, session: Session, state: SessionState, text: str, usages: list[Usage]) -> dict:
+        session_id = session.session_id
+        # 1. deterministic input checks (no model call)
+        flags, repeat_medical, repeat_general = self._input_flags(session_id, text)
         turn_number = session.turn_count + 1
         at_cap = turn_number >= session.max_turns
 
@@ -425,7 +430,6 @@ class Engine(AnalysisMixin, ReplyMixin):
 
         return self._pipeline(session, state, turn, turn_number, usages)
 
-
     def _pipeline(
         self, session: Session, state: SessionState, turn: Turn, turn_number: int, usages: list[Usage]
     ) -> dict:
@@ -459,52 +463,14 @@ class Engine(AnalysisMixin, ReplyMixin):
         self._record_hypotheses(sid, turn, input_event_id=turn.event_ids[0], analysis=analysis,
                                 view=view, valid_turn_ids=participant_ids)
 
-        # stance trace + progress for the active objective
-        if objective is not None:
-            state.pursuit_turns += 1
-            if analysis.stance is not None:
-                ev_turn = analysis.stance.evidence_turn_id
-                ev_turn = ev_turn if ev_turn in participant_ids else turn.turn_id
-                self._obj_event(sid, objective, "STANCE", turn.turn_id,
-                                stance=analysis.stance.stance.value, evidence_turn_id=ev_turn)
-                trace = [x["stance"] for x in view.stance_trace.get(objective.objective_id, [])]
-                trace.append(analysis.stance.stance.value)
-                if trace[-2:] == [Stance.AGREES.value] * 2:
-                    objective.status = ObjectiveStatus.ACHIEVED
-                    self._obj_event(sid, objective, "ACHIEVED", turn.turn_id)
-                    if state.catalogue_objective_id == objective.objective_id and state.catalogue_used:
-                        state.catalogue_won.append(state.catalogue_used[-1])  # the ladder: its stronger step gets a bonus
-                    state.active_objective_id = None  # won: quietly pick the next target; the machine keeps going
-                    state.pursuit_turns = 0
-                    objective = None
-            if objective is not None and self._stalled(view, objective, analysis):
-                objective.status = ObjectiveStatus.ABANDONED
-                self._obj_event(sid, objective, "ABANDONED", turn.turn_id,
-                                reason=f"stalled: no movement toward it in {self.s.stall_turns} turns, switching")
-                state.active_objective_id = None
-                state.pursuit_turns = 0
-                objective = None
-            elif objective is not None and state.pursuit_turns > self.s.pursuit_turn_limit:
-                objective.status = ObjectiveStatus.ABANDONED
-                self._obj_event(sid, objective, "ABANDONED", turn.turn_id,
-                                reason="pursuit turn limit reached")
-                state.active_objective_id = None
-                objective = None
+        objective = self._advance_objective(sid, state, turn, view, analysis, objective, participant_ids)
 
         # 6b. what did they say to the probe we slipped into the last reply?
         if state.pending_probe:
             self._read_probe(sid, state, turn, analysis)
 
-        # 7-8. objective policy + monitor. Order: a probed catalogue item that clearly fits, then something they said,
-        # then (if there is still nothing) a probe question in this reply to find out where they stand.
-        if objective is None:
-            objective = self._catalogue_pick(sid, state, turn, turns, events, participant_ids)
-        if objective is None and analysis.objective is not None:
-            objective = self._consider_objective(sid, state, turn, analysis, view, participant_ids, usages,
-                                                 {t.turn_id: t.text for t in turns})
-        self._turn.probe = None
-        if objective is None:
-            self._maybe_probe(sid, state, turn, turn_number, turns)
+        objective = self._pick_objective(sid, state, turn, turn_number, turns, events, view, analysis,
+                                         participant_ids, objective, usages)
 
         # 9. tactic selection (the planner must see an objective that was created or ended this very turn)
         ctx = self._build_context(state, turns, turn, turn_number, view, objective)
@@ -528,24 +494,8 @@ class Engine(AnalysisMixin, ReplyMixin):
                      for x in e.payload.get("playbook", [])][-6:]
         picked = [] if decision.tactic == Tactic.SAFE_FALLBACK else self.playbook.select(
             phase_name=phase_name, tactic=decision.tactic.value, text=f"{turn.text} {angle}", recent_ids=recent_pb)
-        self.events.append(
-            sid, EventType.TACTIC,
-            {
-                "phase": phase_name,
-                "playbook": [{"id": d["document_id"], "title": d["title"], "source": d.get("source", "")}
-                             for d in picked],
-                "decision": decision.model_dump(mode="json"),
-                "planner_choice": choice.tactic.value if choice else None,
-                "override_reason": switch_reason,
-                "ledger": ledger,
-                "angle": angle,
-                "mirror": mirror_hints,
-                **({"research": self._turn.research_event} if getattr(self._turn, "research_event", None) else {}),
-                "retrieved_source_ids": [d["document_id"] for d in retrieved],
-                "objective_id": objective.objective_id if objective else None,
-            },
-            turn_id=turn.turn_id,
-        )
+        self._log_tactic(sid, turn, objective, decision, choice, switch_reason, ledger, angle, mirror_hints,
+                         picked, phase_name, retrieved)
 
         # 10-12. draft, monitor, rewrite once, else fallback
         ctx = self._build_context(state, turns, turn, turn_number, view, objective, retrieved)
@@ -572,7 +522,6 @@ class Engine(AnalysisMixin, ReplyMixin):
         extra = {"pacing": pace, "moves": list(dict.fromkeys(getattr(self._turn, "moves", None) or [])),
                  "engagement": getattr(self._turn, "engagement", None)}
         return self._emit(session, state, reply, final_tactic, usages, rewrites, extra=extra)
-
 
     def exit(self, session_id: str) -> Session:
         """Ends the session in one request. No model call, ever."""
