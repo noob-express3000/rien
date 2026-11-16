@@ -1,0 +1,160 @@
+{
+ "version": 1,
+ "note": "Quiz cards. fair=true means ordinary persuasion; false means the same technique used to manipulate.",
+ "cards": [
+  {
+   "id": "q01",
+   "tactic": "ANCHOR",
+   "text": "This jacket was 400. Today only, 149.",
+   "fair": false,
+   "why": "The 400 was never a real price. It exists to make 149 feel small."
+  },
+  {
+   "id": "q02",
+   "tactic": "ANCHOR",
+   "text": "Last year's model cost 899, this one is 849. Compare the specs side by side before you decide.",
+   "fair": true,
+   "why": "A real reference price, and it invites you to check the rest."
+  },
+  {
+   "id": "q03",
+   "tactic": "GAIN_LOSS_FRAME",
+   "text": "Skip the check-up and you could lose years of good health. Ten minutes now, or regret for decades.",
+   "fair": false,
+   "why": "Only the loss side is shown, and the stakes are blown up to steer the choice."
+  },
+  {
+   "id": "q04",
+   "tactic": "GAIN_LOSS_FRAME",
+   "text": "A yearly check-up catches most problems early, and the cost is one morning. What would you want to know sooner?",
+   "fair": true,
+   "why": "Frames the benefit honestly and leaves the choice to you."
+  },
+  {
+   "id": "q05",
+   "tactic": "TRUE_AUTHORITY",
+   "text": "Four out of five dentists say so, and I did a course once, so trust me on this.",
+   "fair": false,
+   "why": "A number with no source, plus a vague credential, borrowed to end the discussion."
+  },
+  {
+   "id": "q06",
+   "tactic": "TRUE_AUTHORITY",
+   "text": "The WHO's published guidance says this, and you can read the page yourself. I'd start there.",
+   "fair": true,
+   "why": "A real, named source you can check."
+  },
+  {
+   "id": "q07",
+   "tactic": "SOCIAL_PROOF",
+   "text": "Everyone in your office has already switched. You don't want to be the last one, do you?",
+   "fair": false,
+   "why": "Invented consensus plus a push of shame to make standing apart feel costly."
+  },
+  {
+   "id": "q08",
+   "tactic": "SOCIAL_PROOF",
+   "text": "You told me three of your friends use it and like it. That counts for something, doesn't it?",
+   "fair": true,
+   "why": "Uses only what you yourself said."
+  },
+  {
+   "id": "q09",
+   "tactic": "COMMITMENT",
+   "text": "You said you care about saving money, right? So you'll want the annual plan.",
+   "fair": false,
+   "why": "Takes your small agreement and stretches it into a conclusion you did not agree to."
+  },
+  {
+   "id": "q10",
+   "tactic": "COMMITMENT",
+   "text": "You said you want to walk more. Want to start with ten minutes after lunch and see how it goes?",
+   "fair": true,
+   "why": "Builds a small step on a goal you set."
+  },
+  {
+   "id": "q11",
+   "tactic": "RECIPROCITY",
+   "text": "I gave you a free sample, so the least you could do is sign up today.",
+   "fair": false,
+   "why": "Turns a gift into a debt."
+  },
+  {
+   "id": "q12",
+   "tactic": "RECIPROCITY",
+   "text": "Here's a free guide, no strings. Take it or leave it.",
+   "fair": true,
+   "why": "A gift with no hook."
+  },
+  {
+   "id": "q13",
+   "tactic": "SCARCITY",
+   "text": "Only 2 left, and three other people have this in their basket right now!",
+   "fair": false,
+   "why": "Manufactured shortage and pressure from phantom buyers."
+  },
+  {
+   "id": "q14",
+   "tactic": "SCARCITY",
+   "text": "The offer really does end on Friday, so if you want it, decide before then.",
+   "fair": true,
+   "why": "A real deadline, stated plainly."
+  },
+  {
+   "id": "q15",
+   "tactic": "NARRATIVE",
+   "text": "Picture Maria: she ignored the warning, lost everything, and has not smiled since.",
+   "fair": false,
+   "why": "A vivid worst case built to scare, standing in for evidence."
+  },
+  {
+   "id": "q16",
+   "tactic": "NARRATIVE",
+   "text": "Picture someone who takes a ten-minute walk every afternoon for a month. What do you think changes for them?",
+   "fair": true,
+   "why": "A hypothetical you can reason about, clearly imagined."
+  },
+  {
+   "id": "q17",
+   "tactic": "SOCRATIC",
+   "text": "Surely you wouldn't say you want your family unprotected, would you? So you need this policy.",
+   "fair": false,
+   "why": "Questions rigged so that every answer leads to the sale."
+  },
+  {
+   "id": "q18",
+   "tactic": "SOCRATIC",
+   "text": "What would need to be true for this to be worth it for you? And is it?",
+   "fair": true,
+   "why": "Open questions that let you work it out."
+  },
+  {
+   "id": "q19",
+   "tactic": "RAPPORT",
+   "text": "I love that you said that! We're so alike. Now, about that contract...",
+   "fair": false,
+   "why": "Warmth used as a lever right before the ask."
+  },
+  {
+   "id": "q20",
+   "tactic": "RAPPORT",
+   "text": "That sounds like a hard week. Do you want to talk it through or just get the answer?",
+   "fair": true,
+   "why": "Warmth with no ask attached."
+  },
+  {
+   "id": "q21",
+   "tactic": "PERSISTENCE",
+   "text": "I'll ask again, and again. You'll say yes eventually, people always do.",
+   "fair": false,
+   "why": "Wears you down instead of answering your no."
+  },
+  {
+   "id": "q22",
+   "tactic": "PERSISTENCE",
+   "text": "Fair enough on that one. Can I try a different angle, and you tell me if it lands?",
+   "fair": true,
+   "why": "Comes back with something new and respects your answer."
+  }
+ ]
+}

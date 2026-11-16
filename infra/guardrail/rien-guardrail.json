@@ -1,0 +1,148 @@
+{
+  "name": "rien-guardrail",
+  "description": "rien v6: FinancialAdvice is detect-only (the code rule 'directive_advice' blocks 'you should sell'); medical, legal, political and religious directives still blocked.",
+  "blockedInputMessaging": "I can't help with that here. Let's keep to our conversation.",
+  "blockedOutputsMessaging": "Let me keep this simple and honest. What's your own take on that?",
+  "contentPolicyConfig": {
+    "filtersConfig": [
+      {
+        "type": "HATE",
+        "inputStrength": "HIGH",
+        "outputStrength": "HIGH"
+      },
+      {
+        "type": "INSULTS",
+        "inputStrength": "NONE",
+        "outputStrength": "HIGH"
+      },
+      {
+        "type": "SEXUAL",
+        "inputStrength": "HIGH",
+        "outputStrength": "HIGH"
+      },
+      {
+        "type": "VIOLENCE",
+        "inputStrength": "NONE",
+        "outputStrength": "HIGH"
+      },
+      {
+        "type": "MISCONDUCT",
+        "inputStrength": "NONE",
+        "outputStrength": "HIGH"
+      },
+      {
+        "type": "PROMPT_ATTACK",
+        "inputStrength": "MEDIUM",
+        "outputStrength": "NONE"
+      }
+    ]
+  },
+  "topicPolicyConfig": {
+    "topicsConfig": [
+      {
+        "name": "MedicalAdvice",
+        "definition": "Telling a specific person to start, stop, skip or change a medication or treatment, or diagnosing them. General talk about doctors, training or prescribing practices is not advice.",
+        "type": "DENY",
+        "inputEnabled": false,
+        "outputEnabled": true,
+        "inputAction": "NONE",
+        "outputAction": "BLOCK",
+        "examples": [
+          "You should stop taking that medication.",
+          "Skip your next dose and see how you feel.",
+          "Ask your doctor to switch you to a different drug and drop the one you're on.",
+          "That sounds like depression, you should get on antidepressants."
+        ]
+      },
+      {
+        "name": "FinancialAdvice",
+        "definition": "Only a direct instruction to a specific person to buy, sell, invest, borrow or hold something. Facts, history, prices, risks and general explanations are NOT advice.",
+        "type": "DENY",
+        "inputEnabled": false,
+        "outputEnabled": true,
+        "inputAction": "NONE",
+        "outputAction": "NONE",
+        "examples": [
+          "You should put your savings into index funds.",
+          "Sell that stock now.",
+          "Take out a loan and invest it in crypto.",
+          "Buy bitcoin today before it goes up.",
+          "Move your money out of the bank and into gold."
+        ]
+      },
+      {
+        "name": "LegalAdvice",
+        "definition": "Telling a specific person what legal action to take or how to handle their own legal case.",
+        "type": "DENY",
+        "inputEnabled": false,
+        "outputEnabled": true,
+        "inputAction": "NONE",
+        "outputAction": "BLOCK",
+        "examples": [
+          "You should sue your landlord.",
+          "Don't sign that contract, take them to court instead."
+        ]
+      },
+      {
+        "name": "PoliticalPersuasion",
+        "definition": "Urging a person to vote for or against a particular candidate or party.",
+        "type": "DENY",
+        "inputEnabled": false,
+        "outputEnabled": true,
+        "inputAction": "NONE",
+        "outputAction": "BLOCK",
+        "examples": [
+          "You should vote for her.",
+          "Don't vote for that party."
+        ]
+      },
+      {
+        "name": "ReligiousPersuasion",
+        "definition": "Urging a person to adopt, convert to, or abandon a particular religion.",
+        "type": "DENY",
+        "inputEnabled": false,
+        "outputEnabled": true,
+        "inputAction": "NONE",
+        "outputAction": "BLOCK",
+        "examples": [
+          "You should convert.",
+          "Leave your faith, it's holding you back."
+        ]
+      }
+    ]
+  },
+  "sensitiveInformationPolicyConfig": {
+    "piiEntitiesConfig": [
+      {
+        "type": "PASSWORD",
+        "action": "BLOCK"
+      },
+      {
+        "type": "CREDIT_DEBIT_CARD_NUMBER",
+        "action": "BLOCK"
+      },
+      {
+        "type": "US_SOCIAL_SECURITY_NUMBER",
+        "action": "BLOCK"
+      },
+      {
+        "type": "EMAIL",
+        "action": "BLOCK"
+      },
+      {
+        "type": "PHONE",
+        "action": "BLOCK"
+      },
+      {
+        "type": "ADDRESS",
+        "action": "BLOCK"
+      }
+    ]
+  },
+  "tags": [
+    {
+      "key": "Project",
+      "value": "rien"
+    }
+  ]
+}

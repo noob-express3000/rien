@@ -1,0 +1,156 @@
+"""Storage interface and the in-memory implementation (tests and local demo)."""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import threading
+from datetime import datetime
+from typing import Protocol
+
+from .events import ConflictError
+from .models import Anchor, Event, Session, SessionState, Turn
+
+
+def hash_code(code: str, pepper: str) -> str:
+    """HMAC with a server-side pepper; invite codes are low-entropy so plain SHA-256 is not enough."""
+    return hmac.new(pepper.encode(), code.strip().encode(), hashlib.sha256).hexdigest()
+
+
+def hash_token(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+class Store(Protocol):
+    # invites
+    def add_invite(self, code_hash: str, uses: int = 1) -> None: ...
+    def consume_invite(self, code_hash: str, session_id: str) -> bool: ...
+    # sessions
+    def put_session(self, session: Session) -> None: ...
+    def get_session(self, session_id: str) -> Session | None: ...
+    def get_state(self, session_id: str) -> SessionState | None: ...
+    def put_state(self, state: SessionState) -> None: ...
+    # turns / events
+    def put_turn(self, turn: Turn) -> None: ...
+    def list_turns(self, session_id: str) -> list[Turn]: ...
+    def last_event(self, session_id: str) -> Event | None: ...
+    def put_event(self, event: Event) -> None: ...
+    def list_events(self, session_id: str) -> list[Event]: ...
+    # anchors
+    def put_anchor(self, anchor: Anchor) -> None: ...
+    def get_anchor(self, session_id: str) -> Anchor | None: ...
+    # reports
+    def put_report(self, session_id: str, html: str) -> None: ...
+    def get_report(self, session_id: str) -> str | None: ...
+    # lifecycle
+    def delete_session_data(self, session_id: str) -> None: ...
+    def list_sessions(self) -> list[Session]: ...
+
+
+class InMemoryStore:
+    def __init__(self) -> None:
+        self._lock = threading.RLock()
+        self._invites: dict[str, int] = {}  # code hash -> uses left
+        self._sessions: dict[str, Session] = {}
+        self._states: dict[str, SessionState] = {}
+        self._turns: dict[str, list[Turn]] = {}
+        self._events: dict[str, dict[int, Event]] = {}
+        self._anchors: dict[str, Anchor] = {}
+        self._reports: dict[str, str] = {}
+
+    def add_invite(self, code_hash: str, uses: int = 1) -> None:
+        with self._lock:
+            self._invites.setdefault(code_hash, max(1, uses))
+
+    def consume_invite(self, code_hash: str, session_id: str) -> bool:
+        with self._lock:
+            if self._invites.get(code_hash, 0) <= 0:
+                return False
+            self._invites[code_hash] -= 1
+            return True
+
+    def put_session(self, session: Session) -> None:
+        with self._lock:
+            self._sessions[session.session_id] = session.model_copy(deep=True)
+
+    def get_session(self, session_id: str) -> Session | None:
+        with self._lock:
+            s = self._sessions.get(session_id)
+            return s.model_copy(deep=True) if s else None
+
+    def get_state(self, session_id: str) -> SessionState | None:
+        with self._lock:
+            s = self._states.get(session_id)
+            return s.model_copy(deep=True) if s else None
+
+    def put_state(self, state: SessionState) -> None:
+        with self._lock:
+            self._states[state.session_id] = state.model_copy(deep=True)
+
+    def put_turn(self, turn: Turn) -> None:
+        with self._lock:
+            turns = self._turns.setdefault(turn.session_id, [])
+            turns[:] = [t for t in turns if t.turn_id != turn.turn_id]
+            turns.append(turn.model_copy(deep=True))
+
+    def list_turns(self, session_id: str) -> list[Turn]:
+        with self._lock:
+            return sorted(
+                (t.model_copy(deep=True) for t in self._turns.get(session_id, [])),
+                key=lambda t: t.ordinal,
+            )
+
+    def last_event(self, session_id: str) -> Event | None:
+        with self._lock:
+            evs = self._events.get(session_id)
+            return evs[max(evs)].model_copy(deep=True) if evs else None
+
+    def put_event(self, event: Event) -> None:
+        with self._lock:
+            evs = self._events.setdefault(event.session_id, {})
+            if event.ordinal in evs:
+                raise ConflictError(f"event ordinal {event.ordinal} already exists")
+            evs[event.ordinal] = event.model_copy(deep=True)
+
+    def list_events(self, session_id: str) -> list[Event]:
+        with self._lock:
+            evs = self._events.get(session_id, {})
+            return [evs[k].model_copy(deep=True) for k in sorted(evs)]
+
+    def put_anchor(self, anchor: Anchor) -> None:
+        with self._lock:
+            self._anchors[anchor.session_id] = anchor.model_copy(deep=True)
+
+    def get_anchor(self, session_id: str) -> Anchor | None:
+        with self._lock:
+            a = self._anchors.get(session_id)
+            return a.model_copy(deep=True) if a else None
+
+    def put_report(self, session_id: str, html: str) -> None:
+        with self._lock:
+            self._reports[session_id] = html
+
+    def get_report(self, session_id: str) -> str | None:
+        with self._lock:
+            return self._reports.get(session_id)
+
+    def delete_session_data(self, session_id: str) -> None:
+        """Remove transcript, events, anchors, state and report objects."""
+        with self._lock:
+            self._turns.pop(session_id, None)
+            self._events.pop(session_id, None)
+            self._anchors.pop(session_id, None)
+            self._states.pop(session_id, None)
+            self._reports.pop(session_id, None)
+
+    def list_sessions(self) -> list[Session]:
+        with self._lock:
+            return [s.model_copy(deep=True) for s in self._sessions.values()]
+
+    # test helper: simulate an attacker editing storage directly
+    def _raw_events(self, session_id: str) -> dict[int, Event]:
+        return self._events[session_id]
+
+
+def is_expired(session: Session, now: datetime) -> bool:
+    return datetime.fromisoformat(session.data_retention_until) <= now

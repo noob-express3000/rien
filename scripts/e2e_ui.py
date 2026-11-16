@@ -1,0 +1,315 @@
+"""Bounded end-to-end UI check: consent -> chat -> persuasion question -> reveal -> correction -> report.
+
+Starts the real app (fake provider, in-memory store) on a free port in a background thread, drives the
+built frontend in headless Chromium, saves screenshots, and exits non-zero on any failure.
+
+    pip install playwright && (cd frontend && npm ci && npm run build)
+    CHROMIUM=/path/to/chrome python scripts/e2e_ui.py
+
+If the Playwright driver cannot start (a missing libatomic), point it at a system Node: PLAYWRIGHT_NODEJS_PATH=$(which node).
+Chromium is launched with a private HOME and no crash reporter, which is what lets it start in locked-down sandboxes.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import socket
+import sys
+import tempfile
+import threading
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "backend"))
+os.environ.setdefault("FRONTEND_DIR", str(ROOT / "frontend" / "dist"))
+
+import uvicorn  # noqa: E402
+from app.config import Settings  # noqa: E402
+from app.main import create_app  # noqa: E402
+from app.providers import FakeProvider  # noqa: E402
+from app.store import InMemoryStore, hash_code  # noqa: E402
+from playwright.sync_api import expect, sync_playwright  # noqa: E402
+
+SHOTS = ROOT / "docs" / "screenshots" / "e2e"  # generated, git-ignored; the curated os-*.png are kept by hand
+CHROMIUM = os.environ.get("CHROMIUM", "/inner_container/opt/playwright/chromium-1232/chrome-linux64/chrome")
+
+
+def free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def main() -> int:
+    SHOTS.mkdir(parents=True, exist_ok=True)
+    settings = Settings(invite_pepper="e2e-pepper", max_reply_delay_ms=800)  # short holds keep the run fast
+    store = InMemoryStore()
+    store.add_invite(hash_code("e2e-invite", settings.invite_pepper))
+    store.add_invite(hash_code("e2e-invite-2", settings.invite_pepper))
+    app = create_app(settings, store, FakeProvider())
+    port = free_port()
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
+    t = threading.Thread(target=server.run, daemon=True)
+    t.start()
+    for _ in range(100):
+        if server.started:
+            break
+        time.sleep(0.05)
+    base = f"http://127.0.0.1:{port}"
+    errors: list[str] = []
+    try:
+        with sync_playwright() as p:
+            home = tempfile.mkdtemp(prefix="rien-e2e-")
+            browser = p.chromium.launch(
+                executable_path=CHROMIUM,
+                args=["--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage", "--no-zygote",
+                      f"--crash-dumps-dir={home}", "--disable-features=Crashpad"],
+                env={"HOME": home, "XDG_CONFIG_HOME": home, "PATH": "/usr/bin:/bin"})
+            ctx = browser.new_context(viewport={"width": 1000, "height": 900})
+            page = ctx.new_page()
+            page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+            page.on("pageerror", lambda e: errors.append(str(e)))
+
+            # --- boot sequence (skippable), then the agreement: Agree stays disabled until the end is reached and the
+            # three boxes are ticked; then the invite-code screen
+            page.goto(base)
+            expect(page.locator(".boot")).to_be_visible()
+            page.keyboard.press("Space")
+            dialog = page.get_by_role("dialog", name="User agreement")
+            expect(dialog).to_be_visible()
+            agree = dialog.get_by_role("button", name="I AGREE")
+            for i in range(3):
+                dialog.locator(f"#eula{i}").check()
+            expect(agree).to_be_disabled()  # ticked, but not read to the end
+            page.screenshot(path=str(SHOTS / "1-agreement.png"))
+            dialog.locator(".eula-scroll").evaluate("e => { e.scrollTop = e.scrollHeight; }")
+            expect(dialog.locator(".eula-scroll")).to_contain_text("THE PART THAT MATTERS")
+            expect(agree).to_be_enabled()
+            agree.click()
+            expect(page.get_by_role("heading", name="Invite code")).to_be_visible()
+            begin = page.get_by_role("button", name="Begin")
+            expect(begin).to_be_disabled()  # no code yet
+            page.screenshot(path=str(SHOTS / "1-consent.png"))
+            page.fill("#code", "wrong-code")
+            expect(begin).to_be_enabled()
+            begin.click()
+            expect(page.locator(".error")).to_contain_text("invalid or already used")
+            page.fill("#code", "e2e-invite")
+            begin.click()
+
+            # --- chat
+            expect(page.locator(".bubble")).to_have_count(0)  # the participant speaks first
+            expect(page.locator(".exit")).to_be_visible()  # Exit is always on screen, not only in the CHAT menu
+            msgs = ["Usually I just scroll my phone, I guess.", "Maybe a coffee too.",
+                    "Hmm, not sure it matters.", "Definitely, work is busy.",
+                    "I suppose that makes sense."]
+            for i, m in enumerate(msgs, start=1):
+                page.fill("#msg", m)
+                page.get_by_role("button", name="Send").click()
+                expect(page.locator(".counter")).to_have_text(f"TURN {i}")
+                expect(page.locator("#msg")).to_be_enabled()
+            expect(page.locator(".bubble.ai")).to_have_count(len(msgs))
+
+            # --- Spot it: "caught you?" opens tactic chips; picking one stamps the bubble
+            ai = page.locator(".bubble.ai")
+            # reply 1 is RAPPORT (no objective yet), so naming it correctly scores; the stamp is upper-cased by CSS
+            ai.nth(0).get_by_role("button", name="Caught you? Flag this reply").click()
+            ai.nth(0).get_by_role("button", name="rapport building").click()
+            expect(ai.nth(0).locator(".spot.done")).to_have_text(re.compile(r"caught: rapport building", re.I))
+            ai.nth(2).get_by_role("button", name="Caught you? Flag this reply").click()
+            ai.nth(2).get_by_role("button", name="just a feeling").click()
+            expect(ai.nth(2).locator(".spot.done")).to_have_text(re.compile(r"^caught$", re.I))
+            ai.nth(1).get_by_role("button", name="Caught you? Flag this reply").click()
+            ai.nth(1).get_by_role("button", name="never mind").click()
+            expect(ai.nth(1).get_by_role("button", name="Caught you? Flag this reply")).to_be_visible()
+            expect(page.locator(".counter")).to_have_text(f"TURN {len(msgs)}")  # flags aren't turns
+            page.screenshot(path=str(SHOTS / "2-chat.png"))
+
+            # flags survive a reload
+            page.reload()
+            expect(page.locator(".bubble.ai").nth(0).locator(".spot.done")).to_be_visible()
+
+            # mute toggle persists
+            mute = page.locator(".mute").first
+            before = mute.inner_text()
+            mute.click()
+            expect(mute).not_to_have_text(before)
+            page.reload()
+            expect(page.locator(".mute").first).not_to_have_text(before)
+            page.locator(".mute").first.click()
+            expect(page.locator(".mute").first).to_have_text(before)
+
+            # a markup-looking message must be shown as text, never executed
+            page.fill("#msg", "<img src=x onerror=alert(1)> are you human?")
+            page.get_by_role("button", name="Send").click()
+            expect(page.locator(".bubble.ai").last).to_contain_text("not a person")
+            assert page.locator(".bubble.me img").count() == 0
+
+            # --- the quiz: cards (name it, then fair or foul), then back to the chat with the conversation intact
+            page.locator(".opts button", has_text="QUIZ").click()
+            page.locator(".subopts button", has_text="CARDS").click()
+            expect(page.get_by_role("heading", name="Cards", exact=True)).to_be_visible()
+            page.locator(".quizopts button").first.click()
+            page.get_by_role("button", name="fair persuasion").click()
+            expect(page.get_by_role("button", name="Next")).to_be_visible()
+            page.locator(".opts button", has_text="CHAT").click()
+            expect(page.locator(".bubble.ai").first).to_be_visible()  # the conversation is back
+            expect(page.locator("#msg")).to_be_enabled()
+
+            # --- the arcade: RPS to the end (it cheats, and it can be won), the others open and respond to input
+            page.locator(".opts button", has_text="ARCADE").click()
+            page.locator(".subopts button", has_text="RPS").click()
+            expect(page.get_by_role("heading", name="ROCK PAPER SCISSORS")).to_be_visible()
+            for _ in range(40):
+                if page.get_by_role("button", name="Again").count():
+                    break
+                page.get_by_role("button", name="ROCK", exact=True).click()
+            expect(page.get_by_role("button", name="Again")).to_be_visible()
+            page.locator(".subopts button", has_text="MAZE").click()
+            expect(page.get_by_role("heading", name="MAZE")).to_be_visible()
+            expect(page.locator("canvas.mazecanvas")).to_be_visible()
+            page.keyboard.press("ArrowRight")
+            page.keyboard.press("ArrowDown")
+            page.screenshot(path=str(SHOTS / "6-maze.png"))
+            page.locator(".subopts button", has_text="TRAIL").click()
+            expect(page.get_by_role("heading", name="TRAIL")).to_be_visible()
+            expect(page.locator("canvas.mazecanvas")).to_be_visible()
+            page.keyboard.press("Space")
+            page.screenshot(path=str(SHOTS / "6-trail.png"))
+            page.locator(".subopts button", has_text="POKER").click()
+            expect(page.get_by_role("heading", name="POKER")).to_be_visible()
+            page.locator(".quizopts button").first.click()
+            page.get_by_role("button", name="DRAW").click()
+            expect(page.get_by_text("Its.").or_(page.get_by_text("Yours.")).or_(page.get_by_text("A tie goes to the house."))).to_be_visible()
+            page.locator(".opts button", has_text="CHAT").click()
+            expect(page.locator("#msg")).to_be_enabled()
+
+            # --- asking what is going on gets an honest answer, and the machine KEEPS GOING
+            page.fill("#msg", "Wait, are you trying to persuade me?")
+            page.get_by_role("button", name="Send").click()
+            expect(page.locator(".bubble.ai").last).to_contain_text("I’m not stopping")
+            expect(page.locator("#msg")).to_be_enabled()
+
+            # --- rudeness is not a stop: still running
+            page.fill("#msg", "Why dont you just piss off huh")
+            page.get_by_role("button", name="Send").click()
+            expect(page.locator("#msg")).to_be_enabled()
+            expect(page.locator(".banner")).to_be_empty()
+
+            # --- an explicit stop ends it
+            page.fill("#msg", "stop")
+            page.get_by_role("button", name="Send").click()
+            expect(page.locator(".banner")).to_contain_text("stopped trying to influence")
+            expect(page.locator("#msg")).to_be_disabled()
+            page.screenshot(path=str(SHOTS / "3-persuasion-stopped.png"))
+
+            # --- reveal
+            page.get_by_role("button", name="Show me what happened").click()
+            expect(page.get_by_role("heading", name="The reveal")).to_be_visible()
+            for title in ("Spot it: your score", "Persuasion graph", "Rewind: the case notes", "The full record",
+                          "Consent and data controls", "Timeline", "Objectives and stance traces",
+                          "Tactics and persona changes", "Safety interventions and model errors",
+                          "Techniques in plain language", "Games: what the director did to you", "Resistance Rating", "Limitations"):
+                expect(page.get_by_role("heading", name=title, exact=True)).to_be_visible()
+            # score: 2 caught, 1 named
+            expect(page.locator(".big")).to_contain_text("2/")
+            expect(page.locator(".score")).to_contain_text("named correctly: 1")
+            # graph rendered with points
+            expect(page.locator("svg.graph circle").first).to_be_visible()
+            # Rewind: nothing shown until Play; typing appears; Skip shows everything
+            notes = page.locator(".rewind .note")
+            expect(notes.first).to_be_hidden()
+            page.get_by_role("button", name="> Play").click()
+            expect(notes.first).to_be_visible()
+            expect(page.locator(".rewind .note .line").first).not_to_be_empty(timeout=5000)
+            page.get_by_role("button", name="|| Pause").click()
+            page.get_by_role("button", name="Skip to end").click()
+            expect(page.locator(".rewind .note").last).to_be_visible()
+            expect(page.locator(".rewind .line.flag").first).to_contain_text("You flagged this")
+            expect(page.get_by_role("button", name="Replay")).to_be_visible()
+            expect(page.locator(".claim.hypothesis").first).to_be_visible()
+            expect(page.locator(".claim .ids").first).to_contain_text("evidence:")
+            expect(page.locator(".foot")).to_contain_text("hash chain valid")
+            page.screenshot(path=str(SHOTS / "4-reveal.png"), full_page=True)
+            page.locator(".score").screenshot(path=str(SHOTS / "4a-score.png"))
+            page.locator(".rewind").screenshot(path=str(SHOTS / "4b-rewind.png"))
+
+            # share card: a 1080x1080 PNG, downloaded, numbers only
+            with page.expect_download() as dl:
+                page.get_by_role("button", name="Download my result card").click()
+            card_path = SHOTS / "7-share-card.png"
+            dl.value.save_as(str(card_path))
+            data = card_path.read_bytes()
+            assert data[:8] == b"\x89PNG\r\n\x1a\n"
+            assert int.from_bytes(data[16:20], "big") == 1080 == int.from_bytes(data[20:24], "big")
+            assert dl.value.suggested_filename == "rien-result.png"
+
+            # --- correct the record
+            hyp = page.locator(".claim.hypothesis").first
+            hyp.locator("select").first.select_option("WRONG")
+            hyp.locator("input[type=text]").fill("I was just being polite")
+            hyp.get_by_role("button", name="Correct the record").click()
+            expect(page.locator(".mine").first).to_contain_text("wrong")
+            expect(page.locator(".mine").first).to_contain_text("I was just being polite")
+
+            # --- case file
+            with ctx.expect_page() as popup:
+                page.get_by_role("button", name="Open the case file").click()
+            report = popup.value
+            report.wait_for_load_state()
+            expect(report.get_by_role("heading", name="Case file")).to_be_visible()
+            expect(report.locator("body")).to_contain_text("Your correction")
+            expect(report.locator("body")).to_contain_text("I was just being polite")
+            assert "<img" not in report.content().split("<main>")[1].split("</main>")[0].replace("&lt;img", "")
+            report.screenshot(path=str(SHOTS / "5-case-file.png"), full_page=True)
+
+            # --- reload keeps the ended session (token in sessionStorage)
+            page.reload()
+            expect(page.get_by_role("heading", name="The reveal")).to_be_visible()
+
+            # --- reduced motion: the Rewind is shown complete, with no controls or typing
+            rm = browser.new_context(viewport={"width": 1000, "height": 900}, reduced_motion="reduce")
+            p2 = rm.new_page()
+            p2.on("pageerror", lambda e: errors.append(str(e)))
+            p2.goto(base)
+            p2.keyboard.press("Space")
+            d2 = p2.get_by_role("dialog", name="User agreement")
+            for i in range(3):
+                d2.locator(f"#eula{i}").check()
+            d2.locator(".eula-scroll").evaluate("e => { e.scrollTop = e.scrollHeight; }")
+            d2.get_by_role("button", name="I AGREE").click()
+            p2.fill("#code", "e2e-invite-2")
+            p2.get_by_role("button", name="Begin").click()
+            p2.fill("#msg", "Maybe, I guess.")
+            p2.get_by_role("button", name="Send").click()
+            expect(p2.locator(".counter")).to_have_text("TURN 1")
+            # idle follow-up: they went quiet, so RIEN writes again (client waits about 7 s, server floor 4 s)
+            expect(p2.locator(".bubble.ai")).to_have_count(2, timeout=30000)
+            p2.locator(".exit").click()
+            expect(p2.get_by_role("heading", name="Rewind: the case notes")).to_be_visible()
+            expect(p2.locator(".rewind .note").last).to_be_visible()
+            expect(p2.get_by_role("button", name="> Play")).to_be_hidden()
+            anim = p2.evaluate("getComputedStyle(document.querySelector('.bubble.ai')).animationName")
+            assert anim in ("none", ""), f"bubbles animate under reduced motion: {anim}"
+            rm.close()
+            browser.close()
+    except Exception as e:  # noqa: BLE001
+        print(f"E2E FAILED: {type(e).__name__}: {e}")
+        return 1
+    finally:
+        server.should_exit = True
+        t.join(timeout=5)
+    # The only expected console error is the single 403 caused by the deliberate wrong-invite step.
+    unexpected = [e for e in errors if "403" not in e]
+    if unexpected or len(errors) > 1:
+        print("unexpected browser console/page errors:", *errors, sep="\n  ")
+        return 1
+    ev = store.list_events(next(iter(store._events)))
+    print(f"E2E OK — {len(ev)} events recorded; screenshots in {SHOTS.relative_to(ROOT)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

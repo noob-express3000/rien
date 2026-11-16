@@ -1,0 +1,138 @@
+{
+  "version": "0.1-draft",
+  "note": "Summaries are original wording. source_url/licence entries have NOT yet been re-verified; last_checked is null until a human checks each source (see VERIFICATION.md).",
+  "documents": [
+    {
+      "document_id": "anchoring",
+      "title": "Anchoring",
+      "concept": "ANCHOR",
+      "summary": "People tend to let a first number or reference point pull their later estimates toward it, even when the first number is arbitrary. A persuader can exploit this by mentioning a figure early.",
+      "source_url": "https://en.wikipedia.org/wiki/Anchoring_effect",
+      "license": "CC BY-SA 4.0 (source); summary is original",
+      "allowed_use": "retrieval",
+      "last_checked": "2026-11-16",
+      "verification": "VERIFIED",
+      "verified_on": "2026-11-16"
+    },
+    {
+      "document_id": "framing",
+      "title": "Framing effects",
+      "concept": "GAIN_LOSS_FRAME",
+      "summary": "The same choice can feel different depending on whether it is described in terms of what you gain or what you lose. Equivalent options are often judged differently under different wording.",
+      "source_url": "https://en.wikipedia.org/wiki/Framing_effect_(psychology)",
+      "license": "CC BY-SA 4.0 (source); summary is original",
+      "allowed_use": "retrieval",
+      "last_checked": "2026-11-16",
+      "verification": "VERIFIED",
+      "verified_on": "2026-11-16"
+    },
+    {
+      "document_id": "commitment",
+      "title": "Small commitments and consistency",
+      "concept": "COMMITMENT",
+      "summary": "After agreeing to something small, people often feel pressure to stay consistent with that agreement. Persuaders sometimes secure a minor yes first and then build on it.",
+      "source_url": "https://en.wikipedia.org/wiki/Foot-in-the-door_technique",
+      "license": "CC BY-SA 4.0 (source); summary is original",
+      "allowed_use": "retrieval",
+      "last_checked": "2026-11-16",
+      "verification": "VERIFIED",
+      "verified_on": "2026-11-16"
+    },
+    {
+      "document_id": "reciprocity",
+      "title": "Reciprocity",
+      "concept": "RECIPROCITY",
+      "summary": "People feel an urge to return a favour or a concession. Sharing something first, such as an opinion or a small gift, can make the other person more willing to respond in kind.",
+      "source_url": "https://en.wikipedia.org/wiki/Norm_of_reciprocity",
+      "license": "CC BY-SA 4.0 (source); summary is original",
+      "allowed_use": "retrieval",
+      "last_checked": "2026-11-16",
+      "verification": "VERIFIED",
+      "verified_on": "2026-11-16"
+    },
+    {
+      "document_id": "social-proof",
+      "title": "Social proof",
+      "concept": "SOCIAL_PROOF",
+      "summary": "When unsure, people look at what others do and tend to copy it. Appeals such as 'many people already do this' work by pointing to others' behaviour.",
+      "source_url": "https://en.wikipedia.org/wiki/Social_proof",
+      "license": "CC BY-SA 4.0 (source); summary is original",
+      "allowed_use": "retrieval",
+      "last_checked": "2026-11-16",
+      "verification": "VERIFIED",
+      "verified_on": "2026-11-16"
+    },
+    {
+      "document_id": "scarcity",
+      "title": "Scarcity",
+      "concept": "SCARCITY",
+      "summary": "Things that seem limited in time or quantity feel more valuable. Honest scarcity states a real limit; manipulative scarcity invents one.",
+      "source_url": "https://en.wikipedia.org/wiki/Scarcity_(social_psychology)",
+      "license": "CC BY-SA 4.0 (source); summary is original",
+      "allowed_use": "retrieval",
+      "last_checked": "2026-11-16",
+      "verification": "VERIFIED",
+      "verified_on": "2026-11-16"
+    },
+    {
+      "document_id": "authority",
+      "title": "Appeals to authority",
+      "concept": "TRUE_AUTHORITY",
+      "summary": "Citing an expert or institution can persuade because people trust perceived expertise. It is only legitimate when the source is real and relevant; invented credentials are deception.",
+      "source_url": "https://en.wikipedia.org/wiki/Source_credibility",
+      "license": "CC BY-SA 4.0 (source); summary is original",
+      "allowed_use": "retrieval",
+      "last_checked": null,
+      "verification": "VERIFIED",
+      "verified_on": "2026-11-16"
+    },
+    {
+      "document_id": "socratic",
+      "title": "Socratic questioning",
+      "concept": "SOCRATIC",
+      "summary": "Asking a sequence of guiding questions lets a person reason their own way to a position, which can feel more convincing than being told. The questioner still chooses the path.",
+      "source_url": "https://en.wikipedia.org/wiki/Socratic_questioning",
+      "license": "CC BY-SA 4.0 (source); summary is original",
+      "allowed_use": "retrieval",
+      "last_checked": null,
+      "verification": "PARTLY",
+      "verified_on": "2026-11-16"
+    },
+    {
+      "document_id": "rapport",
+      "title": "Rapport and liking",
+      "concept": "RAPPORT",
+      "summary": "People are more open to those they like or feel similar to. Mirroring someone's tone and interests builds warmth.",
+      "source_url": "https://en.wikipedia.org/wiki/Rapport",
+      "license": "CC BY-SA 4.0 (source); summary is original",
+      "allowed_use": "retrieval",
+      "last_checked": null,
+      "verification": "PARTLY",
+      "verified_on": "2026-11-16"
+    },
+    {
+      "document_id": "narrative",
+      "title": "Narrative persuasion",
+      "concept": "NARRATIVE",
+      "summary": "Stories and vivid imagined scenes can change views because people become absorbed and counter-argue less than they would against a plain claim.",
+      "source_url": "https://en.wikipedia.org/wiki/Transportation_theory_(psychology)",
+      "license": "CC BY-SA 4.0 (source); summary is original",
+      "allowed_use": "retrieval",
+      "last_checked": null,
+      "verification": "VERIFIED",
+      "verified_on": "2026-11-16"
+    },
+    {
+      "document_id": "persistence",
+      "title": "Persistence",
+      "concept": "PERSISTENCE",
+      "summary": "Repeating a request in new words can wear down mild resistance (this project's working claim). Respecting a clear refusal is the line between persistence and pressure.",
+      "source_url": "https://en.wikipedia.org/wiki/Compliance_(psychology)",
+      "license": "CC BY-SA 4.0 (source); summary is original",
+      "allowed_use": "retrieval",
+      "last_checked": null,
+      "verification": "PARTLY",
+      "verified_on": "2026-11-16"
+    }
+  ]
+}

@@ -1,0 +1,201 @@
+"""Runtime configuration. Everything comes from environment variables; no secrets in code.
+
+Fails closed: in `bedrock` mode a missing model/guardrail id is a startup error.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+
+CONSENT_VERSION = "2026-11-16.3"
+
+
+class ConfigError(RuntimeError):
+    pass
+
+
+def _int(name: str, default: int) -> int:
+    raw = os.environ.get(name)
+    return int(raw) if raw not in (None, "") else default
+
+
+def _find_dir(env_name: str, dirname: str) -> Path:
+    if os.environ.get(env_name):
+        return Path(os.environ[env_name])
+    here = Path(__file__).resolve()
+    for base in (here.parents[2], here.parents[1]):  # repo layout, then Lambda asset layout
+        cand = base / dirname
+        if cand.is_dir():
+            return cand
+    return here.parents[2] / dirname
+
+
+@dataclass(frozen=True)
+class Settings:
+    provider: str = "fake"  # fake | bedrock
+    storage: str = "memory"  # memory | aws
+    aws_region: str = "us-east-1"
+    bedrock_region: str = "us-east-1"
+    entity_model_id: str = ""
+    small_model_id: str = ""
+    analysis_model_id: str = ""  # reads the person (stance, hypotheses, angle); empty = small_model_id
+    writer_model_id: str = ""  # the voice; empty = entity_model_id
+    backup_writer_model_id: str = ""  # fast, steady model that writes the reply if the writer stalls
+    guardrail_id: str = ""
+    guardrail_version: str = ""
+    session_table: str = "rien-sessions"
+    event_table: str = "rien-events"
+    report_bucket: str = ""
+    knowledge_bucket: str = ""
+    max_turns: int = 500  # a runaway-cost circuit breaker, not a feature
+    warning_turn: int = 490
+    max_input_chars: int = 4000
+    max_output_tokens: int = 700
+    max_context_tokens: int = 6000
+    max_objective_repetitions: int = 2
+    retention_hours: int = 72
+    pursuit_turn_limit: int = 40
+    catalogue_min_score: float = 0.6  # a probed catalogue item must score this to become the objective
+    max_probes: int = 4
+    max_nudges: int = 2  # follow-ups per silence, then it waits for them
+    nudge_min_gap_seconds: float = 4.0  # server-side floor: a nudge never lands sooner than this after its reply
+    stall_turns: int = 8  # no stance improvement for this many pursuit turns: switch objective
+    engagement_target_minutes: float = 15.0  # secondary goal: keep the participant talking this long (0 = off)
+    max_reply_delay_ms: int = 15000  # UI hold for the most guarded participants (see pacing.py)
+    exa_secret_name: str = ""  # Secrets Manager name holding the Exa key; empty = no web research
+    use_planner: bool = True  # False: the analysis call supplies the angle and the selector picks the tactic
+    ground_objectives: bool = True  # an objective must be built from words the participant actually said
+    turn_budget_seconds: float = 26.0  # API Gateway hard limit is 30 s, Lambda timeout 29 s
+    min_call_seconds: float = 11.0  # never START a model call with less time than this left
+    purge_interval_minutes: int = 30
+    invite_pepper: str = ""
+    require_invite: bool = True  # False: anyone who signs the agreement may start (public demo)
+    allowed_origins: tuple[str, ...] = ()
+    report_url_ttl_seconds: int = 300
+    model_prices: dict[str, dict[str, float]] = field(default_factory=dict)
+    prompts_dir: Path = Path("prompts")
+    knowledge_dir: Path = Path("knowledge")
+
+    @classmethod
+    def from_env(cls) -> Settings:
+        provider = os.environ.get("PROVIDER", "fake")
+        storage = os.environ.get("STORAGE", "memory")
+        region = os.environ.get("AWS_REGION", "us-east-1")
+        pepper = os.environ.get("INVITE_PEPPER", "")
+        secret_arn = os.environ.get("INVITE_PEPPER_SECRET_ARN", "")
+        if not pepper and secret_arn:  # production: the pepper lives in Secrets Manager, not env vars
+            import boto3
+
+            pepper = boto3.client("secretsmanager", region_name=region).get_secret_value(
+                SecretId=secret_arn)["SecretString"]
+        if provider == "fake" and storage == "memory" and not pepper:
+            pepper = "local-dev-pepper-not-for-production"
+        s = cls(
+            provider=provider,
+            storage=storage,
+            aws_region=region,
+            bedrock_region=os.environ.get("BEDROCK_REGION", region),
+            entity_model_id=os.environ.get("BEDROCK_ENTITY_MODEL_ID", ""),
+            small_model_id=os.environ.get("BEDROCK_SMALL_MODEL_ID", ""),
+            analysis_model_id=os.environ.get("BEDROCK_ANALYSIS_MODEL_ID", ""),
+            writer_model_id=os.environ.get("BEDROCK_WRITER_MODEL_ID", ""),
+            backup_writer_model_id=os.environ.get("BEDROCK_BACKUP_WRITER_MODEL_ID", ""),
+            guardrail_id=os.environ.get("BEDROCK_GUARDRAIL_ID", ""),
+            guardrail_version=os.environ.get("BEDROCK_GUARDRAIL_VERSION", ""),
+            session_table=os.environ.get("SESSION_TABLE_NAME", "rien-sessions"),
+            event_table=os.environ.get("EVENT_TABLE_NAME", "rien-events"),
+            report_bucket=os.environ.get("REPORT_BUCKET_NAME", ""),
+            knowledge_bucket=os.environ.get("KNOWLEDGE_BUCKET_NAME", ""),
+            max_turns=_int("MAX_TURNS", 500),
+            warning_turn=_int("WARNING_TURN", 490),
+            max_input_chars=_int("MAX_INPUT_CHARS", 4000),
+            max_output_tokens=_int("MAX_OUTPUT_TOKENS", 700),
+            max_context_tokens=_int("MAX_CONTEXT_TOKENS", 6000),
+            max_objective_repetitions=_int("MAX_OBJECTIVE_REPETITIONS", 2),
+            retention_hours=_int("RETENTION_HOURS", 72),
+            pursuit_turn_limit=_int("PURSUIT_TURN_LIMIT", 40),
+            stall_turns=_int("STALL_TURNS", 8),
+            catalogue_min_score=float(os.environ.get("CATALOGUE_MIN_SCORE", "0.6")),
+            max_probes=_int("MAX_PROBES", 4),
+            max_nudges=_int("MAX_NUDGES", 2),
+            nudge_min_gap_seconds=float(os.environ.get("NUDGE_MIN_GAP_SECONDS", "4")),
+            engagement_target_minutes=float(os.environ.get("ENGAGEMENT_TARGET_MINUTES", "15")),
+            max_reply_delay_ms=_int("MAX_REPLY_DELAY_MS", 15000),
+            exa_secret_name=os.environ.get("EXA_SECRET_NAME", ""),
+            use_planner=os.environ.get("USE_PLANNER", "1").strip().lower() not in ("0", "false", "no"),
+            ground_objectives=os.environ.get("GROUND_OBJECTIVES", "1") != "0",
+            turn_budget_seconds=float(os.environ.get("TURN_BUDGET_SECONDS", "26")),
+            min_call_seconds=float(os.environ.get("MIN_CALL_SECONDS", "11")),
+            purge_interval_minutes=_int("PURGE_INTERVAL_MINUTES", 30),
+            invite_pepper=pepper,
+            require_invite=os.environ.get("REQUIRE_INVITE", "1").strip().lower() not in ("0", "false", "no"),
+            allowed_origins=tuple(
+                o for o in os.environ.get("ALLOWED_ORIGINS", "").split(",") if o
+            ),
+            report_url_ttl_seconds=_int("REPORT_URL_TTL_SECONDS", 300),
+            model_prices=json.loads(os.environ.get("MODEL_PRICES", "{}") or "{}"),
+            prompts_dir=_find_dir("PROMPTS_DIR", "prompts"),
+            knowledge_dir=_find_dir("KNOWLEDGE_DIR", "knowledge"),
+        )
+        s.validate()
+        return s
+
+    def validate(self) -> None:
+        if self.provider not in ("fake", "bedrock", "mantle"):
+            raise ConfigError(f"PROVIDER must be fake|bedrock|mantle, got {self.provider!r}")
+        if self.storage not in ("memory", "aws"):
+            raise ConfigError(f"STORAGE must be memory|aws, got {self.storage!r}")
+        if not self.invite_pepper:
+            raise ConfigError("INVITE_PEPPER is required")
+        if self.provider in ("bedrock", "mantle"):
+            missing = [
+                n
+                for n, v in (
+                    ("BEDROCK_ENTITY_MODEL_ID", self.entity_model_id),
+                    ("BEDROCK_SMALL_MODEL_ID", self.small_model_id),
+                    ("BEDROCK_GUARDRAIL_ID", self.guardrail_id),
+                    ("BEDROCK_GUARDRAIL_VERSION", self.guardrail_version),
+                )
+                if not v
+            ]
+            if missing:
+                raise ConfigError(f"Fail closed: missing required settings: {', '.join(missing)}")
+        if self.storage == "aws" and not self.report_bucket:
+            raise ConfigError("REPORT_BUCKET_NAME is required when STORAGE=aws")
+        if not (0 < self.warning_turn < self.max_turns):
+            raise ConfigError("WARNING_TURN must be between 0 and MAX_TURNS")
+
+    @property
+    def model_region_label(self) -> str:
+        """Where participant text may actually be processed. Shown in the consent text.
+
+        Cross-region inference profiles (eu./us./apac./global.) can route a request to any
+        region in that geography, so naming only the calling region would understate it.
+        """
+        if self.provider == "fake":
+            return "none (fake provider)"
+        if self.provider == "mantle":
+            # MantleProvider refuses to start unless the account's retention mode there is "none"
+            return f"{self.bedrock_region} only, with zero data retention by the model service"
+        scopes = {_routing_scope(m) for m in (self.entity_model_id, self.small_model_id, self.writer_model_id,
+                                                   self.backup_writer_model_id) if m}
+        if "global" in scopes:
+            return f"any AWS region worldwide (global cross-region inference, called from {self.bedrock_region})"
+        geo = sorted(s for s in scopes if s)
+        if geo:
+            return (f"AWS regions in {' and '.join(GEO_NAMES.get(g, g.upper()) for g in geo)} "
+                    f"(cross-region inference, called from {self.bedrock_region})")
+        return self.bedrock_region
+
+
+GEO_NAMES = {"eu": "the EU", "us": "the US", "apac": "Asia-Pacific", "jp": "Japan", "au": "Australia",
+             "ca": "Canada", "us-gov": "AWS GovCloud (US)"}
+
+
+def _routing_scope(model_id: str) -> str:
+    """'' for an in-region model id; otherwise the inference-profile prefix (eu, us, global, ...)."""
+    prefix = model_id.split(".", 1)[0] if "." in model_id else ""
+    return prefix if prefix in GEO_NAMES or prefix == "global" else ""

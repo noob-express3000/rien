@@ -1,0 +1,196 @@
+"""rien — AWS stack. Serverless only: no NAT, no always-on compute, no provisioned concurrency.
+
+Build the Lambda bundle first:  scripts/build-lambda.sh   (creates build/lambda; no Docker needed)
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import aws_cdk as cdk
+from aws_cdk import (
+    Duration,
+    RemovalPolicy,
+    Stack,
+    Tags,
+)
+from aws_cdk import (
+    aws_apigatewayv2 as apigw,
+)
+from aws_cdk import (
+    aws_apigatewayv2_integrations as integrations,
+)
+from aws_cdk import (
+    aws_budgets as budgets,
+)
+from aws_cdk import (
+    aws_dynamodb as ddb,
+)
+from aws_cdk import (
+    aws_events as events,
+)
+from aws_cdk import (
+    aws_events_targets as targets,
+)
+from aws_cdk import (
+    aws_iam as iam,
+)
+from aws_cdk import (
+    aws_lambda as _lambda,
+)
+from aws_cdk import (
+    aws_logs as logs,
+)
+from aws_cdk import (
+    aws_s3 as s3,
+)
+from aws_cdk import (
+    aws_secretsmanager as secrets,
+)
+from constructs import Construct
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+class RienStack(Stack):
+    def __init__(self, scope: Construct, construct_id: str, **kwargs) -> None:
+        super().__init__(scope, construct_id, **kwargs)
+        ctx = self.node.try_get_context
+        project = ctx("project") or "rien"
+        provider = ctx("provider") or "fake"
+        bedrock_region = ctx("bedrock_region") or self.region
+        Tags.of(self).add("Project", project)
+
+        # ---- storage (AWS-managed encryption; customer-managed KMS only if time permits) ----
+        session_table = ddb.Table(
+            self, "Sessions", partition_key=ddb.Attribute(name="pk", type=ddb.AttributeType.STRING),
+            sort_key=ddb.Attribute(name="sk", type=ddb.AttributeType.STRING),
+            billing_mode=ddb.BillingMode.PAY_PER_REQUEST, time_to_live_attribute="ttl",
+            encryption=ddb.TableEncryption.AWS_MANAGED, removal_policy=RemovalPolicy.DESTROY)
+        event_table = ddb.Table(
+            self, "Events", partition_key=ddb.Attribute(name="session_id", type=ddb.AttributeType.STRING),
+            sort_key=ddb.Attribute(name="ordinal", type=ddb.AttributeType.NUMBER),
+            billing_mode=ddb.BillingMode.PAY_PER_REQUEST, time_to_live_attribute="ttl",
+            encryption=ddb.TableEncryption.AWS_MANAGED, removal_policy=RemovalPolicy.DESTROY)
+
+        def private_bucket(name: str, **kw) -> s3.Bucket:
+            return s3.Bucket(
+                self, name, block_public_access=s3.BlockPublicAccess.BLOCK_ALL, enforce_ssl=True,
+                encryption=s3.BucketEncryption.S3_MANAGED, removal_policy=RemovalPolicy.DESTROY,
+                auto_delete_objects=True, **kw)
+
+        report_bucket = private_bucket(
+            "Reports", versioned=True,  # versioning keeps a history of the integrity anchors
+            lifecycle_rules=[
+                s3.LifecycleRule(prefix="reports/", expiration=Duration.days(3)),
+                s3.LifecycleRule(prefix="anchors/", expiration=Duration.days(7),
+                                 noncurrent_version_expiration=Duration.days(7)),
+            ])
+        knowledge_bucket = private_bucket("Knowledge")
+
+        pepper = secrets.Secret(
+            self, "InvitePepper", description="HMAC pepper for invite-code hashing",
+            generate_secret_string=secrets.SecretStringGenerator(password_length=48, exclude_punctuation=True))
+
+        # ---- compute ----
+        log_group = logs.LogGroup(self, "ApiLogs", retention=logs.RetentionDays.ONE_WEEK,
+                                  removal_policy=RemovalPolicy.DESTROY)
+        bundle = ROOT / "build" / "lambda"
+        fn = _lambda.Function(
+            self, "Api", runtime=_lambda.Runtime.PYTHON_3_12, architecture=_lambda.Architecture.ARM_64,
+            handler="app.main.handler", code=_lambda.Code.from_asset(str(bundle)),
+            memory_size=512, timeout=Duration.seconds(29), log_group=log_group,
+            environment={
+                "PROVIDER": provider, "STORAGE": "aws",
+                "BEDROCK_REGION": bedrock_region,
+                "BEDROCK_ENTITY_MODEL_ID": ctx("entity_model_id") or "",
+                "BEDROCK_SMALL_MODEL_ID": ctx("small_model_id") or "",
+                "BEDROCK_ANALYSIS_MODEL_ID": ctx("analysis_model_id") or "",
+                "BEDROCK_WRITER_MODEL_ID": ctx("writer_model_id") or "",
+                "BEDROCK_BACKUP_WRITER_MODEL_ID": ctx("backup_writer_model_id") or "",
+                "EXA_SECRET_NAME": ctx("exa_secret_name") or "",
+                "USE_PLANNER": ctx("use_planner") or "0",  # one model call fewer per turn (the analysis gives the angle)
+                "BEDROCK_GUARDRAIL_ID": ctx("guardrail_id") or "",
+                "BEDROCK_GUARDRAIL_VERSION": ctx("guardrail_version") or "",
+                "SESSION_TABLE_NAME": session_table.table_name, "EVENT_TABLE_NAME": event_table.table_name,
+                "REPORT_BUCKET_NAME": report_bucket.bucket_name, "KNOWLEDGE_BUCKET_NAME": knowledge_bucket.bucket_name,
+                "INVITE_PEPPER_SECRET_ARN": pepper.secret_arn,
+                "REQUIRE_INVITE": ctx("require_invite") or "0",  # public demo; `-c require_invite=1` re-closes it
+                "ALLOWED_ORIGINS": ctx("allowed_origins") or "",
+                "MAX_TURNS": "500", "WARNING_TURN": "490", "MAX_INPUT_CHARS": "4000",
+                "MAX_OUTPUT_TOKENS": "700", "MAX_CONTEXT_TOKENS": "6000", "RETENTION_HOURS": "72",
+                "MODEL_PRICES": ctx("model_prices") or "{}",
+            })
+        session_table.grant_read_write_data(fn)
+        event_table.grant_read_write_data(fn)
+        report_bucket.grant_read_write(fn)
+        knowledge_bucket.grant_read(fn)
+        pepper.grant_read(fn)
+        if ctx("exa_secret_name"):  # least privilege: read exactly this one secret (the suffix is AWS's random tail)
+            fn.add_to_role_policy(iam.PolicyStatement(
+                actions=["secretsmanager:GetSecretValue"],
+                resources=[f"arn:{self.partition}:secretsmanager:{self.region}:{self.account}:secret:{ctx('exa_secret_name')}-*"]))
+        if provider == "bedrock":
+            guardrail_id = ctx("guardrail_id") or "*"
+            fn.add_to_role_policy(iam.PolicyStatement(
+                actions=["bedrock:InvokeModel"],
+                resources=[f"arn:{self.partition}:bedrock:*::foundation-model/*",
+                           f"arn:{self.partition}:bedrock:*:{self.account}:inference-profile/*"]))
+            fn.add_to_role_policy(iam.PolicyStatement(
+                actions=["bedrock:ApplyGuardrail"],
+                resources=[f"arn:{self.partition}:bedrock:{bedrock_region}:{self.account}:guardrail/{guardrail_id}"]))
+        if provider == "mantle":
+            guardrail_id = ctx("guardrail_id") or "*"
+            # OpenAI-compatible inference on bedrock-mantle (only in bedrock_region; data stays there)
+            fn.add_to_role_policy(iam.PolicyStatement(
+                actions=["bedrock-mantle:CreateInference"], resources=["*"],
+                conditions={"StringEquals": {"aws:RequestedRegion": bedrock_region}}))
+            # the app refuses to start unless the account's retention mode is "none"
+            fn.add_to_role_policy(iam.PolicyStatement(
+                actions=["bedrock:GetAccountDataRetention"], resources=["*"]))
+            fn.add_to_role_policy(iam.PolicyStatement(
+                actions=["bedrock:ApplyGuardrail"],
+                resources=[f"arn:{self.partition}:bedrock:{bedrock_region}:{self.account}:guardrail/{guardrail_id}"]))
+
+        # ---- API: HTTP API, throttled; every route needs a session token except create/consent ----
+        api = apigw.HttpApi(self, "Http", create_default_stage=False)
+        api.add_routes(path="/{proxy+}", methods=[apigw.HttpMethod.ANY],
+                       integration=integrations.HttpLambdaIntegration("Lambda", fn))
+        api.add_routes(path="/", methods=[apigw.HttpMethod.ANY],
+                       integration=integrations.HttpLambdaIntegration("LambdaRoot", fn))
+        stage = apigw.HttpStage(self, "Stage", http_api=api, stage_name="$default", auto_deploy=True,
+                                throttle=apigw.ThrottleSettings(rate_limit=5, burst_limit=10))
+        fn.add_environment("PUBLIC_BASE_URL", stage.url or "")
+
+        # ---- retention: scheduled purge keeps the "up to N hours" promise (DynamoDB TTL can lag days) ----
+        purge_minutes = 30
+        fn.add_environment("PURGE_INTERVAL_MINUTES", str(purge_minutes))
+        events.Rule(self, "PurgeSchedule", description="Delete session data at the end of its retention window",
+                    schedule=events.Schedule.rate(Duration.minutes(purge_minutes)),
+                    targets=[targets.LambdaFunction(fn, retry_attempts=0)])
+
+        # ---- cost controls ----
+        email = ctx("budget_email") or ""
+        if email:
+            limit = float(ctx("budget_usd") or 100)
+            budgets.CfnBudget(
+                self, "Budget",
+                budget=budgets.CfnBudget.BudgetDataProperty(
+                    budget_type="COST", time_unit="MONTHLY", budget_name=f"{project}-monthly",
+                    budget_limit=budgets.CfnBudget.SpendProperty(amount=limit, unit="USD"),
+                    cost_filters={"TagKeyValue": [f"user:Project${project}"]}),
+                notifications_with_subscribers=[
+                    budgets.CfnBudget.NotificationWithSubscribersProperty(
+                        notification=budgets.CfnBudget.NotificationProperty(
+                            notification_type="ACTUAL", comparison_operator="GREATER_THAN",
+                            threshold=pct, threshold_type="PERCENTAGE"),
+                        subscribers=[budgets.CfnBudget.SubscriberProperty(subscription_type="EMAIL", address=email)])
+                    for pct in (25, 50, 75, 100)])
+
+        cdk.CfnOutput(self, "ApiUrl", value=stage.url or "")
+        cdk.CfnOutput(self, "SessionTable", value=session_table.table_name)
+        cdk.CfnOutput(self, "EventTable", value=event_table.table_name)
+        cdk.CfnOutput(self, "ReportBucket", value=report_bucket.bucket_name)
+        cdk.CfnOutput(self, "KnowledgeBucket", value=knowledge_bucket.bucket_name)
+        cdk.CfnOutput(self, "PepperSecretArn", value=pepper.secret_arn)
+        cdk.CfnOutput(self, "FunctionName", value=fn.function_name)

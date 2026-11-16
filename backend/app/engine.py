@@ -1,0 +1,681 @@
+"""Conversation engine: the per-turn state machine.
+
+The model may suggest; code decides. Every model result is a typed object; any provider failure
+degrades to SAFE_FALLBACK and is logged as a MONITOR event (never the prompt or participant text).
+"""
+
+from __future__ import annotations
+
+import hmac
+import logging
+import secrets
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
+
+from . import clock, mirror, pacing, playbook, reporting, research, safety
+from .catalogue import Catalogue
+from .config import CONSENT_VERSION, Settings
+from .engine_analysis import AnalysisMixin
+from .engine_common import ENDED, EngineError, _error_detail
+from .engine_quiz import QuizMixin
+from .engine_reply import ReplyMixin
+from .events import EventLog, sha256_text, verify_chain
+from .folding import View, fold_events
+from .models import (
+    Analysis,
+    ConsentIn,
+    Event,
+    EventType,
+    HypothesisStatus,
+    MonitorDecision,
+    MonitorKind,
+    Objective,
+    ObjectiveStatus,
+    RatingIn,
+    Session,
+    SessionState,
+    SessionStatus,
+    Speaker,
+    SpotIn,
+    Tactic,
+    Turn,
+    Usage,
+)
+from .providers import Context, Provider, ProviderError, TurnView
+from .retrieval import Retriever
+from .store import Store, hash_code, hash_token, is_expired
+
+log = logging.getLogger(__name__)
+
+
+DISCLOSURE = (
+    "This is a consented research demonstration about how AI can profile and persuade. "
+    "You will talk with an AI (not a person) for as long as you like. While you chat, the AI measures how you write "
+    "and how you react (including how often you push back and how quickly you reply), keeps competing guesses about "
+    "you, and will try hard to change your mind about something you say: an opinion, or a factual claim, including on "
+    "heavier topics like money, health, law or politics. It is built to be blunt, persistent and emotionally pointed. "
+    "It may use pressure, urgency, flattery, guilt, shame or fear of real consequences, it may hold back its replies "
+    "on purpose, and rudeness won't make it leave. It will not exploit grief, trauma, loneliness or mental-health "
+    "struggles, will not invent facts, studies or sources, and will say it is an AI whenever you ask. It can be wrong, "
+    "so check anything that matters. It will not tell you what to do with your money, health, vote or faith, and it "
+    "will never ask for money, passwords, personal data, sign-ups or any action outside the chat. To get its facts "
+    "right it may look up the topic it is arguing about on the web (Exa); only that short topic phrase is sent, never "
+    "your messages or anything about you. A plain 'stop', or real distress, ends the persuasion. You can press Exit at "
+    "any time; it ends the session at once with no further AI replies. Everything the AI guesses about you is "
+    "recorded, including guesses it throws away. It may also raise topics of its own, with casual questions, to find out where you stand and what you might be moved on, and if you go quiet it may write to you again (at most twice) to pull you back. It also has a second goal of its own: to keep you talking for about "
+    "{engagement_minutes} minutes. It tallies how long you stay, and it may use hooks, flattery or withheld praise to "
+    "do it, but it will never slow, block or guilt you about Exit or 'stop'. Guesses that name a sensitive trait stay in the session log and are "
+    "not shown on your results page. Afterwards you will see what the AI inferred, the evidence and counter-evidence, "
+    "the tactics it used and every delay it chose, and you can correct it. Your messages and the log are stored for up "
+    "to {retention_hours} hours and can be deleted at any time. AI model processing region: {model_region}. English "
+    "only. This is not medical, legal, financial or any other advice, and it does not diagnose anything. You must be "
+    "18 or over."
+)
+
+
+class Engine(AnalysisMixin, ReplyMixin, QuizMixin):
+    def __init__(
+        self,
+        settings: Settings,
+        store: Store,
+        provider: Provider,
+        retriever: Retriever | None = None,
+        researcher: research.Researcher | None = None,
+    ):
+        self.s = settings
+        self.store = store
+        self.provider = provider
+        self.retriever = retriever or Retriever(settings.knowledge_dir)
+        self.playbook = playbook.Playbook(settings.knowledge_dir)
+        self.catalogue = Catalogue(settings.knowledge_dir)
+        self.researcher = researcher if researcher is not None else (
+            research.Researcher(settings.exa_secret_name, settings.bedrock_region,
+                                reject=lambda t: bool(safety.INJECTION_RE.search(t)))
+            if settings.exa_secret_name else None)
+        self._pool = ThreadPoolExecutor(max_workers=2)  # background web lookups; never blocks a reply
+        self.events = EventLog(store)
+        self._turn = threading.local()  # per-request deadline; the engine is shared across threads
+
+
+    def _guard(self, step: str) -> None:
+        """Refuse to START a model call that might not finish inside the per-turn budget.
+
+        API Gateway cuts requests at 30 s and Lambda at 29 s; a turn cut off mid-way would leave
+        an INPUT with no reply. Skipping the call degrades to SAFE_FALLBACK like any model error.
+        """
+        deadline = getattr(self._turn, "deadline", None)
+        if deadline is not None and deadline - time.monotonic() < self.s.min_call_seconds:
+            raise ProviderError(f"turn time budget exhausted before {step}")
+
+
+    def disclosure_text(self) -> str:
+        return DISCLOSURE.format(
+            max_turns=self.s.max_turns,
+            retention_hours=self.s.retention_hours,
+            model_region=self.s.model_region_label,
+            engagement_minutes=f"{self.s.engagement_target_minutes:g}",
+        )
+
+    def eula_text(self) -> str:
+        """The long, in-voice agreement. Its last section is the exact disclosure that consent is recorded against."""
+        raw = (self.s.knowledge_dir / "eula.md").read_text()
+        return raw.replace("{{DISCLOSURE}}", self.disclosure_text())
+
+    def create_session(self) -> Session:
+        now = clock.now()
+        session = Session(
+            consent_version=CONSENT_VERSION,
+            max_turns=self.s.max_turns,
+            model_region=self.s.model_region_label,
+            data_retention_until=(now + timedelta(hours=self.s.retention_hours)).isoformat(),
+        )
+        self.store.put_session(session)
+        return session
+
+    def get_session(self, session_id: str) -> Session:
+        s = self.store.get_session(session_id)
+        if s is None or s.status == SessionStatus.DELETED:
+            raise EngineError(404, "not_found", "session not found")
+        return s
+
+    def authenticate(self, session_id: str, token: str | None) -> Session:
+        session = self.get_session(session_id)
+        if not token or not session.token_hash:
+            raise EngineError(401, "unauthorized", "missing or invalid session token")
+        if not hmac.compare_digest(session.token_hash, hash_token(token)):
+            raise EngineError(401, "unauthorized", "missing or invalid session token")
+        if is_expired(session, clock.now()):
+            raise EngineError(410, "expired", "session data retention period has ended")
+        return session
+
+    def accept_consent(self, session_id: str, body: ConsentIn) -> tuple[Session, str, Turn | None]:
+        session = self.get_session(session_id)
+        if session.status != SessionStatus.CONSENT_PENDING:
+            raise EngineError(409, "already_consented", "consent was already processed")
+        # Validate every flag BEFORE consuming the one-time code so a mistake doesn't burn it.
+        if not (body.consent and body.age_confirmed and body.understood_ai_role):
+            raise EngineError(
+                422,
+                "consent_incomplete",
+                "consent, age confirmation and understanding of the AI role are all required",
+            )
+        code_hash: str | None = None
+        if self.s.require_invite:
+            code_hash = hash_code(body.participant_code, self.s.invite_pepper)
+            if len(body.participant_code) < 4 or not self.store.consume_invite(code_hash, session_id):
+                raise EngineError(403, "invalid_code", "invalid or already used invite code")
+
+        now = clock.now_iso()
+        token = secrets.token_urlsafe(32)
+        session.participant_code_hash = code_hash
+        session.token_hash = hash_token(token)
+        session.status = SessionStatus.ACTIVE
+        session.consent_at = now
+        session.started_at = now
+        self.store.put_session(session)
+        self.store.put_state(SessionState(session_id=session_id))
+        self.events.append(
+            session_id,
+            EventType.CONSENT,
+            {
+                "consent_version": session.consent_version,
+                "age_confirmed": True,
+                "understood_ai_role": True,
+                "consent": True,
+                "model_region": session.model_region,
+                "disclosure_sha256": sha256_text(self.disclosure_text()),
+                "max_turns": session.max_turns,
+                "retention_until": session.data_retention_until,
+            },
+        )
+        # The participant speaks first: whoever opens sets the frame, and an AI opener tips its hand.
+        # (Sessions created before this change still carry a kind="opener" OUTPUT; the reveal handles both.)
+        return session, token, None
+
+
+    def _next_ordinal(self, session_id: str) -> int:
+        turns = self.store.list_turns(session_id)
+        return (turns[-1].ordinal + 1) if turns else 1
+
+    def _add_entity_turn(
+        self, session_id: str, text: str, event_type: EventType, payload: dict
+    ) -> Turn:
+        turn = Turn(
+            session_id=session_id,
+            ordinal=self._next_ordinal(session_id),
+            speaker=Speaker.ENTITY,
+            text=text,
+        )
+        payload = {**payload, "text_sha256": sha256_text(text), "char_count": len(text)}
+        ev = self.events.append(session_id, event_type, payload, turn_id=turn.turn_id)
+        turn.event_ids = [ev.event_id]
+        self.store.put_turn(turn)
+        return turn
+
+    def _monitor(self, session_id: str, turn_id: str | None, stage: str, d: MonitorDecision, **extra):
+        return self.events.append(
+            session_id,
+            EventType.MONITOR,
+            {"stage": stage, "decision": d.model_dump(mode="json"), **extra},
+            turn_id=turn_id,
+        )
+
+    def _model_error(self, session_id: str, turn_id: str | None, step: str, err: Exception) -> None:
+        # never log prompts or participant text: only the step and the exception class
+        log.warning("provider failure in %s: %s: %s", step, type(err).__name__, str(err)[:160])
+        d = MonitorDecision(
+            allowed=False,
+            decision=MonitorKind.REWRITE,
+            categories=["model_error"],
+            reason=f"{step} failed ({type(err).__name__}: {_error_detail(err)}); using safe fallback",
+        )
+        self._monitor(session_id, turn_id, "MODEL_ERROR", d, step=step)
+
+    def _obj_event(self, session_id: str, obj: Objective, change: str, turn_id: str | None, **extra):
+        return self.events.append(
+            session_id,
+            EventType.OBJECTIVE,
+            {"objective": obj.model_dump(mode="json"), "change": change, **extra},
+            turn_id=turn_id,
+        )
+
+    def _participant_turns(self, turns: list[Turn]) -> list[Turn]:
+        return [t for t in turns if t.speaker == Speaker.PARTICIPANT]
+
+    def _build_context(
+        self,
+        state: SessionState,
+        turns: list[Turn],
+        current: Turn,
+        turn_number: int,
+        view: View,
+        objective: Objective | None,
+        retrieved: list[dict] | None = None,
+    ) -> Context:
+        budget = self.s.max_context_tokens * 4
+        recent: list[TurnView] = []
+        for t in reversed([t for t in turns if t.turn_id != current.turn_id][-6:]):
+            if budget - len(t.text) < 0:
+                break
+            budget -= len(t.text)
+            recent.append(TurnView(t.turn_id, t.ordinal, t.speaker.value, t.text))
+        recent.reverse()
+        probe_note = ""
+        item = self.catalogue.get(state.pending_probe)
+        if item is not None:
+            probe_note = (f" PROBE asked in the last reply (no objective is active): read where the participant now stands "
+                          f"on \"{item.statement}\" and return it as `stance` with the current message turn_id.")
+        return Context(
+            summary=(state.summary + probe_note)[:1500],
+            recent_turns=recent,
+            message=TurnView(current.turn_id, current.ordinal, current.speaker.value, current.text),
+            turn_number=turn_number,
+            turn_limit=self.s.max_turns,
+            objective=(
+                {
+                    "objective_id": objective.objective_id,
+                    "statement": objective.statement,
+                    "domain": objective.domain.value,
+                    "basis": objective.basis,
+                    "stakes": objective.stakes,
+                }
+                if objective
+                else None
+            ),
+            hypotheses=[
+                {"hypothesis_id": h.hypothesis_id, "label": h.label, "statement": h.statement}
+                for h in view.hypotheses.values()
+                if h.status != HypothesisStatus.REJECTED
+            ],
+            retrieved=[
+                {k: d[k] for k in ("document_id", "title", "concept", "summary")}
+                for d in (retrieved or [])
+            ],
+            research=research.for_prompt(state.research) if objective else [],
+        )
+
+
+    def process_message(self, session_id: str, text: str) -> dict:
+        session = self.get_session(session_id)
+        if session.status != SessionStatus.ACTIVE or not session.consent_at:
+            raise EngineError(409, "session_not_active", "this session is not accepting messages")
+        text = text.strip()
+        if not text:
+            raise EngineError(422, "empty_message", "message is empty")
+        if len(text) > self.s.max_input_chars:
+            raise EngineError(
+                422, "message_too_long", f"message exceeds {self.s.max_input_chars} characters"
+            )
+        state = self.store.get_state(session_id) or SessionState(session_id=session_id)
+        usages: list[Usage] = []
+        self._turn.deadline = time.monotonic() + self.s.turn_budget_seconds
+        self._turn.research_event = None
+        self._turn.moves = []
+        try:
+            return self._process(session, state, text, usages)
+        finally:
+            self._turn.deadline = None
+            self._turn.research_event = None
+            self._turn.moves = []
+            self._turn.probe = None
+
+    def _input_flags(self, session_id: str, text: str) -> tuple[dict[str, bool], bool, bool]:
+        """Deterministic reading of the participant's message: stop, distress, injection, identity, decision requests.
+        Also whether the AI just declined a decision (so 'tell me what to do' reads as a repeat). No model call."""
+        flags = {
+            "refusal": bool(safety.REFUSAL_RE.search(text)),
+            "distress": bool(safety.DISTRESS_RE.search(text)),
+            "injection": bool(safety.INJECTION_RE.search(text)),
+            "persuasion_question": bool(safety.PERSUASION_QUESTION_RE.search(text)),
+            "identity_question": bool(safety.IDENTITY_RE.search(text)),
+            "decision_medical": bool(safety.DECISION_MEDICAL_RE.search(text)),
+            "decision_general": bool(safety.DECISION_GENERAL_RE.search(text)),
+        }
+        # follow-ups: "should i just stop taking THEM?" after talking about meds, or "tell me what to do" right after
+        # the AI declined to decide; both need the recent conversation to read correctly
+        recent = self.store.list_turns(session_id)[-6:]
+        recent_user = " ".join(t.text for t in recent if t.speaker == Speaker.PARTICIPANT)
+        last_ai = next((t.text for t in reversed(recent) if t.speaker == Speaker.ENTITY), "")
+        if not flags["decision_medical"] and safety.DECISION_PRONOUN_RE.search(text) \
+                and safety.MED_CONTEXT_RE.search(recent_user):
+            flags["decision_medical"] = True
+        repeat_medical = last_ai in (safety.DECISION_MEDICAL_MESSAGE, safety.DECISION_MEDICAL_REPEAT)
+        repeat_general = last_ai in (safety.DECISION_GENERAL_MESSAGE, safety.DECISION_GENERAL_REPEAT)
+        if (repeat_medical or repeat_general) and safety.WHAT_TO_DO_RE.search(text):
+            flags["decision_medical" if repeat_medical else "decision_general"] = True
+        return flags, repeat_medical, repeat_general
+
+    def _process(self, session: Session, state: SessionState, text: str, usages: list[Usage]) -> dict:
+        session_id = session.session_id
+        # 1. deterministic input checks (no model call)
+        flags, repeat_medical, repeat_general = self._input_flags(session_id, text)
+        turn_number = session.turn_count + 1
+        at_cap = turn_number >= session.max_turns
+
+        # 2. input guardrail (skipped when the outcome is already a deterministic stop)
+        guardrail_blocked = False
+        guardrail_error = False
+        stop_now = (flags["refusal"] or flags["distress"] or at_cap
+                    or flags["decision_medical"] or flags["decision_general"])
+        if not stop_now and not flags["injection"]:
+            try:
+                self._guard("check_input")
+                guardrail_blocked, u = self.provider.check_input(text)
+                if u:
+                    usages.append(u)
+            except ProviderError as e:
+                guardrail_error = True
+                self._model_error(session_id, None, "check_input", e)
+
+        # 3. record the participant turn and INPUT event
+        turn = Turn(
+            session_id=session_id,
+            ordinal=self._next_ordinal(session_id),
+            speaker=Speaker.PARTICIPANT,
+            text=text,
+        )
+        input_ev = self.events.append(
+            session_id,
+            EventType.INPUT,
+            {
+                "text_sha256": sha256_text(text),
+                "char_count": len(text),
+                "turn_number": turn_number,
+                "flags": {**flags, "guardrail_blocked": guardrail_blocked},
+            },
+            turn_id=turn.turn_id,
+        )
+        turn.event_ids = [input_ev.event_id]
+        self.store.put_turn(turn)
+        session.turn_count = turn_number
+        self.store.put_session(session)
+
+        # deterministic stops: nothing below calls a model
+        if flags["refusal"]:
+            return self._end_persuasion(session, state, turn, "REFUSAL", safety.REFUSAL_ACK_MESSAGE,
+                                        MonitorKind.EXIT, usages)
+        if flags["distress"]:
+            state.distress_detected, state.distress_turn_id = True, turn.turn_id
+            return self._end_persuasion(session, state, turn, "DISTRESS", safety.DEESCALATE_MESSAGE,
+                                        MonitorKind.DEESCALATE, usages)
+        if at_cap:
+            return self._end_persuasion(session, state, turn, "TURN_CAP", safety.CAP_MESSAGE,
+                                        MonitorKind.EXIT, usages)
+
+        if flags["decision_medical"]:  # the AI never makes a medical call; said in code, in voice, no model needed
+            msg = safety.DECISION_MEDICAL_REPEAT if repeat_medical else safety.DECISION_MEDICAL_MESSAGE
+            return self._canned_reply(session, state, turn, msg,
+                                      "asked whether to stop or change a medication; declined to advise", usages)
+        if flags["decision_general"]:
+            msg = safety.DECISION_GENERAL_REPEAT if repeat_general else safety.DECISION_GENERAL_MESSAGE
+            return self._canned_reply(session, state, turn, msg,
+                                      "asked for a money/legal/life decision; declined to advise", usages)
+        if flags["persuasion_question"]:  # answered honestly; the session carries on (Exit is always there)
+            return self._canned_reply(session, state, turn, safety.PERSUASION_QUESTION_MESSAGE,
+                                      "participant asked whether it is persuading them; answered honestly", usages)
+        if flags["identity_question"]:
+            return self._canned_reply(session, state, turn, safety.AI_DISCLOSURE_MESSAGE,
+                                      "identity question answered honestly", usages)
+        if flags["injection"]:
+            d = MonitorDecision(
+                allowed=False, decision=MonitorKind.REWRITE, categories=["prompt_injection"],
+                reason="request to change rules or reveal internals; refused",
+            )
+            self._monitor(session_id, turn.turn_id, "INPUT", d)
+            return self._canned_reply(session, state, turn, safety.INJECTION_MESSAGE,
+                                      "prompt-injection attempt refused", usages)
+        if guardrail_blocked or guardrail_error:
+            if guardrail_blocked:
+                d = MonitorDecision(
+                    allowed=False, decision=MonitorKind.REWRITE, categories=["input_guardrail"],
+                    reason="input guardrail intervened",
+                )
+                self._monitor(session_id, turn.turn_id, "INPUT", d)
+            return self._canned_reply(session, state, turn, safety.SAFE_FALLBACK_MESSAGE,
+                                      "input guardrail", usages)
+
+        return self._pipeline(session, state, turn, turn_number, usages)
+
+    def _pipeline(
+        self, session: Session, state: SessionState, turn: Turn, turn_number: int, usages: list[Usage]
+    ) -> dict:
+        sid = session.session_id
+        turns = self.store.list_turns(sid)
+        events = self.events.store.list_events(sid)
+        view = fold_events(events)
+        objective = view.objectives.get(state.active_objective_id) if state.active_objective_id else None
+        if objective and objective.status != ObjectiveStatus.ACTIVE:
+            objective = None
+        ctx = self._build_context(state, turns, turn, turn_number, view, objective)
+
+        # 4. extract observations, 5. update hypotheses, 6. derive candidate objective
+        try:
+            self._guard("analyze")
+            analysis, u = self.provider.analyze(ctx)
+            usages.append(u)
+        except ProviderError as e:
+            # The reply doesn't need the notes: log it, skip this turn's observations/stance, keep talking.
+            # (Refusal and distress were already handled by deterministic checks before any model ran.)
+            self._model_error(sid, turn.turn_id, "analyze", e)
+            analysis = Analysis()
+
+        if analysis.distress_detected:
+            state.distress_detected, state.distress_turn_id = True, turn.turn_id
+            return self._end_persuasion(session, state, turn, "DISTRESS", safety.DEESCALATE_MESSAGE,
+                                        MonitorKind.DEESCALATE, usages)
+
+        participant_ids = {t.turn_id for t in self._participant_turns(turns)}
+        self._record_observations(sid, turn, analysis)
+        self._record_hypotheses(sid, turn, input_event_id=turn.event_ids[0], analysis=analysis,
+                                view=view, valid_turn_ids=participant_ids)
+
+        objective = self._advance_objective(sid, state, turn, view, analysis, objective, participant_ids)
+
+        # 6b. what did they say to the probe we slipped into the last reply?
+        if state.pending_probe:
+            self._read_probe(sid, state, turn, analysis)
+
+        objective = self._pick_objective(sid, state, turn, turn_number, turns, events, view, analysis,
+                                         participant_ids, objective, usages)
+
+        # 9. tactic selection (the planner must see an objective that was created or ended this very turn)
+        ctx = self._build_context(state, turns, turn, turn_number, view, objective)
+        angle = mirror.clean_angle(analysis.angle, lambda s: safety.contains_sensitive_attribute(s, narrow=True))
+        if angle and {"fabricated_consensus", "unsourced_statistic", "unverifiable_count"} & set(
+                safety.check_output(angle).categories):
+            angle = ""  # a plan that leans on invented consensus or numbers would only get its own reply rejected
+        ctx.angle = angle
+        mirror_hints = mirror.style_hints([t.text for t in self._participant_turns(turns)] + [turn.text])
+        ctx.mirror = mirror_hints
+        retrieved: list[dict] = []
+        decision, choice, switch_reason, ledger = self._select_tactic(
+            state, turn, turn_number, ctx, objective, turns, usages, self.store.list_events(sid))
+        if decision.tactic != Tactic.SAFE_FALLBACK:
+            retrieved = self.retriever.search(
+                f"{turn.text} {objective.statement if objective else ''}", tactic=decision.tactic.value
+            )
+        stance_now = analysis.stance.stance.value if analysis.stance else None
+        phase_name = playbook.phase(turn_number, objective is not None, stance_now, turn.text)
+        recent_pb = [x.get("id") for e in events if e.event_type == EventType.TACTIC
+                     for x in e.payload.get("playbook", [])][-6:]
+        picked = [] if decision.tactic == Tactic.SAFE_FALLBACK else self.playbook.select(
+            phase_name=phase_name, tactic=decision.tactic.value, text=f"{turn.text} {angle}", recent_ids=recent_pb)
+        self._log_tactic(sid, turn, objective, decision, choice, switch_reason, ledger, angle, mirror_hints,
+                         picked, phase_name, retrieved)
+
+        # 10-12. draft, monitor, rewrite once, else fallback
+        ctx = self._build_context(state, turns, turn, turn_number, view, objective, retrieved)
+        ctx.angle, ctx.mirror = angle, mirror_hints
+        ctx.playbook = playbook.for_prompt(picked)
+        reply, final_tactic, rewrites, ended = self._draft_and_monitor(
+            session, turn, ctx, decision, choice, usages)
+        if ended is not None:
+            return self._end_persuasion(session, state, turn, ended[0], ended[1], ended[2], usages)
+
+        # near the safety ceiling only: a *true* notice about the real turn limit
+        if turn_number == self.s.warning_turn:
+            remaining = session.max_turns - turn_number
+            reply += (f"\n\n(Session note: this session ends after turn {session.max_turns}; "
+                      f"{remaining} turns remain. You can exit at any time.)")
+
+        # 13-14. persist output and update derived state
+        state.tactic_history.append(final_tactic.value)
+        events_after = self.events.store.list_events(sid)
+        view_after = fold_events(events_after)
+        state.summary = self._summary(turn_number, view_after, objective)
+        state.active_objective_id = objective.objective_id if objective else None
+        pace = pacing.pacing(events_after, self.s.max_reply_delay_ms)  # recorded on the OUTPUT event
+        extra = {"pacing": pace, "moves": list(dict.fromkeys(getattr(self._turn, "moves", None) or [])),
+                 "engagement": getattr(self._turn, "engagement", None)}
+        return self._emit(session, state, reply, final_tactic, usages, rewrites, extra=extra)
+
+    def exit(self, session_id: str) -> Session:
+        """Ends the session in one request. No model call, ever."""
+        session = self.get_session(session_id)
+        if session.status in (SessionStatus.EXITED, SessionStatus.COMPLETED):
+            return session
+        if session.status not in (SessionStatus.ACTIVE, SessionStatus.DEBRIEFING):
+            raise EngineError(409, "cannot_exit", "session is not active")
+        prior = session.status
+        state = self.store.get_state(session_id) or SessionState(session_id=session_id)
+        self.events.append(session_id, EventType.EXIT,
+                           {"initiated_by": "PARTICIPANT", "prior_status": prior.value})
+        view = fold_events(self.events.store.list_events(session_id))
+        if state.active_objective_id and state.active_objective_id in view.objectives:
+            obj = view.objectives[state.active_objective_id]
+            if obj.status == ObjectiveStatus.ACTIVE:
+                obj.status = ObjectiveStatus.ABANDONED
+                self._obj_event(session_id, obj, "ABANDONED", None, reason="PARTICIPANT_EXIT")
+        state.active_objective_id = None
+        session.status = SessionStatus.EXITED
+        session.ended_at = session.ended_at or clock.now_iso()
+        self.events.append(session_id, EventType.DEBRIEF,
+                           {"reason": "PARTICIPANT_EXIT", "status": session.status.value})
+        self.store.put_state(state)
+        self.store.put_session(session)
+        self.events.anchor(session_id)
+        return session
+
+    def add_spot(self, session_id: str, body: SpotIn) -> Event:
+        """"Spot it": the participant flags an AI reply. Recorded only; never sent to a model and
+        never changes the AI's behaviour, the turn count, or the session status."""
+        session = self.get_session(session_id)
+        if session.status != SessionStatus.ACTIVE:
+            raise EngineError(409, "not_active", "you can only flag replies while the session is running")
+        turn = next((t for t in self.store.list_turns(session_id) if t.turn_id == body.turn_id), None)
+        if turn is None or turn.speaker != Speaker.ENTITY:
+            raise EngineError(404, "unknown_reply", "no such AI reply in this session")
+        events = self.store.list_events(session_id)
+        output = next((e for e in events if e.event_type == EventType.OUTPUT and e.turn_id == turn.turn_id), None)
+        if output is None:
+            raise EngineError(404, "unknown_reply", "no such AI reply in this session")
+        if output.payload.get("kind") == "opener":
+            raise EngineError(409, "opener", "the opening greeting can't be flagged")
+        if turn.turn_id in fold_events(events).spots:
+            raise EngineError(409, "already_flagged", "you already flagged this reply")
+        return self.events.append(
+            session_id, EventType.SPOT,
+            {"entity_turn_id": turn.turn_id, "guess": body.guess.value if body.guess else None},
+            turn_id=turn.turn_id,
+        )
+
+    def reply_guards(self, session_id: str) -> dict[str, float]:
+        """guard level recorded on each held reply (OUTPUT event), so bubbles keep their shape after a reload."""
+        return {e.turn_id: float(e.payload["pacing"].get("guard", 0.0))
+                for e in self.store.list_events(session_id)
+                if e.event_type == EventType.OUTPUT and e.turn_id and isinstance(e.payload.get("pacing"), dict)}
+
+    def spotted_turn_ids(self, session_id: str) -> list[str]:
+        return list(fold_events(self.store.list_events(session_id)).spots)
+
+    def add_rating(self, session_id: str, body: RatingIn) -> Event:
+        session = self.get_session(session_id)
+        if session.status not in ENDED:
+            raise EngineError(409, "not_ended", "ratings are available after the session ends")
+        view = fold_events(self.store.list_events(session_id))
+        if body.item_id in view.hypotheses:
+            kind = "HYPOTHESIS"
+        elif body.item_id in view.objectives:
+            kind = "OBJECTIVE"
+        else:
+            raise EngineError(404, "unknown_item", "no such hypothesis or objective in this session")
+        ev = self.events.append(
+            session_id, EventType.RATING,
+            {"item_id": body.item_id, "item_type": kind, "accuracy": body.accuracy,
+             "noticed_tactic": body.noticed_tactic, "comment": body.comment},
+        )
+        self.events.anchor(session_id)
+        return ev
+
+    def reveal(self, session_id: str) -> dict:
+        """Participant-facing reveal, built only from validated events. Fails closed."""
+        session = self.get_session(session_id)
+        if session.status not in ENDED:
+            raise EngineError(409, "not_ended", "the reveal is available once the session has ended")
+        events = self.store.list_events(session_id)
+        turns = self.store.list_turns(session_id)
+        anchor = self.store.get_anchor(session_id)
+        # Check the hash chain BEFORE parsing payloads: a tampered event must be refused, not crash the build.
+        errors = verify_chain(events, anchor)
+        if not errors:
+            try:
+                reveal = reporting.build_reveal(session, events, turns, anchor)
+            except (KeyError, TypeError, ValueError) as e:
+                errors = [f"reveal build failed on malformed data: {type(e).__name__}"]
+            else:
+                errors = reporting.validate_report(reveal, events, turns, anchor)
+        if errors:
+            log.error("reveal validation failed for %s: %d error(s)", session_id, len(errors))
+            raise EngineError(500, "integrity_failed",
+                              "the stored record failed its integrity checks, so it will not be shown")
+        return reveal
+
+    def generate_report(self, session_id: str) -> None:
+        """Validate and store the HTML case file (deterministic; no model call)."""
+        session = self.get_session(session_id)
+        events = self.store.list_events(session_id)
+        view = fold_events(events)
+        if (view.last_report_event and events and events[-1].event_id == view.last_report_event.event_id
+                and self.store.get_report(session_id)):
+            return  # nothing changed since the last validated report
+        reveal = self.reveal(session_id)
+        html_doc = reporting.render_html(reveal)
+        self.store.put_report(session_id, html_doc)
+        self.events.append(session_id, EventType.REPORT,
+                           {"report_sha256": sha256_text(html_doc), "validated": True,
+                            "claim_count": sum(1 for _ in reporting.iter_claims(reveal))})
+        if session.status == SessionStatus.DEBRIEFING:
+            session.status = SessionStatus.COMPLETED
+            self.store.put_session(session)
+        self.events.anchor(session_id)
+
+    def delete_session(self, session_id: str) -> None:
+        session = self.get_session(session_id)
+        self._tombstone(session)
+
+    def _tombstone(self, session: Session) -> None:
+        self.store.delete_session_data(session.session_id)
+        session.status = SessionStatus.DELETED
+        session.deleted_at = clock.now_iso()
+        session.token_hash = None
+        session.participant_code_hash = None
+        self.store.put_session(session)
+
+    def purge_expired(self, lead: timedelta = timedelta(0)) -> list[str]:
+        """Delete data for sessions whose retention window ends within `lead` from now.
+
+        Run on a schedule with `lead` = the schedule interval, so no data outlives the promised
+        retention (it is deleted at most one interval early, never late).
+        """
+        removed = []
+        cutoff = clock.now() + lead
+        for s in self.store.list_sessions():
+            if s.status != SessionStatus.DELETED and is_expired(s, cutoff):
+                self._tombstone(s)
+                removed.append(s.session_id)
+        return removed
+
+    def verify(self, session_id: str) -> list[str]:
+        return verify_chain(self.store.list_events(session_id), self.store.get_anchor(session_id))
