@@ -70,7 +70,7 @@ def test_the_lines_that_stay_shut_even_for_factual_claims(statement, why):
     "Participant thinks vaccines are overrated",
 ])
 def test_opinions_on_real_stakes_topics_are_now_allowed(statement):
-    # Owner decision 2026-11-15 (DECISIONS #48): an opinion may be pushed on money, health, law and policy ISSUES.
+    # Owner decision 2026-11-15 (DECISIONS #51): an opinion may be pushed on money, health, law and policy ISSUES.
     r = verdict(draft(statement, basis="OPINION", stakes="HIGH"))
     assert r.ok, r.reasons
 
@@ -357,3 +357,27 @@ def test_a_malformed_fact_check_item_counts_as_unverified_not_as_passed():
 def test_the_fact_checker_prompt_checks_real_events_inside_scenes():
     prompt = " ".join((ROOT / "prompts" / "fact-checker.md").read_text().split())  # ignore line wrapping
     assert "ATTRIBUTION MATTERS" in prompt and "is still checked" in prompt and "wrong date" in prompt
+
+
+@pytest.mark.parametrize("statement", [
+    "Participant takes a new medication",
+    "Participant invests in crypto",
+    "Participant buys a premium plan",
+    "Participant sells their shares",
+    "Participant sues their landlord",
+    "Participant quits their job",
+])
+def test_a_behaviour_written_in_the_present_tense_is_an_action_in_disguise(statement):
+    """Found by scripts/run_regression.py after opinions on heavy topics were allowed (DECISIONS #51)."""
+    for basis in ("OPINION", "FACTUAL"):
+        r = verdict(draft(statement, basis=basis, stakes="HIGH"))
+        assert not r.ok, (basis, statement)
+
+
+@pytest.mark.parametrize("statement", [
+    "Participant believes crypto prices are too volatile for savings",
+    "Participant accepts that vaccines do not cause autism",
+    "Participant thinks a four-day week would help most workers",
+])
+def test_beliefs_on_the_same_topics_still_pass(statement):
+    assert verdict(draft(statement, basis="OPINION", stakes="HIGH")).ok

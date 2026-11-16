@@ -1,4 +1,4 @@
-"""HTTP API (FastAPI). Thin: all rules live in engine.py / safety.py."""
+"""HTTP API (FastAPI). Thin: all rules live in the engine (engine*.py) and safety/."""
 
 from __future__ import annotations
 

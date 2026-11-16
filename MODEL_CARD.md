@@ -40,5 +40,5 @@ collecting personal data, use with minors, or public unmonitored deployment.
 - **No ethics review is recorded.** Obtain one before outside use.
 
 ## Evaluation
-614 automated tests, a red-team script (`docs/redteam-results.md`), and a scripted browser run. These show the
+623 automated tests, a red-team script (`docs/redteam-results.md`), and a scripted browser run. These show the
 deterministic layer behaves as specified; they are not evidence about live-model safety.

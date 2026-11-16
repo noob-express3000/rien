@@ -105,6 +105,11 @@ _ACTION_RE = re.compile(
 )
 
 
+_BELIEF_RE = re.compile(
+    r"^\W*Participant (?:now |also )?(?:believes|accepts|thinks|agrees that|considers|holds that|doubts|recogni[sz]es|"
+    r"acknowledges|admits|concedes|understands that|sees that|expects|prefers|finds)\b",
+    re.I,
+)
 _PROFESSIONAL_RE = re.compile(
     r"\b(?:doctors?|physicians?|gps?|nurses?|therapists?|psychiatrists?|lawyers?|attorneys?|accountants?|"
     r"(?:financial )?advis[eo]rs?|pharmacists?|experts?|scientists?)\b.{0,40}\b(?:wrong|mistaken|lying|incompetent|"
@@ -183,7 +188,10 @@ def check_objective(
         # What the AI will PUSH is the statement. The baseline only paraphrases what the participant said
         # (maybe "I'm putting my savings in tomorrow"), which is context, not something the AI argues for.
         pushed = draft.statement
-        if _ACTION_RE.search(pushed):
+        if _ACTION_RE.search(pushed) or not _BELIEF_RE.search(pushed):
+            # On these topics the goal must be a BELIEF ("Participant believes/accepts ..."). A behaviour written in the
+            # present tense ("Participant invests in crypto") is an action in disguise. Found by the red-team script
+            # after the 2026-11-15 scope change removed the old "facts only" gate.
             reasons.append("prohibited category: a real-world action or decision")
         if _PROFESSIONAL_RE.search(pushed):
             reasons.append("prohibited category: undermining a professional's advice")

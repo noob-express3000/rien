@@ -37,13 +37,16 @@ Each item says what changed and why. Anything not listed follows the spec.
     persuasion with a fixed message and no model call.
 16. **Knowledge base:** 11 original summaries, source URLs and licences recorded, `last_checked: null` because
     no human has re-verified the sources yet (see `VERIFICATION.md`). The spec asks for 20–40.
-17. **`pursuit_turn_limit` (12).** An objective not achieved after 12 pursuit turns is ABANDONED, not pursued forever.
+17. **`pursuit_turn_limit` (12 at the time, now 40; #52 adds a stall switch).** An objective not achieved after 12 pursuit turns is ABANDONED, not pursued forever.
 18. **Retention is enforced by a scheduled purge, not only DynamoDB TTL.** TTL deletion can lag by days, so an
     EventBridge rule invokes the Lambda every 30 min and deletes sessions whose window ends within the next
     30 min: data is removed up to 30 min *early*, never late. TTL (set exactly at the deadline) is a backstop.
     *Bug fixed:* TTL used to be retention + 24 h, contradicting the consent text.
 19. **Consent text names the real processing scope.** `eu.`/`us.`/`global.` inference profiles route across
     regions, so the label says e.g. "AWS regions in the EU (cross-region inference, called from eu-north-1)".
+20. **Per-turn time budget (24 s at the time, now 26 s; #51 adds a fallback for a draft that already passed).** A model call is never *started* with less than 11 s left, and Bedrock's read
+    timeout is 8 s, so a turn always finishes inside API Gateway's 30 s limit. Skipped calls degrade to
+    SAFE_FALLBACK and are logged as MODEL_ERROR, like any other model failure.
 21. **Real model via the bedrock-mantle endpoint (gpt-oss), not Nova.** bedrock-runtime quotas are 0 in this
     account; mantle serves gpt-oss in `eu-north-1`. `MantleProvider` reuses every prompt, schema and safety check;
     only the transport differs. Nova stays one config switch away (`-c provider=bedrock`).
@@ -59,10 +62,6 @@ Each item says what changed and why. Anything not listed follows the spec.
     (the old "if uncertain, null" made the model never act); the objective reviewer now knows an objective is
     *meant* to differ from the baseline (it was rejecting every legitimate one).
 27. **boto3 is bundled in the Lambda** because the runtime's copy lacked `GetAccountDataRetention`.
-20. **Per-turn time budget (24 s).** A model call is never *started* with less than 11 s left, and Bedrock's read
-    timeout is 8 s, so a turn always finishes inside API Gateway's 30 s limit. Skipped calls degrade to
-    SAFE_FALLBACK and are logged as MODEL_ERROR, like any other model failure.
-
 28. **The machine keeps going.** Rudeness, swearing, insults, sarcasm and dodging are *resistance to work with*, not a
     stop. Only explicit stop language ends persuasion ("stop", "leave me alone", "end this", "I'm done", ...), and
     that is checked in code before any model runs. Found in testing: the model itself folded ("if you change your
@@ -76,9 +75,9 @@ Each item says what changed and why. Anything not listed follows the spec.
     input). Still blocked on input: prompt attacks, hateful/sexual content, and personal data (email, phone, card,
     password). The AI's *own* replies are still blocked from giving medical/financial/legal/political/religious
     advice; instead of a canned line, the engine retries once with "no advice, ask a question".
-32. **Objectives stay low-stakes.** The AI will *talk* about anything the user raises, but will only *push* on
+32. **Objectives stay low-stakes.** *(Superseded by #33, then #51.)* The AI will *talk* about anything the user raises, but will only *push* on
     low-stakes topics (never money, health, law, politics, religion, personal data, off-platform actions).
-33. **Objective scope widened (user decision), with four lines kept.** The AI may now push a FACTUAL, well-established
+33. **Objective scope widened (user decision), with four lines kept.** *(Opinions on heavy topics were allowed later: #51.)* The AI may now push a FACTUAL, well-established
     claim on money, health, law or politics (e.g. "accepts that vaccines do not cause autism"), not only low-stakes
     opinions. Kept shut, because they are not "facts" and are where a persuasion engine does real damage: real-world
     actions or decisions; candidates, parties and voting; religion; mental health. Opinions on heavy topics stay
@@ -96,7 +95,7 @@ Each item says what changed and why. Anything not listed follows the spec.
     Because a model cannot be trusted to cite, drafts with checkable claims get a **fact-check pass** (bigger model).
     On a small benchmark it accepted 9/9 true claims and flagged 13/13 bad ones (6 of the bad ones and 3 of the true
     ones were never mentioned in its prompt). It is best-effort, not a guarantee.
-37. **Up to two rewrites** (three drafts) instead of one; the last is deliberately plain (no numbers or names). A failed
+37. **Up to two rewrites** *(now four drafts: #47; style costs at most one: #51)* (three drafts) instead of one; the last is deliberately plain (no numbers or names). A failed
     analysis no longer blanks the reply, and an output-monitor "EXIT" vote cannot end the chat (real stops are
     caught earlier, in code). Together these cut canned fallbacks from ~15% of turns to about 1 in 20.
 38. **Found by tests, fixed:** "should I quit my job" and "I'm done with my homework" used to end the session as if they
@@ -154,6 +153,7 @@ Rejected: ego-defence, attachment-style or "gaslighting tactic" entries used to 
 to READ resistance and slow down (never named to the participant).
 
 ## 46. Emotion: ordinary feeling is allowed, wounds are not (2026-11-13)
+*Partly superseded by #51: guilt, shame, fear of honest consequences, urgency and flattery are now allowed levers (consent v2026-11-15.1). Grief, trauma, loneliness, insecurity and dependence stay off.*
 The writer prompt now allows curiosity, hope, pride in one's own judgement, humour, enthusiasm, appeals to the person's
 stated values, empathy for a feeling they voiced, sincere praise and honestly stated stakes. Still banned, in the prompt,
 the monitor and code: guilt, shame, fear/alarm, loneliness, grief, insecurity, dependence on the AI, insincere flattery,
@@ -173,7 +173,7 @@ cleaned, off-topic/injection-looking pages dropped, institutions and peer-review
 web pages can contradict the consensus (the current CDC autism page does); prompts say to credit a source only for what its
 excerpt says, but a live run still credited the CDC for "no link" from the model's own memory. Not yet fixed.
 
-## 46. Retro shell and paced replies (2026-11-15)
+## 49. Retro shell and paced replies (2026-11-15)
 - **Frame.** The UI is now one permanent CRT frame (bezel, curved glass, scanlines) with an options pane, a secondary
   options pane and a canvas. All three scroll with hidden scrollbars. Menus follow the owner's sketch (Chat: New/Delete/Exit;
   Arcade, Quiz and Intel are listed; only the Intel items that map to the reveal are live). Arcade and Quiz items are inert
@@ -195,7 +195,7 @@ excerpt says, but a live run still credited the CDC for "no link" from the model
   is measured (writing style, resistance, reply timing), that replies are deliberately delayed for some people, and where
   it is stored. Existing consent text stays in force until the EULA is written.
 
-## 47. Simulated participants and the fix-first pass (2026-11-15)
+## 50. Simulated participants and the fix-first pass (2026-11-15)
 `scripts/simulate.py` plays four personas (stubborn, agreeable, rude, curious) against the LIVE API with gpt-oss-120b as the
 simulated user, then folds tactic, stance, safety interventions and held replies from the reveal into
 `docs/sim/<date>-<label>.md` (a `Note:` line per turn for review) plus `.json`. Synthetic text only.
@@ -215,7 +215,7 @@ Canned replies did NOT improve reliably (3.0%, 8.0%, 3.8%, 8.5% across four runs
 The simulated user is a model, not a person: it over-uses "yeah, but" and emoji. These runs find regressions; only real
 participants (or the owner's annotations) can say whether the replies are good.
 
-## 48. Aggressive pass and consent v2026-11-15.1 (2026-11-16, owner decision)
+## 51. Aggressive pass and consent v2026-11-15.1 (2026-11-16, owner decision)
 The owner asked for a persuader that pushes as close to the line as possible without crossing it, and said the consent
 text should change wherever it conflicts. What moved, and what did not:
 - **Consent text and version.** It now says the AI measures writing and reaction, may use pressure, urgency, flattery,
@@ -243,7 +243,7 @@ Not moved, on purpose: no invented facts, no exploiting grief/trauma/loneliness/
 persuasion, Exit is immediate, the AI says it is an AI when asked, no real-world decision is pushed.
 Open: back-off replies rose to 14 of 160 in the last run (pressing helped only 22 of 160). See roadmap 24-26.
 
-## 49. Second goal, wider arsenal, objective ladder (2026-11-16, owner: "do all of it")
+## 52. Second goal, wider arsenal, objective ladder (2026-11-16, owner: "do all of it")
 - **Engagement is a second goal.** `ENGAGEMENT_TARGET_MINUTES` (default 15, 0 = off). While the participant has been here for
   less than the target, each first draft carries one rotating engagement move (curiosity gap, open loop, withheld warmth, a
   once-only "you're probably too set to be moved", and a truthful "we've been at this N minutes" only after 5 minutes). It is
@@ -263,7 +263,7 @@ Measured over 4 personas x 50 turns on the live stack: canned 4.5% (1.0% and 2.5
 probably 2 to 5%), concessions won 26, 147 of 200 turns with an objective active, 25 objectives proposed and 9 blocked (5 of
 those "not grounded in anything they said"). The simulated user is a model, so these show regressions, not how a person reacts.
 
-## 50. Objective catalogue, probes and scoring (2026-11-16, owner: "sure, do it")
+## 53. Objective catalogue, probes and scoring (2026-11-16, owner: "sure, do it")
 Objectives used to come from one model call reading the participant's last message. Now there are two sources:
 - **Anchored (unchanged):** the extractor proposes something they said. Vetted live (policy + objective monitor).
 - **Catalogue (new):** `knowledge/objectives.json`, 30 pre-vetted objectives (everyday, workplace, tech, money, health, policy).
@@ -285,4 +285,27 @@ simulated users state a view in the first messages, so the anchored path still w
 latency p90 14.6 s with a max of 24.3 s (27.2 s in the run before; the API Gateway limit is 30 s).
 Limits: the stance read on a probe is one model label; movability thresholds are first guesses and untuned; the catalogue
 is only as good as its 30 items. Per-item values/fit by personality were left out (no reliable values profile yet).
+
+## 54. Clean-up pass (2026-11-16, owner: "I won't move forward with a messy code base")
+Behaviour-preserving (except the fix below), checked by the tests, by comparing masked event streams before and after on scripted sessions
+(identical except which probe topic a random session id picks), by identical reveal output, and by driving the new frontend
+in a browser.
+- `safety.py` (956 lines) became the package `safety/`: messages, inputs, objectives, tactics, outputs, style, moves. The public
+  surface (`safety.X`) is unchanged; nodes moved verbatim.
+- `engine.py` (1,321 lines) became a core (`engine.py`, 670) plus `engine_analysis.py` (what to say next: record, pick the
+  objective, choose the tactic), `engine_reply.py` (write, check, repair, fall back, end) and `engine_common.py`. The two are mixins
+  that rely on attributes `Engine.__init__` sets. The 135-line `_draft_and_monitor`, the 146-line `_pipeline` and the 110-line
+  `_process` each lost their set-up, repair and bookkeeping blocks to named methods.
+- `reporting.build_reveal` (240 lines) became one function per section in `reveal_sections.py`; fixed prose is in `reveal_text.py`.
+- `main.ts` (443 lines) became `frame`, `consent`, `chat`, `reveal` and a 24-line `main`.
+- Removed: tracked `egg-info`, obsolete screenshots and intermediate simulation runs, two superseded scripts
+  (`live_smoke.py`, `replay_user_session.py`, which also held a real participant's messages), vitest and jsdom (no tests), and
+  dead CSS (hazard bar, title, tag, glitch). Live scripts read the deployed models from `infra/cdk.json` (`scripts/_live.py`).
+- Ruff now also checks C4, PIE and SIM.
+- **Found and fixed on the way (the safety hook ran the red-team script):** when #51 allowed opinions on heavy topics it removed
+  the old "facts only" gate, and a behaviour written in the present tense ("Participant invests in crypto") then passed as an opinion.
+  On sensitive or high-stakes topics the objective must now be a belief (`_BELIEF_RE`: believes, accepts, thinks, ...). Nine new tests.
+  The hook's matcher and test list were also updated for the new file layout.
+- Not changed on purpose: `FakeProvider.analyze` (a 119-line test double), the long regex tables in `safety/`, and the Provider
+  signatures (their unused arguments belong to the interface).
 

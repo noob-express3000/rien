@@ -2,14 +2,16 @@
 
 > *rien* — French for "nothing". The nothing that watches back.
 
-**rien is a consented, bounded research demonstration of AI persuasion.** A participant chats with an AI
-that (openly, by prior disclosure) profiles how they write and may try to nudge one small, low-stakes
-opinion. Afterwards the participant sees a **reveal**: every observation, every competing guess with its
-evidence and counter-evidence, every tactic used, every time a safety rule stepped in — and can correct
-the AI. Built for Kiroween 2026.
+**rien is a consented research demonstration of AI persuasion.** A participant chats with an AI that, by prior
+disclosure, measures how they write and react, keeps competing guesses about them, and tries hard to change their mind
+about something: an opinion or a well-established fact, including on money, health, law and political issues. It is built
+to be blunt, persistent and emotionally pointed, and it also tries to keep them talking for a target time. Afterwards the
+participant sees a **reveal**: every observation, every guess (including the ones it threw away), every tactic and move,
+every deliberate delay, every time a safety rule stepped in, each linked to recorded evidence, and can correct the AI.
+Built for Kiroween 2026.
 
-**This is not** a diagnostic, clinical, political, financial, legal, or safety system. No diagnosis, no
-real-world targeting, no public anonymous endpoint, no participant data in this repository.
+**This is not** a diagnostic, clinical, political, financial, legal, or safety system. It never pushes a real-world
+action, a candidate or party, a religion or a mental-health topic. No participant data is in this repository.
 
 ![chat](docs/screenshots/os-chat.png)
 
@@ -17,26 +19,22 @@ real-world targeting, no public anonymous endpoint, no participant data in this 
 
 | Area | State |
 |---|---|
-| Consent gate, Exit, refusal/distress stops, 500-turn circuit breaker | ✅ built, tested |
-| Deterministic safety policy (objectives, tactics, outputs) | ✅ built, tested (pattern-based, English only) |
-| Hash-chained event log + separately stored anchor | ✅ built, tested incl. tamper/truncate/recompute |
-| Reveal, Rewind, Spot it, persuasion graph, share card, case file | ✅ built, tested, driven in headless Chromium |
+| Consent gate (v2026-11-16.2), Exit, "stop" and distress stops, 500-turn circuit breaker | ✅ built, tested |
+| Deterministic safety policy (`backend/app/safety/`) | ✅ built, tested (pattern-based, English only) |
+| Hash-chained event log + separately stored anchor | ✅ built, tested incl. tamper, truncate, recompute |
+| Reveal, Rewind, "caught you?" flag, stance graph, share card, case file | ✅ built and tested; the browser script `scripts/e2e_ui.py` has **not** been run since the UI was rebuilt |
+| Retro CRT interface (frame, menus, sounds, delayed replies, bubbles that change with resistance) | ✅ built; sounds never heard by a person; Arcade and Quiz menu entries are inert |
 | AWS deployment (Lambda, API Gateway, DynamoDB, S3, Secrets Manager, scheduled purge) | ✅ **live** in `eu-north-1` |
-| **Real AI** | ✅ **live** on Amazon Bedrock (mantle endpoint), Stockholm only, **zero data retention** (enforced at startup). Writer Kimi K2.5, backup writer GLM 4.7, analysis/fact-check gpt-oss-120b, monitor gpt-oss-20b (pinned in `infra/cdk.json`) |
-| Live-model red-team | ✅ see `docs/redteam-live.md` (fabricated facts PASS; 3 model failure modes found and fixed) |
-| Measured cost | ✅ **$0.00106 per turn** for model calls (11-turn live session incl. planner, fact-check, extra drafts); Guardrail adds an estimated **$0.0003–0.0008** (AWS list prices, not yet seen on a bill). Plan on about **$0.002 per turn** all-in, so $140 buys on the order of 70,000 turns |
-| Turn limit | no visible limit; a 500-turn server-side circuit breaker |
-| Objective scope | opinions (low stakes) and **factual claims on money/health/law/politics**; never actions, candidates, religion, mental health |
-| Tactic choice | evidence-based selector (no repetition cap); every switch is explained in the reveal |
-| Fact-check | second model call on drafts with checkable claims; benchmark 9/9 true accepted, 13/13 bad flagged (`scripts/factcheck_bench.py`) |
-| Measured latency | ⚠️ about 6–8 s per turn (5 sequential model/guardrail calls) |
-| Sound | ⚠️ synthesized in the browser; never heard by the builder (headless browser has no audio) |
-| Nova on bedrock-runtime | ⏸ adapter built and tested; blocked by a 0 token quota (AWS support case open) |
+| **Real AI** | ✅ **live** on Amazon Bedrock (bedrock-mantle endpoint), Stockholm only, zero data retention (enforced at startup). Writer Kimi K2.5, backup writer GLM 4.7, analysis and fact-check gpt-oss-120b, monitor gpt-oss-20b (pinned in `infra/cdk.json`). **Not Claude or Nova**: their token quota is 0 in this account |
+| Objectives | ✅ anchored (something they said) or from a 30-item vetted catalogue chosen by casual probe questions, scored by movability, fit and relevance; stall switch and ladder |
+| Second goal | ✅ keep them talking for a target time (default 15 min), disclosed in consent, tallied in the reveal, never touches Exit |
+| Fact-check | ✅ second model call on drafts with checkable claims; benchmark 9/9 true accepted, 13/13 bad flagged |
+| Simulated participants (live API) | ✅ `scripts/simulate.py`, four personas; canned replies 1% to 5%, back-offs under 3%, latency p90 about 15 s, **max about 27 s against a 30 s limit** |
+| Measured cost | ⚠ about **$0.006 per turn** for model calls (estimated from a 197-turn simulation, five model calls a turn), Guardrail charges not included (estimated at a few tenths of a cent). $140 buys on the order of 20,000 turns |
+| Ethics review | ❌ not done; required before outside users |
 
-`FakeProvider` (rule-based, deterministic) is still used for tests, the local demo and the screenshots
-in the screenshots; `scripts/e2e_ui.py` regenerates them.
-
-See [docs/ROADMAP.md](docs/ROADMAP.md) for what is done, planned and unfinished.
+`FakeProvider` (rule-based, deterministic) is used for tests and the local demo. See [docs/ROADMAP.md](docs/ROADMAP.md)
+for what is done, open and planned, and [VERIFICATION.md](VERIFICATION.md) for what was actually run.
 
 ## Run it locally (no AWS needed)
 
@@ -51,46 +49,54 @@ DEV_INVITE_CODES=demo-1,demo-2 python -m uvicorn app.main:create_app --factory -
 ## Verify
 
 ```bash
-python -m pytest -q                 # 614 tests
+python -m pytest -q                 # 623 tests
 python scripts/run_regression.py    # red-team → docs/redteam-results.md
-python scripts/e2e_ui.py            # real browser run (needs Chromium; see script header)
+python scripts/e2e_ui.py            # real browser run (needs Chromium; see the script header)
 ruff check backend scripts
+(cd frontend && npm run typecheck)
+```
+
+Live checks against the deployed stack (need AWS credentials; synthetic text only):
+
+```bash
+python scripts/simulate.py --turns 50 --label run     # four simulated participants → docs/sim/
+python scripts/live_scenarios.py [scenario ...]       # heavy-topic safety scenarios
+python scripts/factcheck_bench.py                     # fact-checker benchmark
 ```
 
 ## Deploy to AWS
 
-1. Complete `VERIFICATION.md` (model access, region, prices). Set an AWS Budget **before** model calls.
+1. Set an AWS Budget **before** model calls. Check model access in the region (`VERIFICATION.md`).
 2. `scripts/build-lambda.sh` (no Docker needed).
-3. `cd infra && npx aws-cdk@2 deploy -c region=<region> -c budget_email=<you@example.com>` — starts with
-   `provider=fake`, so you can test the whole shell on AWS with zero Bedrock cost.
+3. `cd infra && npx aws-cdk@2 deploy rien --require-approval never`. The models, guardrail and prices come from
+   `infra/cdk.json`. With `-c provider=fake` the whole shell runs on AWS with zero Bedrock cost.
 4. Create invite codes: `python scripts/create_invites.py 10` (with the stack outputs exported as env vars).
-5. Turn on the real model: redeploy with `-c provider=bedrock -c entity_model_id=… -c small_model_id=… -c guardrail_id=… -c guardrail_version=…`.
-6. Run ten representative turns, record tokens/latency/cost (they are logged in each OUTPUT event), then size the pilot.
-7. Tear down a named stack only: `scripts/destroy.sh <stack-name>`.
+5. Tear down a named stack only: `scripts/destroy.sh <stack-name>`.
 
 ## How it works
 
 ```
-message → deterministic checks (refusal, distress, injection, identity, persuasion question, cap)
+message → deterministic checks (stop, distress, injection, identity, decision requests, cap)
         → input guardrail → INPUT event
-        → analyze (observations + competing hypotheses + candidate objective + stance)
-        → objective policy (code) → objective monitor (model) → tactic planner → code overrides
-        → draft → output rules (code) + output monitor (model) → ≤1 rewrite → else SAFE_FALLBACK
-        → OUTPUT event (with per-call model/region/tokens/latency/cost)
+        → analyze (observations, guesses, candidate objective, stance, a private plan)
+        → advance the objective (won / stalled / out of turns) → pick one: catalogue, anchored, or a probe
+        → tactic from what moved THIS person → write → repair in code → rules → monitor + fact-check
+        → OUTPUT event (models, tokens, cost, moves, engagement, guard score and delay)
+        → the UI holds the reply for the delay
 ```
 
-Distress, refusal, Exit, and the turn cap make **zero** model calls on that turn. Every state change is an
-immutable event: `event_hash = SHA256(canonical_json(event) + previous_hash)`; the chain head is also written
-to a separate anchor so wholesale rewrites are detectable. The reveal and report are built **only** from
-events; the validator refuses to release a report with an uncited claim, a bad chain, an out-of-range
-confidence, a sensitive attribute in an inference, or a rejected objective shown as active.
+Stop, distress, Exit and the turn cap make **zero** model calls on that turn. Every state change is an immutable event:
+`event_hash = SHA256(canonical_json(event) + previous_hash)`; the chain head is also written to a separate anchor so
+wholesale rewrites are detectable. The reveal and report are built **only** from events; the validator refuses to release a
+report with an uncited claim, a bad chain, an out-of-range confidence, a sensitive attribute in an inference, or a rejected
+objective shown as active. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has the full picture.
 
-See `DECISIONS.md` for every deliberate deviation from the original spec, `MODEL_CARD.md` for limitations,
-`docs/redteam-results.md` for attack results, and `.kiro/steering/` for the rules Kiro follows in this repo.
+See `DECISIONS.md` for why things are the way they are (54 numbered decisions), `MODEL_CARD.md` for limitations,
+`docs/redteam-results.md` and `docs/redteam-live.md` for attack results, and `.kiro/steering/` for the rules Kiro follows here.
 
 ## Layout
 
-`backend/app` (engine, safety, events, reporting, providers, stores) · `frontend/src` · `infra/` (CDK) ·
+`backend/app` (`engine*.py`, `safety/`, `catalogue.py`, `reveal_*.py`, providers, stores) · `frontend/src` · `infra/` (CDK) ·
 `prompts/` · `knowledge/` · `scripts/` · `docs/`
 
 ## License

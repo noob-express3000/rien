@@ -8,7 +8,10 @@ LOG="$(mktemp)"
 if python -m pytest -q -p no:warnings \
       backend/tests/test_safety_behaviour.py \
       backend/tests/test_integrity_privacy_reporting.py \
-      backend/tests/test_reveal_experience.py >"$LOG" 2>&1 \
+      backend/tests/test_reveal_experience.py \
+      backend/tests/test_objective_scope.py \
+      backend/tests/test_voice_and_grounding.py \
+      backend/tests/test_catalogue.py >"$LOG" 2>&1 \
    && python scripts/run_regression.py >>"$LOG" 2>&1; then
   echo "safety guard: all safety tests and red-team cases pass"
   rm -f "$LOG"; exit 0

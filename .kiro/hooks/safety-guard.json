@@ -5,7 +5,7 @@
       "name": "Safety guard: rerun safety tests and red-team",
       "trigger": "PostFileSave",
       "description": "Whenever the safety policy, engine or reveal code is saved, rerun the safety, integrity and reveal tests plus the red-team script, and report any failure to the agent.",
-      "matcher": "backend/app/(safety|engine|reporting|reveal_extras)\\.py$",
+      "matcher": "backend/app/(safety/.+|engine[a-z_]*|reporting|reveal_[a-z]+|catalogue|pacing|mirror)\\.py$",
       "action": {
         "type": "command",
         "command": "bash scripts/safety_guard.sh",

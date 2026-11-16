@@ -101,6 +101,6 @@ mind moved.
 **User story:** As a developer, I want Kiro to rerun the safety checks whenever the safety rules change, so
 that nobody can quietly weaken them.
 
-1. WHEN a file under `backend/app/` named `safety.py`, `engine.py` or `reporting.py` is saved THE hook SHALL run
+1. WHEN a file under `backend/app/` in `safety/`, or named `engine*.py`, `reporting.py` or `reveal_*.py`, is saved THE hook SHALL run
    the safety tests and the red-team script.
 2. WHEN either fails THE hook SHALL report the failing cases to the agent.

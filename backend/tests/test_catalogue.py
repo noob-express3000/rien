@@ -1,4 +1,4 @@
-"""The objective catalogue (DECISIONS #50): vetted items, scoring, probe -> read -> pick, ladder, reveal, consent."""
+"""The objective catalogue (DECISIONS #53): vetted items, scoring, probe -> read -> pick, ladder, reveal, consent."""
 
 from __future__ import annotations
 

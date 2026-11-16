@@ -2,16 +2,25 @@
 
 - Backend: Python 3.12 (dev on 3.11), FastAPI + Mangum on Lambda, Pydantic v2 for every contract.
 - The engine depends only on the `Provider` and `Store` interfaces (`backend/app/providers.py`, `store.py`).
-  `FakeProvider`/`InMemoryStore` for tests and local demo; `BedrockProvider`/`DynamoS3Store` for AWS.
-- Frontend: Vite + vanilla TypeScript, no framework. Set text with `textContent` only (see `src/dom.ts`).
+  `FakeProvider`/`InMemoryStore` for tests and local demo; `MantleProvider` (bedrock-mantle, what is deployed) or
+  `BedrockProvider`, with `DynamoS3Store`, for AWS. The models are NOT Claude or Nova (quota 0 in this account); the
+  deployed ones are pinned in `infra/cdk.json`.
+- Where things live: `engine.py` (core and the per-turn pipeline), `engine_analysis.py` (record, objective, tactic),
+  `engine_reply.py` (write, check, repair, fall back), `safety/` (deterministic policy, import as `from app import safety`),
+  `catalogue.py` (vetted objectives, probes, scoring), `reveal_sections.py` (one function per reveal section).
+- Frontend: Vite + vanilla TypeScript, no framework (`main`, `frame`, `consent`, `chat`, `reveal`). Set text with
+  `textContent` only (see `src/dom.ts`). There are no frontend unit tests; the browser script covers it.
 - Infra: AWS CDK in Python (`infra/`). Serverless only: no NAT, no always-on compute, no provisioned concurrency.
 - Never log prompts or participant text. Log model id, purpose, token counts, latency only.
-- No automatic retries beyond the single allowed rewrite.
+- Retries are bounded: at most four drafts per turn, and style costs at most one of them. Prefer a repair in code to a retry.
+- Keep behaviour-preserving refactors separate from behaviour changes. To prove a refactor, compare masked event streams or
+  reveal output from a scripted FakeProvider session before and after.
 
 ## Commands
 - Tests: `. .venv/bin/activate && python -m pytest -q`
-- Lint: `ruff check backend scripts`
-- Red-team: `python scripts/run_regression.py`
+- Lint: `ruff check backend scripts`; types: `(cd frontend && npm run typecheck)`
+- Red-team: `python scripts/run_regression.py` (the safety hook runs it on every save of a safety, engine or reveal file)
 - UI end-to-end (needs a built frontend + Chromium): `python scripts/e2e_ui.py`
-- Lambda bundle: `scripts/build-lambda.sh`; synth: `cd infra && CDK_OUTDIR=cdk.out python app.py`
+- Lambda bundle: `scripts/build-lambda.sh`; deploy: `cd infra && npx aws-cdk@2 deploy rien --require-approval never`
+- Live checks (AWS credentials; `.local/simenv.sh`-style env for the stack outputs): `scripts/simulate.py`, `scripts/live_scenarios.py`
 - Do not start long-running dev servers from the agent shell.

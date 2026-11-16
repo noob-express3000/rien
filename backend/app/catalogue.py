@@ -1,6 +1,6 @@
 """A catalogue of pre-vetted objectives, picked by how movable the participant looks, not only by what they last said.
 
-Owner decision 2026-11-16 (DECISIONS #50). Three ideas:
+Owner decision 2026-11-16 (DECISIONS #53). Three ideas:
   * PROBE: a casual question, worked into a normal reply, reads where the participant stands on a catalogue topic.
   * SCORE: each unused item is scored by movability (from the probe reading), fit (the tactic ledger: what has actually
     moved THIS person), relevance (they have talked about it) and a ladder bonus (the stronger step after a win).
