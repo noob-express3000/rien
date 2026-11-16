@@ -11,3 +11,5 @@ cdk.out/
 *.pem
 .local/
 build/
+*.egg-info/
+docs/sim/*.json

@@ -11,7 +11,7 @@ the AI. Built for Kiroween 2026.
 **This is not** a diagnostic, clinical, political, financial, legal, or safety system. No diagnosis, no
 real-world targeting, no public anonymous endpoint, no participant data in this repository.
 
-![reveal](docs/screenshots/4-reveal.png)
+![chat](docs/screenshots/os-chat.png)
 
 ## Status (honest)
 
@@ -34,7 +34,7 @@ real-world targeting, no public anonymous endpoint, no participant data in this 
 | Nova on bedrock-runtime | ⏸ adapter built and tested; blocked by a 0 token quota (AWS support case open) |
 
 `FakeProvider` (rule-based, deterministic) is still used for tests, the local demo and the screenshots
-in `docs/screenshots/1-…7-`; screenshots `8-` and `9-` are from the live site with the real model.
+in the screenshots; `scripts/e2e_ui.py` regenerates them.
 
 See [docs/ROADMAP.md](docs/ROADMAP.md) for what is done, planned and unfinished.
 
