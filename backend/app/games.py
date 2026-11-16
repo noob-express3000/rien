@@ -53,7 +53,10 @@ def clean_move(game: str, raw: dict, state: dict) -> dict:
     elif game == "poker":
         d = raw.get("discard")
         if isinstance(d, list) and all(isinstance(i, int) and 0 <= i < 5 for i in d) and len(set(d)) == len(d) <= 4:
-            out["discard"] = sorted(d)
+            # never break a made hand: a card whose rank appears twice or more is kept (measured live: it once threw away
+            # the pair from a full house)
+            ranks = [str(c)[:1] for c in state.get("hand", [])]
+            out["discard"] = sorted(i for i in d if i >= len(ranks) or ranks.count(ranks[i]) < 2)
     elif game == "maze":
         p = raw.get("pick")
         if isinstance(p, int) and not isinstance(p, bool) and 0 <= p < len(state.get("candidates", [])):

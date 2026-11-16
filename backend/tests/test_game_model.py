@@ -83,7 +83,8 @@ def test_bad_input_is_rejected_and_the_game_must_exist_and_be_live(store):
     ("poker", {"discard": [0, 0]}, "discard", None),
     ("poker", {"discard": [5]}, "discard", None),
     ("poker", {"discard": [0, 1, 2, 3, 4]}, "discard", None),
-    ("poker", {"discard": [3, 1]}, "discard", [1, 3]),
+    ("poker", {"discard": [3, 1]}, "discard", [1]),  # card 3 is one of the pair of queens: kept
+    ("poker", {"discard": [0, 1, 4]}, "discard", [0, 1, 4]),
     ("maze", {"pick": 3}, "pick", None),
     ("maze", {"pick": True}, "pick", None),
     ("maze", {"pick": 2}, "pick", 2),
@@ -94,6 +95,7 @@ def test_bad_input_is_rejected_and_the_game_must_exist_and_be_live(store):
     ("poker", {"poker": {"discard": [0, 1, 4]}}, "discard", [0, 1, 4]),
 ])
 def test_code_keeps_only_legal_moves(game, raw, field, expected):
+    """STATES["poker"] is 2S 7H QD QC 9S: the queens are a pair."""
     assert games.clean_move(game, raw, STATES[game])[field] == expected
 
 
@@ -140,3 +142,8 @@ def test_the_consent_text_discloses_the_game_model():
     d = " ".join(DISCLOSURE.split())
     assert "A separate model plays the games against you" in d and "never sees the chat" in d
     assert CONSENT_VERSION >= "2026-11-16.5"
+
+
+def test_it_never_breaks_up_a_full_house():
+    hand = {"hand": ["AS", "AH", "AD", "4C", "4S"]}
+    assert games.clean_move("poker", {"discard": [3, 4]}, hand)["discard"] == []
