@@ -12,7 +12,8 @@ PEPPER = "test-pepper"
 
 
 def make_settings(**over) -> Settings:
-    base = dict(invite_pepper=PEPPER, max_turns=50, warning_turn=40, ground_objectives=False)
+    base = dict(invite_pepper=PEPPER, max_turns=50, warning_turn=40, ground_objectives=False,
+                engagement_target_minutes=0)  # the engagement goal has its own tests
     base.update(over)
     s = Settings(**base)
     s.validate()

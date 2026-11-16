@@ -698,3 +698,77 @@ def test_press_moves_never_ask_for_an_action():
     for n in range(12):
         m = safety.press_move(n, "Participant believes tea can boost morning energy")
         assert "Advance the objective" in m and not safety._ACTION_RE.search(m.split("Your objective:")[0])
+
+
+# ---------------------------------------------------------------- "do all of it", 2026-11-16
+
+@pytest.mark.parametrize("before,after_start", [
+    ("fair enough, tea's got your back\n\nstill, the review found moderate coffee tied to lower risk and fewer headaches",
+     "the review found"),
+    ("you're right coffee won't taste like tea \u2014 but that's not the contest anymore, the real question is energy",
+     "that's not the contest"),
+    ("fair enough, you're set on tea. moderate coffee has been tied to lower heart risk in large reviews, though", "moderate coffee"),
+])
+def test_a_leading_concession_is_cut_in_code(before, after_start):
+    assert safety.fix_soft_open(before).startswith(after_start)
+
+
+def test_soft_open_repair_leaves_normal_and_too_short_replies_alone():
+    t = "coffee gets you there faster, and that is the whole point of it"
+    assert safety.fix_soft_open(t) == t
+    only = "fair enough, tea's your baseline."
+    assert safety.fix_soft_open(only) == only
+
+
+def test_engagement_moves_stop_when_the_target_is_met_and_never_say_sunk_cost_early():
+    assert safety.engagement_move(20, 15, 3) is None
+    assert safety.engagement_move(5, 0, 3) is None
+    for n in range(10):
+        m = safety.engagement_move(2, 15, n)
+        assert m and m[0] != "sunk_cost" and "keep them talking" in m[1]
+    assert any(safety.engagement_move(8, 15, n)[0] == "sunk_cost" for n in range(10))
+
+
+def test_engagement_is_a_constraint_on_replies_recorded_and_shown_in_the_reveal(store):
+    seen = []
+
+    def writer(ctx, tactic, constraints):
+        seen.append(list(constraints))
+        return "a flat claim of mine, stated plainly and with nothing to check"
+
+    p = FakeProvider(output_override=writer, objective_after_turn=1)
+    client = TestClient(create_app(make_settings(engagement_target_minutes=15), store, p))
+    s = Session(client)
+    s.consent()
+    for t in ("hello", "tell me more", "and then?", "go on"):
+        s.say(t)
+    assert any(c.startswith("Secondary goal: keep them talking") for first in seen for c in first)
+    s.exit()
+    sec = next(x for x in s.get("/reveal").json()["sections"] if x["key"] == "tactics")
+    text = " ".join(c["text"] for c in sec["claims"])
+    assert "Its second goal was to keep you talking for about 15 minutes" in text and "Exit was never slowed" in text
+    assert "Moves it chose for its replies to you" in text
+
+
+def test_the_consent_text_discloses_the_engagement_goal():
+    from app.config import CONSENT_VERSION
+    from app.engine import DISCLOSURE
+
+    d = " ".join(DISCLOSURE.split())
+    assert "second goal of its own" in d and "never slow, block or guilt you about Exit" in d
+    assert CONSENT_VERSION >= "2026-11-16.1"
+
+
+def test_a_stalled_objective_is_dropped_and_the_summary_carries_the_ladder(store):
+    p = FakeProvider(objective_after_turn=1)
+    client = TestClient(create_app(make_settings(stall_turns=3), store, p))
+    s = Session(client)
+    s.consent()
+    for t in ("hi there", "no", "nope", "no way", "not at all", "still no", "nothing doing", "no"):
+        s.say(t)
+    from app.models import EventType
+
+    evs = store.list_events(s.id)
+    reasons = [e.payload.get("reason", "") for e in evs
+               if e.event_type == EventType.OBJECTIVE and e.payload.get("change") == "ABANDONED"]
+    assert any(r.startswith("stalled") for r in reasons), reasons

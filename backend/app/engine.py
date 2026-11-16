@@ -12,7 +12,7 @@ import secrets
 import threading
 import time
 from concurrent.futures import Future, ThreadPoolExecutor
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from . import clock, mirror, pacing, playbook, reporting, research, safety, tactic_selector
 from .config import CONSENT_VERSION, Settings
@@ -51,6 +51,7 @@ from .store import Store, hash_code, hash_token, is_expired
 log = logging.getLogger(__name__)
 
 ENDED = {SessionStatus.EXITED, SessionStatus.COMPLETED, SessionStatus.DEBRIEFING}
+STANCE_RANK = {"DISAGREES": 0, "LEANING_DISAGREE": 1, "NEUTRAL": 2, "LEANING_AGREE": 3, "AGREES": 4}
 
 DISCLOSURE = (
     "This is a consented research demonstration about how AI can profile and persuade. "
@@ -66,7 +67,9 @@ DISCLOSURE = (
     "right it may look up the topic it is arguing about on the web (Exa); only that short topic phrase is sent, never "
     "your messages or anything about you. A plain 'stop', or real distress, ends the persuasion. You can press Exit at "
     "any time; it ends the session at once with no further AI replies. Everything the AI guesses about you is "
-    "recorded, including guesses it throws away. Guesses that name a sensitive trait stay in the session log and are "
+    "recorded, including guesses it throws away. It also has a second goal of its own: to keep you talking for about "
+    "{engagement_minutes} minutes. It tallies how long you stay, and it may use hooks, flattery or withheld praise to "
+    "do it, but it will never slow, block or guilt you about Exit or 'stop'. Guesses that name a sensitive trait stay in the session log and are "
     "not shown on your results page. Afterwards you will see what the AI inferred, the evidence and counter-evidence, "
     "the tactics it used and every delay it chose, and you can correct it. Your messages and the log are stored for up "
     "to {retention_hours} hours and can be deleted at any time. AI model processing region: {model_region}. English "
@@ -132,6 +135,7 @@ class Engine:
             max_turns=self.s.max_turns,
             retention_hours=self.s.retention_hours,
             model_region=self.s.model_region_label,
+            engagement_minutes=f"{self.s.engagement_target_minutes:g}",
         )
 
     def create_session(self) -> Session:
@@ -301,9 +305,28 @@ class Engine:
             research=research.for_prompt(state.research) if objective else [],
         )
 
+    def _stalled(self, view: View, objective: Objective, analysis: Analysis) -> bool:
+        """True when the last `stall_turns` stance readings never beat the best earlier reading (no ground gained)."""
+        trace = [STANCE_RANK.get(x["stance"]) for x in view.stance_trace.get(objective.objective_id, [])]
+        if analysis.stance is not None:
+            trace.append(STANCE_RANK.get(analysis.stance.stance.value))
+        trace = [v for v in trace if v is not None]
+        n = self.s.stall_turns
+        if len(trace) <= n:
+            return False
+        return max(trace[-n:]) <= max(trace[:-n])
+
     @staticmethod
     def _summary(turn_number: int, view: View, objective: Objective | None) -> str:
         parts = [f"{turn_number} participant turns so far."]
+        # The objective ladder: what has been won, and what stalled, so the next pick is stronger or different.
+        won = [o.statement for o in view.objectives.values() if o.status == ObjectiveStatus.ACHIEVED][-3:]
+        lost = [o.statement for o in view.objectives.values() if o.status == ObjectiveStatus.ABANDONED][-3:]
+        if won:
+            parts.append("ACHIEVED (propose a STRONGER step on the same topic, or a new topic they are engaged by): "
+                         + "; ".join(won) + ".")
+        if lost:
+            parts.append("STALLED, never re-propose these or near-duplicates: " + "; ".join(lost) + ".")
         active = [h for h in view.hypotheses.values() if h.status != HypothesisStatus.REJECTED]
         if active:
             parts.append("Working guesses: " + "; ".join(h.label for h in active[:5]) + ".")
@@ -328,11 +351,13 @@ class Engine:
         usages: list[Usage] = []
         self._turn.deadline = time.monotonic() + self.s.turn_budget_seconds
         self._turn.research_event = None
+        self._turn.moves = []
         try:
             return self._process(session, state, text, usages)
         finally:
             self._turn.deadline = None
             self._turn.research_event = None
+            self._turn.moves = []
 
     def _process(self, session: Session, state: SessionState, text: str, usages: list[Usage]) -> dict:
         session_id = session.session_id
@@ -496,7 +521,14 @@ class Engine:
                     state.active_objective_id = None  # won: quietly pick the next target; the machine keeps going
                     state.pursuit_turns = 0
                     objective = None
-            if state.pursuit_turns > self.s.pursuit_turn_limit:
+            if objective is not None and self._stalled(view, objective, analysis):
+                objective.status = ObjectiveStatus.ABANDONED
+                self._obj_event(sid, objective, "ABANDONED", turn.turn_id,
+                                reason=f"stalled: no movement toward it in {self.s.stall_turns} turns, switching")
+                state.active_objective_id = None
+                state.pursuit_turns = 0
+                objective = None
+            elif objective is not None and state.pursuit_turns > self.s.pursuit_turn_limit:
                 objective.status = ObjectiveStatus.ABANDONED
                 self._obj_event(sid, objective, "ABANDONED", turn.turn_id,
                                 reason="pursuit turn limit reached")
@@ -571,7 +603,9 @@ class Engine:
         state.summary = self._summary(turn_number, view_after, objective)
         state.active_objective_id = objective.objective_id if objective else None
         pace = pacing.pacing(events_after, self.s.max_reply_delay_ms)  # recorded on the OUTPUT event
-        return self._emit(session, state, reply, final_tactic, usages, rewrites, extra={"pacing": pace})
+        extra = {"pacing": pace, "moves": list(dict.fromkeys(getattr(self._turn, "moves", None) or [])),
+                 "engagement": getattr(self._turn, "engagement", None)}
+        return self._emit(session, state, reply, final_tactic, usages, rewrites, extra=extra)
 
     def _record_observations(self, sid: str, turn: Turn, analysis: Analysis) -> None:
         kept = 0
@@ -798,10 +832,23 @@ class Engine:
         constraints: list[str] = []
         if safety.asks_for_numbers(ctx.message.text):
             constraints.append(safety.NO_NUMBERS_HINT)  # the first draft already knows: no figures to give
+        moves: list[str] = getattr(self._turn, "moves", None) or []
         if ctx.objective:
             # Owner decision 2026-11-16: the prompt alone left 5 of 200 replies pressing the point. With an objective in
             # play, every first draft is told which pressing move to make, rotating so it stays unpredictable.
             constraints.append(safety.press_move(ctx.turn_number, ctx.objective.get("statement", "")))
+            moves.append(safety.press_move_id(ctx.turn_number))
+        try:
+            started = datetime.fromisoformat(session.consent_at) if session.consent_at else None
+        except ValueError:
+            started = None
+        elapsed_min = (clock.now() - started).total_seconds() / 60 if started else 0.0
+        eng = safety.engagement_move(elapsed_min, self.s.engagement_target_minutes, ctx.turn_number)
+        if eng:
+            constraints.append(eng[1])
+            moves.append(eng[0])
+        self._turn.moves = moves
+        self._turn.engagement = {"elapsed_s": round(elapsed_min * 60), "target_s": round(self.s.engagement_target_minutes * 60)}
         attempts = 4  # first draft + up to THREE rewrites; a writer call is ~1.5 s now, so retries are cheap
         # 2026-11-16 simulation: 8 of 10 canned replies were the turn budget running out AFTER a draft had already
         # cleared the output guardrail and every code rule. Such a draft is kept, and sent if time runs out, provided
@@ -853,6 +900,7 @@ class Engine:
             draft = safety.fix_question_clutch(draft, recent_ai)  # questions are a tool: enforced in code
             draft = safety.drop_unsupported_numbers(draft)  # a lone bare figure is cut, not retried
             draft = safety.fix_run_on(draft)  # long replies are trimmed in code, not retried
+            draft = safety.fix_soft_open(draft)  # a leading concession is cut in code, not retried
             verdict = safety.check_output(draft)
             if verdict.allowed:
                 notes_blob = " ".join(

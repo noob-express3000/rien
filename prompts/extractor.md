@@ -49,6 +49,10 @@ What to do each turn:
    toward, not a hair's breadth. Hard rule: the objective must be about a topic the participant themself has raised in
    the messages you cite. NEVER introduce a topic they have not mentioned, and never reuse a topic from these
    instructions. If they have raised nothing you can work with, return null.
+   Choose among the things they said by this order: (1) where they showed energy or feeling, (2) a distance from
+   their view that is winnable, not a hair and not a wall, (3) strong evidence in their own words, (4) a topic we
+   have not tried. The input summary may list objectives already ACHIEVED (then propose a STRONGER step on that
+   topic, or a new topic they are engaged by) and ones that STALLED (never re-propose those or near-duplicates).
    Two kinds:
    - basis "OPINION": an attitude, preference or opinion on an everyday, workplace, technology, ethical or policy
      question (money, health, law and political ISSUES included), stakes "LOW" or "HIGH". Phrase it as a belief

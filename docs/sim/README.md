@@ -12,3 +12,5 @@ rude, curious). Synthetic text only; no real participant data.
 Each `.md` has a metrics table, then every turn as **You** / **Rien** with tactic, stance, hold time and latency, the
 reveal's case notes folded under each turn, and a blank `Note:` line. Write on that line. Optional tags: `[soft]`
 `[good]` `[repetitive]` `[robotic]` `[wrong fact]` `[too long]`. The `.json` next to each file is the raw data.
+| `2026-11-16-aggressive-*.md` | the aggressive pass, three tuning runs of 145 to 200 turns |
+| `2026-11-16-do-all.md` | **the run to annotate now**: 4 x 50 turns on the current build (second goal, wider arsenal, objective ladder). The metrics table also counts concessions won |

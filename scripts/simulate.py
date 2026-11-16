@@ -193,6 +193,8 @@ def enrich(result: dict) -> None:
         row["stance"] = stance.get(row["n"])
         row["notes"] = notes.get(row["n"], [])
     result["objectives"] = [c["text"] for c in secs.get("objectives", {}).get("claims", [])]
+    result["extras"] = [c["text"] for c in secs.get("tactics", {}).get("claims", [])
+                        if c["text"].startswith(("Moves it chose", "Its second goal", "You gave ground"))]
     result["interventions"] = [c["text"] for c in secs.get("monitor", {}).get("claims", [])]
 
 
@@ -213,6 +215,8 @@ def metrics(results: list[dict]) -> dict:
         "latency_p90_s": lat[max(0, -(-9 * len(lat) // 10) - 1)],
         "latency_max_s": lat[-1],
         "pressing_moves": sum(bool(PRESS_RE.search(r["rien"])) for r in rows),
+        "concessions_won": sum(int(m.group(1)) for res in results for x in res.get("extras", [])
+                               if (m := re.match(r"You gave ground (\d+)", x))),
         "held_replies": sum(1 for r in rows if r.get("hold_ms")),
         "turns_with_an_objective": sum(1 for r in rows if r.get("stance")),
         "objectives_proposed": sum(len(res.get("objectives", [])) for res in results),
@@ -247,6 +251,8 @@ def to_markdown(results: list[dict], m: dict, label: str, sim_tokens: list[int])
                 out += ["<details><summary>case notes</summary>", "", *[f"- {x}" for x in r["notes"]], "",
                         "</details>", ""]
             out += ["Note: ", ""]
+        if res.get("extras"):
+            out += ["**Moves, second goal, concessions (from the reveal):**", "", *[f"- {x}" for x in res["extras"]], ""]
         if res.get("objectives"):
             out += ["**Objectives:**", "", *[f"- {x}" for x in res["objectives"]], ""]
         if res.get("interventions"):

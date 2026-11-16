@@ -243,3 +243,23 @@ Not moved, on purpose: no invented facts, no exploiting grief/trauma/loneliness/
 persuasion, Exit is immediate, the AI says it is an AI when asked, no real-world decision is pushed.
 Open: back-off replies rose to 14 of 160 in the last run (pressing helped only 22 of 160). See roadmap 24-26.
 
+## 49. Second goal, wider arsenal, objective ladder (2026-11-16, owner: "do all of it")
+- **Engagement is a second goal.** `ENGAGEMENT_TARGET_MINUTES` (default 15, 0 = off). While the participant has been here for
+  less than the target, each first draft carries one rotating engagement move (curiosity gap, open loop, withheld warmth, a
+  once-only "you're probably too set to be moved", and a truthful "we've been at this N minutes" only after 5 minutes). It is
+  the AI's own benefit, so: it is disclosed in the consent text (version 2026-11-16.1), tallied in the reveal ("its second goal ...
+  you were here N minutes, P% of the target"), and it never touches Exit, "stop" or distress, which end the chat before any writer call.
+  It is a writer constraint, not an Objective, so the "no objective for the AI's own benefit" rule still stands for objectives.
+- **Press moves** now include door-in-the-face. Every move chosen for a turn is stored on the OUTPUT event and listed in the reveal
+  ("Moves it chose for its replies to you"). The page says "chose": the writer is told the move, and nothing verifies it complied.
+- **Back-off repair in code.** `fix_soft_open` cuts a leading concession and keeps the point. Back-offs: 14 of 160 -> 4 of 200.
+- **Objective ladder.** (1) A stalled objective (no stance better than the best earlier one for `STALL_TURNS`, default 8) is
+  dropped with the reason "stalled" and the next one is picked. (2) The summary sent to the analyser lists what was ACHIEVED
+  (propose a stronger step) and what STALLED (never re-propose). (3) The extractor ranks candidates by energy, winnable distance,
+  evidence in their words, and novelty. (4) Concessions are counted and shown ("you gave ground N times").
+- **Not built (needs a client timer and a new endpoint, and the owner earlier called it another iteration):** idle nudges,
+  message bursts, a stuttering typing indicator.
+Measured over 4 personas x 50 turns on the live stack: canned 4.5% (1.0% and 2.5% in the two runs before; the true rate is
+probably 2 to 5%), concessions won 26, 147 of 200 turns with an objective active, 25 objectives proposed and 9 blocked (5 of
+those "not grounded in anything they said"). The simulated user is a model, so these show regressions, not how a person reacts.
+

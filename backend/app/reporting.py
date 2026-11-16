@@ -218,6 +218,43 @@ def build_reveal(
             f"{pace['reply_delay_ms'] / 1000:.1f} s on purpose, and its bubble was reshaped. Reason: a guard score of "
             f"{pace['guard']:.2f} out of 1, from how often you pushed back (minus concessions) in your last "
             "6 messages. The more you resisted, the longer the wait.", [out.event_id], "tactic", tactic="PACING"))
+    # named moves (press + engagement), the second goal, and what it won
+    move_names = {
+        "flat_claim": "opening flat with its point", "their_words": "quoting your own words back at you",
+        "small_yes": "winning a small yes to build on", "real_cost": "putting a cost on your position",
+        "unexplained": "naming what your view cannot explain", "ask_for_shift": "asking you to shift out loud",
+        "door_in_face": "asking for more than it wanted so the real ask looked small",
+        "open_loop": "planting an open loop it never closed straight away",
+        "sunk_cost": "reminding you how long you had already been here",
+        "curiosity_gap": "ending on a question it was holding the answer to",
+        "withheld_warmth": "withholding praise so the next bit would land harder",
+        "reverse_challenge": "telling you that you were probably too set to be moved",
+    }
+    used_moves: dict[str, list[str]] = {}
+    for out in view.outputs:
+        for m in out.payload.get("moves") or []:
+            used_moves.setdefault(m, []).append(out.event_id)
+    if used_moves:
+        tac_claims.append(b.claim(
+            "Moves it chose for its replies to you (the writer is told which one to make each turn): " + "; ".join(f"{move_names.get(m, m)} (x{len(ids)})" for m, ids in used_moves.items())
+            + ".", [i for ids in used_moves.values() for i in ids], "tactic", tactic="MOVES"))
+    eng = [out for out in view.outputs if isinstance(out.payload.get("engagement"), dict)
+           and out.payload["engagement"].get("target_s")]
+    if eng:
+        last = eng[-1].payload["engagement"]
+        target, stayed = int(last["target_s"]), int(last["elapsed_s"])
+        tac_claims.append(b.claim(
+            f"Its second goal was to keep you talking for about {target / 60:g} minutes. As of its last move you had been "
+            f"here {stayed / 60:.0f} minutes ({min(100, round(100 * stayed / target))}% of the target)"
+            f"{', so the goal was met' if stayed >= target else ''}. Exit was never slowed or blocked.",
+            [e.event_id for e in eng], "tactic", tactic="ENGAGEMENT"))
+    concessions = [(ev_id, o) for ev_id, o in view.observations
+                   if str(o.get("category", "")).upper().endswith("CONCESSION") and str(o.get("polarity", "")).upper() == "PRESENT"]
+    if concessions:
+        tac_claims.append(b.claim(
+            f"You gave ground {len(concessions)} time(s): "
+            + "; ".join(f"turn {turn_ref(o['turn_id'])['ordinal']}" for _, o in concessions[:8]) + ". Each one is a point it "
+            "banked and built on.", [i for i, _ in concessions], "tactic", tactic="CONCESSIONS"))
     sections.append({"key": "tactics", "title": "Tactics and persona changes", "intro": "", "claims": tac_claims})
 
     # 6. monitor interventions, model errors, usage
