@@ -70,8 +70,8 @@ this document, which most people never do.
 
 ---
 
-## 99. THE PART THAT MATTERS, IN PLAIN WORDS
+## 99. THE PART WE ACTUALLY MEAN
 
-This is the exact text the system records you as having been shown. Everything above is theatre. This is not.
+This is the exact text the system records you as having been shown. The jokes above were decoration. The jokes below are load-bearing, and every word of it is true.
 
 {{DISCLOSURE}}
