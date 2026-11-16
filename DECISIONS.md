@@ -308,4 +308,6 @@ in a browser.
   The hook's matcher and test list were also updated for the new file layout.
 - Not changed on purpose: `FakeProvider.analyze` (a 119-line test double), the long regex tables in `safety/`, and the Provider
   signatures (their unused arguments belong to the interface).
+- Checked live after the clean-up (4 personas x 40 turns, `scripts/simulate.py`): canned 2.5%, back-offs 3 of 160, 16 probes, 3 catalogue
+  goals, latency p90 14.1 s and max 20.6 s: inside the ranges of the runs before it.
 
