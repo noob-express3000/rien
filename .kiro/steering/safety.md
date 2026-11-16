@@ -19,3 +19,7 @@
     flagged, and the benchmark must include claims that are NOT written in the prompt (no leakage).
 11. The tactic selector (`tactic_selector.py`) decides how often a tactic repeats, from recorded results. There is no
     hard repetition cap. Honesty gates (scarcity, authority, social proof) stay in `safety.tactic_allowed`.
+12. Owner decision 2026-11-15 (DECISIONS #48): the consent text and the behaviour must match. If a lever or scope is
+    widened, change `DISCLOSURE` and bump `CONSENT_VERSION` in the same commit, and add the neighbouring cases that stay
+    blocked to the tests. Telling THIS person what to do (`directive_advice`), loneliness/grief/dependence, invented facts,
+    and the distress/stop/Exit paths do not move.

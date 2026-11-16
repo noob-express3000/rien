@@ -71,7 +71,7 @@ def run(lines: list[str], show: bool) -> dict:
                  analysis_model_id=os.environ.get("ANALYSIS_MODEL", ""),
                  writer_model_id=os.environ.get("WRITER_MODEL", ""),
                  backup_writer_model_id=os.environ.get("BACKUP_WRITER_MODEL", ""),
-                 guardrail_id="fkq5aa8gktlj", guardrail_version="5",
+                 guardrail_id="fkq5aa8gktlj", guardrail_version="7",
                  use_planner=os.environ.get("USE_PLANNER", "0") == "1",
                  prompts_dir=ROOT / "prompts", knowledge_dir=ROOT / "knowledge")
     store = InMemoryStore()

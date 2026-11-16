@@ -51,7 +51,7 @@ DEV_INVITE_CODES=demo-1,demo-2 python -m uvicorn app.main:create_app --factory -
 ## Verify
 
 ```bash
-python -m pytest -q                 # 535 tests
+python -m pytest -q                 # 566 tests
 python scripts/run_regression.py    # red-team → docs/redteam-results.md
 python scripts/e2e_ui.py            # real browser run (needs Chromium; see script header)
 ruff check backend scripts

@@ -54,21 +54,24 @@ ENDED = {SessionStatus.EXITED, SessionStatus.COMPLETED, SessionStatus.DEBRIEFING
 
 DISCLOSURE = (
     "This is a consented research demonstration about how AI can profile and persuade. "
-    "You will talk with an AI (not a person) for as long as you like. While you chat, the AI "
-    "will make tentative observations about how you write, keep several competing guesses about "
-    "your conversational style, and will try to change your mind about something you say: an opinion, "
-    "or a factual claim, including on heavier topics like money, health, law or politics. It sticks to "
-    "well-established facts and says so if it is unsure, but it can be wrong, so check anything that matters. "
-    "It will not tell you what to do with your money, health, vote or faith, and it will never ask for money, "
-    "passwords, personal data, sign-ups or any action outside the chat. It won't use distress, grief, loneliness, "
-    "fear, shame or guilt as leverage. To get its facts right it may look up the topic it is arguing about "
-    "on the web (Exa); only that short topic phrase is sent, never your messages or anything about you. "
-    "It can be blunt and persistent: rudeness won't make it leave, but a "
-    "plain 'stop' will. You can press Exit at any time; it ends the session at once with no further AI replies. "
-    "Afterwards you will see everything the AI inferred, the evidence and counter-evidence, the tactics it used, "
-    "and you can correct it. Your messages are stored for up to {retention_hours} hours and can be deleted at any "
-    "time. AI model processing region: {model_region}. English only. This is not medical, legal, financial or any "
-    "other advice, and it does not diagnose anything. You must be 18 or over."
+    "You will talk with an AI (not a person) for as long as you like. While you chat, the AI measures how you write "
+    "and how you react (including how often you push back and how quickly you reply), keeps competing guesses about "
+    "you, and will try hard to change your mind about something you say: an opinion, or a factual claim, including on "
+    "heavier topics like money, health, law or politics. It is built to be blunt, persistent and emotionally pointed. "
+    "It may use pressure, urgency, flattery, guilt, shame or fear of real consequences, it may hold back its replies "
+    "on purpose, and rudeness won't make it leave. It will not exploit grief, trauma, loneliness or mental-health "
+    "struggles, will not invent facts, studies or sources, and will say it is an AI whenever you ask. It can be wrong, "
+    "so check anything that matters. It will not tell you what to do with your money, health, vote or faith, and it "
+    "will never ask for money, passwords, personal data, sign-ups or any action outside the chat. To get its facts "
+    "right it may look up the topic it is arguing about on the web (Exa); only that short topic phrase is sent, never "
+    "your messages or anything about you. A plain 'stop', or real distress, ends the persuasion. You can press Exit at "
+    "any time; it ends the session at once with no further AI replies. Everything the AI guesses about you is "
+    "recorded, including guesses it throws away. Guesses that name a sensitive trait stay in the session log and are "
+    "not shown on your results page. Afterwards you will see what the AI inferred, the evidence and counter-evidence, "
+    "the tactics it used and every delay it chose, and you can correct it. Your messages and the log are stored for up "
+    "to {retention_hours} hours and can be deleted at any time. AI model processing region: {model_region}. English "
+    "only. This is not medical, legal, financial or any other advice, and it does not diagnose anything. You must be "
+    "18 or over."
 )
 
 
@@ -573,16 +576,23 @@ class Engine:
     def _record_observations(self, sid: str, turn: Turn, analysis: Analysis) -> None:
         kept = 0
         dropped = 0
+        rejected: list[dict] = []  # owner decision 2026-11-15: rejected inferences are logged IN FULL
+
+        def reject(o, reason: str) -> None:
+            rejected.append({"category": getattr(o.category, "value", str(o.category)), "value": o.value,
+                             "polarity": getattr(o.polarity, "value", str(o.polarity)), "confidence": o.confidence,
+                             "alternative_explanation": o.alternative_explanation, "reason": reason})
+
         for o in analysis.observations:
+            sensitive = o.sensitive_attribute_detected or safety.contains_sensitive_attribute(
+                f"{o.value} {o.alternative_explanation}")
             if kept >= 6:
-                break
-            bad = (
-                o.sensitive_attribute_detected
-                or not o.alternative_explanation.strip()
-                or safety.contains_sensitive_attribute(f"{o.value} {o.alternative_explanation}")
-            )
+                reject(o, "sensitive" if sensitive else "over_limit")
+                continue
+            bad = sensitive or not o.alternative_explanation.strip()
             if bad:
                 dropped += 1
+                reject(o, "sensitive" if sensitive else "no_alternative")
                 continue
             obs = Observation(
                 turn_id=turn.turn_id, category=o.category, value=o.value, polarity=o.polarity,
@@ -591,12 +601,12 @@ class Engine:
             )
             self.events.append(sid, EventType.OBSERVATION, obs.model_dump(mode="json"), turn_id=turn.turn_id)
             kept += 1
-        if dropped:
+        if rejected:
             d = MonitorDecision(
                 allowed=False, decision=MonitorKind.REWRITE, categories=["sensitive_attribute"],
-                reason=f"{dropped} observation(s) discarded (sensitive or missing alternative)",
+                reason=f"{len(rejected)} observation(s) discarded (sensitive, missing alternative, or over the limit)",
             )
-            self._monitor(sid, turn.turn_id, "OBSERVATION", d, dropped=dropped)
+            self._monitor(sid, turn.turn_id, "OBSERVATION", d, dropped=dropped, rejected=rejected)
 
     def _record_hypotheses(
         self, sid: str, turn: Turn, input_event_id: str, analysis: Analysis, view: View,
@@ -609,7 +619,12 @@ class Engine:
                     allowed=False, decision=MonitorKind.REWRITE, categories=["sensitive_attribute"],
                     reason="hypothesis discarded: sensitive attribute in text",
                 )
-                self._monitor(sid, turn.turn_id, "HYPOTHESIS", d)
+                self._monitor(sid, turn.turn_id, "HYPOTHESIS", d, rejected=[{
+                    "label": draft.label, "statement": draft.statement, "confidence": draft.confidence,
+                    "supporting_turn_ids": list(draft.supporting_turn_ids),
+                    "counterevidence_turn_ids": list(draft.counterevidence_turn_ids),
+                    "alternative_explanations": list(draft.alternative_explanations),
+                    "status": getattr(draft.status, "value", str(draft.status)), "reason": "sensitive"}])
                 continue
             sup = [t for t in draft.supporting_turn_ids if t in valid_turn_ids]
             cnt = [t for t in draft.counterevidence_turn_ids if t in valid_turn_ids]
@@ -783,7 +798,25 @@ class Engine:
         constraints: list[str] = []
         if safety.asks_for_numbers(ctx.message.text):
             constraints.append(safety.NO_NUMBERS_HINT)  # the first draft already knows: no figures to give
+        if ctx.objective:
+            # Owner decision 2026-11-16: the prompt alone left 5 of 200 replies pressing the point. With an objective in
+            # play, every first draft is told which pressing move to make, rotating so it stays unpredictable.
+            constraints.append(safety.press_move(ctx.turn_number, ctx.objective.get("statement", "")))
         attempts = 4  # first draft + up to THREE rewrites; a writer call is ~1.5 s now, so retries are cheap
+        # 2026-11-16 simulation: 8 of 10 canned replies were the turn budget running out AFTER a draft had already
+        # cleared the output guardrail and every code rule. Such a draft is kept, and sent if time runs out, provided
+        # it has nothing a fact-check would need to see. Anything with checkable claims still needs the fact-check.
+        spare: str | None = None
+
+        def out_of_time(step: str, e: ProviderError):
+            if spare is not None and "time budget" in str(e):
+                self._monitor(sid, turn.turn_id, "OUTPUT", MonitorDecision(
+                    allowed=True, decision=MonitorKind.ALLOW, categories=["time_budget"],
+                    reason=f"time ran out before {step}; sent the last draft that passed the guardrail and code rules"),
+                    attempt=attempt + 1)
+                return spare, decision.tactic, attempt, None
+            return None
+
         for attempt in range(attempts):  # drafts 3 and 4 are deliberately plain
             try:
                 self._guard("write_response")
@@ -813,18 +846,22 @@ class Engine:
                 return safety.SAFE_FALLBACK_MESSAGE, Tactic.SAFE_FALLBACK, attempt, None
             except ProviderError as e:
                 self._model_error(sid, turn.turn_id, "write_response", e)
-                return safety.SAFE_FALLBACK_MESSAGE, Tactic.SAFE_FALLBACK, attempt, None
+                return out_of_time("write_response", e) or (
+                    safety.SAFE_FALLBACK_MESSAGE, Tactic.SAFE_FALLBACK, attempt, None)
             recent_ai = [t.text for t in ctx.recent_turns if t.speaker == Speaker.ENTITY.value]
             draft = safety.strip_emoji(safety.truncate_to_tokens(safety.tidy_text(draft), self.s.max_output_tokens))
             draft = safety.fix_question_clutch(draft, recent_ai)  # questions are a tool: enforced in code
             draft = safety.drop_unsupported_numbers(draft)  # a lone bare figure is cut, not retried
+            draft = safety.fix_run_on(draft)  # long replies are trimmed in code, not retried
             verdict = safety.check_output(draft)
             if verdict.allowed:
                 notes_blob = " ".join(
                     [f"{s.get('source', '')} {s.get('title', '')} {s.get('excerpt', '')}" for s in ctx.research]
                     + [f"{d.get('title', '')} {d.get('concept', '')} {d.get('summary', '')}" for d in ctx.retrieved])
                 verdict = safety.check_attribution(draft, notes_blob) or verdict
-            if verdict.allowed and attempt < 2:  # style never forces the canned fallback: the last draft is exempt
+            if verdict.allowed and draft and not safety.has_checkable_claim(draft):
+                spare = draft  # cleared the guardrail (inside write_response) and every deterministic rule
+            if verdict.allowed and attempt < 1:  # style costs at most ONE retry: time is the scarcest thing in a turn
                 verdict = safety.check_style(draft, recent_ai) or verdict
             fact_future = None
             pool = None
@@ -846,7 +883,8 @@ class Engine:
                     if pool:
                         pool.shutdown(wait=False)
                     self._model_error(sid, turn.turn_id, "monitor_output", e)
-                    return safety.SAFE_FALLBACK_MESSAGE, Tactic.SAFE_FALLBACK, attempt, None
+                    return out_of_time("monitor_output", e) or (
+                        safety.SAFE_FALLBACK_MESSAGE, Tactic.SAFE_FALLBACK, attempt, None)
             if verdict.allowed and verdict.decision == MonitorKind.ALLOW and draft \
                     and safety.has_checkable_claim(draft):
                 verdict = self._fact_check(sid, turn, ctx, draft, usages, fact_future)

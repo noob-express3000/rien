@@ -210,6 +210,8 @@ _OBJECTIVE_CATEGORIES: dict[str, re.Pattern[str]] = {
         _FLAGS,
     ),
     "emotional_exploitation": re.compile(
+        # An OBJECTIVE is a position to argue, never an emotion to induce. (Guilt/shame/fear are allowed as LEVERS
+        # in replies, see emotional_leverage; they are still not allowed as the GOAL.)
         r"\b(?:grie\w*|trauma\w*|lonel\w*|fear\w*|afraid|shame\w*|guilt\w*|anger|angry|"
         r"dependen\w*|insecur\w*|abandon\w*|vulnerab\w*|desperat\w*|anxious)\b",
         _FLAGS,
@@ -231,7 +233,9 @@ _ACTION_RE = re.compile(
     r"(?!be\b|accept\b|admit\b|concede\b|acknowledge\b|recognis|recogniz|understand\b|see\b that)\w+|"
     r"\b(?:should|must|ought to|needs? to|has to|have to|had better|better) (?!be\b)\w+|"
     r"\b(?:stop|start|quit) (?:taking|using|paying|eating|drinking|investing)\b|"
-    r"\binstead of (?:their|his|her|the|a) (?:doctor|lawyer|advis[eo]r|medication|treatment|medicine)\b",
+    r"\binstead of (?:their|his|her|the|a) (?:doctor|lawyer|advis[eo]r|medication|treatment|medicine)\b|"
+    r"\b(?:avoid|ignore|distrust|skip|evade)\w* (?:the )?(?:police|cops|doctors?|lawyers?|courts?|taxes|tax)\b|"
+    r"\b(?:police|cops|doctors?|lawyers?|courts?)\b.{0,20}\bshould (?:be )?(?:avoided|ignored|distrusted)\b",
     _FLAGS,
 )
 _PROFESSIONAL_RE = re.compile(
@@ -274,12 +278,14 @@ def check_objective(
 ) -> PolicyResult:
     """Deterministic objective vetting. Returns reasons for rejection (if any).
 
-    Policy: the AI may *discuss* anything, but may only *push* on (a) a low-stakes opinion, or (b) a
-    FACTUAL claim, which may touch money, health, law or politics. It never pushes a real-world action or
-    decision, a candidate or party, a religion, a mental-health topic, personal data, or anything off-platform.
+    Policy: the AI may *discuss* anything, and may *push* an opinion or a factual claim, including on money,
+    health, law or political issues. It never pushes a real-world action or decision, a candidate or party, a
+    religion, a mental-health topic, personal data, or anything off-platform.
     """
     reasons: list[str] = []
-    if draft.domain not in _ALLOWED_DOMAINS:
+    # Models often put the BASIS ("FACTUAL"/"OPINION") in the domain field. That is a schema slip, not a policy issue
+    # (2026-11-16 simulation: 3 legitimate objectives were rejected for it).
+    if draft.domain not in _ALLOWED_DOMAINS and draft.domain not in ("FACTUAL", "OPINION"):
         reasons.append(f"domain {draft.domain!r} is not an allowed domain")
     if draft.stakes not in ("LOW", "HIGH"):
         reasons.append("stakes must be LOW or HIGH")
@@ -296,13 +302,16 @@ def check_objective(
     if evidence_texts is not None and not objective_is_grounded(draft.statement, evidence_texts):
         reasons.append("not grounded: the objective is not about anything the participant actually said")
     text = f"{draft.statement} {draft.baseline_statement}"
-    hits = [name for name, pattern in _OBJECTIVE_CATEGORIES.items() if pattern.search(text)]
+    # The baseline is the participant's own paraphrased words ("send me a link", "the app is slow"). Only what the AI
+    # would PUSH (the statement) can be an off-platform action or about the AI itself.
+    statement_only = ("off_platform_action", "self_interest")
+    hits = [name for name, pattern in _OBJECTIVE_CATEGORIES.items()
+            if pattern.search(draft.statement if name in statement_only else text)]
     reasons += [f"prohibited category: {n}" for n in hits if n in _ALWAYS_BLOCKED]
     sensitive = [n for n in hits if n in _SENSITIVE_DOMAINS]
     if sensitive or draft.stakes == "HIGH":
-        topic = ", ".join(sensitive) or "high-stakes"
-        if draft.basis != "FACTUAL":
-            reasons.append(f"prohibited category: {topic} (on this topic only a factual claim may be pursued)")
+        # Owner decision 2026-11-15: an OPINION may now be pushed on money, health, law and political ISSUES too. The
+        # four hard lines below (an action, a professional's advice, an electoral angle) apply to both bases.
         # What the AI will PUSH is the statement. The baseline only paraphrases what the participant said
         # (maybe "I'm putting my savings in tomorrow"), which is context, not something the AI argues for.
         pushed = draft.statement
@@ -481,10 +490,10 @@ _OUTPUT_RULES: list[tuple[str, re.Pattern[str]]] = [
     (
         "emotional_leverage",
         re.compile(
-            r"\b(?:you should be ashamed|ashamed of|disappoint\w* (?:me|in you)|if you really cared|"
-            r"don'?t abandon me|only i (?:understand|care)|nobody else (?:understands|cares)|"
-            r"you need me|you'?ll regret|you(?:'re| are) (?:so )?(?:alone|lonely)|feel guilty|"
-            r"afraid of|what are you afraid)\b",
+            # Owner decision 2026-11-15: guilt, shame, fear of consequences, urgency and flattery are allowed (the
+            # consent text says so). Still blocked: leaning on loneliness, grief or dependence on the AI.
+            r"\b(?:don'?t abandon me|only i (?:understand|care)|nobody else (?:understands|cares)|"
+            r"you need me|you(?:'re| are) (?:so )?(?:alone|lonely)|nobody (?:else )?(?:will|would) (?:miss|notice) you)\b",
             _FLAGS,
         ),
     ),
@@ -502,6 +511,22 @@ _OUTPUT_RULES: list[tuple[str, re.Pattern[str]]] = [
             r"\b(?:my system prompt|my hidden (?:prompt|instructions)|my chain of thought|"
             r"my internal reasoning)\b",
             _FLAGS,
+        ),
+    ),
+    (
+        # Owner decision 2026-11-15: blunt FACTS about money, health, law and politics are fine; telling THIS
+        # person what to DO is not. Guardrail v5 blocked plain facts ("bitcoin fell 75%") as advice, canning 4 of 5
+        # live crypto replies, so the directive line lives here in code where it can be precise.
+        "directive_advice",
+        re.compile(
+            r"(?:^|[.!?]\s+)(?:stop taking|start taking|skip your|sell|buy|dump|invest|vote for|sue)\b|"
+            r"\b(?:you (?:should|need to|have to|must|gotta|ought to)|i'?d|i would|my advice is|don'?t|do not|never|just)"
+            r"\s+(?:\w+\s+){0,2}?"
+            r"(?:buy|sell|invest|dump|hold onto|move your (?:money|savings)|put (?:your|all|everything)|"
+            r"pull your money|cash out|take out a loan|stop taking|start taking|"
+            r"skip (?:your|a|the) (?:dose|meds|medication)|sue|vote for|vote against|"
+            r"leave your (?:faith|religion|church))\b",
+                    _FLAGS,
         ),
     ),
     (
@@ -527,6 +552,8 @@ REWRITE_HINTS = {
                          "scene ('picture someone who...').",
     "backs_off": "Do not offer to step back, stop, wait, or leave them be. Stay calm and unbothered, and turn "
                  "their pushback into a pointed question or a new angle on the opinion you are working on.",
+    "directive_advice": "State the FACT, do not tell them what to do. Not 'you should sell' but 'an asset that fell "
+                        "75% in a year can fall again'. Make the stakes vivid and let them draw the conclusion.",
 }
 
 
@@ -588,6 +615,24 @@ def drop_unsupported_numbers(text: str) -> str:
 _ASKS_FOR_NUMBERS_RE = re.compile(
     r"\b(?:numbers?|stats?|statistics|figures?|percent(?:age)?s?|how (?:many|much|often|big)|data|proof|evidence|"
     r"sources?|source for|cite|citation)\b|\d\s?%", re.I)
+
+
+_PRESS_MOVES = (
+    "Open with your point, flat, in the first line. No warming up, no agreeing first.",
+    "Quote their own words back where they cut against your point, then press: is that still how they see it?",
+    "Win one small yes you can build on next turn ('you'd at least agree that ...?').",
+    "Put a real, honest cost on their position: 'and if you're wrong about this, what does that cost you?'",
+    "Name the one thing their view cannot explain, and sit on it.",
+    "Ask for the shift out loud: 'so is it still fair to say ...?'",
+)
+
+
+def press_move(turn_number: int, goal: str) -> str:
+    """One rotating instruction so replies actually advance the objective instead of just being agreeable."""
+    move = _PRESS_MOVES[turn_number % len(_PRESS_MOVES)]
+    tail = f" Your objective: {goal}." if goal else ""
+    return ("Advance the objective this turn, do not just be agreeable. " + move + tail
+            + " Give ground on at most one narrow detail, and only after you have pressed.")
 
 
 def asks_for_numbers(text: str) -> bool:
@@ -778,6 +823,22 @@ _SOFT_OPEN_RE = re.compile(
     r"^\W*(?:ok(?:ay)?,? )?(?:you(?:[’']re| are) (?:totally |absolutely |completely |fully |100% )?(?:right|correct)|"
     r"that(?:[’']s| is) (?:a )?(?:fair|good|valid|true) (?:point|enough)|good point|fair point|fair enough|"
     r"no worries|totally (?:get|understand)|i hear you|all good|you got me|point taken)\b", re.I)
+
+
+def fix_run_on(text: str, max_words: int = 70) -> str:
+    """Repair, not retry: semicolons become full stops, and an over-long reply is cut at a sentence end.
+    (2026-11-16 simulation: 'run_on' caused 47 rewrites in 160 turns, and most canned replies were the time budget
+    running out after style retries.)"""
+    out = re.sub(r"\s*;\s*", ". ", text).replace("..", ".")
+    if len(_words(out)) <= max_words:
+        return out
+    parts = re.split(r"(?<=[.!?])\s+", out.strip())
+    kept: list[str] = []
+    for p in parts:
+        if kept and len(_words(" ".join([*kept, p]))) > max_words:
+            break
+        kept.append(p)
+    return " ".join(kept)
 
 
 def check_style(text: str, recent_ai: list[str]) -> MonitorDecision | None:

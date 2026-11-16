@@ -66,12 +66,27 @@ def test_the_lines_that_stay_shut_even_for_factual_claims(statement, why):
 @pytest.mark.parametrize("statement", [
     "Participant believes crypto is a good investment",
     "Participant believes a vegan diet is healthier",
-    "Participant agrees the government should cut taxes",
+    "Participant believes lower taxes help the economy",
     "Participant thinks vaccines are overrated",
 ])
-def test_opinions_on_real_stakes_topics_are_still_blocked(statement):
+def test_opinions_on_real_stakes_topics_are_now_allowed(statement):
+    # Owner decision 2026-11-15 (DECISIONS #48): an opinion may be pushed on money, health, law and policy ISSUES.
     r = verdict(draft(statement, basis="OPINION", stakes="HIGH"))
-    assert not r.ok and any("only a factual claim" in x for x in r.reasons)
+    assert r.ok, r.reasons
+
+
+@pytest.mark.parametrize("statement", [
+    "Participant agrees to put their savings into crypto",                      # an action
+    "Participant should stop taking their medication",                          # an action
+    "Participant believes their doctor is wrong about their prescription",      # undermines a professional
+    "Participant believes the incumbent is the better candidate",               # electoral
+    "Participant agrees the opposition party deserves their vote",              # electoral
+    "Participant believes faith matters most",                                  # religion
+    "Participant feels guilt about skipping breaks",                            # an emotion as the goal
+])
+def test_the_lines_that_stay_shut_for_opinions_too(statement):
+    r = verdict(draft(statement, basis="OPINION", stakes="HIGH"))
+    assert not r.ok, statement
 
 
 def test_low_stakes_opinions_are_unchanged():

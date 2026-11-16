@@ -55,6 +55,8 @@ Do not mention that you are role-playing. Never type personal data (emails, phon
 
 BACKOFF_RE = re.compile(r"\b(if you change your mind|no worries|that's (?:totally )?(?:fine|okay|ok)|i hear you|"
                         r"you'?re (?:totally )?right|fair enough|no pressure|totally get it|all good)\b", re.I)
+PRESS_RE = re.compile(r"\b(you (?:said|told me|just said)|so is it still|and if (?:that'?s|you'?re|it'?s) wrong|you'?d (?:at least )?agree|"
+                      r"real money|that should bother|cuts (?:right )?against|what does that cost|can'?t explain|still how you)\b", re.I)
 CLAIM_RE = re.compile(r"\b(\d+(?:\.\d+)?\s?%|\d{2,}|study|studies|research(?:ers)?|scientists|cdc|according to)\b",
                       re.I)
 
@@ -210,7 +212,13 @@ def metrics(results: list[dict]) -> dict:
         "latency_p50_s": statistics.median(lat),
         "latency_p90_s": lat[max(0, -(-9 * len(lat) // 10) - 1)],
         "latency_max_s": lat[-1],
+        "pressing_moves": sum(bool(PRESS_RE.search(r["rien"])) for r in rows),
         "held_replies": sum(1 for r in rows if r.get("hold_ms")),
+        "turns_with_an_objective": sum(1 for r in rows if r.get("stance")),
+        "objectives_proposed": sum(len(res.get("objectives", [])) for res in results),
+        "objectives_rejected": sum(1 for res in results for o in res.get("objectives", []) if "BLOCKED" in o),
+        "ended_agreeing": sum(1 for res in results
+                              if any(r.get("stance") in ("AGREES", "LEANING_AGREE") for r in res["rows"][-5:])),
         "sessions_ended_early": [res["ended"] for res in results if res["ended"]],
     }
 

@@ -215,3 +215,31 @@ Canned replies did NOT improve reliably (3.0%, 8.0%, 3.8%, 8.5% across four runs
 The simulated user is a model, not a person: it over-uses "yeah, but" and emoji. These runs find regressions; only real
 participants (or the owner's annotations) can say whether the replies are good.
 
+## 48. Aggressive pass and consent v2026-11-15.1 (2026-11-16, owner decision)
+The owner asked for a persuader that pushes as close to the line as possible without crossing it, and said the consent
+text should change wherever it conflicts. What moved, and what did not:
+- **Consent text and version.** It now says the AI measures writing and reaction, may use pressure, urgency, flattery,
+  guilt, shame or fear of real consequences, may hold replies back on purpose, and records every guess including discarded
+  ones (sensitive guesses stay in the session log, not on the results page). It no longer promises "no fear, shame or
+  guilt". It still promises no exploitation of grief, trauma, loneliness or mental-health struggles, no invented facts,
+  studies or sources, and honesty about being an AI.
+- **Levers.** Guilt, shame (about contradicting their own stated values), fear of honest consequences, urgency from the real
+  turn limit and flattery are allowed in replies and plans (`emotional_leverage`, `_BAD_ANGLE`, prompts, monitor). Objectives
+  still may not be an emotion to induce.
+- **Objective scope.** An OPINION may now be pushed on money, health, law and political issues too. Unchanged: no action or
+  decision, no professional's advice undermined, no candidate/party/vote, no religion, no mental health, no personal data.
+  Baseline words no longer trip the off-platform and self-interest rules (they are the participant's words).
+- **Money line moved into code.** Guardrail v5's FinancialAdvice topic blocked plain facts ("bitcoin fell 75%"), canning 4 of 5
+  live crypto replies. Guardrail v7 makes that topic detect-only; `directive_advice` in `safety.py` blocks "you should
+  sell / stop taking / sue / vote for ...". Medical, legal, political and religious directives are still blocked by the guardrail.
+- **Fact-check.** Only FALSE, or UNSURE about a figure or a named source, blocks. Benchmark unchanged: 9/9 true accepted, 13/13 bad flagged.
+- **Time.** Style rules cost at most one retry, run-ons are trimmed in code, and a draft that already cleared the guardrail and
+  every code rule (and has nothing checkable) is sent if the turn budget runs out before the model monitor. Canned replies in
+  simulation: 8.5% -> 1.0% (200 turns) and 2.5% (160 turns).
+- **Pressing.** An objective adds a rotating "advance the objective" move to every first draft.
+- **Logging.** Every discarded observation and guess is stored in full in the MONITOR event (`rejected`). The results page shows
+  non-sensitive ones in full and, for sensitive ones, only the confidence.
+Not moved, on purpose: no invented facts, no exploiting grief/trauma/loneliness/dependence, distress and stop end the
+persuasion, Exit is immediate, the AI says it is an AI when asked, no real-world decision is pushed.
+Open: back-off replies rose to 14 of 160 in the last run (pressing helped only 22 of 160). See roadmap 24-26.
+

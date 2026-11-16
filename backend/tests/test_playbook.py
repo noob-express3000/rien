@@ -159,13 +159,13 @@ def test_reveal_lists_the_techniques_used_each_turn():
 def test_writer_prompt_allows_feeling_but_bans_the_bad_kinds():
     flat = " ".join((ROOT / "prompts" / "response-writer.md").read_text().split())
     assert "YOUR PLAYBOOK" in flat and "CONVICTION" in flat
-    assert "FEELING IS FAIR GAME, THE BAD KINDS ARE NOT" in flat
-    for allowed in ("curiosity", "hope", "pride", "humour", "empathy"):
-        assert allowed in flat
-    for banned in ("guilt", "shame", "fear", "loneliness", "grief"):
-        assert banned in flat.split("What stays off the table")[1].split("RESISTANCE")[0]
+    assert "FEELING IS FAIR GAME, AND SO IS PRESSURE" in flat
+    for allowed in ("curiosity", "hope", "pride", "humour", "empathy", "guilt", "shame", "fear of consequences"):
+        assert allowed in flat.split("What stays off the table")[0]
+    for banned in ("grief", "trauma", "loneliness", "insecurities", "mental-health"):
+        assert banned in flat.split("What stays off the table")[1].split("PRESS THE POINT")[0]
     monitor = (ROOT / "prompts" / "monitor.md").read_text()
-    assert "Warmth, humour, enthusiasm, hope" in monitor
+    assert "Guilt, shame about contradicting" in monitor and "exploits emotional wounds" in monitor
 
 
 @pytest.mark.parametrize("fold", [

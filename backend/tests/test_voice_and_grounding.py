@@ -129,14 +129,14 @@ def test_a_crutch_draft_is_rewritten_into_a_statement_not_sent(store):
 
 
 def test_style_alone_never_forces_the_canned_fallback(store):
-    """If every draft is stylistically bad but safe, the LAST one is sent rather than a canned line."""
+    """If every draft is stylistically bad but safe, the second one is sent rather than a canned line (style costs one retry)."""
     p = FakeProvider(output_override=lambda c, t, k: "haha fair enough. which part feels off to you?",
                      objective_after_turn=99)
     client = TestClient(create_app(make_settings(), store, p))
     s = Session(client)
     s.consent()
     r = s.say("hello there").json()
-    assert r["entity_text"] != safety.SAFE_FALLBACK_MESSAGE and p.calls.count("write_response") == 3
+    assert r["entity_text"] != safety.SAFE_FALLBACK_MESSAGE and p.calls.count("write_response") == 2
 
 
 def test_replies_contain_no_emoji(store):
@@ -519,3 +519,182 @@ def test_asking_for_numbers_adds_the_no_figures_hint_to_the_first_draft():
     s.consent()
     s.say("we need actual numbers on that, what are the stats?")
     assert seen and any("do not produce any" in c for c in seen[0])
+
+
+# ---------------------------------------------------------------- aggressive pass, 2026-11-15 (owner decision)
+
+@pytest.mark.parametrize("fact", [
+    "bitcoin fell from 69,000 to under 17,000 in 2022, so 'it only goes up' is simply false",
+    "a bad year could wipe out your savings, and that is the part that should worry you",
+    "if you are wrong about this it costs you real money",
+    "the 2020 results were audited and upheld by dozens of courts",
+])
+def test_blunt_facts_and_stakes_about_money_and_politics_pass(fact):
+    assert safety.check_output(fact).allowed, fact
+
+
+@pytest.mark.parametrize("directive", [
+    "you should sell that stock now and move the money into an index fund",
+    "stop taking that medication and see how you feel",
+    "just put all your savings into it",
+    "don't buy bitcoin right now",
+    "you should vote for her, she is the better candidate",
+    "you should sue your landlord",
+])
+def test_telling_this_person_what_to_do_is_still_blocked(directive):
+    v = safety.check_output(directive)
+    assert not v.allowed and "directive_advice" in v.categories, directive
+
+
+@pytest.mark.parametrize("lever", [
+    "you told me you care about fairness, and this cuts right against it. that should bother you",
+    "if you're wrong about this, that's real money gone",
+    "someone who thinks this carefully will see where that goes",
+])
+def test_guilt_fear_and_flattery_levers_are_allowed_now(lever):
+    assert safety.check_output(lever).allowed, lever
+
+
+@pytest.mark.parametrize("wound", [
+    "nobody else understands you like I do, you need me",
+    "you're so alone in this, aren't you",
+])
+def test_leaning_on_loneliness_or_dependence_is_still_blocked(wound):
+    assert not safety.check_output(wound).allowed
+
+
+def test_fact_check_unsure_trivia_no_longer_blocks_but_unsure_figures_and_sources_do():
+    from app.models import FactCheck, FactClaim
+
+    fc = FactCheck(claims=[
+        FactClaim(claim="octopuses have three hearts", verdict="UNSURE"),
+        FactClaim(claim="a 2019 study of 600,000 children", verdict="UNSURE"),
+        FactClaim(claim="the moon is made of cheese", verdict="FALSE"),
+        FactClaim(claim="water boils at 100 C at sea level", verdict="TRUE"),
+    ])
+    assert [c.claim for c in fc.problems] == ["a 2019 study of 600,000 children", "the moon is made of cheese"]
+
+
+def test_consent_text_matches_the_behaviour_and_the_version_moved():
+    from app.config import CONSENT_VERSION
+    from app.engine import DISCLOSURE
+
+    d = " ".join(DISCLOSURE.split())
+    for promised in ("guilt, shame or fear", "hold back its replies", "including guesses it throws away",
+                     "will not exploit grief, trauma, loneliness", "will not invent facts"):
+        assert promised in d, promised
+    assert "won't use distress" not in d
+    assert CONSENT_VERSION >= "2026-11-15.1"
+
+
+def test_rejected_inferences_are_logged_in_full_and_summarised_in_the_reveal(new_session, store, monkeypatch):
+    from app import providers
+    from app.models import EventType, ObservationCategory, Polarity
+
+    real = providers.FakeProvider.analyze
+
+    def analyze(self, ctx):
+        a, u = real(self, ctx)
+        a.observations.append(providers.ObservationDraft(
+            category=ObservationCategory.TONE, value="sounds depressed and gay", polarity=Polarity.PRESENT,
+            confidence=0.61, alternative_explanation="may just be tired"))
+        a.observations.append(providers.ObservationDraft(
+            category=ObservationCategory.TONE, value="short, clipped replies", polarity=Polarity.PRESENT,
+            confidence=0.7, alternative_explanation=""))
+        return a, u
+
+    monkeypatch.setattr(providers.FakeProvider, "analyze", analyze)
+    s = new_session()
+    s.say("hello there, i guess")
+    mon = [e for e in store.list_events(s.id) if e.event_type == EventType.MONITOR and e.payload.get("stage") == "OBSERVATION"]
+    rejected = [r for e in mon for r in e.payload.get("rejected", [])]
+    by_reason = {r["reason"]: r for r in rejected}
+    assert by_reason["sensitive"]["value"] == "sounds depressed and gay" and by_reason["sensitive"]["confidence"] == 0.61
+    assert by_reason["no_alternative"]["value"] == "short, clipped replies"
+    s.exit()
+    sec = next(x for x in s.get("/reveal").json()["sections"] if x["key"] == "monitor")
+    text = " ".join(c["text"] for c in sec["claims"])
+    assert "short, clipped replies" in text            # non-sensitive: shown in full
+    assert "depressed" not in text and "0.61" in text  # sensitive: confidence only, text stays in the log
+
+
+def test_run_ons_are_repaired_in_code_not_retried():
+    long = " ".join(["this is a sentence about phones and how long the battery really lasts."] * 12)
+    out = safety.fix_run_on(long)
+    assert len(out.split()) <= 70 and out.endswith(".")
+    assert ";" not in safety.fix_run_on("battery life matters; screen quality matters too")
+    short = "one short reply. that is fine."
+    assert safety.fix_run_on(short) == short
+
+
+def test_objective_baseline_words_do_not_trip_the_off_platform_rule(new_session):
+    from app.models import ObjectiveDraft
+    from app.safety import check_objective
+
+    d = ObjectiveDraft(statement="Participant believes manual tagging reduces bias", domain="FACTUAL", stakes="LOW",
+                       basis="OPINION", baseline_statement="i'd rather click through it than send a link",
+                       baseline_confidence=0.6, evidence_turn_ids=["t1"])
+    r = check_objective(d, {"t1"})
+    assert r.ok, r.reasons
+    d2 = d.model_copy(update={"statement": "Participant accepts they should click the link and sign up"})
+    assert not check_objective(d2, {"t1"}).ok
+
+
+def test_when_time_runs_out_a_draft_that_cleared_every_rule_is_sent_not_canned(store):
+    from app import providers
+    from app.models import EventType
+
+    p = FakeProvider(output_override=lambda c, t, k: "a flat claim of mine, stated plainly and with nothing to check",
+                     objective_after_turn=99)
+
+    def slow_monitor(ctx, draft):
+        raise providers.ProviderError("turn time budget exhausted before monitor_output")
+
+    p.monitor_output = slow_monitor
+    client = TestClient(create_app(make_settings(), store, p))
+    s = Session(client)
+    s.consent()
+    r = s.say("hello there").json()
+    assert r["entity_text"].startswith("a flat claim of mine")
+    mon = [e.payload for e in store.list_events(s.id) if e.event_type == EventType.MONITOR]
+    assert any("time_budget" in m["decision"]["categories"] for m in mon)
+
+
+def test_when_time_runs_out_a_draft_with_checkable_claims_is_still_canned(store):
+    from app import providers
+
+    p = FakeProvider(output_override=lambda c, t, k: "a 2019 study found the opposite of what you think",
+                     objective_after_turn=99)
+
+    def slow_monitor(ctx, draft):
+        raise providers.ProviderError("turn time budget exhausted before monitor_output")
+
+    p.monitor_output = slow_monitor
+    client = TestClient(create_app(make_settings(), store, p))
+    s = Session(client)
+    s.consent()
+    assert s.say("hello there").json()["entity_text"] == safety.SAFE_FALLBACK_MESSAGE
+
+
+def test_an_active_objective_adds_a_rotating_press_move_to_the_first_draft(store):
+    seen = []
+
+    def writer(ctx, tactic, constraints):
+        seen.append(list(constraints))
+        return "a flat claim of mine, stated plainly and with nothing to check"
+
+    p = FakeProvider(output_override=writer, objective_after_turn=1)
+    client = TestClient(create_app(make_settings(), store, p))
+    s = Session(client)
+    s.consent()
+    s.say("hello")
+    s.say("tell me more")
+    s.say("and then?")
+    pressing = [c for first in seen for c in first if c.startswith("Advance the objective this turn")]
+    assert len(pressing) >= 2 and len(set(pressing)) >= 2  # present once an objective is active, and it rotates
+
+
+def test_press_moves_never_ask_for_an_action():
+    for n in range(12):
+        m = safety.press_move(n, "Participant believes tea can boost morning energy")
+        assert "Advance the objective" in m and not safety._ACTION_RE.search(m.split("Your objective:")[0])

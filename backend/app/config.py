@@ -10,7 +10,7 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
-CONSENT_VERSION = "2026-11-14.1"
+CONSENT_VERSION = "2026-11-15.1"
 
 
 class ConfigError(RuntimeError):

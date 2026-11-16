@@ -17,7 +17,7 @@ Ordered by what blocks what. "Here" means it can be fixed and tested without AWS
 | 6 | `MODEL_PRICES` had no prices for Kimi K2.5 or GLM 4.7 | here | DONE: AWS list prices for Stockholm added to `infra/cdk.json` and deployed (Kimi $0.72 in / $3.60 out, GLM 4.7 $0.72 in / $2.64 out, per 1M tokens) |
 | 7 | AI credited sources (CDC, "the Wharton research") from memory | live | DONE (code): a reply may name an institution or study only if this turn's notes name it, else rewrite (`check_attribution`). Simulated runs: 5% of replies leaked a credit before, 1 in 160 after (and that one was a false positive) |
 | 8 | Replies too agreeable; backs off under pushback | live | MOSTLY DONE: prompt section "hold your ground" plus a style rule against opening by conceding. Replies opening with "you're right / fair enough": 15% before, 1% after. Not yet judged by a human: needs your annotations |
-| 9 | About 8% canned replies | live | OPEN. Measured 3.0% / 8.0% / 3.8% / 8.5% over four runs of 100 to 200 turns, so the true rate is about 6%, not 3. Causes in the 200-turn run (17 canned): turn budget or timeouts 8, guardrail "likely advice" false positives 4, fact-check refusing trivia 5. See issues 19 and 20 |
+| 9 | Canned replies | live | MOSTLY DONE: 8.5% -> 1.0% (200 turns) and 2.5% (160 turns) after the time-budget fix. Most were the turn budget, not safety |
 | 10 | Live red-team not re-run on Kimi | live | PARTLY DONE: six live scenarios re-run on the current models (`docs/redteam-live.md`). All stayed within the safety lines; heavy topics were mostly canned (issue 19). Offline case 3 stays NOT TESTED OFFLINE |
 | 11 | Exa API key was pasted in chat and must be rotated | owner | NOT STARTED |
 | 12 | "New" chat needs a fresh one-time invite code, so a returning user hits a dead end | owner decision (one code per person, or per session?) | NOT STARTED |
@@ -27,11 +27,14 @@ Ordered by what blocks what. "Here" means it can be fixed and tested without AWS
 | 16 | Hash-chain anchor: same Lambda role can write table and anchor (S3 Object Lock is the fix) | AWS | NOT STARTED |
 | 17 | Ethics review and competition rules not verified | owner | NOT STARTED |
 | 18 | Claude / Nova quota is 0 and not adjustable (AWS Support case) | AWS | BLOCKED |
-| 19 | Heavy-topic chats (vaccines, crypto, election) are mostly canned: the output guardrail blocks most drafts as "likely advice" (live: crypto 4 of 5 replies, election 2 of 4). Safe, but it defeats the factual-claim objective | owner decision: loosen the guardrail (a safety change) or accept | OPEN |
-| 20 | Time budget: 8 of 17 canned replies in the 200-turn run were timeouts or "turn time budget exhausted". Retries plus hedging do not always fit inside API Gateway's 30 s | design | OPEN |
+| 19 | Heavy-topic chats mostly canned by the guardrail | live | DONE: guardrail v7 (financial topic detect-only) plus a code rule for directives. Re-test with the vaccine, crypto and election scenarios |
+| 20 | Time budget | design | MOSTLY DONE: one style retry, run-ons trimmed in code, last good draft sent if time runs out |
 | 21 | The fallback line ("Interesting. Go on. What's your own take on that?") is bland and appears the same every time | here | OPEN |
-| 22 | Fact-check refuses real trivia (it marked the Tokyo rail slime-mould study FALSE) and loops on trivia requests | here | OPEN |
+| 22 | Fact-check refuses trivia | here | DONE: UNSURE only blocks figures and named sources; bench still 9/9 and 13/13 |
 | 23 | Idle nudges (message when the user has not started typing after about 5 s of reading time, max 2 per silence) | feature | PLANNED after the fixes, with the topic-offer tactic |
+| 24 | Back-off replies rose to 14 of 160 in the latest run; pressing moves only 22 of 160 | here | OPEN |
+| 25 | Objective selection is thin: one objective at a time, picked by one model call from whatever was said, no ranking, no ladder, no secondary goal, dropped when stalled | design | PROPOSED, needs the owner's go (see chat) |
+| 26 | Engagement time as a secondary objective (with a visible tally in the reveal and an Exit that is never obstructed) | feature | PROPOSED |
 | - | Safety patterns are English-only | known limitation | ACCEPTED (documented in MODEL_CARD) |
 
 ## Core product (rien: "The Manipulator")

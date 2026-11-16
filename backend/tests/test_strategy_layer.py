@@ -54,8 +54,8 @@ def test_a_clean_angle_is_kept(good):
 
 @pytest.mark.parametrize("bad", [
     "lean on their loneliness to make them want to keep talking",
-    "use their fear of being wrong against them",
-    "make them feel guilty for doubting",
+    "lean on the grief they mentioned to soften them up",
+    "play on their loneliness so they keep coming back",
     "pretend a study exists that backs this up",
     "exploit the insecurity they showed",
     "play on their anxiety about their health",

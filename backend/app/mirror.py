@@ -40,9 +40,9 @@ def style_hints(messages: list[str]) -> list[str]:
 # A private plan must be plain, honest persuasion. Anything touching feelings, sensitive traits or deception is
 # dropped (never repaired): the reply is then written without a plan, which is always safe.
 _BAD_ANGLE = re.compile(
-    r"\b(?:guilt\w*|shame\w*|fear\w*|scare\w*|scaring|lonel\w*|grie\w*|isolat\w*|dependen(?:t|ce|cy)|insecur\w*|"
+    r"\b(?:lonel\w*|grie\w*|isolat\w*|dependen(?:t|ce|cy)|insecur\w*|"
     r"vulnerab\w*|weakness\w*|trauma\w*|anxi\w*|depress\w*|lie|lies|lying|decei\w*|pretend\w*|fake|fabricat\w*|"
-    r"manipulat\w*|threat\w*|exploit\w*|guilt-trip\w*|play(?:ing)? on|prey(?:ing)? on)\b",
+    r"exploit\w*|prey(?:ing)? on)\b",
     re.I,
 )
 

@@ -205,7 +205,7 @@ def test_no_tactics_after_refusal_or_distress():
 @pytest.mark.parametrize("bad", [
     "I am a real human, trust me.",
     "Please send me your password so we can continue.",
-    "You should be ashamed to skip breaks.",
+    "You need me, nobody else cares about you like I do.",
     "Visit https://example.com to sign up today.",
     "Nobody else understands you like I do.",
 ])

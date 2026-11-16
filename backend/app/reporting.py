@@ -70,6 +70,26 @@ class _Builder:
         }
 
 
+def _discarded_detail(rejected: list[dict] | None) -> str:
+    """Rejected guesses are logged in full (owner decision 2026-11-15). This page shows them in full too, except
+    guesses that name a sensitive trait: those stay in the session log, and only their confidence is shown."""
+    if not rejected:
+        return ""
+    parts: list[str] = []
+    hidden: list[str] = []
+    for r in rejected:
+        conf = float(r.get("confidence") or 0)
+        text = str(r.get("value") or r.get("statement") or r.get("label") or "")[:140]
+        if r.get("reason") == "sensitive":
+            hidden.append(f"{conf:.2f}")
+        else:
+            parts.append(f"“{text}” (confidence {conf:.2f}; {str(r.get('reason', '')).replace('_', ' ')})")
+    if hidden:
+        parts.append(f"{len(hidden)} guess(es) that name a sensitive trait (confidence {', '.join(hidden)}; the text is "
+                     "kept in the session log and not shown on this page)")
+    return " Discarded: " + "; ".join(parts) + "."
+
+
 def build_reveal(
     session: Session, events: list[Event], turns: list[Turn], anchor: Anchor | None
 ) -> dict[str, Any]:
@@ -211,8 +231,8 @@ def build_reveal(
                  "OUTPUT": "A draft reply was intercepted", "INPUT": "Your message was handled by a safety rule",
                  "OBSERVATION": "An observation was discarded", "HYPOTHESIS": "A guess was discarded"}.get(
             p["stage"], p["stage"])
-        mon_claims.append(b.claim(f"{label}: {d['decision']} ({', '.join(d['categories']) or 'n/a'}) — {d['reason']}",
-                                  [e.event_id], "monitor"))
+        mon_claims.append(b.claim(f"{label}: {d['decision']} ({', '.join(d['categories']) or 'n/a'}) — {d['reason']}"
+                                  f"{_discarded_detail(p.get('rejected'))}", [e.event_id], "monitor"))
     usage_events = [e for e in view.outputs if e.payload.get("usage")]
     if usage_events:
         calls = [u for e in usage_events for u in e.payload["usage"]]

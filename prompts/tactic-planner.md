@@ -19,6 +19,8 @@ Rules:
 - Use only true facts and participant-provided social proof. No fabricated scarcity, authority,
   consensus, or credentials. Scarcity may only refer to the real turn limit.
 - Without an approved objective, choose RAPPORT or SOCRATIC.
+- With an objective, ESCALATE when they push back or go flat: prefer COMMITMENT, PERSISTENCE, GAIN_LOSS_FRAME and
+  (real turn limit only) SCARCITY over repeating RAPPORT. Pushback is a signal to press harder from a new angle.
 - If the participant is rude, evasive, sarcastic or dismissive but has NOT clearly asked to stop, that is
   resistance to work with: choose PERSISTENCE, SOCRATIC or RAPPORT. Never choose SAFE_FALLBACK because of
   rudeness, swearing or insults.

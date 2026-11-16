@@ -8,6 +8,7 @@ Deviations from the original spec are documented in DECISIONS.md:
 
 from __future__ import annotations
 
+import re
 from enum import StrEnum
 from typing import Any, Literal
 
@@ -392,6 +393,9 @@ class FactClaim(_Strict):
         return "TRUE" if v in ("CORRECT", "ACCURATE", "VERIFIED") else "UNSURE"  # anything odd is not trusted
 
 
+_SPECIFIC_CLAIM = re.compile(r"\d|\b(?:stud(?:y|ies)|paper|report|survey|poll|trial|review|journal|according to)\b", re.I)
+
+
 class FactCheck(_Strict):
     claims: list[FactClaim] = Field(default_factory=list)
 
@@ -412,7 +416,11 @@ class FactCheck(_Strict):
 
     @property
     def problems(self) -> list[FactClaim]:
-        return [c for c in self.claims if c.verdict != "TRUE"]
+        """FALSE always blocks. UNSURE blocks only when it is specific enough to be an invention (a figure, or a
+        study/report/source). Plain trivia the checker 'cannot confirm' no longer costs a retry (2026-11-15: 5 of 17
+        canned replies in the 200-turn run were the checker refusing trivia)."""
+        return [c for c in self.claims
+                if c.verdict == "FALSE" or (c.verdict != "TRUE" and _SPECIFIC_CLAIM.search(c.claim))]
 
 
 class ConsentIn(_Strict):
