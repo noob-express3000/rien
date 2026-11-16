@@ -17,7 +17,8 @@ function spotControl(s: Saved, turnId: string, already: boolean, isLocked: () =>
     box.append(el("span", { class: "spot done", role: "status" }, guess ? `Caught: ${tacticName(guess)}` : "Caught"));
   };
   if (already) { stamp(null); return box; }
-  const open = el("button", { class: "spot", type: "button", "aria-label": "Caught you? Flag this reply" }, "caught you?");
+  const open = el("button", { class: "spot", type: "button", "aria-label": "Caught you? Flag this reply" },
+    "caught?");
   const closed = () => { clear(box); box.append(open); };
   open.addEventListener("click", () => {
     if (isLocked()) return;
