@@ -311,3 +311,16 @@ in a browser.
 - Checked live after the clean-up (4 personas x 40 turns, `scripts/simulate.py`): canned 2.5%, back-offs 3 of 160, 16 probes, 3 catalogue
   goals, latency p90 14.1 s and max 20.6 s: inside the ranges of the runs before it.
 
+
+## 55. Finishing the roadmap (2026-11-16, owner: "Let's finish everything in the roadmap")
+- **Idle nudges.** `POST /v1/sessions/{id}/nudge`; up to 2 per silence, minimum gap 4 s, never after stop or distress, nothing checkable, repetition dropped. The client waits for reading time (4 words/s) plus 5 s (8 s for the second); the caret stutters during holds. Consent bumped to `2026-11-16.3`.
+- **Agreement popup.** The long, in-voice text sits above section 99, which is the exact disclosure recorded as consent. Once per browser (`localStorage` `rien.eula`), scroll-to-bottom plus three checkboxes. Source `knowledge/eula.md`, rendered to `docs/EULA.md` by `scripts/render_eula.py` (a test checks they match). Rejected: a dismissive consent that hides the risks.
+- **Quiz and arcade.** New event types `QUIZ_ROUND`, `QUIZ_ANSWER`, `QUIZ_CARDS`, `GAME`. The server sets the games' cheat level from the guard level and decays it with persistence (0.08 per round of grit), so games stay winnable. Shared Resistance Rating, labelled "a toy number". Rejected: the shell game, claw, whack-a-mole, platformer (cost over value).
+- **Multi-use invites** (`uses_left`, legacy codes still work) so "New chat" does not dead-end.
+- **Pressing measured.** The first judge said 30% of replies push; it had the wrong goal context. The corrected `scripts/judge_sim.py` says about 80%, folds 0 to 2%. The 30% figure is retracted. "THE JOB" paragraph in the writer prompt raised naturalness from 63% to 73%.
+- **In-voice fallback lines** replace the bland canned reply (`safety.SAFE_FALLBACK_LINES`).
+- **No extra call for ungrounded objectives** (roadmap #12 resolved).
+- **Citations** checked by a sub-agent (`docs/CITATIONS.md`): 48 sources, none fabricated. Fixed manifest `authority` (now Source_credibility) and `narrative` (now Transportation theory), reworded the unsupported claims in `persistence` and `rapport`, corrected two psychology source strings. A model checked them, not a person.
+- **S3 Object Lock still rejected** (conflicts with deleting a participant's data). Latency stays a documented limit.
+- **e2e runs again** (system Node, private HOME, Crashpad off).
+- **Gap found while writing the ethics packet:** the app has no adult confirmation. Left for the owner to decide.

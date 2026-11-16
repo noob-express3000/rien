@@ -56,7 +56,8 @@ pinned in `infra/cdk.json`; the live scripts read them from there (`scripts/_liv
       main.py, routes.py   app factory, Lambda handler, thin HTTP API (no rules here)
       engine.py            Engine core: sessions, consent, process_message, the per-turn pipeline, exit, ratings, report
       engine_analysis.py   AnalysisMixin: record observations and guesses, advance or pick the objective, choose the tactic
-      engine_reply.py      ReplyMixin: write, check, repair, fall back, end persuasion
+      engine_reply.py      ReplyMixin: write, check, repair, fall back, end persuasion, idle nudge()
+      engine_quiz.py       QuizMixin: quiz rounds, answers, cards, game parameters and results
       engine_common.py     constants and errors shared by the above
       safety/              deterministic policy (the public surface is `from app import safety`)
         inputs.py            stop, distress, injection, identity, decision requests
@@ -69,6 +70,7 @@ pinned in `infra/cdk.json`; the live scripts read them from there (`scripts/_liv
       catalogue.py         30 pre-vetted objectives, probes, movability/fit/relevance scoring
       tactic_selector.py   tactic choice from what actually moved THIS person
       playbook.py          documented techniques picked per reply (never named to the participant)
+      quiz.py, games.py    quiz cards loader; arcade director parameters (cheat level from guard level, decay with grit)
       pacing.py            guard score and the deliberate reply delay
       mirror.py            how the participant types (length, case, punctuation), and plan hygiene
       research.py          Exa topic lookup, cleaned and ranked, recorded in the reveal
@@ -79,10 +81,10 @@ pinned in `infra/cdk.json`; the live scripts read them from there (`scripts/_liv
       reporting.py         reveal assembly, validator, HTML case file
       reveal_sections.py   one function per reveal section; reveal_text.py fixed prose
       reveal_extras.py     score, stance graph, rewind
-    frontend/src/          main (wiring), frame (CRT, menus), consent, chat, reveal, sound, card, graph, rewind
+    frontend/src/          main (wiring), frame (CRT, menus, shortcuts), eula, boot, consent, chat, quiz, games, reveal, sound, card, graph, rewind
     infra/                 AWS CDK (Python), guardrail definition
     prompts/               model prompt contracts (strict JSON)
-    knowledge/             reference summaries, 37-entry psychology playbook, objective catalogue
+    knowledge/             reference summaries, psychology playbook, objective catalogue, quiz cards, EULA text
     scripts/               build, deploy, red-team, e2e, simulate, live scenarios, fact-check benchmark
 
 The engine only talks to two interfaces, so it runs the same way with:
@@ -97,6 +99,10 @@ The engine only talks to two interfaces, so it runs the same way with:
     POST   /v1/sessions/{id}/consent    invite code + 3 confirmations -> session token
     GET    /v1/sessions/{id}            transcript, flags, each reply's guard level (token)
     POST   /v1/sessions/{id}/messages   one turn: reply, guard, reply_delay_ms (token)
+    POST   /v1/sessions/{id}/nudge      idle nudge: {nudge: null | {turn_id, entity_text, nudge_index}} (token)
+    GET    /v1/quiz, POST .../quiz/round|answer|cards      quiz (token for the POSTs)
+    GET    /v1/sessions/{id}/games/{game}/params, POST .../games   arcade parameters and results (token)
+    GET    /v1/eula, GET /v1/intro              agreement text; intro video info (no auth)
     POST   /v1/sessions/{id}/spots      flag a reply as manipulation; recorded, no model call (token)
     POST   /v1/sessions/{id}/exit       ends in ONE request, NO model call (token)
     GET    /v1/sessions/{id}/reveal     participant-facing reveal (token)
@@ -172,7 +178,7 @@ report; a tombstone session record remains. Discarded guesses are stored in full
 non-sensitive ones in full and only the confidence of ones that name a sensitive trait.
 
 
-7. Safety boundaries (enforced in code; consent v2026-11-16.2 says what the AI may do)
+7. Safety boundaries (enforced in code; consent v2026-11-16.3 says what the AI may do)
 ---------------------------------------------------------------------------------------
 
 May push: an opinion or a well-established fact, on any topic including money, health, law and political issues.

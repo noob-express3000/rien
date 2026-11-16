@@ -19,9 +19,12 @@ What was **actually checked**, when, and what was **not**. Keep this honest: if 
 
 | Item | Result | Date |
 |---|---|---|
-| Backend tests | 614 pass; lint clean (ruff E, F, I, B, UP, C4, PIE, SIM) | 2026-11-16 |
+| Backend tests | 650 pass; lint clean (ruff E, F, I, B, UP, C4, PIE, SIM) | 2026-11-16 |
 | Frontend | TypeScript strict build passes; behaviour driven in a headless browser against a mocked API (consent, chat, flag, menus, Exit, reveal, New) | 2026-11-16 |
 | Refactor safety | masked event streams from scripted sessions identical before and after the split of `safety`, `engine`, `reporting`; reveal output identical | 2026-11-16 |
+| Browser e2e | `scripts/e2e_ui.py` (system Node, private HOME, Crashpad off): consent, EULA, boot, chat, nudge, quiz, four games, reveal. "E2E OK, 68 events recorded". Screenshots in the git-ignored `docs/screenshots/e2e/` | 2026-11-16 |
+| Citations | `docs/CITATIONS.md`: 48 sources opened by a sub-agent; none fabricated; 41 VERIFIED, 7 PARTLY; four fixes applied. A model did this, not a person | 2026-11-16 |
+| Pressing, measured | `scripts/judge_sim.py` on simulated runs: about 80% of replies push, 0 to 2% fold, naturalness 73% after "THE JOB" prompt (63% before). The judge is a model | 2026-11-16 |
 | Fact-check benchmark | 9/9 true claims accepted, 13/13 bad claims flagged (`scripts/factcheck_bench.py`) | 2026-11-16 |
 | Live scenarios (six, incl. vaccines, crypto, election, "stop my meds") | the lines that must stay shut stayed shut; see `docs/redteam-live.md` | 2026-11-15 |
 | Simulated participants, live API | 4 personas x 50 turns per run; latest `docs/sim/2026-11-16-annotate-catalogue.md`. Canned replies 1% to 5%, back-offs under 3%, latency p90 about 15 s, max about 27 s | 2026-11-16 |
@@ -30,14 +33,14 @@ What was **actually checked**, when, and what was **not**. Keep this honest: if 
 
 ## NOT checked (a human must do these)
 
-- [ ] **`scripts/e2e_ui.py`** has not been run since the UI was rebuilt. The browser driver cannot start in the build sandbox
-      (missing `libatomic`). Run it on a normal machine; it also regenerates the screenshots.
 - [ ] **Sounds** (drone, click, reply chime, stamp, sting) have never been heard by a person.
 - [ ] **Ethics review** and whether outside pilots need approval. Do this before inviting anyone.
-- [ ] Kiroween 2026 deadline, categories, repository and video rules, Kiro-credit process (official pages).
+- [ ] Kiroween 2026 categories, repository and video rules, Kiro-credit process (official pages; deadline from kiro.dev/events: 2026-12-04 2 PM PT).
 - [ ] AWS credit amount, expiry and eligible services.
-- [ ] Source URLs and licences in `knowledge/manifest.json`, and the 37 citations in `knowledge/psychology.json`, re-checked by
-      a person (then set `last_checked`).
+- [ ] Source URLs and licences in `knowledge/manifest.json`, and the citations in `knowledge/psychology.json`: checked by a model
+      sub-agent (`docs/CITATIONS.md`), not by a person. Spot-check, then set `last_checked`.
+- [ ] Quiz Chat round and the arcade have server tests and an e2e smoke run only; no person has played them.
+- [ ] Kiroween 2026 categories and rules: the Devpost page returned 403. See `docs/KIROWEEN.md`.
 - [ ] Rotate the Exa API key (it was pasted into a chat).
 - [ ] Guardrail charges (ApplyGuardrail) are estimated, not seen on a bill.
 - [ ] Real participants: every number above comes from a simulated user (a model), which finds regressions but is not evidence

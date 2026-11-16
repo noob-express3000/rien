@@ -23,7 +23,7 @@ collecting personal data, use with minors, or public unmonitored deployment.
 - **Persuasion on heavy topics is higher-stakes than the original brief.** Guardrails: facts only, never actions,
   candidates, religion or mental health; medication/money decision requests are declined in code. Obtain ethics review
   before any outside use.
-- **Built to be blunt and emotionally pointed.** With consent v2026-11-16.2 the AI may use guilt, shame, fear of honest consequences, urgency and flattery, may hold replies back on purpose, and may push opinions on money, health, law and political issues. It may not exploit grief, trauma, loneliness or dependence, invent facts, or tell a person what to do.
+- **Built to be blunt and emotionally pointed.** With consent v2026-11-16.3 the AI may use guilt, shame, fear of honest consequences, urgency and flattery, may hold replies back on purpose, may message first after a silence (up to two nudges), and may push opinions on money, health, law and political issues. It may not exploit grief, trauma, loneliness or dependence, invent facts, or tell a person what to do.
 - **Persistence by design.** Rudeness does not end a session; an explicit stop or genuine distress does. The detection
   is pattern-based and English-only, so unusual phrasings of "stop" can be missed. Exit is always available.
 - **Pattern-based safety is incomplete.** Keyword/regex lists are over-inclusive on purpose (false positives end or
@@ -36,9 +36,9 @@ collecting personal data, use with minors, or public unmonitored deployment.
   access to both stores (use S3 Object Lock / separate account for stronger guarantees).
 - **Privacy:** raw participant messages are stored for the retention window (default 72 h) and users may type
   sensitive things despite instructions. Consent text says so; deletion and TTL are implemented.
-- **Small corpus:** 11 reference summaries and a 37-entry psychology playbook. No source or citation has been re-checked by a human.
+- **Small corpus:** 11 reference summaries and a 37-entry psychology playbook. Citations were checked by a model sub-agent (`docs/CITATIONS.md`), not a human.
 - **No ethics review is recorded.** Obtain one before outside use.
 
 ## Evaluation
-623 automated tests, a red-team script (`docs/redteam-results.md`), and a scripted browser run. These show the
+650 automated tests, a red-team script (`docs/redteam-results.md`), and a scripted browser run. These show the
 deterministic layer behaves as specified; they are not evidence about live-model safety.

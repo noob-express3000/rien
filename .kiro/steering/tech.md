@@ -20,7 +20,7 @@
 - Tests: `. .venv/bin/activate && python -m pytest -q`
 - Lint: `ruff check backend scripts`; types: `(cd frontend && npm run typecheck)`
 - Red-team: `python scripts/run_regression.py` (the safety hook runs it on every save of a safety, engine or reveal file)
-- UI end-to-end (needs a built frontend + Chromium): `python scripts/e2e_ui.py`
+- UI end-to-end (needs a built frontend + Chromium): `export PLAYWRIGHT_NODEJS_PATH=$(which node); python scripts/e2e_ui.py` (private HOME, Crashpad off; screenshots to git-ignored `docs/screenshots/e2e/`)
 - Lambda bundle: `scripts/build-lambda.sh`; deploy: `cd infra && npx aws-cdk@2 deploy rien --require-approval never`
 - Live checks (AWS credentials; `.local/simenv.sh`-style env for the stack outputs): `scripts/simulate.py`, `scripts/live_scenarios.py`
 - Do not start long-running dev servers from the agent shell.

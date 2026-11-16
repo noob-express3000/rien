@@ -172,9 +172,8 @@ def test_fail_closed_config():
 
 def test_a_multi_use_invite_starts_that_many_sessions_and_no_more(store):
     from app.store import hash_code
-    from fastapi.testclient import TestClient
-
     from conftest import PEPPER, Session, create_app_for_tests
+    from fastapi.testclient import TestClient
 
     store.add_invite(hash_code("MULTI-1", PEPPER), uses=2)
     client = TestClient(create_app_for_tests(store, FakeProvider()))
