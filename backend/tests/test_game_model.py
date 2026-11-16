@@ -90,6 +90,8 @@ def test_bad_input_is_rejected_and_the_game_must_exist_and_be_live(store):
     ("trail", {"gaps": [0.1, 9, 1.5]}, "gaps", [0.8, 2.4, 1.5]),
     ("trail", {"gaps": "fast"}, "gaps", None),
     ("trail", {"gaps": []}, "gaps", None),
+    ("rps", {"rps": {"move": "PAPER"}}, "move", "PAPER"),  # the wrapped shape gpt-oss sometimes returns
+    ("poker", {"poker": {"discard": [0, 1, 4]}}, "discard", [0, 1, 4]),
 ])
 def test_code_keeps_only_legal_moves(game, raw, field, expected):
     assert games.clean_move(game, raw, STATES[game])[field] == expected

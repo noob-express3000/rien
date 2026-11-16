@@ -44,6 +44,8 @@ def clean_line(raw: object) -> str:
 def clean_move(game: str, raw: dict, state: dict) -> dict:
     """Keep only what is legal for this game and inside its limits. Anything else becomes None, and the browser plays the
     plain code move. Nothing here can make a game unwinnable: the browser still applies every winnability rule."""
+    if isinstance(raw.get(game), dict):  # measured live: gpt-oss sometimes wraps the answer as {"rps": {...}}
+        raw = raw[game]
     out: dict = {"move": None, "discard": None, "pick": None, "gaps": None, "line": clean_line(raw.get("line"))}
     if game == "rps":
         m = raw.get("move")
