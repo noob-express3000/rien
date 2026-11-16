@@ -4,6 +4,7 @@ import { bootSequence, maybeIntro } from "./boot";
 import { chatView } from "./chat";
 import { consentView } from "./consent";
 import { ensureEula } from "./eula";
+import { el } from "./dom";
 import { ENDED, routes } from "./frame";
 import { gameView } from "./games";
 import { quizView } from "./quiz";
@@ -29,7 +30,25 @@ async function resume(): Promise<void> {
   }
 }
 
+/** If something unexpected throws, say so once and offer a reload. The chat lives on the server, so a reload loses nothing. */
+let toastUp = false;
+function safetyNet(): void {
+  const show = () => {
+    if (toastUp) return;
+    toastUp = true;
+    const close = () => { t.remove(); window.setTimeout(() => { toastUp = false; }, 15_000); };
+    const t = el("div", { class: "toast", role: "alert" },
+      el("span", {}, "Something broke on this page. Your chat is safe on the server."),
+      el("button", { type: "button", class: "small", onclick: () => location.reload() }, "RELOAD"),
+      el("button", { type: "button", class: "ghost small", onclick: close }, "DISMISS"));
+    document.body.append(t);
+  };
+  window.addEventListener("unhandledrejection", show);
+  window.addEventListener("error", (ev) => { if (!/ResizeObserver/.test(ev.message)) show(); });
+}
+
 async function boot(): Promise<void> {
+  safetyNet();
   await bootSequence();
   await maybeIntro();
   await resume();

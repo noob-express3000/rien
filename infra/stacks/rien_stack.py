@@ -24,6 +24,12 @@ from aws_cdk import (
     aws_budgets as budgets,
 )
 from aws_cdk import (
+    aws_cloudwatch as cw,
+)
+from aws_cdk import (
+    aws_cloudwatch_actions as cw_actions,
+)
+from aws_cdk import (
     aws_dynamodb as ddb,
 )
 from aws_cdk import (
@@ -37,6 +43,12 @@ from aws_cdk import (
 )
 from aws_cdk import (
     aws_lambda as _lambda,
+)
+from aws_cdk import (
+    aws_sns as sns,
+)
+from aws_cdk import (
+    aws_sns_subscriptions as subs,
 )
 from aws_cdk import (
     aws_logs as logs,
@@ -168,6 +180,24 @@ class RienStack(Stack):
         events.Rule(self, "PurgeSchedule", description="Delete session data at the end of its retention window",
                     schedule=events.Schedule.rate(Duration.minutes(purge_minutes)),
                     targets=[targets.LambdaFunction(fn, retry_attempts=0)])
+
+        # ---- alarms: failures should be seen, not discovered. They email `budget_email` (set it at deploy time); with no email
+        # they still show as ALARM in the CloudWatch console. See docs/RUNBOOK.md. ----
+        alert_email = ctx("budget_email") or ""
+        alerts = sns.Topic(self, "Alerts", display_name=f"{project} alarms")
+        if alert_email:
+            alerts.add_subscription(subs.EmailSubscription(alert_email))
+        five = Duration.minutes(5)
+        for alarm_id, metric, threshold, why in [
+            ("LambdaErrors", fn.metric_errors(period=five, statistic="Sum"), 3, "the API function raised 3 or more errors in 5 minutes"),
+            ("Api5xx", api.metric_server_error(period=five, statistic="Sum"), 5, "the API returned 5 or more server errors in 5 minutes"),
+            ("Throttled", fn.metric_throttles(period=five, statistic="Sum"), 1, "requests were throttled (the account runs out of concurrency)"),
+            ("SlowTurns", fn.metric_duration(period=five, statistic="p99"), 27000, "the slowest turns are within 3 s of the 30 s API limit"),
+        ]:
+            alarm = cw.Alarm(self, alarm_id, metric=metric, threshold=threshold, evaluation_periods=1,
+                             comparison_operator=cw.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+                             treat_missing_data=cw.TreatMissingData.NOT_BREACHING, alarm_description=why)
+            alarm.add_alarm_action(cw_actions.SnsAction(alerts))
 
         # ---- cost controls ----
         email = ctx("budget_email") or ""

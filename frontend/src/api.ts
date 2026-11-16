@@ -54,8 +54,25 @@ export const saved = {
   clear() { sessionStorage.removeItem(KEY); },
 };
 
+const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/** Reads are safe to repeat, so a dropped connection or a gateway hiccup gets two more tries. Writes are never repeated blindly. */
+async function send(method: string, path: string, init: RequestInit): Promise<Response> {
+  const tries = method === "GET" ? 3 : 1;
+  for (let i = 1; ; i++) {
+    try {
+      const res = await fetch(path, init);
+      if (i < tries && [502, 503, 504].includes(res.status)) { await wait(400 * 3 ** (i - 1)); continue; }
+      return res;
+    } catch (e) {
+      if (i >= tries) throw e;
+      await wait(400 * 3 ** (i - 1));
+    }
+  }
+}
+
 async function call<T>(method: string, path: string, body?: unknown, token?: string): Promise<T> {
-  const res = await fetch(path, {
+  const res = await send(method, path, {
     method,
     headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body),

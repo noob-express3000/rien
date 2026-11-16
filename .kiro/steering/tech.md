@@ -30,3 +30,6 @@
   anything that touches `backend/app/safety/`, the consent text or the reveal.
 - Concurrency: the AWS account limit (10 concurrent Lambdas, which is also the minimum unreserved pool) is the ceiling; a
   reserved-concurrency cap cannot be set until the account limit is raised.
+- Frontend tests: `cd frontend && npm test` runs property-based tests (fast-check on Node's built-in runner, no vitest: its
+  dev dependencies carry a critical advisory) for `mazecore.ts`. The 3D games (`game3d.ts`, Three.js) are a separate chunk, loaded only
+  when a 3D game opens, and fall back to flat canvas when WebGL is missing, motion is off, or the context is lost.

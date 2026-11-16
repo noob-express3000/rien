@@ -239,6 +239,8 @@ button.small, .canvas button.small { font-size: 1rem; padding: .15rem .7rem; let
 .mazecanvas.hit { border-color: var(--warn); box-shadow: 0 0 22px #ff3b3b88; }
 .dpad { display: grid; grid-template-columns: repeat(3, 4.4rem); grid-template-rows: repeat(2, 3.6rem); gap: .4rem; justify-content: center; }
 .dir { min-height: 0; font-size: 1.15rem; }
+.move3 { display: grid; grid-template-columns: 1fr 1.7fr 1fr 1fr; gap: .4rem; }
+.move3 .tile { min-height: 4rem; font-size: 1.1rem; letter-spacing: .06em; padding-inline: .2rem; }
 .dir.up { grid-column: 2; grid-row: 1; } .dir.left { grid-column: 1; grid-row: 2; }
 .dir.down { grid-column: 2; grid-row: 2; } .dir.right { grid-column: 3; grid-row: 2; }
 .tile.jump { min-height: 5rem; font-size: 1.8rem; letter-spacing: .2em; background: #12200c; border-color: var(--accent); color: var(--accent); }
@@ -314,3 +316,9 @@ blockquote { margin: .4rem 0; padding: .4rem .8rem; border-left: 3px solid var(-
 .gritlabel { position: absolute; inset: 0; display: grid; place-items: center; font-size: .85rem; letter-spacing: .3em; mix-blend-mode: difference; color: #fff; }
 .mazecanvas { display: block; max-width: 100%; border: 1px solid var(--line); image-rendering: pixelated; background: #030503; }
 .dpad { display: flex; gap: .4rem; margin-top: .5rem; flex-wrap: wrap; }
+
+/* the safety net: one small bar above the tab bar */
+.toast { position: fixed; left: .6rem; right: .6rem; bottom: calc(5.4rem + env(safe-area-inset-bottom)); z-index: 120; display: flex; gap: .6rem;
+  align-items: center; flex-wrap: wrap; padding: .6rem .8rem; background: #1a0707; border: 1px solid var(--warn); border-radius: 10px;
+  font-family: "VT323", ui-monospace, monospace; font-size: 1.15rem; max-width: 40rem; margin-inline: auto; }
+.toast span { flex: 1 1 14rem; }

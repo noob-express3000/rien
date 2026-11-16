@@ -5,15 +5,19 @@
 import { api, saved, type GameParams } from "./api";
 import { el } from "./dom";
 import { ENDED, errorText, openHome, shellWith } from "./frame";
+import { carveMaze, shiftWalls, type Cell } from "./mazecore.ts";
 import { sound } from "./sound";
+import type { TrailState } from "./game3d.ts";  // a type only: the 3D code itself loads on demand
 
 type Game = "rps" | "poker" | "maze" | "trail";
 
 class Run {
+  static note: string | null = null;  // shown once on the next game, e.g. after the graphics gave out
+  static take(): string | null { const n = Run.note; Run.note = null; return n; }
   wins = 0; losses = 0; rounds = 0; retries = 0; acts = 0; lastLost = false;
   readonly ticker: string[] = [];
   private readonly t0 = Date.now();
-  readonly line = el("p", { class: "director", "aria-live": "polite" }, "THE DIRECTOR IS WATCHING");
+  readonly line = el("p", { class: "director", "aria-live": "polite" }, Run.take() ?? "THE DIRECTOR IS WATCHING");
   readonly fill = el("span", { class: "gritfill" });
   readonly bar = el("div", { class: "grit", title: "grit" }, el("span", { class: "gritlabel" }, "GRIT"), this.fill);
   readonly you = el("span", { class: "pill you" }, "YOU 0");
@@ -50,6 +54,21 @@ const TITLES: Record<Game, [string, string]> = {
   trail: ["TRAIL", "Jump the spikes and reach the end. Tap, press space, or hit the button. Fall, and you start over."],
 };
 
+// 3D is used when the browser has WebGL and the person has not turned motion off; otherwise (or if the graphics give out)
+// the flat version plays. The 3D code is its own chunk, fetched only here.
+let prefer2d = false;
+async function load3d(): Promise<typeof import("./game3d.ts") | null> {
+  const calm = document.documentElement.classList.contains("reduce-motion") || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (prefer2d || calm) return null;
+  try { const m = await import("./game3d.ts"); return m.webglAvailable() ? m : null; } catch { return null; }
+}
+const graphicsLost = (game: Game) => () => {
+  prefer2d = true;
+  Run.note = "THE GRAPHICS GAVE OUT. PLAYING FLAT.";
+  void gameView(game, true);
+};
+const loading = () => shellWith({ left: backButton() }, el("p", { class: "status" }, "Loading…"));
+
 const backButton = () => el("button", { class: "ghost small", type: "button", onclick: () => openHome("ARCADE") }, "‹ ARCADE");
 
 /** Every game starts on its own card, so there is never a surprise and never a stray control. */
@@ -78,7 +97,8 @@ export async function gameView(game: Game, quick = false): Promise<void> {
     if (game === "poker") p.rounds_to_win += 1;
     p.cheat = Math.min(0.9, p.cheat * 1.25);
     const run = new Run(p);
-    const start = () => ({ rps, poker, maze, trail } as Record<Game, (r: Run) => void>)[game](run);
+    const start = () => void Promise.resolve(({ rps, poker, maze, trail } as Record<Game, (r: Run) => void | Promise<void>>)[game](run))
+      .catch((e) => shellWith({ left: backButton() }, el("p", { class: "error", role: "alert" }, errorText(e))));
     if (quick) start(); else intro(game, start);
   } catch (e) { shellWith({ left: backButton() }, el("p", { class: "error", role: "alert" }, errorText(e))); }
 }
@@ -181,54 +201,39 @@ function poker(run: Run): void {
 }
 
 // ------------------------------------------------------------------ maze (the walls move)
-function maze(run: Run): void {
+const VEC: ReadonlyArray<readonly [number, number]> = [[0, -1], [1, 0], [0, 1], [-1, 0]];  // north, east, south, west
+
+async function maze(run: Run): Promise<void> {
+  loading();
+  const g3d = await load3d();
   const W = 29, H = 19, C = 20;
-  const g: number[][] = Array.from({ length: H }, () => Array(W).fill(1));
-  const carve = (x: number, y: number) => {
-    g[y][x] = 0;
-    for (const [dx, dy] of [[2, 0], [-2, 0], [0, 2], [0, -2]].sort(() => Math.random() - 0.5)) {
-      const nx = x + dx, ny = y + dy;
-      if (nx > 0 && ny > 0 && nx < W - 1 && ny < H - 1 && g[ny][nx] === 1) { g[y + dy / 2][x + dx / 2] = 0; carve(nx, ny); }
-    }
-  };
-  carve(1, 1);
-  const exit = { x: W - 2, y: H - 2 };
-  const me = { x: 1, y: 1 };
-  const path = (): [number, number][] | null => {  // shortest way from me to the exit, so the director knows where you are headed
-    const prev = new Map<string, string>(); const q: [number, number][] = [[me.x, me.y]]; prev.set(`${me.x},${me.y}`, "");
-    while (q.length) {
-      const [x, y] = q.shift() as [number, number];
-      if (x === exit.x && y === exit.y) { const out: [number, number][] = []; let k = `${x},${y}`; while (k) { const [a, b] = k.split(",").map(Number); out.push([a, b]); k = prev.get(k) ?? ""; } return out.reverse(); }
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const nx = x + dx, ny = y + dy, key = `${nx},${ny}`;
-        if (g[ny]?.[nx] === 0 && !prev.has(key)) { prev.set(key, `${x},${y}`); q.push([nx, ny]); }
-      }
-    }
-    return null;
-  };
-  const canvas = el("canvas", { width: W * C, height: H * C, class: "mazecanvas", tabindex: 0, "aria-label": "maze" }) as HTMLCanvasElement;
-  const ctx = canvas.getContext("2d") as CanvasRenderingContext2D;
+  const g = carveMaze(W, H);
+  const exit: Cell = { x: W - 2, y: H - 2 };
+  const me: Cell = { x: 1, y: 1 };
+  let turns = Math.max(0, VEC.findIndex(([dx, dy]) => g[me.y + dy]?.[me.x + dx] === 0));  // quarter turns; face an open way
+  const facing = () => ((turns % 4) + 4) % 4;
+  const view3 = g3d ? g3d.createMazeView(g, exit, graphicsLost("maze")) : null;
+
+  // the flat renderer, which is also the fallback
+  const flat = el("canvas", { width: W * C, height: H * C, class: "mazecanvas", tabindex: 0, "aria-label": "maze" }) as HTMLCanvasElement;
+  flat.dataset.mode = "2d";
+  const ctx = flat.getContext("2d") as CanvasRenderingContext2D;
+  const canvas = view3 ? view3.canvas : flat;
   const draw = () => {
-    ctx.fillStyle = "#030503"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    if (view3) { view3.setView(me.x, me.y, turns); return; }
+    ctx.fillStyle = "#030503"; ctx.fillRect(0, 0, flat.width, flat.height);
     g.forEach((row, y) => row.forEach((v, x) => { if (v) { ctx.fillStyle = "#1c3a0c"; ctx.fillRect(x * C, y * C, C - 1, C - 1); } }));
     ctx.fillStyle = "#ffb000"; ctx.fillRect(exit.x * C + 4, exit.y * C + 4, C - 8, C - 8);
     ctx.fillStyle = "#b6ff00"; ctx.fillRect(me.x * C + 3, me.y * C + 3, C - 6, C - 6);
   };
+
   let moves = 0, shifts = 0, over = false;
   const every = Math.max(3, (run.p.shift_every ?? 6) - 2);
-  const shiftWalls = () => {  // close the corridor ahead of you, keep one way open, and quietly loosen the maze
-    const p = path();
-    if (!p || p.length < 6) return;
-    const ahead = p[3 + Math.floor(Math.random() * Math.min(3, p.length - 4))];
-    if (g[ahead[1]][ahead[0]] === 0 && !(ahead[0] === exit.x && ahead[1] === exit.y)) {
-      g[ahead[1]][ahead[0]] = 1;
-      if (!path()) g[ahead[1]][ahead[0]] = 0;  // never seal it: always winnable
-      else { run.cheats(); shifts += 1; }
-    }
-    const walls: [number, number][] = [];
-    for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) if (g[y][x] === 1) walls.push([x, y]);
-    const [wx, wy] = walls[Math.floor(Math.random() * walls.length)];
-    g[wy][wx] = 0;  // persistence pays: every shift also opens something
+  const doShift = () => {
+    const s = shiftWalls(g, me, exit);
+    if (s.closed) { run.cheats(); shifts += 1; sound.tick(); }
+    const changed = [s.closed, s.opened].filter((c): c is [number, number] => !!c);
+    if (changed.length) view3?.sync(changed);
     if (shifts >= 8) { run.p.cheat = 0; run.say("DIRECTOR: LOSING INTEREST"); }
   };
   const counter = el("span", { class: "pill" }, "MOVES 0");
@@ -238,18 +243,30 @@ function maze(run: Run): void {
     me.x += dx; me.y += dy; moves += 1;
     counter.textContent = `MOVES ${moves}`;
     if (shifts > 0) { run.retries += 1; run.fill.style.width = `${Math.min(100, run.retries * 5)}%`; }
-    if (run.p.cheat > 0 && moves % every === 0) shiftWalls();
+    if (run.p.cheat > 0 && moves % every === 0) doShift();
     draw();
     if (me.x === exit.x && me.y === exit.y) {
       over = true; run.rounds = moves; run.wins = 1; run.losses = shifts;
       void run.finish("maze", true);
+      view3?.dispose();
       stage.replaceChildren(ending("maze", true, `Out, in ${moves} moves.`));
     }
   };
+  // first person: forward and back follow where you face, and you turn in quarter turns
+  const forward = () => step(VEC[facing()][0], VEC[facing()][1]);
+  const back = () => step(-VEC[facing()][0], -VEC[facing()][1]);
+  const turn = (d: number) => { if (!over) { turns += d; draw(); sound.click(); } };
+
   const onKey = (ev: KeyboardEvent) => {
     if (!canvas.isConnected) { window.removeEventListener("keydown", onKey); return; }
-    const k = ({ ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], w: [0, -1], s: [0, 1], a: [-1, 0], d: [1, 0] } as Record<string, [number, number]>)[ev.key];
-    if (k) { ev.preventDefault(); step(k[0], k[1]); }
+    const k = ev.key.toLowerCase();
+    if (view3) {
+      const act = ({ arrowup: forward, w: forward, arrowdown: back, s: back, arrowleft: () => turn(-1), a: () => turn(-1), arrowright: () => turn(1), d: () => turn(1) } as Record<string, () => void>)[k];
+      if (act) { ev.preventDefault(); act(); }
+      return;
+    }
+    const m = ({ arrowup: [0, -1], arrowdown: [0, 1], arrowleft: [-1, 0], arrowright: [1, 0], w: [0, -1], s: [0, 1], a: [-1, 0], d: [1, 0] } as Record<string, [number, number]>)[k];
+    if (m) { ev.preventDefault(); step(m[0], m[1]); }
   };
   window.addEventListener("keydown", onKey);
   // swipe on the maze, for phones
@@ -258,22 +275,50 @@ function maze(run: Run): void {
   canvas.addEventListener("pointerup", (ev) => {
     const dx = ev.clientX - sx, dy = ev.clientY - sy;
     if (Math.max(Math.abs(dx), Math.abs(dy)) < 18) return;
-    if (Math.abs(dx) > Math.abs(dy)) step(dx > 0 ? 1 : -1, 0); else step(0, dy > 0 ? 1 : -1);
+    if (view3) {
+      if (Math.abs(dx) > Math.abs(dy)) turn(dx > 0 ? 1 : -1); else if (dy < 0) forward(); else back();
+    } else if (Math.abs(dx) > Math.abs(dy)) step(dx > 0 ? 1 : -1, 0); else step(0, dy > 0 ? 1 : -1);
   });
-  const arrow = (cls: string, glyph: string, name: string, dx: number, dy: number) =>
-    el("button", { class: `tile dir ${cls}`, type: "button", "aria-label": name, onclick: () => step(dx, dy) }, glyph);
-  const pad = el("div", { class: "dpad" }, arrow("up", "UP", "up", 0, -1), arrow("left", "LEFT", "left", -1, 0),
-    arrow("down", "DOWN", "down", 0, 1), arrow("right", "RIGHT", "right", 1, 0));
+  const arrow = (cls: string, text: string, name: string, go: () => void) =>
+    el("button", { class: `tile dir ${cls}`, type: "button", "aria-label": name, onclick: go }, text);
+  const pad = view3
+    ? el("div", { class: "move3" }, arrow("", "LEFT", "turn left", () => turn(-1)), arrow("", "FORWARD", "forward", forward),
+      arrow("", "RIGHT", "turn right", () => turn(1)), arrow("", "BACK", "step back", back))
+    : el("div", { class: "dpad" }, arrow("up", "UP", "up", () => step(0, -1)), arrow("left", "LEFT", "left", () => step(-1, 0)),
+      arrow("down", "DOWN", "down", () => step(0, 1)), arrow("right", "RIGHT", "right", () => step(1, 0)));
   stage.append(canvas, pad);
+  if (view3) stage.append(el("p", { class: "k" }, "Swipe up to walk, sideways to turn, down to step back."));
   play("maze", run, el("div", { class: "hud" }, counter), stage);
   draw();
 }
 
 // ------------------------------------------------------------------ trail (the obstacles learn your rhythm)
-function trail(run: Run): void {
+interface TrailView { canvas: HTMLCanvasElement; draw(s: TrailState): void; dispose(): void }
+
+function flatTrailView(): TrailView {
   const canvas = el("canvas", { width: 640, height: 200, class: "mazecanvas", tabindex: 0, "aria-label": "trail" }) as HTMLCanvasElement;
+  canvas.dataset.mode = "2d";
   const ctx = canvas.getContext("2d") as CanvasRenderingContext2D;
-  const GROUND = 160, GOAL = 16;
+  const GROUND = 160;
+  return {
+    canvas,
+    draw(s) {
+      ctx.fillStyle = "#030503"; ctx.fillRect(0, 0, 640, 200);
+      ctx.fillStyle = "#1c3a0c"; ctx.fillRect(0, GROUND + 20, 640, 4);
+      ctx.fillStyle = "#b6ff00"; ctx.fillRect(40, GROUND + s.y - 4, 20, 24);
+      ctx.fillStyle = "#ff3b3b";
+      s.obstacles.forEach((o) => { ctx.beginPath(); ctx.moveTo(o.x, GROUND + 20); ctx.lineTo(o.x + 12, GROUND - 6); ctx.lineTo(o.x + 24, GROUND + 20); ctx.fill(); });
+    },
+    dispose() { /* nothing to release */ },
+  };
+}
+
+async function trail(run: Run): Promise<void> {
+  loading();
+  const g3d = await load3d();
+  const view: TrailView = g3d ? g3d.createTrailView(graphicsLost("trail")) : flatTrailView();
+  const canvas = view.canvas;
+  const GOAL = 16;
   let y = 0, vy = 0, onGround = true, t = 0, cleared = 0, over = false, nextAt = 1.6;
   const obstacles: { x: number; passed: boolean }[] = [];
   const jumps: number[] = [];  // seconds between your jumps: the habit the director learns
@@ -296,7 +341,8 @@ function trail(run: Run): void {
   const progress = el("span", { class: "pill" }, `0 / ${GOAL}`);
   let last = performance.now();
   const frame = (now: number) => {
-    if (!canvas.isConnected || over) return;
+    if (over) return;
+    if (!canvas.isConnected) { view.dispose(); return; }
     const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
     vy += 1500 * dt; y += vy * dt;
     if (y >= 0) { y = 0; vy = 0; onGround = true; }
@@ -316,13 +362,10 @@ function trail(run: Run): void {
     while (obstacles.length && obstacles[0].x < -30) obstacles.shift();
     if (cleared >= GOAL) {
       over = true; run.round(true);
+      view.dispose();
       void run.finish("trail", true); stage.replaceChildren(ending("trail", true, "You made it to the end of the trail.")); return;
     }
-    ctx.fillStyle = "#030503"; ctx.fillRect(0, 0, 640, 200);
-    ctx.fillStyle = "#1c3a0c"; ctx.fillRect(0, GROUND + 20, 640, 4);
-    ctx.fillStyle = "#b6ff00"; ctx.fillRect(40, GROUND + y - 4, 20, 24);
-    ctx.fillStyle = "#ff3b3b";
-    obstacles.forEach((o) => { ctx.beginPath(); ctx.moveTo(o.x, GROUND + 20); ctx.lineTo(o.x + 12, GROUND - 6); ctx.lineTo(o.x + 24, GROUND + 20); ctx.fill(); });
+    view.draw({ y, obstacles, speed: v, t });
     requestAnimationFrame(frame);
   };
   stage.append(canvas, jumpBtn);
