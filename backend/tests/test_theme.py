@@ -36,10 +36,9 @@ def test_motion_is_opt_in_and_no_fast_flashing():
     assert len(no_pref) == 2
     before, inside = no_pref[0], no_pref[1].split("@keyframes")[0]
     assert "animation:" not in before.replace("/*", "\n/*")  # every animation lives inside the media query
-    # glitch: one flash per 6 s cycle (≤ 3/s); breathe/blink are slow
-    assert "glitch 6s" in inside and "breathe 5s" in inside and "blink 1.1s" in inside
-    glitch = re.search(r"@keyframes glitch\s*{(.*?)}\s*@keyframes", CSS, re.S).group(1)
-    assert glitch.count("%") <= 4
+    # the glow breathes slowly, the caret blinks at ~1 Hz, the stamp and the reveal play once: nothing above 3 flashes/s
+    assert "breathe 5s" in inside and "blink 1.1s" in inside and "stamp .22s ease-out 1" in inside
+    assert "corrupt .9s ease-out 1" in inside
 
 
 def test_exit_button_is_high_contrast_and_distinct():
