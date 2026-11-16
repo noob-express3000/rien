@@ -75,6 +75,9 @@ export const api = {
     call<MessageResponse>("POST", `/v1/sessions/${s.id}/messages`, { text }, s.token),
   exit: (s: Saved) =>
     call<{ status: Status; debrief: Reveal }>("POST", `/v1/sessions/${s.id}/exit`, undefined, s.token),
+  nudge: (s: Saved) =>
+    call<{ nudge: { turn_id: string; entity_text: string; nudge_index: number } | null }>(
+      "POST", `/v1/sessions/${s.id}/nudge`, undefined, s.token),
   reveal: (s: Saved) => call<Reveal>("GET", `/v1/sessions/${s.id}/reveal`, undefined, s.token),
   rate: (s: Saved, r: { item_id: string; accuracy: string; noticed_tactic: string; comment: string }) =>
     call<{ status: string }>("POST", `/v1/sessions/${s.id}/ratings`, r, s.token),

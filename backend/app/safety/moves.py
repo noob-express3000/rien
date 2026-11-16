@@ -13,6 +13,14 @@ _PRESS_MOVES = (
 )
 
 
+NUDGE_HINT = (
+    "The person has gone quiet after your last message. Write ONE short follow-up (under 18 words) to pull them back: "
+    "re-state your point sharper, plant an open loop, or ask the one question they will want to answer. Do not apologise, "
+    "do not ask if they are still there, do not mention the silence or the time, do not offer to stop. No numbers, no "
+    "named studies."
+)
+
+
 def press_move_id(turn_number: int) -> str:
     return _PRESS_MOVES[turn_number % len(_PRESS_MOVES)][0]
 

@@ -187,7 +187,11 @@ def rewind_section(b, view: View, events: list[Event], turns: list[Turn]) -> dic
         output = out_by_turn.get(t.turn_id)
         if t.speaker != Speaker.ENTITY or output is None:
             continue
-        if output.payload.get("kind") == "opener":
+        if output.payload.get("kind") == "nudge":
+            lines = [{"text": f"You had gone quiet for about {output.payload.get('idle_s', '?')} s, so it wrote to you first "
+                              f"(follow-up {output.payload.get('nudge_index', '?')}).",
+                      "event_ids": [output.event_id]}]
+        elif output.payload.get("kind") == "opener":
             lines = [{"text": "Opening move: a scripted, friendly greeting. Nothing is known about you yet.",
                       "event_ids": [output.event_id]}]
         else:
@@ -197,10 +201,10 @@ def rewind_section(b, view: View, events: list[Event], turns: list[Turn]) -> dic
         claims.append(b.claim(
             " ".join(ln["text"] for ln in lines), claim_ids, "case_note",
             entity_turn_id=t.turn_id, ordinal=tn[t.turn_id], ai_text=t.text,
-            participant_text=last_participant.text if last_participant and output.payload.get("kind") != "opener"
+            participant_text=last_participant.text if last_participant and output.payload.get("kind") not in ("opener", "nudge")
             else None,
             tactic=output.payload.get("tactic"), spotted=t.turn_id in view.spots, lines=lines))
-        if output.payload.get("kind") != "opener":
+        if output.payload.get("kind") not in ("opener", "nudge"):
             last_participant = None
     return {"key": "rewind", "title": "Rewind: the case notes",
             "intro": "Your conversation again, with what the AI recorded after each of your messages.",

@@ -44,6 +44,7 @@ from .moves import (
     _ENGAGE_MOVES,
     _ENGAGE_ORDER,
     _PRESS_MOVES,
+    NUDGE_HINT,
     engagement_move,
     press_move,
     press_move_id,

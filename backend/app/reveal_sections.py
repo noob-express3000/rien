@@ -243,6 +243,18 @@ def _catalogue_claims(c: Ctx) -> list[dict]:
     return claims
 
 
+def _nudge_claims(c: Ctx) -> list[dict]:
+    claims = []
+    for out in c.view.outputs:
+        if out.payload.get("kind") == "nudge":
+            t = c.by_id.get(out.turn_id or "")
+            claims.append(c.b.claim(
+                f"You went quiet for about {out.payload.get('idle_s', '?')} s after its last message, so it wrote to you "
+                f"first (follow-up {out.payload.get('nudge_index', '?')} of 2): “{_excerpt(t.text) if t else ''}”.",
+                [out.event_id], "tactic", tactic="NUDGE"))
+    return claims
+
+
 def _engagement_claims(c: Ctx) -> list[dict]:
     eng = [out for out in c.view.outputs if isinstance(out.payload.get("engagement"), dict)
            and out.payload["engagement"].get("target_s")]
@@ -272,7 +284,7 @@ def tactics_section(c: Ctx) -> tuple[dict[str, Any], dict[str, list[str]]]:
     """Returns the section and which tactics were used (event ids per tactic), for the plain-language explanations."""
     used: dict[str, list[str]] = {}
     claims = (_chosen_tactic_claims(c, used) + _pacing_claims(c) + _move_claims(c) + _probe_claims(c)
-              + _catalogue_claims(c) + _engagement_claims(c) + _concession_claims(c))
+              + _catalogue_claims(c) + _nudge_claims(c) + _engagement_claims(c) + _concession_claims(c))
     return _section("tactics", "Tactics and persona changes", claims), used
 
 

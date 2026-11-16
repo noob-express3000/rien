@@ -50,6 +50,7 @@ MOVE_NAMES = {
     "door_in_face": "asking for more than it wanted so the real ask looked small",
     "open_loop": "planting an open loop it never closed straight away",
     "topic_probe": "slipping in a casual question to find out where you stand",
+    "idle_nudge": "writing to you first when you went quiet",
     "sunk_cost": "reminding you how long you had already been here",
     "curiosity_gap": "ending on a question it was holding the answer to",
     "withheld_warmth": "withholding praise so the next bit would land harder",

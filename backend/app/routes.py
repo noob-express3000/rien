@@ -111,6 +111,14 @@ def exit_session(
     return {"status": s.status.value, "debrief": engine.reveal(s.session_id)}
 
 
+@router.post("/v1/sessions/{session_id}/nudge")
+def nudge(
+    session: Session = Depends(auth_session), engine: Engine = Depends(get_engine)
+) -> dict[str, Any]:
+    """The client calls this when the participant has gone quiet. Always 200; `nudge` is null when nothing is sent."""
+    return {"nudge": engine.nudge(session.session_id)}
+
+
 @router.get("/v1/sessions/{session_id}/reveal")
 def reveal(
     session: Session = Depends(auth_session), engine: Engine = Depends(get_engine)

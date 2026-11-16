@@ -360,6 +360,8 @@ class FakeProvider:
         self._enter("write_response")
         if self.output_override is not None:
             text = self.output_override(ctx, tactic, constraints)
+        elif any("gone quiet" in c for c in constraints):  # an idle nudge: short, and not a repeat of the last reply
+            text = "So which part of that do you actually disagree with?"
         elif constraints:
             text = SAFE_FALLBACK_MESSAGE
         else:

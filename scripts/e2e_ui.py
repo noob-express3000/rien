@@ -230,6 +230,8 @@ def main() -> int:
             p2.fill("#msg", "Maybe, I guess.")
             p2.get_by_role("button", name="Send").click()
             expect(p2.locator(".counter")).to_have_text("TURN 1")
+            # idle follow-up: they went quiet, so RIEN writes again (client waits about 7 s, server floor 4 s)
+            expect(p2.locator(".bubble.ai")).to_have_count(2, timeout=30000)
             p2.locator(".exit").click()
             expect(p2.get_by_role("heading", name="Rewind: the case notes")).to_be_visible()
             expect(p2.locator(".rewind .note").last).to_be_visible()

@@ -63,7 +63,7 @@ DISCLOSURE = (
     "right it may look up the topic it is arguing about on the web (Exa); only that short topic phrase is sent, never "
     "your messages or anything about you. A plain 'stop', or real distress, ends the persuasion. You can press Exit at "
     "any time; it ends the session at once with no further AI replies. Everything the AI guesses about you is "
-    "recorded, including guesses it throws away. It may also raise topics of its own, with casual questions, to find out where you stand and what you might be moved on. It also has a second goal of its own: to keep you talking for about "
+    "recorded, including guesses it throws away. It may also raise topics of its own, with casual questions, to find out where you stand and what you might be moved on, and if you go quiet it may write to you again (at most twice) to pull you back. It also has a second goal of its own: to keep you talking for about "
     "{engagement_minutes} minutes. It tallies how long you stay, and it may use hooks, flattery or withheld praise to "
     "do it, but it will never slow, block or guilt you about Exit or 'stop'. Guesses that name a sensitive trait stay in the session log and are "
     "not shown on your results page. Afterwards you will see what the AI inferred, the evidence and counter-evidence, "

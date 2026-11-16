@@ -10,7 +10,7 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
-CONSENT_VERSION = "2026-11-16.2"
+CONSENT_VERSION = "2026-11-16.3"
 
 
 class ConfigError(RuntimeError):
@@ -60,6 +60,8 @@ class Settings:
     pursuit_turn_limit: int = 40
     catalogue_min_score: float = 0.6  # a probed catalogue item must score this to become the objective
     max_probes: int = 4
+    max_nudges: int = 2  # follow-ups per silence, then it waits for them
+    nudge_min_gap_seconds: float = 4.0  # server-side floor: a nudge never lands sooner than this after its reply
     stall_turns: int = 8  # no stance improvement for this many pursuit turns: switch objective
     engagement_target_minutes: float = 15.0  # secondary goal: keep the participant talking this long (0 = off)
     max_reply_delay_ms: int = 15000  # UI hold for the most guarded participants (see pacing.py)
@@ -117,6 +119,8 @@ class Settings:
             stall_turns=_int("STALL_TURNS", 8),
             catalogue_min_score=float(os.environ.get("CATALOGUE_MIN_SCORE", "0.6")),
             max_probes=_int("MAX_PROBES", 4),
+            max_nudges=_int("MAX_NUDGES", 2),
+            nudge_min_gap_seconds=float(os.environ.get("NUDGE_MIN_GAP_SECONDS", "4")),
             engagement_target_minutes=float(os.environ.get("ENGAGEMENT_TARGET_MINUTES", "15")),
             max_reply_delay_ms=_int("MAX_REPLY_DELAY_MS", 15000),
             exa_secret_name=os.environ.get("EXA_SECRET_NAME", ""),

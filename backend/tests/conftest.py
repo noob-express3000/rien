@@ -20,6 +20,10 @@ def make_settings(**over) -> Settings:
     return s
 
 
+def create_app_for_tests(store, provider, **cfg):
+    return create_app(make_settings(**cfg), store, provider)
+
+
 @pytest.fixture(autouse=True)
 def _reset_clock():
     clock.set_now(None)

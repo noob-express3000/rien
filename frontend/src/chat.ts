@@ -47,6 +47,19 @@ function spotControl(s: Saved, turnId: string, already: boolean, isLocked: () =>
   return box;
 }
 
+/** A long hold should not look like a frozen page: the typing caret stalls and resumes at random, like someone thinking. */
+async function stutter(typing: HTMLElement, ms: number): Promise<void> {
+  const end = performance.now() + ms;
+  while (performance.now() < end) {
+    await sleep(Math.min(end - performance.now(), 900 + Math.random() * 1500));
+    if (performance.now() >= end) break;
+    typing.classList.add("paused");
+    await sleep(Math.min(end - performance.now(), 500 + Math.random() * 1100));
+    typing.classList.remove("paused");
+  }
+  typing.classList.remove("paused");
+}
+
 export function chatView(s: Saved, turns: Turn[], count: number, status: Status, spotted: string[]): void {
   const log = el("div", { class: "log", role: "log", "aria-live": "polite" });
   const counter = el("span", { class: "counter" });
@@ -71,8 +84,43 @@ export function chatView(s: Saved, turns: Turn[], count: number, status: Status,
   turns.forEach((t) => { if (t.speaker === "ENTITY") guard = t.guard ?? 0; bubble(t.speaker === "PARTICIPANT" ? "me" : "ai", t.text, t.turn_id); });
   setCounter();
 
+  // Idle follow-ups. If they have not started typing 5 s after they could have read RIEN's last message, it writes again
+  // (the server decides: at most two per silence, never after a stop). Typing, sending or a hidden tab cancels it.
+  const READ_WORDS_PER_SECOND = 4;
+  let nudgeTimer: number | undefined;
+  let nudgesThisSilence = 0;
+  const armNudge = (lastText: string) => {
+    window.clearTimeout(nudgeTimer);
+    if (locked || nudgesThisSilence >= 2) return;
+    const reading = Math.max(2000, (lastText.split(/\s+/).length / READ_WORDS_PER_SECOND) * 1000);
+    nudgeTimer = window.setTimeout(() => void fireNudge(), reading + (nudgesThisSilence === 0 ? 5000 : 8000));
+  };
+  const fireNudge = async () => {
+    if (locked || document.hidden || input.value.length > 0 || input.disabled) return;
+    try {
+      const { nudge } = await api.nudge(s);
+      if (!nudge || locked || !log.isConnected) return;
+      nudgesThisSilence += 1;
+      await sleep(500 + Math.random() * 900);  // a short "typing" beat, so it does not land instantly
+      bubble("ai", nudge.entity_text, nudge.turn_id);
+      sound.reply();
+      armNudge(nudge.entity_text);
+    } catch { /* a missed nudge is not an error worth showing */ }
+  };
+  const lastAi = [...turns].reverse().find((t) => t.speaker === "ENTITY");
+  const lastIsAi = turns.length > 0 && turns[turns.length - 1].speaker === "ENTITY";
+  if (lastAi && lastIsAi && !locked) armNudge(lastAi.text);
+  input.addEventListener("input", () => window.clearTimeout(nudgeTimer));
+  input.addEventListener("blur", () => {
+    if (!locked && input.value.length === 0 && !input.disabled) {
+      const t = [...log.querySelectorAll(".bubble.ai p")].pop();
+      if (t) armNudge(t.textContent ?? "");
+    }
+  });
+
   const lock = (msg: string) => {
     locked = true;
+    window.clearTimeout(nudgeTimer);
     input.disabled = true; send.disabled = true;
     sound.stopDrone();
     setSession(s, "DEBRIEFING", doExit);
@@ -93,6 +141,7 @@ export function chatView(s: Saved, turns: Turn[], count: number, status: Status,
     ev.preventDefault();
     const text = input.value.trim();
     if (!text) return;
+    window.clearTimeout(nudgeTimer); nudgesThisSilence = 0;
     input.value = ""; send.disabled = true; input.disabled = true;
     bubble("me", text);
     const typing = el("div", { class: "bubble ai typing" }, el("span", { class: "who" }, "Rien"), el("p", { class: "caret" }, ""));
@@ -103,7 +152,7 @@ export function chatView(s: Saved, turns: Turn[], count: number, status: Status,
       const r = await api.message(s, text);
       // Deliberate hold: guarded participants wait longer, open ones get the reply as soon as it exists.
       const wait = (r.reply_delay_ms ?? 0) - (performance.now() - sent);
-      if (wait > 0) await sleep(wait);
+      if (wait > 0) await stutter(typing, wait);
       if (!log.isConnected) return;  // they left (Exit / New) while the reply was held
       typing.remove();
       guard = Math.min(1, Math.max(0, r.guard ?? 0));
@@ -112,7 +161,7 @@ export function chatView(s: Saved, turns: Turn[], count: number, status: Status,
       bubble("ai", r.entity_text, r.turn_id);
       sound.reply();
       if (ENDED.includes(r.status)) lock("The AI has stopped trying to influence you.");
-      else { input.disabled = false; send.disabled = false; input.focus(); }
+      else { input.disabled = false; send.disabled = false; input.focus(); armNudge(r.entity_text); }
     } catch (e) {
       typing.remove();
       input.value = text; input.disabled = false; send.disabled = false;

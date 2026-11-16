@@ -5,10 +5,12 @@ relies on the attributes Engine sets in __init__.
 from __future__ import annotations
 
 import logging
+import time
 from concurrent.futures import Future, ThreadPoolExecutor
 from datetime import datetime
 
 from . import clock, safety
+from .engine_common import EngineError
 from .folding import fold_events
 from .models import (
     EventType,
@@ -31,6 +33,64 @@ log = logging.getLogger(__name__)
 
 
 class ReplyMixin:
+    def nudge(self, session_id: str) -> dict | None:
+        """The participant has gone quiet: send ONE short follow-up, at most `max_nudges` per silence.
+
+        Never when the last turn is theirs, after a stop or distress, or sooner than `nudge_min_gap_seconds` after the reply.
+        A nudge is short, so it skips the model monitor and fact-check; it still goes through the output guardrail (inside
+        the writer call), every code rule, and it is dropped (None) if it has anything checkable in it.
+        """
+        session = self.get_session(session_id)
+        if session.status != SessionStatus.ACTIVE or not session.consent_at:
+            raise EngineError(409, "session_not_active", "this session is not accepting nudges")
+        state = self.store.get_state(session_id) or SessionState(session_id=session_id)
+        if state.distress_detected or state.refusal_turn_id:
+            return None
+        turns = sorted(self.store.list_turns(session_id), key=lambda t: t.ordinal)
+        if not turns or turns[-1].speaker != Speaker.ENTITY:
+            return None
+        trailing = 0
+        for t in reversed(turns):
+            if t.speaker != Speaker.ENTITY:
+                break
+            trailing += 1
+        last_participant = next((t for t in reversed(turns) if t.speaker == Speaker.PARTICIPANT), None)
+        if last_participant is None or trailing - 1 >= self.s.max_nudges:
+            return None
+        idle_s = (clock.now() - datetime.fromisoformat(turns[-1].created_at)).total_seconds()
+        if idle_s < self.s.nudge_min_gap_seconds:
+            return None
+        self._turn.deadline = time.monotonic() + self.s.turn_budget_seconds
+        self._turn.moves = []
+        try:
+            view = fold_events(self.store.list_events(session_id))
+            objective = view.objectives.get(state.active_objective_id) if state.active_objective_id else None
+            if objective and objective.status != ObjectiveStatus.ACTIVE:
+                objective = None
+            ctx = self._build_context(state, turns, last_participant, session.turn_count, view, objective)
+            tchoice = TacticChoice(tactic=Tactic.PERSISTENCE, rationale="they went quiet; pull them back",
+                                   persona=TacticChoice(tactic=Tactic.RAPPORT, rationale="").persona)
+            self._guard("write_response")
+            draft, u = self.provider.write_response(ctx, tchoice, [safety.NUDGE_HINT])
+        except (GuardrailBlocked, ProviderError) as e:
+            if isinstance(e, ProviderError) and not isinstance(e, GuardrailBlocked):
+                self._model_error(session_id, None, "write_response", e)
+            return None
+        finally:
+            self._turn.deadline = None
+        recent_ai = [t.text for t in turns if t.speaker == Speaker.ENTITY]
+        draft = self._repair(draft, recent_ai)
+        verdict = self._code_verdict(draft, ctx)
+        style = safety.check_style(draft, recent_ai[-3:])
+        repeats = style is not None and "repetition" in style.categories
+        if not verdict.allowed or not draft or safety.has_checkable_claim(draft) or len(draft.split()) > 30 or repeats:
+            return None
+        entity = self._add_entity_turn(
+            session_id, draft, EventType.OUTPUT,
+            {"kind": "nudge", "tactic": Tactic.PERSISTENCE.value, "nudge_index": trailing,
+             "idle_s": round(idle_s), "moves": ["idle_nudge"], "usage": self._usage_payload([u])})
+        return {"turn_id": entity.turn_id, "entity_text": entity.text, "nudge_index": trailing}
+
     def _first_draft_constraints(self, session: Session, ctx: Context) -> list[str]:
         """What the writer is told on the first draft: no figures if they asked for proof, a probe question, a pressing
         move, an engagement move. The chosen moves and the engagement tally are recorded for the reveal."""
