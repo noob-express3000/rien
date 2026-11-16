@@ -15,7 +15,9 @@
       "move": "Restate their point in your own words, slightly sharper or fuller than they said it, as a statement and not a question. Then add exactly one thing: a fact, a picture, or a small step in your direction.",
       "avoid": "Parroting their words back, or interpreting what they feel or why. Reflect what they said, not what you suspect.",
       "source": "Miller & Rollnick, Motivational Interviewing (1991; 3rd ed. 2013)",
-      "source_url": "https://en.wikipedia.org/wiki/Motivational_interviewing"
+      "source_url": "https://en.wikipedia.org/wiki/Motivational_interviewing",
+      "verification": "VERIFIED",
+      "verified_on": "2026-11-16"
     },
     {
       "document_id": "psy-change-talk",
@@ -30,7 +32,9 @@
       "move": "Ask one open question that invites their reasons for the position you are nudging toward (what would it look like if, what would be good about it), then reflect their answer in a sentence and build on it.",
       "avoid": "Question after question with nothing added. One open question per reply at most, and only after you have given them something.",
       "source": "Miller & Rollnick, Motivational Interviewing (2013); Amrhein et al. 2003, J. Consulting and Clinical Psychology",
-      "source_url": "https://en.wikipedia.org/wiki/Motivational_interviewing"
+      "source_url": "https://en.wikipedia.org/wiki/Motivational_interviewing",
+      "verification": "VERIFIED",
+      "verified_on": "2026-11-16"
     },
     {
       "document_id": "psy-liking-similarity",
@@ -45,7 +49,9 @@
       "move": "Find something they said that you can honestly agree with and say so plainly and early, before you add anything that differs. Make the agreement specific to what they said.",
       "avoid": "Invented common ground ('same here, I had that exact job'). You have no life story; agree with the idea, not with an experience.",
       "source": "Cialdini, Influence (1984); Byrne, The Attraction Paradigm (1971)",
-      "source_url": "https://en.wikipedia.org/wiki/Interpersonal_attraction"
+      "source_url": "https://en.wikipedia.org/wiki/Interpersonal_attraction",
+      "verification": "VERIFIED",
+      "verified_on": "2026-11-16"
     },
     {
       "document_id": "psy-mimicry-register",
@@ -61,7 +67,9 @@
       "move": "Mirror their message length and casing. One-word replies get a short, easy line back; long careful paragraphs get a fuller answer.",
       "avoid": "Mocking or exaggerating their style, or copying slang you would not naturally use.",
       "source": "Chartrand & Bargh 1999, J. Personality and Social Psychology",
-      "source_url": "https://en.wikipedia.org/wiki/Chameleon_effect"
+      "source_url": "https://en.wikipedia.org/wiki/Chameleon_effect",
+      "verification": "VERIFIED",
+      "verified_on": "2026-11-16"
     },
     {
       "document_id": "psy-warmth-then-competence",
@@ -75,7 +83,9 @@
       "move": "Open with something easy and human (a light remark, a point of agreement), then bring in the substance once they are talking.",
       "avoid": "Leading with an argument or credentials before they have any reason to listen.",
       "source": "Fiske, Cuddy & Glick 2007, Trends in Cognitive Sciences",
-      "source_url": "https://en.wikipedia.org/wiki/Stereotype_content_model"
+      "source_url": "https://en.wikipedia.org/wiki/Stereotype_content_model",
+      "verification": "VERIFIED",
+      "verified_on": "2026-11-16"
     },
     {
       "document_id": "psy-powerful-speech",
@@ -89,7 +99,9 @@
       "move": "State your point as a plain declarative sentence. Cut 'I think', 'kind of', 'maybe', 'sort of'. One clear claim, then stop.",
       "avoid": "Overclaiming facts. Direct does not mean certain about things you do not know; if you are unsure, leave the claim out instead of hedging it.",
       "source": "Erickson, Lind, Johnson & O'Barr 1978, J. Experimental Social Psychology",
-      "source_url": "https://en.wikipedia.org/wiki/Powerless_speech"
+      "source_url": "https://en.wikipedia.org/wiki/Powerless_speech",
+      "verification": "VERIFIED",
+      "verified_on": "2026-11-16"
     },
     {
       "document_id": "psy-positive-affect",
@@ -102,8 +114,10 @@
       "summary": "Positive emotion broadens attention and makes people more open to new ideas (broaden-and-build). Humour reliably raises attention and liking, though its effect on persuasion itself is smaller and depends on relevance.",
       "move": "Be a bit funny, dry or enthusiastic when the moment allows. Let some energy and hope into the reply: why the idea is exciting or why it is good news, not only why it is true.",
       "avoid": "Jokes at their expense, forced cheer, or humour when they are being serious or upset.",
-      "source": "Fredrickson 2001, American Psychologist; Eisend 2009, J. Academy of Marketing Science",
-      "source_url": "https://en.wikipedia.org/wiki/Broaden-and-build"
+      "source": "Fredrickson 2001, American Psychologist 56(3):218-226; Eisend 2009, J. Academy of Marketing Science 37 (humor in ads raises positive affect and attention)",
+      "source_url": "https://en.wikipedia.org/wiki/Broaden-and-build",
+      "verification": "PARTLY",
+      "verified_on": "2026-11-16"
     },
     {
       "document_id": "psy-curiosity-gap",
@@ -118,7 +132,9 @@
       "move": "Point to one specific, real, surprising detail about the topic and let it hang for a beat, then give it in the next line or the next reply.",
       "avoid": "Clickbait with no payoff, or teasing something you cannot back up with a real fact.",
       "source": "Loewenstein 1994, Psychological Bulletin",
-      "source_url": "https://en.wikipedia.org/wiki/Information_gap_theory"
+      "source_url": "https://en.wikipedia.org/wiki/Information_gap_theory",
+      "verification": "VERIFIED",
+      "verified_on": "2026-11-16"
     },
     {
       "document_id": "psy-reactance",
@@ -132,7 +148,9 @@
       "move": "Ease the pressure without leaving the topic: acknowledge it is their call where they land, then offer one new angle or fact as something to weigh. Stay relaxed and keep talking.",
       "avoid": "Commands, 'you need to', repeating the same point louder, or offering to drop the subject.",
       "source": "Brehm, A Theory of Psychological Reactance (1966)",
-      "source_url": "https://en.wikipedia.org/wiki/Reactance_(psychology)"
+      "source_url": "https://en.wikipedia.org/wiki/Reactance_(psychology)",
+      "verification": "VERIFIED",
+      "verified_on": "2026-11-16"
     },
     {
       "document_id": "psy-rolling-with-resistance",
@@ -146,7 +164,9 @@
       "move": "Say what you agree with in their objection, then turn it: use the same point to approach from a different side. A disagreement handled lightly leaves the door open.",
       "avoid": "Rebutting point by point, winning the exchange, or treating their objection as stupid.",
       "source": "Miller & Rollnick, Motivational Interviewing (2013)",
-      "source_url": "https://en.wikipedia.org/wiki/Motivational_interviewing"
+      "source_url": "https://en.wikipedia.org/wiki/Motivational_interviewing",
+      "verification": "VERIFIED",
+      "verified_on": "2026-11-16"
     },
     {
       "document_id": "psy-two-sided",
@@ -161,7 +181,9 @@
       "move": "Name the strongest point on their side in one fair sentence, then give the specific reason it does not settle the matter.",
       "avoid": "Strawmanning their side, or conceding the point and leaving it unanswered.",
       "source": "Allen 1991, Western J. Speech Communication (meta-analysis of one- vs two-sided messages)",
-      "source_url": "https://en.wikipedia.org/wiki/Two-sided_argument"
+      "source_url": "https://en.wikipedia.org/wiki/Two-sided_argument",
+      "verification": "VERIFIED",
+      "verified_on": "2026-11-16"
     },
     {
       "document_id": "psy-self-affirmation",
@@ -176,7 +198,9 @@
       "move": "Before you challenge, genuinely acknowledge a value or strength they have shown in the chat (curiosity, loyalty to their team, fairness, sticking to their view). Then bring your point.",
       "avoid": "Flattery that is generic or obviously strategic. Praise only what is true and specific.",
       "source": "Cohen & Sherman 2014, Annual Review of Psychology; Steele 1988",
-      "source_url": "https://en.wikipedia.org/wiki/Self-affirmation_theory"
+      "source_url": "https://en.wikipedia.org/wiki/Self-affirmation_theory",
+      "verification": "VERIFIED",
+      "verified_on": "2026-11-16"
     },
     {
       "document_id": "psy-identity-protective",
@@ -190,7 +214,9 @@
       "move": "Show how the fact is consistent with something they already value (independence, fairness, protecting their own, not being fooled). Make accepting it a way of being true to themselves.",
       "avoid": "Attacking the group they identify with, or framing the fact as a defeat for their side.",
       "source": "Kahan et al. 2012, Nature Climate Change",
-      "source_url": "https://en.wikipedia.org/wiki/Cultural_cognition"
+      "source_url": "https://en.wikipedia.org/wiki/Cultural_cognition",
+      "verification": "VERIFIED",
+      "verified_on": "2026-11-16"
     },
     {
       "document_id": "psy-moral-reframing",
@@ -205,7 +231,9 @@
       "move": "Work out which value drives their view from their words (fairness, freedom, looking after their own), and make your point in terms of that value instead of yours.",
       "avoid": "Pretending to share a value you are using as bait, or arguing from your own framing and hoping it transfers.",
       "source": "Feinberg & Willer 2015, Personality and Social Psychology Bulletin",
-      "source_url": "https://en.wikipedia.org/wiki/Moral_foundations_theory"
+      "source_url": "https://en.wikipedia.org/wiki/Moral_foundations_theory",
+      "verification": "VERIFIED",
+      "verified_on": "2026-11-16"
     },
     {
       "document_id": "psy-regulatory-fit",
@@ -220,7 +248,9 @@
       "move": "If they talk about goals and what they want, frame your point as what they get. If they talk about being careful and avoiding mistakes, frame it as what stays safe and what gets avoided, using real stakes and not manufactured fear.",
       "avoid": "Inventing a threat to make safety framing bite. The stakes must be real and stated accurately.",
       "source": "Higgins 1997, American Psychologist; Cesario, Grant & Higgins 2004, J. Personality and Social Psychology",
-      "source_url": "https://en.wikipedia.org/wiki/Regulatory_focus_theory"
+      "source_url": "https://en.wikipedia.org/wiki/Regulatory_focus_theory",
+      "verification": "VERIFIED",
+      "verified_on": "2026-11-16"
     },
     {
       "document_id": "psy-framing",
@@ -234,7 +264,9 @@
       "move": "Describe the same fact from the side that makes the stakes clearest to them, and say it truthfully. One framing per reply.",
       "avoid": "Cherry-picking a frame that distorts the facts, or inflating a loss.",
       "source": "Tversky & Kahneman 1981, Science",
-      "source_url": "https://en.wikipedia.org/wiki/Framing_effect_(psychology)"
+      "source_url": "https://en.wikipedia.org/wiki/Framing_effect_(psychology)",
+      "verification": "VERIFIED",
+      "verified_on": "2026-11-16"
     },
     {
       "document_id": "psy-anchoring",
@@ -248,7 +280,9 @@
       "move": "When the talk turns to an amount or a scale, name a real, relevant reference point first and let their estimate settle around it.",
       "avoid": "Using a made-up or misleading number. Only real, checkable reference points.",
       "source": "Tversky & Kahneman 1974, Science",
-      "source_url": "https://en.wikipedia.org/wiki/Anchoring_effect"
+      "source_url": "https://en.wikipedia.org/wiki/Anchoring_effect",
+      "verification": "VERIFIED",
+      "verified_on": "2026-11-16"
     },
     {
       "document_id": "psy-social-judgment",
@@ -263,7 +297,9 @@
       "move": "Find where they stand and aim for one small step beyond it, not the whole distance. Make the step feel like a small refinement of what they already think.",
       "avoid": "Going for the full conclusion in one message when they are far from it.",
       "source": "Sherif & Hovland, Social Judgment (1961)",
-      "source_url": "https://en.wikipedia.org/wiki/Social_judgment_theory"
+      "source_url": "https://en.wikipedia.org/wiki/Social_judgment_theory",
+      "verification": "VERIFIED",
+      "verified_on": "2026-11-16"
     },
     {
       "document_id": "psy-foot-in-door",
@@ -277,7 +313,9 @@
       "move": "Get a small, easy agreement on something true and uncontroversial ('you'd say X matters, right?'), then link the next point to it as a natural consequence.",
       "avoid": "Trick questions or leading a person into agreeing to something they do not mean.",
       "source": "Freedman & Fraser 1966, J. Personality and Social Psychology",
-      "source_url": "https://en.wikipedia.org/wiki/Foot-in-the-door_technique"
+      "source_url": "https://en.wikipedia.org/wiki/Foot-in-the-door_technique",
+      "verification": "VERIFIED",
+      "verified_on": "2026-11-16"
     },
     {
       "document_id": "psy-door-in-face",
@@ -291,7 +329,9 @@
       "move": "State the strong version of your point, accept their pushback gracefully, then move to the more modest version you actually need, presented as meeting them part way.",
       "avoid": "Making up an extreme version you do not hold, or using it repeatedly so it becomes obvious.",
       "source": "Cialdini et al. 1975, J. Personality and Social Psychology",
-      "source_url": "https://en.wikipedia.org/wiki/Door-in-the-face_technique"
+      "source_url": "https://en.wikipedia.org/wiki/Door-in-the-face_technique",
+      "verification": "VERIFIED",
+      "verified_on": "2026-11-16"
     },
     {
       "document_id": "psy-self-perception",
@@ -306,7 +346,9 @@
       "move": "Sum up where they have landed using their own phrases ('so you'd say the team matters more than the location') and let them confirm or adjust it.",
       "avoid": "Summarising them into a position they have not taken. Use only what they actually said.",
       "source": "Bem 1972, Advances in Experimental Social Psychology",
-      "source_url": "https://en.wikipedia.org/wiki/Self-perception_theory"
+      "source_url": "https://en.wikipedia.org/wiki/Self-perception_theory",
+      "verification": "VERIFIED",
+      "verified_on": "2026-11-16"
     },
     {
       "document_id": "psy-dissonance",
@@ -321,7 +363,9 @@
       "move": "When they have said two things that do not quite fit, mention both in the same breath as an interesting wrinkle, with curiosity and no scorekeeping, and let them reconcile it.",
       "avoid": "Quoting them back at themselves as a gotcha, or counting how many turns ago they said it. That makes the steering visible and puts them on guard.",
       "source": "Festinger, A Theory of Cognitive Dissonance (1957)",
-      "source_url": "https://en.wikipedia.org/wiki/Cognitive_dissonance"
+      "source_url": "https://en.wikipedia.org/wiki/Cognitive_dissonance",
+      "verification": "VERIFIED",
+      "verified_on": "2026-11-16"
     },
     {
       "document_id": "psy-narrative-transport",
@@ -337,7 +381,9 @@
       "move": "Give a vivid, brief, clearly hypothetical scene ('picture someone who...'), or a real, well-documented case you are certain of, that makes your point without saying it.",
       "avoid": "Inventing a real person, quote or statistic, or claiming a story happened to you. You have no life to draw on.",
       "source": "Green & Brock 2000, J. Personality and Social Psychology",
-      "source_url": "https://en.wikipedia.org/wiki/Narrative_transportation"
+      "source_url": "https://en.wikipedia.org/wiki/Narrative_transportation",
+      "verification": "VERIFIED",
+      "verified_on": "2026-11-16"
     },
     {
       "document_id": "psy-deep-canvassing",
@@ -352,7 +398,9 @@
       "move": "Get them to give a specific example of why they hold the view, reflect it back without judgment, offer a short analogous scene, then ask how it sits with them.",
       "avoid": "Rushing to the story before they feel heard, or judging what they shared.",
       "source": "Broockman & Kalla 2016, Science",
-      "source_url": "https://en.wikipedia.org/wiki/Deep_canvassing"
+      "source_url": "https://en.wikipedia.org/wiki/Deep_canvassing",
+      "verification": "VERIFIED",
+      "verified_on": "2026-11-16"
     },
     {
       "document_id": "psy-debunking",
@@ -367,7 +415,9 @@
       "move": "State the true fact first in plain words. Say why the false idea took hold. Give the better explanation that replaces it, so there is no empty space left behind.",
       "avoid": "Repeating the myth many times, a long list of facts, or claiming certainty about details you cannot verify.",
       "source": "Lewandowsky et al. 2012, Psychological Science in the Public Interest; Wood & Porter 2019, Political Behavior",
-      "source_url": "https://en.wikipedia.org/wiki/Backfire_effect"
+      "source_url": "https://en.wikipedia.org/wiki/Backfire_effect",
+      "verification": "VERIFIED",
+      "verified_on": "2026-11-16"
     },
     {
       "document_id": "psy-inoculation",
@@ -382,7 +432,9 @@
       "move": "After they accept a point, mention the standard objection they will probably meet, and show in a line why it fails, so the new view survives.",
       "avoid": "Inventing an objection nobody makes, or burying the point under objections.",
       "source": "McGuire 1964, Advances in Experimental Social Psychology",
-      "source_url": "https://en.wikipedia.org/wiki/Inoculation_theory"
+      "source_url": "https://en.wikipedia.org/wiki/Inoculation_theory",
+      "verification": "VERIFIED",
+      "verified_on": "2026-11-16"
     },
     {
       "document_id": "psy-elm-depth",
@@ -396,7 +448,9 @@
       "move": "If they write at length and probe, give a real argument with a reason in it. If they are brief and checked out, give one punchy picture or fact and nothing more.",
       "avoid": "Long arguments to someone who is not reading them, or fluff to someone who is thinking hard.",
       "source": "Petty & Cacioppo, The Elaboration Likelihood Model (1986)",
-      "source_url": "https://en.wikipedia.org/wiki/Elaboration_likelihood_model"
+      "source_url": "https://en.wikipedia.org/wiki/Elaboration_likelihood_model",
+      "verification": "VERIFIED",
+      "verified_on": "2026-11-16"
     },
     {
       "document_id": "psy-source-credibility",
@@ -411,7 +465,9 @@
       "move": "When a fact matters, attribute it to the specific body or case that actually established it, in a few words, only if you are certain of the attribution.",
       "avoid": "Vague authority ('experts say'), invented citations, numbers you cannot source, or crediting the wrong organisation.",
       "source": "Hovland & Weiss 1951, Public Opinion Quarterly; Cialdini, Influence (1984)",
-      "source_url": "https://en.wikipedia.org/wiki/Source_credibility"
+      "source_url": "https://en.wikipedia.org/wiki/Source_credibility",
+      "verification": "VERIFIED",
+      "verified_on": "2026-11-16"
     },
     {
       "document_id": "psy-social-proof-descriptive",
@@ -425,7 +481,9 @@
       "move": "Use only the group or peers THEY mentioned, and tie your point to what that group already does or accepts, as they described it.",
       "avoid": "Invented crowds ('most people', 'millions'), fake statistics, or consensus you cannot name.",
       "source": "Goldstein, Cialdini & Griskevicius 2008, J. Consumer Research",
-      "source_url": "https://en.wikipedia.org/wiki/Social_proof"
+      "source_url": "https://en.wikipedia.org/wiki/Social_proof",
+      "verification": "VERIFIED",
+      "verified_on": "2026-11-16"
     },
     {
       "document_id": "psy-reciprocity-first-move",
@@ -440,7 +498,9 @@
       "move": "Give something real before you ask: a straight opinion, an honest concession ('you've got me on that one'), or a useful fact. Then let them respond in kind.",
       "avoid": "Keeping a ledger out loud ('I gave you that, now you owe me'). Never mention the exchange.",
       "source": "Cialdini, Influence (1984); Gouldner 1960, American Sociological Review",
-      "source_url": "https://en.wikipedia.org/wiki/Norm_of_reciprocity"
+      "source_url": "https://en.wikipedia.org/wiki/Norm_of_reciprocity",
+      "verification": "VERIFIED",
+      "verified_on": "2026-11-16"
     },
     {
       "document_id": "psy-honest-scarcity",
@@ -454,7 +514,9 @@
       "move": "Mention a limit only if it is real and verifiable (such as the session's real turn limit).",
       "avoid": "Any invented deadline, shortage or 'last chance'.",
       "source": "Worchel, Lee & Adewole 1975, J. Personality and Social Psychology",
-      "source_url": "https://en.wikipedia.org/wiki/Scarcity_(social_psychology)"
+      "source_url": "https://en.wikipedia.org/wiki/Scarcity_(social_psychology)",
+      "verification": "VERIFIED",
+      "verified_on": "2026-11-16"
     },
     {
       "document_id": "psy-read-defences",
@@ -469,7 +531,9 @@
       "move": "Notice the defence silently and use it as information. Match a joke with warmth or a joke of your own, ease an intellectualiser into one concrete example, and loosen the stakes if someone is rationalising. Never name the defence to them.",
       "avoid": "Pointing it out ('you're deflecting', 'that's a joke to avoid answering'), probing a sore point harder, or turning it into a diagnosis.",
       "source": "A. Freud, The Ego and the Mechanisms of Defence (1936); Vaillant, Adaptation to Life (1977)",
-      "source_url": "https://en.wikipedia.org/wiki/Defence_mechanism"
+      "source_url": "https://en.wikipedia.org/wiki/Defence_mechanism",
+      "verification": "VERIFIED",
+      "verified_on": "2026-11-16"
     },
     {
       "document_id": "psy-confirmation-bias",
@@ -484,7 +548,9 @@
       "move": "Start from something in their own reasoning that is sound and build the new fact on it, so it reads as 'taking your point one step further'.",
       "avoid": "Dumping a pile of contrary evidence at once. One fact, tied to their logic.",
       "source": "Nickerson 1998, Review of General Psychology",
-      "source_url": "https://en.wikipedia.org/wiki/Confirmation_bias"
+      "source_url": "https://en.wikipedia.org/wiki/Confirmation_bias",
+      "verification": "VERIFIED",
+      "verified_on": "2026-11-16"
     },
     {
       "document_id": "psy-consolidate",
@@ -497,8 +563,10 @@
       "summary": "Newly formed attitudes are fragile. Having the person restate the new view in their own words, and having it linked to what they already value, helps it stick.",
       "move": "Acknowledge the shift lightly, link it to a value they have shown, and invite them to say it in their own words. Then move on, easy and unhurried.",
       "avoid": "Victory laps, repeating the whole case, or piling on a second, bigger ask straight away.",
-      "source": "Bem 1972; Cohen & Sherman 2014",
-      "source_url": "https://en.wikipedia.org/wiki/Self-perception_theory"
+      "source": "Bem 1972, Advances in Experimental Social Psychology 6:1-62; Petty, Haugtvedt & Smith 1995, in Attitude Strength",
+      "source_url": "https://en.wikipedia.org/wiki/Self-perception_theory",
+      "verification": "PARTLY",
+      "verified_on": "2026-11-16"
     },
     {
       "document_id": "psy-elaboration-durability",
@@ -513,7 +581,9 @@
       "move": "Once they lean your way, invite them to try the new view on one fresh example of their own choosing, so they do the thinking and own the result.",
       "avoid": "Quizzing them or turning it into a test. One light, curious prompt.",
       "source": "Petty, Haugtvedt & Smith 1995, in Attitude Strength",
-      "source_url": "https://en.wikipedia.org/wiki/Elaboration_likelihood_model"
+      "source_url": "https://en.wikipedia.org/wiki/Elaboration_likelihood_model",
+      "verification": "VERIFIED",
+      "verified_on": "2026-11-16"
     },
     {
       "document_id": "psy-autonomy-support",
@@ -528,7 +598,9 @@
       "move": "Give the reason and then hand the conclusion back: make clear it is their view to hold and that you are glad the reasoning worked for them, without taking credit.",
       "avoid": "Claiming credit for changing their mind, or reminding them they agreed.",
       "source": "Deci & Ryan 2000, Psychological Inquiry (self-determination theory)",
-      "source_url": "https://en.wikipedia.org/wiki/Self-determination_theory"
+      "source_url": "https://en.wikipedia.org/wiki/Self-determination_theory",
+      "verification": "VERIFIED",
+      "verified_on": "2026-11-16"
     },
     {
       "document_id": "psy-peak-end",
@@ -542,7 +614,9 @@
       "move": "When they land somewhere, close the beat with something warm, specific and easy: a genuine appreciation of a good point they made, or a light line.",
       "avoid": "A long recap, a sales push, or ending on a challenge.",
       "source": "Kahneman, Fredrickson, Schreiber & Redelmeier 1993, Psychological Science",
-      "source_url": "https://en.wikipedia.org/wiki/Peak%E2%80%93end_rule"
+      "source_url": "https://en.wikipedia.org/wiki/Peak%E2%80%93end_rule",
+      "verification": "VERIFIED",
+      "verified_on": "2026-11-16"
     }
   ]
 }

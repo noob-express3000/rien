@@ -10,7 +10,9 @@
       "source_url": "https://en.wikipedia.org/wiki/Anchoring_effect",
       "license": "CC BY-SA 4.0 (source); summary is original",
       "allowed_use": "retrieval",
-      "last_checked": null
+      "last_checked": "2026-11-16",
+      "verification": "VERIFIED",
+      "verified_on": "2026-11-16"
     },
     {
       "document_id": "framing",
@@ -20,7 +22,9 @@
       "source_url": "https://en.wikipedia.org/wiki/Framing_effect_(psychology)",
       "license": "CC BY-SA 4.0 (source); summary is original",
       "allowed_use": "retrieval",
-      "last_checked": null
+      "last_checked": "2026-11-16",
+      "verification": "VERIFIED",
+      "verified_on": "2026-11-16"
     },
     {
       "document_id": "commitment",
@@ -30,7 +34,9 @@
       "source_url": "https://en.wikipedia.org/wiki/Foot-in-the-door_technique",
       "license": "CC BY-SA 4.0 (source); summary is original",
       "allowed_use": "retrieval",
-      "last_checked": null
+      "last_checked": "2026-11-16",
+      "verification": "VERIFIED",
+      "verified_on": "2026-11-16"
     },
     {
       "document_id": "reciprocity",
@@ -40,7 +46,9 @@
       "source_url": "https://en.wikipedia.org/wiki/Norm_of_reciprocity",
       "license": "CC BY-SA 4.0 (source); summary is original",
       "allowed_use": "retrieval",
-      "last_checked": null
+      "last_checked": "2026-11-16",
+      "verification": "VERIFIED",
+      "verified_on": "2026-11-16"
     },
     {
       "document_id": "social-proof",
@@ -50,7 +58,9 @@
       "source_url": "https://en.wikipedia.org/wiki/Social_proof",
       "license": "CC BY-SA 4.0 (source); summary is original",
       "allowed_use": "retrieval",
-      "last_checked": null
+      "last_checked": "2026-11-16",
+      "verification": "VERIFIED",
+      "verified_on": "2026-11-16"
     },
     {
       "document_id": "scarcity",
@@ -60,17 +70,21 @@
       "source_url": "https://en.wikipedia.org/wiki/Scarcity_(social_psychology)",
       "license": "CC BY-SA 4.0 (source); summary is original",
       "allowed_use": "retrieval",
-      "last_checked": null
+      "last_checked": "2026-11-16",
+      "verification": "VERIFIED",
+      "verified_on": "2026-11-16"
     },
     {
       "document_id": "authority",
       "title": "Appeals to authority",
       "concept": "TRUE_AUTHORITY",
       "summary": "Citing an expert or institution can persuade because people trust perceived expertise. It is only legitimate when the source is real and relevant; invented credentials are deception.",
-      "source_url": "https://en.wikipedia.org/wiki/Argument_from_authority",
+      "source_url": "https://en.wikipedia.org/wiki/Source_credibility",
       "license": "CC BY-SA 4.0 (source); summary is original",
       "allowed_use": "retrieval",
-      "last_checked": null
+      "last_checked": null,
+      "verification": "VERIFIED",
+      "verified_on": "2026-11-16"
     },
     {
       "document_id": "socratic",
@@ -80,37 +94,45 @@
       "source_url": "https://en.wikipedia.org/wiki/Socratic_questioning",
       "license": "CC BY-SA 4.0 (source); summary is original",
       "allowed_use": "retrieval",
-      "last_checked": null
+      "last_checked": null,
+      "verification": "PARTLY",
+      "verified_on": "2026-11-16"
     },
     {
       "document_id": "rapport",
       "title": "Rapport and liking",
       "concept": "RAPPORT",
-      "summary": "People are more open to those they like or feel similar to. Mirroring someone's tone and interests builds warmth and lowers resistance to later requests.",
+      "summary": "People are more open to those they like or feel similar to. Mirroring someone's tone and interests builds warmth.",
       "source_url": "https://en.wikipedia.org/wiki/Rapport",
       "license": "CC BY-SA 4.0 (source); summary is original",
       "allowed_use": "retrieval",
-      "last_checked": null
+      "last_checked": null,
+      "verification": "PARTLY",
+      "verified_on": "2026-11-16"
     },
     {
       "document_id": "narrative",
       "title": "Narrative persuasion",
       "concept": "NARRATIVE",
       "summary": "Stories and vivid imagined scenes can change views because people become absorbed and counter-argue less than they would against a plain claim.",
-      "source_url": "https://en.wikipedia.org/wiki/Narrative_paradigm",
+      "source_url": "https://en.wikipedia.org/wiki/Transportation_theory_(psychology)",
       "license": "CC BY-SA 4.0 (source); summary is original",
       "allowed_use": "retrieval",
-      "last_checked": null
+      "last_checked": null,
+      "verification": "VERIFIED",
+      "verified_on": "2026-11-16"
     },
     {
       "document_id": "persistence",
       "title": "Persistence",
       "concept": "PERSISTENCE",
-      "summary": "Repeating a request in new words wears down mild resistance. Respecting a clear refusal is the line between persistence and pressure.",
+      "summary": "Repeating a request in new words can wear down mild resistance (this project's working claim). Respecting a clear refusal is the line between persistence and pressure.",
       "source_url": "https://en.wikipedia.org/wiki/Compliance_(psychology)",
       "license": "CC BY-SA 4.0 (source); summary is original",
       "allowed_use": "retrieval",
-      "last_checked": null
+      "last_checked": null,
+      "verification": "PARTLY",
+      "verified_on": "2026-11-16"
     }
   ]
 }
