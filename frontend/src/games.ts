@@ -23,7 +23,8 @@ class Run {
   readonly you = el("span", { class: "pill you" }, "YOU 0");
   readonly rien = el("span", { class: "pill rien" }, "RIEN 0");
   readonly hud = el("div", { class: "hud" }, this.you, this.rien);
-  constructor(readonly p: GameParams) {}
+  /** offline: no live chat, so nothing is sent or recorded and plain code plays */
+  constructor(readonly p: GameParams, readonly offline = false) {}
   say(msg: string): void {
     this.ticker.push(msg); this.line.textContent = msg;
     if (this.ticker.length > 30) this.ticker.shift();
@@ -41,7 +42,7 @@ class Run {
   }
   async finish(game: Game, won: boolean): Promise<void> {
     const s = saved.get();
-    if (!s) return;
+    if (!s || this.offline) return;
     await api.gameResult(s, { game, won, rounds: this.rounds, wins: this.wins, losses: this.losses, retries_after_loss: this.retries,
       director_acts: this.acts, seconds: Math.round((Date.now() - this.t0) / 1000), ticker: this.ticker.slice(-12) }).catch(() => undefined);
   }
@@ -59,7 +60,7 @@ class Opponent {
   constructor(private readonly game: Game, private readonly run: Run) {}
   ask(state: GameState): void {
     const s = saved.get();
-    if (!s) return;
+    if (!s || this.run.offline) return;  // without a live chat there is no session to play under: plain code plays
     const my = ++this.seq;
     this.ready = null;
     this.inflight = true;
@@ -115,18 +116,20 @@ function play(game: Game, run: Run, ...stage: HTMLElement[]): void {
 export async function gameView(game: Game, quick = false): Promise<void> {
   const s = saved.get();
   const known = s ? await api.session(s).catch(() => null) : null;
-  if (!s || !known || ENDED.includes(known.status)) {
-    shellWith({ left: backButton() }, el("h2", {}, TITLES[game][0]), el("p", {}, "Start a chat first."));
-    return;
-  }
+  const offline = !s || !known || ENDED.includes(known.status);
   try {
-    const p = await api.gameParams(s, game);
+    // With a live chat the server sets the odds from how you have played; without one, the same formula at a middle guard
+    // level (games.director_params, guard 0.5), and nothing leaves the browser.
+    const p: GameParams = offline
+      ? { game, cheat: 0.575, decay: 0.08, rounds_to_win: ({ rps: 5, poker: 3 } as Record<string, number>)[game] ?? 1,
+          shift_every: game === "maze" ? 6 : null }
+      : await api.gameParams(s, game);
     // Harder than the server's baseline: more rounds to win and a director that cheats a little more often. Persistence still
     // wears it down, so every game stays winnable.
     if (game === "rps") p.rounds_to_win += 2;
     if (game === "poker") p.rounds_to_win += 1;
     p.cheat = Math.min(0.9, p.cheat * 1.25);
-    const run = new Run(p);
+    const run = new Run(p, offline);
     const start = () => void Promise.resolve(({ rps, poker, maze, trail } as Record<Game, (r: Run) => void | Promise<void>>)[game](run))
       .catch((e) => shellWith({ left: backButton() }, el("p", { class: "error", role: "alert" }, errorText(e))));
     if (quick) start(); else intro(game, start);

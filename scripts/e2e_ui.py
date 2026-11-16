@@ -320,6 +320,19 @@ def main() -> int:
             page.reload()
             expect(page.get_by_role("heading", name="The reveal")).to_be_visible()
 
+            # --- the games play without a live chat too: plain code, nothing sent
+            sent = []
+            page.on("request", lambda q: sent.append(q.url) if "/games" in q.url else None)
+            open_game("RPS")
+            for _ in range(90):
+                if page.get_by_role("button", name="Again").count():
+                    break
+                page.get_by_role("button", name="ROCK", exact=True).click()
+            expect(page.get_by_role("button", name="Again")).to_be_visible()
+            assert not sent, f"an offline game called the server: {sent}"
+            nav("INTEL", "DEBRIEF")
+            expect(page.get_by_role("heading", name="The reveal")).to_be_visible()
+
             # --- reduced motion: the Rewind is shown complete, with no controls or typing
             rm = browser.new_context(viewport={"width": 1000, "height": 900}, reduced_motion="reduce")
             p2 = rm.new_page()
