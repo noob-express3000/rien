@@ -63,8 +63,8 @@ async function stutter(typing: HTMLElement, ms: number): Promise<void> {
 
 export function chatView(s: Saved, turns: Turn[], count: number, status: Status, spotted: string[]): void {
   const log = el("div", { class: "log", role: "log", "aria-live": "polite" });
-  const counter = el("span", { class: "counter" });
-  const input = el("textarea", { id: "msg", rows: 2, maxLength: 4000, placeholder: turns.length ? "Type a message…" : "Say anything…", "aria-label": "Your message" });
+  const counter = el("span", { class: "counter sr-only", "aria-live": "polite" });  // for screen readers; not shown
+  const input = el("textarea", { id: "msg", rows: 1, maxLength: 4000, placeholder: "Say something", "aria-label": "Your message" });
   const send = el("button", { class: "primary", type: "submit" }, "Send");
   const banner = el("div", { class: "banner" });
   const spottedSet = new Set(spotted);
@@ -75,8 +75,12 @@ export function chatView(s: Saved, turns: Turn[], count: number, status: Status,
   const openerId = turns.find((t) => t.speaker === "ENTITY" && t.ordinal === 1)?.turn_id;
 
   const bubble = (who: "me" | "ai", text: string, turnId?: string) => {
-    const b = el("div", { class: `bubble ${who}` }, el("span", { class: "who" }, who === "me" ? "You" : "Rien"), el("p", {}, text));
-    if (who === "ai") b.style.setProperty("--guard", String(guard));
+    const b = el("div", { class: `bubble ${who}`, "aria-label": who === "me" ? "You" : "Rien" }, el("p", {}, text));  // position says who
+    if (who === "ai") {
+      b.style.setProperty("--guard", String(guard));
+      log.querySelectorAll(".bubble.ai.latest").forEach((x) => x.classList.remove("latest"));
+      b.classList.add("latest");
+    }
     if (who === "ai" && turnId && turnId !== openerId && !locked) b.append(spotControl(s, turnId, spottedSet.has(turnId), () => locked));
     log.append(b);
     log.scrollTop = log.scrollHeight;
@@ -146,7 +150,7 @@ export function chatView(s: Saved, turns: Turn[], count: number, status: Status,
     window.clearTimeout(nudgeTimer); nudgesThisSilence = 0;
     input.value = ""; send.disabled = true; input.disabled = true;
     bubble("me", text);
-    const typing = el("div", { class: "bubble ai typing" }, el("span", { class: "who" }, "Rien"), el("p", { class: "caret" }, ""));
+    const typing = el("div", { class: "bubble ai typing", "aria-label": "Rien is typing" }, el("p", { class: "caret" }, ""));
     typing.style.setProperty("--guard", String(guard));
     log.append(typing); log.scrollTop = log.scrollHeight;
     const sent = performance.now();

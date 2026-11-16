@@ -340,3 +340,13 @@ button, .tile, .pick, .card, .eula, .endcard, .pill, .log, input[type=text], tex
 .primary, .primary:hover:not(:disabled) { box-shadow: none; }
 .pick:hover:not(:disabled), .pick:focus-visible { box-shadow: none; }
 .tile.jump { background: transparent; }
+
+/* chat: less on screen. "caught?" shows on the newest reply, or when you touch or hover a bubble; stamps always show. */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.bubble.ai .spot:not(.done) { opacity: 0; transition: opacity .15s; }
+.bubble.ai.latest .spot, .bubble.ai:hover .spot, .bubble.ai:focus-within .spot, .bubble.ai:active .spot { opacity: 1; }
+.bubble { padding-block: .45rem; }
+.bar .case-st { display: none; }
+.canvas .composer textarea { min-height: 2.9rem; }
+.card.narrow { max-width: 26rem; margin: 2rem auto; }
+.card.narrow input { margin: .4rem 0; }

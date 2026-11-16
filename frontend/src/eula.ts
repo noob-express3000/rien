@@ -30,32 +30,28 @@ function render(md: string): HTMLElement[] {
 export function eulaAccepted(version: string): boolean { return localStorage.getItem(KEY) === version; }
 
 /** Resolves when the agreement is signed (immediately if this browser already signed this revision). */
-export async function ensureEula(force = false): Promise<void> {
+export async function ensureEula(): Promise<void> {
   const { version, text } = await api.eula();
-  if (!force && eulaAccepted(version)) return;
+  if (eulaAccepted(version)) return;
   await new Promise<void>((resolve) => {
     const scroller = el("div", { class: "eula-scroll", tabindex: 0 }, ...render(text));
-    const boxes = ["I consent to taking part, as described in section 99.", "I am 18 or over.",
-      "I understand I am talking to an AI that will profile me and may try to persuade me."].map((label, i) =>
-      el("label", { class: "check" }, el("input", { type: "checkbox", id: `eula${i}` }), label));
+    // One box for the three things the server records (consent, adult, understood the AI's role); all stay explicit.
+    const box = el("input", { type: "checkbox", id: "eula-ok" });
+    const ok = el("label", { class: "check" }, box,
+      "I am 18 or over, I understand this AI will profile me and try to persuade me, and I agree to section 99.");
     const agree = el("button", { class: "primary", type: "button", disabled: true }, "I AGREE");
-    const refuse = el("button", { class: "ghost", type: "button" }, "I do not agree");
     // The arcade needs no agreement: the game model sees only game moves. Signing is for the chat.
     const arcade = el("button", { class: "ghost", type: "button", onclick: () => { overlay.remove(); openHome("ARCADE"); } }, "Arcade only");
-    const hint = el("p", { class: "k" }, "Scroll to the bottom. The part that matters is the last section.");
+    const hint = el("p", { class: "k" }, "Scroll to the end.");
     let atEnd = false;
-    const sync = () => { agree.disabled = !(atEnd && boxes.every((b) => (b.querySelector("input") as HTMLInputElement).checked)); };
+    const sync = () => { agree.disabled = !(atEnd && box.checked); };
     scroller.addEventListener("scroll", () => {
-      if (scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 12) { atEnd = true; hint.textContent = "Thank you for reading it."; sync(); }
+      if (scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 12) { atEnd = true; hint.textContent = ""; sync(); }
     });
-    boxes.forEach((b) => b.addEventListener("change", sync));
+    box.addEventListener("change", sync);
     agree.addEventListener("click", () => { localStorage.setItem(KEY, version); overlay.remove(); resolve(); });
-    refuse.addEventListener("click", () => {
-      overlay.replaceChildren(el("div", { class: "eula" }, el("h2", {}, "No problem."),
-        el("p", {}, "Nothing was recorded. You can close this tab.")));
-    });
     const overlay = el("div", { class: "overlay", role: "dialog", "aria-modal": "true", "aria-label": "User agreement" },
-      el("div", { class: "eula" }, scroller, hint, ...boxes, el("div", { class: "row" }, agree, refuse, arcade)));
+      el("div", { class: "eula" }, scroller, hint, ok, el("div", { class: "row" }, agree, arcade)));
     document.body.append(overlay);
     scroller.focus();
   });

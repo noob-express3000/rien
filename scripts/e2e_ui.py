@@ -74,15 +74,14 @@ def main() -> int:
             page.on("response", lambda r: errors.append(f"HTTP {r.status} {r.request.method} {r.url.split('/v1/')[-1]}") if r.status == 409 else None)
 
             # --- boot sequence (skippable), then the agreement: Agree stays disabled until the end is reached and the
-            # three boxes are ticked; then the invite-code screen
+            # one box is ticked; then (this test server requires invites) the invite-code screen, which is all it shows
             page.goto(base)
             expect(page.locator(".boot")).to_be_visible()
             page.keyboard.press("Space")
             dialog = page.get_by_role("dialog", name="User agreement")
             expect(dialog).to_be_visible()
             agree = dialog.get_by_role("button", name="I AGREE")
-            for i in range(3):
-                dialog.locator(f"#eula{i}").check()
+            dialog.locator("#eula-ok").check()
             expect(agree).to_be_disabled()  # ticked, but not read to the end
             page.screenshot(path=str(SHOTS / "1-agreement.png"))
             dialog.locator(".eula-scroll").evaluate("e => { e.scrollTop = e.scrollHeight; }")
@@ -90,6 +89,7 @@ def main() -> int:
             expect(agree).to_be_enabled()
             agree.click()
             expect(page.get_by_role("heading", name="Invite code")).to_be_visible()
+            assert page.get_by_role("button", name=re.compile("reread|agreement again|do not consent", re.I)).count() == 0
             begin = page.get_by_role("button", name="Begin")
             expect(begin).to_be_disabled()  # no code yet
             page.screenshot(path=str(SHOTS / "1-consent.png"))
@@ -357,8 +357,7 @@ def main() -> int:
             p2.goto(base)
             p2.keyboard.press("Space")
             d2 = p2.get_by_role("dialog", name="User agreement")
-            for i in range(3):
-                d2.locator(f"#eula{i}").check()
+            d2.locator("#eula-ok").check()
             d2.locator(".eula-scroll").evaluate("e => { e.scrollTop = e.scrollHeight; }")
             d2.get_by_role("button", name="I AGREE").click()
             p2.fill("#code", "e2e-invite-2")

@@ -1,52 +1,55 @@
-// The last step before the chat (an invite code too, when the server asks for one). Consent itself (three boxes, the full disclosure) is the signed agreement in eula.ts.
+// From a signed agreement (eula.ts) straight into the chat. The only screen here is the invite code, when the server asks for one.
 import { api, saved, type Saved, type Turn } from "./api";
 import { chatView } from "./chat";
 import { el } from "./dom";
-import { ensureEula } from "./eula";
 import { errorText, setSession, shell } from "./frame";
 import { sound } from "./sound";
 
-
 export async function consentView(): Promise<void> {
   setSession(null, null);
-  const status = el("p", { class: "status", role: "status" }, "Preparing…");
+  const status = el("p", { class: "status", role: "status" }, "Opening…");
   shell(status);
   let created;
-  try { created = await api.createSession(); } catch (e) { status.textContent = errorText(e); return; }
+  try { created = await api.createSession(); } catch (e) { return failed(errorText(e)); }
 
-  const code = el("input", { id: "code", type: "text", autocomplete: "off", spellcheck: false, placeholder: "Invite code" });
-  code.value = sessionStorage.getItem("rien.code") ?? "";  // "New chat" after a multi-use code: no dead end
-  const begin = el("button", { class: "primary", disabled: true, type: "submit" }, "Begin");
-  const err = el("p", { class: "error", role: "alert" });
-  const needCode = created.invite_required;
-  const sync = () => { begin.disabled = needCode && code.value.trim().length < 4; };
-  code.addEventListener("input", sync);
-  sync();
-
-  // The long agreement was signed before this screen (eula.ts); its last section is the exact disclosure below.
-  const form = el("form", { class: "card" },
-    el("h2", {}, needCode ? "Invite code" : "Ready"),
-    el("p", { class: "k" }, needCode ? "Signed. Enter your code." : "Signed."),
-    el("details", {}, el("summary", {}, "The terms"), el("p", { class: "disclosure" }, created.disclosure)),
-    ...(needCode ? [el("label", { class: "field" }, "Invite code", code)] : []),
-    err,
-    el("div", { class: "row" },
-      begin,
-      el("button", { type: "button", class: "ghost", onclick: () => { void ensureEula(true); } }, "Reread"),
-      el("button", { type: "button", class: "ghost", onclick: () => { shell(el("p", {}, "No problem. Nothing was recorded. You can close this tab.")); } }, "I do not consent")));
-  form.addEventListener("submit", async (ev) => {
-    ev.preventDefault();
-    sound.unlock(); // the Begin click is the user gesture that allows audio
-    begin.disabled = true;
-    err.textContent = "";
+  const start = async (code: string): Promise<string | null> => {
     try {
-      const r = await api.consent(created.session_id, needCode ? code.value.trim() : "");
+      const r = await api.consent(created.session_id, code);
       const s: Saved = { id: created.session_id, token: r.token };
       saved.set(s);
-      sessionStorage.setItem("rien.code", code.value.trim());
+      if (code) sessionStorage.setItem("rien.code", code);  // a multi-use code carries over to the next chat
       const first: Turn[] = r.opener ? [{ turn_id: r.opener.turn_id, ordinal: 1, speaker: "ENTITY", text: r.opener.entity_text }] : [];
       chatView(s, first, 0, "ACTIVE", []);  // the participant speaks first
-    } catch (e) { err.textContent = errorText(e); sync(); }
+      return null;
+    } catch (e) { return errorText(e); }
+  };
+
+  if (!created.invite_required) {
+    const err = await start("");
+    if (err) failed(err);
+    return;
+  }
+
+  const code = el("input", { id: "code", type: "text", autocomplete: "off", spellcheck: false, placeholder: "Invite code",
+    "aria-label": "Invite code" });
+  code.value = sessionStorage.getItem("rien.code") ?? "";
+  const begin = el("button", { class: "primary", type: "submit" }, "Begin");
+  const err = el("p", { class: "error", role: "alert" });
+  const sync = () => { begin.disabled = code.value.trim().length < 4; };
+  code.addEventListener("input", sync);
+  sync();
+  const form = el("form", { class: "card narrow" }, el("h2", {}, "Invite code"), code, err, el("div", { class: "row" }, begin));
+  form.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    sound.unlock();  // the click is the gesture that allows audio
+    begin.disabled = true;
+    err.textContent = (await start(code.value.trim())) ?? "";
+    sync();
   });
   shell(form);
+}
+
+function failed(message: string): void {
+  shell(el("div", { class: "card narrow" }, el("p", { class: "error", role: "alert" }, message),
+    el("button", { class: "primary", type: "button", onclick: () => void consentView() }, "Try again")));
 }
