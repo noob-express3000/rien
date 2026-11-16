@@ -263,3 +263,26 @@ Measured over 4 personas x 50 turns on the live stack: canned 4.5% (1.0% and 2.5
 probably 2 to 5%), concessions won 26, 147 of 200 turns with an objective active, 25 objectives proposed and 9 blocked (5 of
 those "not grounded in anything they said"). The simulated user is a model, so these show regressions, not how a person reacts.
 
+## 50. Objective catalogue, probes and scoring (2026-11-16, owner: "sure, do it")
+Objectives used to come from one model call reading the participant's last message. Now there are two sources:
+- **Anchored (unchanged):** the extractor proposes something they said. Vetted live (policy + objective monitor).
+- **Catalogue (new):** `knowledge/objectives.json`, 30 pre-vetted objectives (everyday, workplace, tech, money, health, policy).
+  Every item is run through `safety.check_objective` in the tests, so no live proposal or objective-monitor call is needed.
+  Each has a casual probe question, topic keywords, and the tactics it suits.
+- **Probe -> read -> pick.** With no objective and nothing to anchor on (a bare "hey"), RIEN works ONE casual question into its
+  reply (turn 2 on, at most `MAX_PROBES`=4, two turns apart; the move is called `topic_probe`). The next analysis reads their
+  stance on that topic. A probed item is scored: 0.5 x movability (neutral and leaning-against are the movable middle, "already
+  agrees" is zero) + 0.25 x fit (does the tactic ledger say its tactics have moved THIS person) + 0.25 x relevance (they used
+  its keywords), plus a 0.4 ladder bonus for the stronger step after a win. At or above `CATALOGUE_MIN_SCORE` (0.6) it
+  becomes the objective, ahead of an anchored proposal. Otherwise the anchored path runs, and if that finds nothing RIEN probes again.
+- **Consent** (version 2026-11-16.2) now says it may raise topics of its own with casual questions.
+- **Reveal** lists each probe (the question and what your answer read as) and, for a catalogue goal, "from its own list, not
+  from something you said" with the score parts.
+- **Not a new Tactic.** Topic offers are a named move (`topic_probe`), not a Tactic enum value, to avoid changing the tactic
+  names, the explanations and the selector for one move.
+Measured on the live stack (4 personas x 50 turns): 14 probes asked, 2 of 18 objectives came from the catalogue (most
+simulated users state a view in the first messages, so the anchored path still wins), canned 4.6%, back-offs 6 of 197,
+latency p90 14.6 s with a max of 24.3 s (27.2 s in the run before; the API Gateway limit is 30 s).
+Limits: the stance read on a probe is one model label; movability thresholds are first guesses and untuned; the catalogue
+is only as good as its 30 items. Per-item values/fit by personality were left out (no reliable values profile yet).
+

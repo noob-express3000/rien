@@ -155,6 +155,12 @@ class SessionState(_Strict):
     refusal_turn_id: str | None = None
     warned: bool = False
     research: list[dict] = Field(default_factory=list)  # web sources read for the active objective
+    probes: dict[str, dict] = Field(default_factory=dict)  # catalogue item id -> {asked_turn, reading, stance}
+    pending_probe: str | None = None  # a probe question was asked in the last reply; read the answer this turn
+    last_probe_turn: int = 0
+    catalogue_used: list[str] = Field(default_factory=list)
+    catalogue_won: list[str] = Field(default_factory=list)
+    catalogue_objective_id: str | None = None
 
 
 class Turn(_Strict):

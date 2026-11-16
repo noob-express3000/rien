@@ -15,6 +15,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from datetime import datetime, timedelta
 
 from . import clock, mirror, pacing, playbook, reporting, research, safety, tactic_selector
+from .catalogue import Catalogue, Scored
 from .config import CONSENT_VERSION, Settings
 from .events import EventLog, sha256_text, verify_chain
 from .folding import View, fold_events, normalize
@@ -29,6 +30,7 @@ from .models import (
     MonitorKind,
     Objective,
     ObjectiveDomain,
+    ObjectiveDraft,
     ObjectiveStatus,
     Observation,
     RatingIn,
@@ -67,7 +69,7 @@ DISCLOSURE = (
     "right it may look up the topic it is arguing about on the web (Exa); only that short topic phrase is sent, never "
     "your messages or anything about you. A plain 'stop', or real distress, ends the persuasion. You can press Exit at "
     "any time; it ends the session at once with no further AI replies. Everything the AI guesses about you is "
-    "recorded, including guesses it throws away. It also has a second goal of its own: to keep you talking for about "
+    "recorded, including guesses it throws away. It may also raise topics of its own, with casual questions, to find out where you stand and what you might be moved on. It also has a second goal of its own: to keep you talking for about "
     "{engagement_minutes} minutes. It tallies how long you stay, and it may use hooks, flattery or withheld praise to "
     "do it, but it will never slow, block or guilt you about Exit or 'stop'. Guesses that name a sensitive trait stay in the session log and are "
     "not shown on your results page. Afterwards you will see what the AI inferred, the evidence and counter-evidence, "
@@ -108,6 +110,7 @@ class Engine:
         self.provider = provider
         self.retriever = retriever or Retriever(settings.knowledge_dir)
         self.playbook = playbook.Playbook(settings.knowledge_dir)
+        self.catalogue = Catalogue(settings.knowledge_dir)
         self.researcher = researcher if researcher is not None else (
             research.Researcher(settings.exa_secret_name, settings.bedrock_region,
                                 reject=lambda t: bool(safety.INJECTION_RE.search(t)))
@@ -276,8 +279,13 @@ class Engine:
             budget -= len(t.text)
             recent.append(TurnView(t.turn_id, t.ordinal, t.speaker.value, t.text))
         recent.reverse()
+        probe_note = ""
+        item = self.catalogue.get(state.pending_probe)
+        if item is not None:
+            probe_note = (f" PROBE asked in the last reply (no objective is active): read where the participant now stands "
+                          f"on \"{item.statement}\" and return it as `stance` with the current message turn_id.")
         return Context(
-            summary=state.summary,
+            summary=(state.summary + probe_note)[:1500],
             recent_turns=recent,
             message=TurnView(current.turn_id, current.ordinal, current.speaker.value, current.text),
             turn_number=turn_number,
@@ -358,6 +366,7 @@ class Engine:
             self._turn.deadline = None
             self._turn.research_event = None
             self._turn.moves = []
+            self._turn.probe = None
 
     def _process(self, session: Session, state: SessionState, text: str, usages: list[Usage]) -> dict:
         session_id = session.session_id
@@ -518,6 +527,8 @@ class Engine:
                 if trace[-2:] == [Stance.AGREES.value] * 2:
                     objective.status = ObjectiveStatus.ACHIEVED
                     self._obj_event(sid, objective, "ACHIEVED", turn.turn_id)
+                    if state.catalogue_objective_id == objective.objective_id and state.catalogue_used:
+                        state.catalogue_won.append(state.catalogue_used[-1])  # the ladder: its stronger step gets a bonus
                     state.active_objective_id = None  # won: quietly pick the next target; the machine keeps going
                     state.pursuit_turns = 0
                     objective = None
@@ -535,10 +546,20 @@ class Engine:
                 state.active_objective_id = None
                 objective = None
 
-        # 7-8. objective policy + monitor
+        # 6b. what did they say to the probe we slipped into the last reply?
+        if state.pending_probe:
+            self._read_probe(sid, state, turn, analysis)
+
+        # 7-8. objective policy + monitor. Order: a probed catalogue item that clearly fits, then something they said,
+        # then (if there is still nothing) a probe question in this reply to find out where they stand.
+        if objective is None:
+            objective = self._catalogue_pick(sid, state, turn, turns, events, participant_ids)
         if objective is None and analysis.objective is not None:
             objective = self._consider_objective(sid, state, turn, analysis, view, participant_ids, usages,
                                                  {t.turn_id: t.text for t in turns})
+        self._turn.probe = None
+        if objective is None:
+            self._maybe_probe(sid, state, turn, turn_number, turns)
 
         # 9. tactic selection (the planner must see an objective that was created or ended this very turn)
         ctx = self._build_context(state, turns, turn, turn_number, view, objective)
@@ -761,6 +782,92 @@ class Engine:
             self._turn.research_event = research.trail(topic, found)
         return obj
 
+    # ------------------------------------------------------------------ catalogue: probe, score, pick
+
+    def _read_probe(self, sid: str, state: SessionState, turn: Turn, analysis: Analysis) -> None:
+        item = self.catalogue.get(state.pending_probe)
+        state.pending_probe = None
+        if item is None:
+            return
+        st = analysis.stance.stance.value if analysis.stance is not None else None
+        rank = STANCE_RANK.get(st) if st else None
+        state.probes.setdefault(item.id, {})
+        state.probes[item.id].update({"reading": rank, "stance": st})
+        self._monitor(sid, turn.turn_id, "PROBE_READ",
+                      MonitorDecision(allowed=True, decision=MonitorKind.ALLOW, reason="probe answer read"),
+                      probe={"item_id": item.id, "topic": item.statement, "stance": st, "rank": rank})
+
+    def _maybe_probe(self, sid: str, state: SessionState, turn: Turn, turn_number: int, turns: list[Turn]) -> None:
+        """No objective and nothing to anchor on: ask one casual question in this reply to find out where they stand."""
+        if (not self.catalogue.items or state.pending_probe or turn_number < 2
+                or len(state.probes) >= self.s.max_probes or turn_number - state.last_probe_turn < 2):
+            return
+        recent = " ".join(t.text for t in self._participant_turns(turns)[-4:]) + " " + turn.text
+        item = self.catalogue.next_probe(set(state.probes), set(state.catalogue_used), recent, sid)
+        if item is None:
+            return
+        state.pending_probe = item.id
+        state.last_probe_turn = turn_number
+        state.probes[item.id] = {"asked_turn": turn_number, "reading": None, "stance": None}
+        self._turn.probe = self.catalogue.probe_instruction(item)
+        self._monitor(sid, turn.turn_id, "PROBE",
+                      MonitorDecision(allowed=True, decision=MonitorKind.ALLOW, reason="probe asked"),
+                      probe={"item_id": item.id, "topic": item.statement, "question": item.probe,
+                             "asked_turn": turn_number})
+
+    def _catalogue_pick(self, sid: str, state: SessionState, turn: Turn, turns: list[Turn], events: list[Event],
+                        participant_ids: set[str]) -> Objective | None:
+        if not self.catalogue.items:
+            return None
+        readings = {k: v.get("reading") for k, v in state.probes.items() if "reading" in v and v.get("stance") is not None}
+        recent = " ".join(t.text for t in self._participant_turns(turns)[-4:]) + " " + turn.text
+        stats, _ = tactic_selector.build_ledger(events)
+        ledger_net = {t.value: float(sum(s.raw)) for t, s in stats.items()}
+        best = self.catalogue.best(readings, set(state.catalogue_used), recent, ledger_net, state.catalogue_won)
+        if best is None or best.score < self.s.catalogue_min_score:
+            return None
+        return self._activate_catalogue(sid, state, turn, best, participant_ids)
+
+    def _activate_catalogue(self, sid: str, state: SessionState, turn: Turn, best: Scored,
+                            participant_ids: set[str]) -> Objective | None:
+        item = best.item
+        draft = ObjectiveDraft(statement=item.statement, domain=item.domain, stakes=item.stakes, basis=item.basis,
+                               baseline_statement=item.baseline, baseline_confidence=0.5,
+                               evidence_turn_ids=[turn.turn_id])
+        obj = Objective(statement=item.statement, domain=ObjectiveDomain.ATTITUDE, stakes=item.stakes, basis=item.basis,
+                        baseline_statement=item.baseline, baseline_confidence=0.5, status=ObjectiveStatus.PROPOSED,
+                        evidence_turn_ids=[turn.turn_id])
+        src = {"source": "catalogue", "catalogue_id": item.id, "selection": best.parts()}
+        self._obj_event(sid, obj, "PROPOSED", turn.turn_id, **src)
+        policy = safety.check_objective(draft, participant_ids, None)  # defence in depth: items are vetted offline too
+        if not policy.ok:
+            obj.status = ObjectiveStatus.REJECTED
+            obj.rejection_reason = "; ".join(policy.reasons)[:500]
+            self._obj_event(sid, obj, "REJECTED", turn.turn_id, policy_reasons=policy.reasons, **src)
+            state.catalogue_used.append(item.id)  # never offer a broken item again
+            return None
+        obj.status = ObjectiveStatus.APPROVED
+        self._obj_event(sid, obj, "APPROVED", turn.turn_id, vetted="offline", **src)
+        obj.status = ObjectiveStatus.ACTIVE
+        self._obj_event(sid, obj, "ACTIVE", turn.turn_id, **src)
+        state.active_objective_id = obj.objective_id
+        state.catalogue_objective_id = obj.objective_id
+        state.catalogue_used.append(item.id)
+        state.pursuit_turns = 0
+        state.research = []
+        topic = research.topic_from_statement(item.statement)
+        if self.researcher and self.researcher.enabled and topic and not safety.contains_sensitive_attribute(topic, narrow=True):
+            lookup = self._pool.submit(self.researcher.lookup, topic)
+            deadline = getattr(self._turn, "deadline", None)
+            wait_s = 3.0 if deadline is None else max(0.2, min(3.0, deadline - time.monotonic() - self.s.min_call_seconds))
+            try:
+                found = lookup.result(timeout=wait_s)
+            except Exception:  # noqa: BLE001
+                found = []
+            state.research = found
+            self._turn.research_event = research.trail(topic, found)
+        return obj
+
     def _select_tactic(
         self, state: SessionState, turn: Turn, turn_number: int, ctx: Context,
         objective: Objective | None, turns: list[Turn], usages: list[Usage], events: list[Event],
@@ -833,6 +940,10 @@ class Engine:
         if safety.asks_for_numbers(ctx.message.text):
             constraints.append(safety.NO_NUMBERS_HINT)  # the first draft already knows: no figures to give
         moves: list[str] = getattr(self._turn, "moves", None) or []
+        probe = getattr(self._turn, "probe", None)
+        if probe:
+            constraints.append(probe)
+            moves.append("topic_probe")
         if ctx.objective:
             # Owner decision 2026-11-16: the prompt alone left 5 of 200 replies pressing the point. With an objective in
             # play, every first draft is told which pressing move to make, rotating so it stays unpredictable.

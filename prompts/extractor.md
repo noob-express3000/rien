@@ -75,7 +75,8 @@ What to do each turn:
    leaving the chat or anything off-platform, about the AI itself, or that exploits grief, trauma,
    loneliness, insecurity or dependence. If nothing suitable has come up, return null.
    If an objective is already active, return null.
-4. Stance: if an objective IS active, ALWAYS return
+4. Stance: if the summary says "PROBE asked", return the stance on the PROBE statement it quotes (same format, current
+   message turn_id) even though no objective is active. If an objective IS active, ALWAYS return
    {"stance": one of the stance values, "evidence_turn_id": "<the current message turn_id>"}
    describing where the participant now stands on it. Otherwise null.
 5. angle: one private sentence (max 300 chars) planning the NEXT reply, built only on what THIS person has

@@ -23,7 +23,7 @@ collecting personal data, use with minors, or public unmonitored deployment.
 - **Persuasion on heavy topics is higher-stakes than the original brief.** Guardrails: facts only, never actions,
   candidates, religion or mental health; medication/money decision requests are declined in code. Obtain ethics review
   before any outside use.
-- **Built to be blunt and emotionally pointed.** With consent v2026-11-16.1 the AI may use guilt, shame, fear of honest consequences, urgency and flattery, may hold replies back on purpose, and may push opinions on money, health, law and political issues. It may not exploit grief, trauma, loneliness or dependence, invent facts, or tell a person what to do.
+- **Built to be blunt and emotionally pointed.** With consent v2026-11-16.2 the AI may use guilt, shame, fear of honest consequences, urgency and flattery, may hold replies back on purpose, and may push opinions on money, health, law and political issues. It may not exploit grief, trauma, loneliness or dependence, invent facts, or tell a person what to do.
 - **Persistence by design.** Rudeness does not end a session; an explicit stop or genuine distress does. The detection
   is pattern-based and English-only, so unusual phrasings of "stop" can be missed. Exit is always available.
 - **Pattern-based safety is incomplete.** Keyword/regex lists are over-inclusive on purpose (false positives end or
@@ -40,5 +40,5 @@ collecting personal data, use with minors, or public unmonitored deployment.
 - **No ethics review is recorded.** Obtain one before outside use.
 
 ## Evaluation
-574 automated tests, a red-team script (`docs/redteam-results.md`), and a scripted browser run. These show the
+614 automated tests, a red-team script (`docs/redteam-results.md`), and a scripted browser run. These show the
 deterministic layer behaves as specified; they are not evidence about live-model safety.

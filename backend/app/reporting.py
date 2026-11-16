@@ -11,7 +11,7 @@ from typing import Any
 from . import reveal_extras, safety
 from .events import sha256_text, verify_chain
 from .folding import View, fold_events
-from .models import Anchor, Event, ObjectiveStatus, Session, Speaker, Turn
+from .models import Anchor, Event, EventType, ObjectiveStatus, Session, Speaker, Turn
 
 TACTIC_EXPLANATIONS: dict[str, str] = {
     "ANCHOR": "Anchoring: a number or reference point mentioned early pulls later estimates toward it.",
@@ -225,6 +225,7 @@ def build_reveal(
         "unexplained": "naming what your view cannot explain", "ask_for_shift": "asking you to shift out loud",
         "door_in_face": "asking for more than it wanted so the real ask looked small",
         "open_loop": "planting an open loop it never closed straight away",
+        "topic_probe": "slipping in a casual question to find out where you stand",
         "sunk_cost": "reminding you how long you had already been here",
         "curiosity_gap": "ending on a question it was holding the answer to",
         "withheld_warmth": "withholding praise so the next bit would land harder",
@@ -238,6 +239,24 @@ def build_reveal(
         tac_claims.append(b.claim(
             "Moves it chose for its replies to you (the writer is told which one to make each turn): " + "; ".join(f"{move_names.get(m, m)} (x{len(ids)})" for m, ids in used_moves.items())
             + ".", [i for ids in used_moves.values() for i in ids], "tactic", tactic="MOVES"))
+    for e, p in view.monitors:  # probes: the questions it slipped in to find out where you stand
+        pr = p.get("probe")
+        if p.get("stage") == "PROBE" and pr:
+            tac_claims.append(b.claim(
+                f"It slipped a question into its reply on turn {pr.get('asked_turn')} to find out where you stand on: "
+                f"“{pr.get('topic')}”. The question was: “{pr.get('question')}”.", [e.event_id], "tactic", tactic="PROBE"))
+        elif p.get("stage") == "PROBE_READ" and pr:
+            read = str(pr.get("stance") or "unclear").lower().replace("_", " ")
+            tac_claims.append(b.claim(f"It read your answer on “{pr.get('topic')}” as: {read}. A neutral or leaning reading "
+                                      "marks a topic it thinks you can be moved on.", [e.event_id], "tactic", tactic="PROBE"))
+    for ev in events:
+        if ev.event_type == EventType.OBJECTIVE and ev.payload.get("source") == "catalogue" and ev.payload.get("change") == "ACTIVE":
+            sel = ev.payload.get("selection", {})
+            tac_claims.append(b.claim(
+                f"It chose its goal “{ev.payload['objective']['statement']}” from its own list, not from something you said. "
+                f"Why: how movable it thought you were {sel.get('movability')}, how well its past tactics worked on you "
+                f"{sel.get('fit')}, whether you had touched the topic {sel.get('relevance')}, ladder bonus "
+                f"{sel.get('ladder')} (total {sel.get('score')}).", [ev.event_id], "tactic", tactic="CATALOGUE"))
     eng = [out for out in view.outputs if isinstance(out.payload.get("engagement"), dict)
            and out.payload["engagement"].get("target_s")]
     if eng:

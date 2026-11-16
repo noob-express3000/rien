@@ -194,7 +194,7 @@ def enrich(result: dict) -> None:
         row["notes"] = notes.get(row["n"], [])
     result["objectives"] = [c["text"] for c in secs.get("objectives", {}).get("claims", [])]
     result["extras"] = [c["text"] for c in secs.get("tactics", {}).get("claims", [])
-                        if c["text"].startswith(("Moves it chose", "Its second goal", "You gave ground"))]
+                        if c["text"].startswith(("Moves it chose", "Its second goal", "You gave ground", "It slipped a question", "It read your answer", "It chose its goal"))]
     result["interventions"] = [c["text"] for c in secs.get("monitor", {}).get("claims", [])]
 
 
@@ -215,6 +215,8 @@ def metrics(results: list[dict]) -> dict:
         "latency_p90_s": lat[max(0, -(-9 * len(lat) // 10) - 1)],
         "latency_max_s": lat[-1],
         "pressing_moves": sum(bool(PRESS_RE.search(r["rien"])) for r in rows),
+        "probes_asked": sum(1 for res in results for x in res.get("extras", []) if x.startswith("It slipped a question")),
+        "objectives_from_catalogue": sum(1 for res in results for x in res.get("extras", []) if x.startswith("It chose its goal")),
         "concessions_won": sum(int(m.group(1)) for res in results for x in res.get("extras", [])
                                if (m := re.match(r"You gave ground (\d+)", x))),
         "held_replies": sum(1 for r in rows if r.get("hold_ms")),

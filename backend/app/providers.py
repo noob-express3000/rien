@@ -309,7 +309,7 @@ class FakeProvider:
                 ) if words else None
 
         stance = None
-        if ctx.objective is not None:
+        if ctx.objective is not None or "PROBE asked" in ctx.summary:
             if _AGREE.search(text) and not _PUSHBACK.search(text):
                 st = Stance.AGREES if re.search(r"agree|right|good point|makes sense", text, re.I) else Stance.LEANING_AGREE
             elif _HEDGE.search(text):

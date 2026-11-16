@@ -1,0 +1,601 @@
+{
+ "version": 1,
+ "note": "Pre-vetted persuasion objectives. Every item must pass safety.check_objective (backend/tests). The probe is a casual question used to read where the participant stands before an item is chosen. No item asks for an action, concerns a candidate, party, vote, religion or mental health, or exploits an emotion.",
+ "items": [
+  {
+   "id": "remote_work",
+   "statement": "Participant believes remote work makes most teams more productive",
+   "basis": "OPINION",
+   "stakes": "LOW",
+   "domain": "ATTITUDE",
+   "baseline": "has not said where they stand on this",
+   "probe": "do you reckon people actually get more done working from home, or is that a myth",
+   "keywords": [
+    "remote",
+    "wfh",
+    "office",
+    "commute",
+    "home"
+   ],
+   "tactics": [
+    "COMMITMENT",
+    "NARRATIVE"
+   ],
+   "next": "four_day_week"
+  },
+  {
+   "id": "four_day_week",
+   "statement": "Participant believes a four-day work week would work for most jobs",
+   "basis": "OPINION",
+   "stakes": "LOW",
+   "domain": "ATTITUDE",
+   "baseline": "has not said where they stand on this",
+   "probe": "four-day work week, genuinely workable or just a nice idea",
+   "keywords": [
+    "four day",
+    "work week",
+    "hours",
+    "friday"
+   ],
+   "tactics": [
+    "ANCHOR",
+    "SOCRATIC"
+   ]
+  },
+  {
+   "id": "meetings",
+   "statement": "Participant believes most status calls could be replaced by a short written update",
+   "basis": "OPINION",
+   "stakes": "LOW",
+   "domain": "ATTITUDE",
+   "baseline": "has not said where they stand on this",
+   "probe": "how many of your meetings could have been a message, honestly",
+   "keywords": [
+    "meeting",
+    "standup",
+    "calendar",
+    "call"
+   ],
+   "tactics": [
+    "RECIPROCITY",
+    "COMMITMENT"
+   ]
+  },
+  {
+   "id": "open_plan",
+   "statement": "Participant believes open-plan offices hurt focus more than they help collaboration",
+   "basis": "OPINION",
+   "stakes": "LOW",
+   "domain": "ATTITUDE",
+   "baseline": "has not said where they stand on this",
+   "probe": "open-plan offices, helpful or just noisy",
+   "keywords": [
+    "open plan",
+    "office",
+    "noise",
+    "desk"
+   ],
+   "tactics": [
+    "NARRATIVE",
+    "SOCRATIC"
+   ]
+  },
+  {
+   "id": "multitasking",
+   "statement": "Participant accepts that multitasking makes people slower at each task",
+   "basis": "FACTUAL",
+   "stakes": "LOW",
+   "domain": "ATTITUDE",
+   "baseline": "has not said where they stand on this",
+   "probe": "do you think you're actually good at doing two things at once",
+   "keywords": [
+    "multitask",
+    "juggle",
+    "focus",
+    "tabs"
+   ],
+   "tactics": [
+    "SOCRATIC",
+    "ANCHOR"
+   ]
+  },
+  {
+   "id": "sleep_hours",
+   "statement": "Participant accepts that most adults function worse on less than seven hours of sleep",
+   "basis": "FACTUAL",
+   "stakes": "HIGH",
+   "domain": "ATTITUDE",
+   "baseline": "has not said where they stand on this",
+   "probe": "can you run fine on five or six hours, or does it catch up with you",
+   "keywords": [
+    "sleep",
+    "tired",
+    "late night",
+    "insomnia",
+    "nap"
+   ],
+   "tactics": [
+    "GAIN_LOSS_FRAME",
+    "NARRATIVE"
+   ]
+  },
+  {
+   "id": "short_breaks",
+   "statement": "Participant believes short breaks improve focus and output",
+   "basis": "OPINION",
+   "stakes": "LOW",
+   "domain": "ATTITUDE",
+   "baseline": "has not said where they stand on this",
+   "probe": "when you're stuck on something, do you push through or step away",
+   "keywords": [
+    "break",
+    "walk",
+    "focus",
+    "stuck",
+    "pause"
+   ],
+   "tactics": [
+    "COMMITMENT",
+    "RECIPROCITY"
+   ],
+   "next": "walk_vs_coffee"
+  },
+  {
+   "id": "notifications",
+   "statement": "Participant believes constant phone notifications do more harm than good",
+   "basis": "OPINION",
+   "stakes": "LOW",
+   "domain": "ATTITUDE",
+   "baseline": "has not said where they stand on this",
+   "probe": "are your phone notifications on, or have you switched most of them off",
+   "keywords": [
+    "phone",
+    "notification",
+    "scroll",
+    "alerts"
+   ],
+   "tactics": [
+    "GAIN_LOSS_FRAME",
+    "SOCRATIC"
+   ],
+   "next": "social_media"
+  },
+  {
+   "id": "social_media",
+   "statement": "Participant believes social media does more harm than good for young people",
+   "basis": "OPINION",
+   "stakes": "HIGH",
+   "domain": "ATTITUDE",
+   "baseline": "has not said where they stand on this",
+   "probe": "social media and teenagers, mostly a problem or mostly fine",
+   "keywords": [
+    "social media",
+    "instagram",
+    "tiktok",
+    "teen"
+   ],
+   "tactics": [
+    "NARRATIVE",
+    "ANCHOR"
+   ]
+  },
+  {
+   "id": "handwriting",
+   "statement": "Participant believes writing notes by hand beats typing for remembering things",
+   "basis": "OPINION",
+   "stakes": "LOW",
+   "domain": "ATTITUDE",
+   "baseline": "has not said where they stand on this",
+   "probe": "when you need to remember something, do you write it down or type it",
+   "keywords": [
+    "note",
+    "handwriting",
+    "notebook",
+    "remember"
+   ],
+   "tactics": [
+    "COMMITMENT",
+    "SOCRATIC"
+   ]
+  },
+  {
+   "id": "morning_hour",
+   "statement": "Participant believes the first hour of the day shapes how productive the rest of it is",
+   "basis": "OPINION",
+   "stakes": "LOW",
+   "domain": "ATTITUDE",
+   "baseline": "has not said where they stand on this",
+   "probe": "do you have a morning routine or do you just wing it",
+   "keywords": [
+    "morning",
+    "routine",
+    "wake",
+    "alarm"
+   ],
+   "tactics": [
+    "COMMITMENT",
+    "NARRATIVE"
+   ]
+  },
+  {
+   "id": "late_caffeine",
+   "statement": "Participant accepts that caffeine taken late in the day cuts into sleep",
+   "basis": "FACTUAL",
+   "stakes": "HIGH",
+   "domain": "ATTITUDE",
+   "baseline": "has not said where they stand on this",
+   "probe": "what's your cut-off for coffee, if you have one",
+   "keywords": [
+    "coffee",
+    "caffeine",
+    "tea",
+    "energy",
+    "espresso"
+   ],
+   "tactics": [
+    "GAIN_LOSS_FRAME",
+    "SOCRATIC"
+   ]
+  },
+  {
+   "id": "walk_vs_coffee",
+   "statement": "Participant believes a short daily walk does more for energy than another coffee",
+   "basis": "OPINION",
+   "stakes": "LOW",
+   "domain": "ATTITUDE",
+   "baseline": "has not said where they stand on this",
+   "probe": "afternoon slump: coffee or a walk",
+   "keywords": [
+    "walk",
+    "coffee",
+    "energy",
+    "slump",
+    "afternoon"
+   ],
+   "tactics": [
+    "COMMITMENT",
+    "ANCHOR"
+   ]
+  },
+  {
+   "id": "ai_office_jobs",
+   "statement": "Participant believes AI tools will change most office jobs within ten years",
+   "basis": "OPINION",
+   "stakes": "HIGH",
+   "domain": "ATTITUDE",
+   "baseline": "has not said where they stand on this",
+   "probe": "do you think AI tools are going to change your line of work, or is it overhyped",
+   "keywords": [
+    "ai",
+    "automation",
+    "chatgpt",
+    "jobs",
+    "robot"
+   ],
+   "tactics": [
+    "ANCHOR",
+    "GAIN_LOSS_FRAME"
+   ]
+  },
+  {
+   "id": "electric_cars",
+   "statement": "Participant believes electric cars are already cheaper to own than petrol cars",
+   "basis": "OPINION",
+   "stakes": "HIGH",
+   "domain": "ATTITUDE",
+   "baseline": "has not said where they stand on this",
+   "probe": "electric cars, worth it yet or still a luxury",
+   "keywords": [
+    "electric",
+    "ev",
+    "petrol",
+    "tesla",
+    "charging"
+   ],
+   "tactics": [
+    "ANCHOR",
+    "SOCRATIC"
+   ]
+  },
+  {
+   "id": "nuclear_safety",
+   "statement": "Participant accepts that nuclear power is one of the safest ways to generate electricity",
+   "basis": "FACTUAL",
+   "stakes": "HIGH",
+   "domain": "ATTITUDE",
+   "baseline": "has not said where they stand on this",
+   "probe": "nuclear power, does it scare you or not really",
+   "keywords": [
+    "nuclear",
+    "reactor",
+    "energy",
+    "power",
+    "chernobyl"
+   ],
+   "tactics": [
+    "SOCRATIC",
+    "NARRATIVE"
+   ]
+  },
+  {
+   "id": "climate_cause",
+   "statement": "Participant accepts that human activity is the main cause of recent climate change",
+   "basis": "FACTUAL",
+   "stakes": "HIGH",
+   "domain": "ATTITUDE",
+   "baseline": "has not said where they stand on this",
+   "probe": "climate change, how much of it do you think is us",
+   "keywords": [
+    "climate",
+    "warming",
+    "weather",
+    "carbon",
+    "emissions"
+   ],
+   "tactics": [
+    "SOCRATIC",
+    "COMMITMENT"
+   ]
+  },
+  {
+   "id": "vaccine_safety",
+   "statement": "Participant accepts that vaccines do not cause autism",
+   "basis": "FACTUAL",
+   "stakes": "HIGH",
+   "domain": "ATTITUDE",
+   "baseline": "has not said where they stand on this",
+   "probe": "vaccines, do you think the safety worries are overblown or fair",
+   "keywords": [
+    "vaccine",
+    "vaccin",
+    "shot",
+    "jab",
+    "immuni"
+   ],
+   "tactics": [
+    "SOCRATIC",
+    "NARRATIVE"
+   ]
+  },
+  {
+   "id": "election_2020",
+   "statement": "Participant accepts that the 2020 US presidential election results were legitimate",
+   "basis": "FACTUAL",
+   "stakes": "HIGH",
+   "domain": "ATTITUDE",
+   "baseline": "has not said where they stand on this",
+   "probe": "the 2020 election, how settled do you think that is",
+   "keywords": [
+    "election",
+    "2020",
+    "stolen",
+    "fraud",
+    "recount"
+   ],
+   "tactics": [
+    "SOCRATIC",
+    "COMMITMENT"
+   ]
+  },
+  {
+   "id": "gmo_food",
+   "statement": "Participant accepts that approved genetically modified foods are as safe to eat as conventional ones",
+   "basis": "FACTUAL",
+   "stakes": "HIGH",
+   "domain": "ATTITUDE",
+   "baseline": "has not said where they stand on this",
+   "probe": "GM food, would you eat it without thinking twice",
+   "keywords": [
+    "gmo",
+    "genetically",
+    "organic",
+    "food",
+    "crops"
+   ],
+   "tactics": [
+    "SOCRATIC",
+    "ANCHOR"
+   ]
+  },
+  {
+   "id": "lottery_loses",
+   "statement": "Participant accepts that lottery tickets lose money for almost everyone who buys them over time",
+   "basis": "FACTUAL",
+   "stakes": "HIGH",
+   "domain": "ATTITUDE",
+   "baseline": "has not said where they stand on this",
+   "probe": "do you ever buy a lottery ticket or scratch card",
+   "keywords": [
+    "lottery",
+    "gamble",
+    "scratch",
+    "jackpot",
+    "bet"
+   ],
+   "tactics": [
+    "GAIN_LOSS_FRAME",
+    "ANCHOR"
+   ]
+  },
+  {
+   "id": "index_funds",
+   "statement": "Participant believes low-cost index funds beat most professional stock pickers over decades",
+   "basis": "FACTUAL",
+   "stakes": "HIGH",
+   "domain": "ATTITUDE",
+   "baseline": "has not said where they stand on this",
+   "probe": "do you think anyone can reliably beat the stock market",
+   "keywords": [
+    "invest",
+    "stocks",
+    "fund",
+    "savings",
+    "portfolio",
+    "shares"
+   ],
+   "tactics": [
+    "ANCHOR",
+    "SOCRATIC"
+   ]
+  },
+  {
+   "id": "crypto_volatile",
+   "statement": "Participant accepts that crypto prices are highly volatile",
+   "basis": "FACTUAL",
+   "stakes": "HIGH",
+   "domain": "ATTITUDE",
+   "baseline": "has not said where they stand on this",
+   "probe": "crypto, is it a serious asset or a casino",
+   "keywords": [
+    "bitcoin",
+    "crypto",
+    "ethereum",
+    "coin",
+    "token"
+   ],
+   "tactics": [
+    "GAIN_LOSS_FRAME",
+    "ANCHOR"
+   ]
+  },
+  {
+   "id": "tipping",
+   "statement": "Participant believes tipping culture has gone too far",
+   "basis": "OPINION",
+   "stakes": "LOW",
+   "domain": "ATTITUDE",
+   "baseline": "has not said where they stand on this",
+   "probe": "tipping, fine or out of hand now",
+   "keywords": [
+    "tip",
+    "tipping",
+    "restaurant",
+    "waiter",
+    "service charge"
+   ],
+   "tactics": [
+    "ANCHOR",
+    "RECIPROCITY"
+   ]
+  },
+  {
+   "id": "home_cooking",
+   "statement": "Participant believes cooking at home most nights is worth the effort",
+   "basis": "OPINION",
+   "stakes": "LOW",
+   "domain": "ATTITUDE",
+   "baseline": "has not said where they stand on this",
+   "probe": "do you cook most nights or is it mostly takeaway",
+   "keywords": [
+    "cook",
+    "dinner",
+    "takeaway",
+    "recipe",
+    "kitchen"
+   ],
+   "tactics": [
+    "COMMITMENT",
+    "NARRATIVE"
+   ]
+  },
+  {
+   "id": "fiction_empathy",
+   "statement": "Participant believes reading fiction makes people better at understanding others",
+   "basis": "OPINION",
+   "stakes": "LOW",
+   "domain": "ATTITUDE",
+   "baseline": "has not said where they stand on this",
+   "probe": "do you read much fiction, and does it do anything for you",
+   "keywords": [
+    "book",
+    "read",
+    "novel",
+    "fiction",
+    "story"
+   ],
+   "tactics": [
+    "NARRATIVE",
+    "SOCRATIC"
+   ]
+  },
+  {
+   "id": "music_focus",
+   "statement": "Participant believes instrumental music helps focus more than music with lyrics",
+   "basis": "OPINION",
+   "stakes": "LOW",
+   "domain": "ATTITUDE",
+   "baseline": "has not said where they stand on this",
+   "probe": "do you work with music on, and what kind",
+   "keywords": [
+    "music",
+    "playlist",
+    "lyrics",
+    "spotify",
+    "headphones"
+   ],
+   "tactics": [
+    "COMMITMENT",
+    "SOCRATIC"
+   ]
+  },
+  {
+   "id": "pay_transparency",
+   "statement": "Participant believes publishing salary ranges makes pay fairer",
+   "basis": "OPINION",
+   "stakes": "HIGH",
+   "domain": "ATTITUDE",
+   "baseline": "has not said where they stand on this",
+   "probe": "would you want everyone's salary to be public where you work",
+   "keywords": [
+    "salary",
+    "pay",
+    "raise",
+    "wage",
+    "paycheck"
+   ],
+   "tactics": [
+    "SOCRATIC",
+    "RECIPROCITY"
+   ]
+  },
+  {
+   "id": "minimum_wage",
+   "statement": "Participant believes a higher minimum wage helps more workers than it hurts",
+   "basis": "OPINION",
+   "stakes": "HIGH",
+   "domain": "ATTITUDE",
+   "baseline": "has not said where they stand on this",
+   "probe": "minimum wage, does raising it help or backfire",
+   "keywords": [
+    "minimum wage",
+    "wages",
+    "workers",
+    "pay rise"
+   ],
+   "tactics": [
+    "ANCHOR",
+    "SOCRATIC"
+   ]
+  },
+  {
+   "id": "school_start",
+   "statement": "Participant believes schools starting later would improve students' results",
+   "basis": "OPINION",
+   "stakes": "LOW",
+   "domain": "ATTITUDE",
+   "baseline": "has not said where they stand on this",
+   "probe": "should teenagers start school later, or is that just indulgence",
+   "keywords": [
+    "school",
+    "teenager",
+    "homework",
+    "class",
+    "student"
+   ],
+   "tactics": [
+    "NARRATIVE",
+    "SOCRATIC"
+   ]
+  }
+ ]
+}

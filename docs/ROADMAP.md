@@ -33,11 +33,13 @@ Ordered by what blocks what. "Here" means it can be fixed and tested without AWS
 | 22 | Fact-check refuses trivia | here | DONE: UNSURE only blocks figures and named sources; bench still 9/9 and 13/13 |
 | 23 | Idle nudges (message when the user has not started typing after about 5 s of reading time, max 2 per silence) | feature | PLANNED after the fixes, with the topic-offer tactic |
 | 24 | Back-off replies | here | DONE: `fix_soft_open` repairs a leading concession in code. 14 of 160 -> 4 of 200. Pressing moves are still only about 8% by phrase count (they are told to press on every turn; whether they do is for your annotations) |
-| 25 | Objective selection | design | DONE (first version): stall switch, ladder summary, ranking rules in the extractor, concessions counted. Still one active objective at a time, and the stance read is one model label |
+| 25 | Objective selection | design | DONE (v2): anchored proposals plus a 30-item vetted catalogue, probes, movability/fit/relevance scoring, ladder, stall switch. Weights are untuned guesses; needs real participants |
 | 26 | Engagement time as a secondary goal | feature | DONE: 15 minutes by default, in the consent text, tallied in the reveal, Exit untouched |
 | 27 | Idle nudges, message bursts, stuttering typing indicator | feature | NOT STARTED (needs a client timer and a new endpoint) |
 | 28 | About half of rejected objectives are "not grounded in anything they said": wasted analysis calls | here | OPEN |
 | 29 | Canned replies 1.0% to 4.5% across runs, mostly the turn timer | design | OPEN |
+| 30 | Latency max 24 to 27 s against a 30 s API Gateway limit; some turns are close to being cut off | design | OPEN |
+| 31 | Tune the catalogue weights and thresholds on real transcripts; add items from your annotations | owner + here | OPEN |
 | - | Safety patterns are English-only | known limitation | ACCEPTED (documented in MODEL_CARD) |
 
 ## Core product (rien: "The Manipulator")
