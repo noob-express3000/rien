@@ -136,3 +136,16 @@ def test_tamper_in_dynamodb_is_detected(aws_store):
     ddb.put_item(TableName=s.event_table, Item=item)
     assert app.state.engine.verify(sess.id)
     assert sess.get("/reveal").status_code == 500
+
+
+def test_multi_use_invites_count_down_atomically_and_old_single_use_items_still_work(aws_store):
+    s, store = aws_store
+    h = hash_code("MULTI", PEPPER)
+    store.add_invite(h, uses=2)
+    assert [store.consume_invite(h, f"s{i}") for i in range(3)] == [True, True, False]
+    legacy = hash_code("LEGACY", PEPPER)  # an invite created before the counter existed
+    import boto3
+
+    boto3.resource("dynamodb", region_name=REGION).Table(s.session_table).put_item(
+        Item={"pk": f"INVITE#{legacy}", "sk": "INVITE", "consumed_by": None})
+    assert store.consume_invite(legacy, "x") is True and store.consume_invite(legacy, "y") is False

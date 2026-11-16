@@ -3,7 +3,7 @@
 Layout
   sessions table  PK `pk` (S), SK `sk` (S)
       pk=<session_id> sk=SESSION | STATE | TURN#<ordinal:06d>
-      pk=INVITE#<hmac> sk=INVITE              (one-time invite codes)
+      pk=INVITE#<hmac> sk=INVITE              (invite codes: uses_left, default 1)
   events table    PK `session_id` (S), SK `ordinal` (N)    -- conditional put => append-only
   report bucket   reports/<session_id>.html   (private; presigned URL, short expiry)
                   anchors/<session_id>.json   (separate object holding the chain head hash)
@@ -57,10 +57,10 @@ class DynamoS3Store:
 
     # ---------------------------------------------------------------- invites
 
-    def add_invite(self, code_hash: str) -> None:
+    def add_invite(self, code_hash: str, uses: int = 1) -> None:
         try:
             self.sessions.put_item(
-                Item={"pk": f"INVITE#{code_hash}", "sk": "INVITE", "consumed_by": None},
+                Item={"pk": f"INVITE#{code_hash}", "sk": "INVITE", "consumed_by": None, "uses_left": max(1, uses)},
                 ConditionExpression="attribute_not_exists(pk)",
             )
         except ClientError as e:
@@ -68,13 +68,14 @@ class DynamoS3Store:
                 raise
 
     def consume_invite(self, code_hash: str, session_id: str) -> bool:
-        """Atomic: succeeds only if the invite exists and has not been consumed."""
+        """Atomic: succeeds only if the invite exists and has a use left (older single-use items have no counter)."""
         try:
             self.sessions.update_item(
                 Key={"pk": f"INVITE#{code_hash}", "sk": "INVITE"},
-                UpdateExpression="SET consumed_by = :s",
-                ConditionExpression="attribute_exists(pk) AND consumed_by = :none",
-                ExpressionAttributeValues={":s": session_id, ":none": None},
+                UpdateExpression="SET uses_left = if_not_exists(uses_left, :one) - :one, consumed_by = :s",
+                ConditionExpression="attribute_exists(pk) AND ((attribute_not_exists(uses_left) AND consumed_by = :none)"
+                                    " OR uses_left > :zero)",
+                ExpressionAttributeValues={":s": session_id, ":none": None, ":one": 1, ":zero": 0},
             )
             return True
         except ClientError as e:

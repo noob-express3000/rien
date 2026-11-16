@@ -15,10 +15,12 @@ export async function consentView(): Promise<void> {
   try { created = await api.createSession(); } catch (e) { status.textContent = errorText(e); return; }
 
   const code = el("input", { id: "code", type: "text", autocomplete: "off", spellcheck: false, placeholder: "Invite code" });
+  code.value = sessionStorage.getItem("rien.code") ?? "";  // "New chat" after a multi-use code: no dead end
   const begin = el("button", { class: "primary", disabled: true, type: "submit" }, "Begin");
   const err = el("p", { class: "error", role: "alert" });
   const sync = () => { begin.disabled = code.value.trim().length < 4; };
   code.addEventListener("input", sync);
+  sync();
 
   // The long agreement was signed before this screen (eula.ts); its last section is the exact disclosure below.
   const form = el("form", { class: "card" },
@@ -40,6 +42,7 @@ export async function consentView(): Promise<void> {
       const r = await api.consent(created.session_id, code.value.trim());
       const s: Saved = { id: created.session_id, token: r.token };
       saved.set(s);
+      sessionStorage.setItem("rien.code", code.value.trim());
       const first: Turn[] = r.opener ? [{ turn_id: r.opener.turn_id, ordinal: 1, speaker: "ENTITY", text: r.opener.entity_text }] : [];
       chatView(s, first, 0, "ACTIVE", []);  // the participant speaks first
     } catch (e) { err.textContent = errorText(e); sync(); }

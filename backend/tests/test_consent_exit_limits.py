@@ -168,3 +168,16 @@ def test_fail_closed_config():
     with pytest.raises(ConfigError):
         Settings(provider="fake", invite_pepper="").validate()
     _ = (InMemoryStore, FakeProvider)
+
+
+def test_a_multi_use_invite_starts_that_many_sessions_and_no_more(store):
+    from app.store import hash_code
+    from fastapi.testclient import TestClient
+
+    from conftest import PEPPER, Session, create_app_for_tests
+
+    store.add_invite(hash_code("MULTI-1", PEPPER), uses=2)
+    client = TestClient(create_app_for_tests(store, FakeProvider()))
+    assert Session(client, "MULTI-1").consent().status_code == 200
+    assert Session(client, "MULTI-1").consent().status_code == 200
+    assert Session(client, "MULTI-1").consent().status_code in (401, 403, 409)

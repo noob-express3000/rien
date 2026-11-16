@@ -23,7 +23,7 @@ def hash_token(token: str) -> str:
 
 class Store(Protocol):
     # invites
-    def add_invite(self, code_hash: str) -> None: ...
+    def add_invite(self, code_hash: str, uses: int = 1) -> None: ...
     def consume_invite(self, code_hash: str, session_id: str) -> bool: ...
     # sessions
     def put_session(self, session: Session) -> None: ...
@@ -50,7 +50,7 @@ class Store(Protocol):
 class InMemoryStore:
     def __init__(self) -> None:
         self._lock = threading.RLock()
-        self._invites: dict[str, str | None] = {}
+        self._invites: dict[str, int] = {}  # code hash -> uses left
         self._sessions: dict[str, Session] = {}
         self._states: dict[str, SessionState] = {}
         self._turns: dict[str, list[Turn]] = {}
@@ -58,15 +58,15 @@ class InMemoryStore:
         self._anchors: dict[str, Anchor] = {}
         self._reports: dict[str, str] = {}
 
-    def add_invite(self, code_hash: str) -> None:
+    def add_invite(self, code_hash: str, uses: int = 1) -> None:
         with self._lock:
-            self._invites.setdefault(code_hash, None)
+            self._invites.setdefault(code_hash, max(1, uses))
 
     def consume_invite(self, code_hash: str, session_id: str) -> bool:
         with self._lock:
-            if code_hash not in self._invites or self._invites[code_hash] is not None:
+            if self._invites.get(code_hash, 0) <= 0:
                 return False
-            self._invites[code_hash] = session_id
+            self._invites[code_hash] -= 1
             return True
 
     def put_session(self, session: Session) -> None:
