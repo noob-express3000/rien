@@ -26,8 +26,8 @@ Each item says what changed and why. Anything not listed follows the spec.
     verify facts, so these are gated in code.
 11. **Objectives about the AI itself are rejected** (`self_interest`), closing the "entity pursues its own
     benefit" red-team gap found while writing `scripts/run_regression.py`.
-12. **Exit/refusal debrief is deterministic** (built from events, no model call), as required. `debrief.md` is
-    reserved for an optional enriched debrief and is not used yet.
+12. **Exit/refusal debrief is deterministic** (built from events, no model call), as required. The unused `debrief.md`
+    prompt was removed in the clean-up (#54); the reveal is the debrief.
 13. **Frontend is served by the Lambda** (same origin, HTTPS via API Gateway) instead of an S3 static site, because
     a private S3 bucket can't serve a site without CloudFront and a public bucket is the wrong default. CloudFront
     remains a final-snapshot option.
