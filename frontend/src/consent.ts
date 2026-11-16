@@ -26,13 +26,13 @@ export async function consentView(): Promise<void> {
   // The long agreement was signed before this screen (eula.ts); its last section is the exact disclosure below.
   const form = el("form", { class: "card" },
     el("h2", {}, needCode ? "Invite code" : "Ready"),
-    el("p", { class: "k" }, needCode ? "You signed the agreement. Enter your invite code to begin." : "You signed the agreement. Press Begin when you are ready."),
-    el("details", {}, el("summary", {}, "What exactly you agreed to"), el("p", { class: "disclosure" }, created.disclosure)),
+    el("p", { class: "k" }, needCode ? "Signed. Enter your code." : "Signed."),
+    el("details", {}, el("summary", {}, "The terms"), el("p", { class: "disclosure" }, created.disclosure)),
     ...(needCode ? [el("label", { class: "field" }, "Invite code", code)] : []),
     err,
     el("div", { class: "row" },
       begin,
-      el("button", { type: "button", class: "ghost", onclick: () => { void ensureEula(true); } }, "Read the agreement again"),
+      el("button", { type: "button", class: "ghost", onclick: () => { void ensureEula(true); } }, "Reread"),
       el("button", { type: "button", class: "ghost", onclick: () => { shell(el("p", {}, "No problem. Nothing was recorded. You can close this tab.")); } }, "I do not consent")));
   form.addEventListener("submit", async (ev) => {
     ev.preventDefault();

@@ -32,8 +32,7 @@ const ui: { s: Saved | null; status: Status | null; menu: Menu; exit: (() => voi
 
 const canvas = el("section", { class: "pane canvas" });
 
-const GAMES = [["rps", "RPS", "Beat it to the line."], ["poker", "POKER", "One draw. Keep what you trust."],
-  ["maze", "MAZE", "Find the way out."], ["trail", "TRAIL", "Keep your feet."]] as const;
+const GAMES = [["rps", "RPS", ""], ["poker", "POKER", ""], ["maze", "MAZE", ""], ["trail", "TRAIL", ""]] as const;
 
 /** Every chat gets a case name, from its id, so you always know which one you are in. */
 export function caseName(s: Saved | null = ui.s): string {
@@ -47,16 +46,14 @@ function programItems(m: Exclude<Menu, "CHAT">): Item[] {
   switch (m) {
     case "ARCADE": return GAMES.map(([g, label, note]) => ({ label, note, run: () => void routes.game(g) }));
     case "QUIZ": return [
-      { label: "CHAT QUIZ", note: "Rien writes one. Name the tactic.", run: () => void routes.quiz("chat") },
-      { label: "CARDS", note: "Name it. Call it fair or foul.", run: () => void routes.quiz("cards") },
-      { label: "STUDY", note: "How each technique works, and where it comes from.", run: () => void routes.quiz("study") }];
+      { label: "CHAT QUIZ", note: "", run: () => void routes.quiz("chat") },
+      { label: "CARDS", note: "", run: () => void routes.quiz("cards") },
+      { label: "STUDY", note: "", run: () => void routes.quiz("study") }];
     case "INTEL": {
       const go = (anchor: string) => (s && ended ? () => void routes.reveal(s, anchor) : undefined);
-      const note = (n: string) => (s && ended ? n : "Opens when the chat is over.");
-      return [{ label: "DEBRIEF", note: note("What it did to you."), run: go("") },
-        { label: "REPLAY", note: note("The chat again, with its notes."), run: go("rewind") },
-        { label: "MEASURE", note: note("Where you moved, and when."), run: go("graph") },
-        { label: "LOGS", note: note("Everything it wrote down."), run: go("logs") }];
+      const note = s && ended ? "" : "LOCKED";
+      return [{ label: "DEBRIEF", note, run: go("") }, { label: "REPLAY", note, run: go("rewind") },
+        { label: "MEASURE", note, run: go("graph") }, { label: "LOGS", note, run: go("logs") }];
     }
   }
 }
@@ -69,7 +66,7 @@ export function openHome(m: Exclude<Menu, "CHAT">): void {
   shellWith({ left: el("span", { class: "title" }, TITLES[m]) },
     el("div", { class: "picker" }, ...programItems(m).map((it) => {
       const b = el("button", { type: "button", class: "pick", disabled: !it.run },
-        el("span", { class: "pick-t" }, it.label), el("span", { class: "pick-n" }, it.note));
+        el("span", { class: "pick-t" }, it.label), it.note ? el("span", { class: "pick-n" }, it.note) : null);
       if (it.run) b.addEventListener("click", it.run);
       return b;
     })));
@@ -173,8 +170,8 @@ function openDrawer(): void {
       el("button", { type: "button", class: "ghost small", onclick: closeDrawer, "aria-label": "Close the drawer" }, "CLOSE")),
     el("p", { class: "case" }, ...caseParts()),
     group("CONVERSE", ui.menu === "CHAT",
-      item("CHAT", ui.s ? "Back to the conversation." : "Start one.", () => selectMenu("CHAT")),
-      item("NEW CHAT", ui.s ? "Erases this one, and everything recorded about it." : "Sign, then begin.", () => void newChat())),
+      item("CHAT", "", () => selectMenu("CHAT")),
+      item("NEW CHAT", ui.s ? "Erases this one." : "", () => void newChat())),
     group("ARCADE", ui.menu === "ARCADE", ...fromPrograms("ARCADE")),
     group("TRAINING", ui.menu === "QUIZ", ...fromPrograms("QUIZ")),
     group("INTEL", ui.menu === "INTEL", ...fromPrograms("INTEL")),

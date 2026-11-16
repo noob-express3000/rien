@@ -48,10 +48,10 @@ class Run {
 }
 
 const TITLES: Record<Game, [string, string]> = {
-  rps: ["ROCK PAPER SCISSORS", "Take enough rounds before it does. Ties do not count. It is watching how you play."],
-  poker: ["POKER", "Five cards, one draw. Tap the cards you want to keep, then draw. Win enough hands to take the table."],
-  maze: ["MAZE", "Get to the amber square. The walls are not loyal."],
-  trail: ["TRAIL", "Jump the spikes and reach the end. Tap, press space, or hit the button. Fall, and you start over."],
+  rps: ["ROCK PAPER SCISSORS", "Outlast it."],
+  poker: ["POKER", "Keep. Draw. Win."],
+  maze: ["MAZE", "Find the exit. The walls move."],
+  trail: ["TRAIL", "Jump. Do not fall."],
 };
 
 // 3D is used when the browser has WebGL and the person has not turned motion off; otherwise (or if the graphics give out)
@@ -86,7 +86,7 @@ export async function gameView(game: Game, quick = false): Promise<void> {
   const s = saved.get();
   const known = s ? await api.session(s).catch(() => null) : null;
   if (!s || !known || ENDED.includes(known.status)) {
-    shellWith({ left: backButton() }, el("h2", {}, TITLES[game][0]), el("p", {}, "The arcade needs a live chat. Start one first, then come back."));
+    shellWith({ left: backButton() }, el("h2", {}, TITLES[game][0]), el("p", {}, "Start a chat first."));
     return;
   }
   try {
@@ -132,7 +132,7 @@ function rps(run: Run): void {
         done = true;
         const w = run.wins >= need;
         void run.finish("rps", w);
-        pad.replaceWith(ending("rps", w, w ? "You won." : "It won. You can try again."));
+        pad.replaceWith(ending("rps", w, w ? "You won." : "It won."));
       }
     });
     pad.append(b);
@@ -191,10 +191,10 @@ function poker(run: Run): void {
       if (run.wins >= need || run.losses >= need) {
         const w = run.wins >= need;
         void run.finish("poker", w);
-        wrap.append(ending("poker", w, w ? "You won the table." : "It took the table. You can try again."));
+        wrap.append(ending("poker", w, w ? "Table is yours." : "Table is its."));
       } else wrap.append(el("button", { class: "primary cta", type: "button", onclick: deal }, "Next hand"));
     });
-    wrap.replaceChildren(el("p", { class: "k" }, "Tap the cards to keep, then draw."), cards, draw);
+    wrap.replaceChildren(el("p", { class: "k" }, "Tap to keep."), cards, draw);
   };
   deal();
   play("poker", run, run.hud, wrap);
@@ -287,7 +287,6 @@ async function maze(run: Run): Promise<void> {
     : el("div", { class: "dpad" }, arrow("up", "UP", "up", () => step(0, -1)), arrow("left", "LEFT", "left", () => step(-1, 0)),
       arrow("down", "DOWN", "down", () => step(0, 1)), arrow("right", "RIGHT", "right", () => step(1, 0)));
   stage.append(canvas, pad);
-  if (view3) stage.append(el("p", { class: "k" }, "Swipe up to walk, sideways to turn, down to step back."));
   play("maze", run, el("div", { class: "hud" }, counter), stage);
   draw();
 }
@@ -363,7 +362,7 @@ async function trail(run: Run): Promise<void> {
     if (cleared >= GOAL) {
       over = true; run.round(true);
       view.dispose();
-      void run.finish("trail", true); stage.replaceChildren(ending("trail", true, "You made it to the end of the trail.")); return;
+      void run.finish("trail", true); stage.replaceChildren(ending("trail", true, "You made it.")); return;
     }
     view.draw({ y, obstacles, speed: v, t });
     requestAnimationFrame(frame);
