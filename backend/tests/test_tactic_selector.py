@@ -152,7 +152,7 @@ def test_planner_failure_no_longer_wastes_the_turn():
 
 def test_the_hard_repetition_cap_is_gone_from_config_and_policy():
     assert not hasattr(Settings(invite_pepper="x"), "max_tactic_repetitions")
-    src = (Path(__file__).resolve().parents[1] / "app" / "safety.py").read_text()
+    src = "\n".join(f.read_text() for f in (Path(__file__).resolve().parents[1] / "app" / "safety").glob("*.py"))
     assert not re.search(r"max_repetitions|times in a row", src)
 
 
