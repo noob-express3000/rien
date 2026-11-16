@@ -75,6 +75,8 @@ export const api = {
     call<MessageResponse>("POST", `/v1/sessions/${s.id}/messages`, { text }, s.token),
   exit: (s: Saved) =>
     call<{ status: Status; debrief: Reveal }>("POST", `/v1/sessions/${s.id}/exit`, undefined, s.token),
+  intro: () => call<{ available: boolean; bytes: number }>("GET", "/v1/intro"),
+  eula: () => call<{ version: string; text: string }>("GET", "/v1/eula"),
   nudge: (s: Saved) =>
     call<{ nudge: { turn_id: string; entity_text: string; nudge_index: number } | null }>(
       "POST", `/v1/sessions/${s.id}/nudge`, undefined, s.token),

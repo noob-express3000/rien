@@ -83,6 +83,7 @@ setInterval(tickClock, 15_000);
 
 function mountFrame(): void {
   if (root.querySelector(".crt")) return;
+  installShortcuts();
   clear(root);
   root.append(el("div", { class: "crt" },
     el("div", { class: "screen" }, el("div", { class: "side" }, optsPane, subPane), canvas,
@@ -98,12 +99,55 @@ function muteButton(): HTMLButtonElement {
   return b;
 }
 
+// Motion switch: a person can turn the CRT motion off without touching their system setting. Remembered in this browser.
+const MOTION_KEY = "rien.reduce-motion";
+if (localStorage.getItem(MOTION_KEY) === "1") document.documentElement.classList.add("reduce-motion");
+function motionButton(): HTMLButtonElement {
+  const b = el("button", { class: "mute", type: "button" });
+  const label = () => {
+    const off = document.documentElement.classList.contains("reduce-motion");
+    b.textContent = off ? "MOTION OFF" : "MOTION ON"; b.setAttribute("aria-pressed", String(off));
+  };
+  b.addEventListener("click", () => {
+    const off = document.documentElement.classList.toggle("reduce-motion");
+    localStorage.setItem(MOTION_KEY, off ? "1" : "0"); label();
+  });
+  label();
+  return b;
+}
+
+// Keyboard: F1 help, Alt+1..4 switch the program menu, Alt+X Exit (the button is always there too), Esc closes help.
+const MENUS: Menu[] = ["CHAT", "ARCADE", "QUIZ", "INTEL"];
+function toggleHelp(): void {
+  const open = document.querySelector(".help-overlay");
+  if (open) { open.remove(); return; }
+  const rows = [["F1", "this help"], ["Alt+1 .. Alt+4", "CHAT, ARCADE, QUIZ, INTEL"], ["Alt+X", "Exit"], ["Esc", "close this"],
+    ["Enter / Shift+Enter", "send / new line"]];
+  document.body.append(el("div", { class: "overlay help-overlay", role: "dialog", "aria-label": "Keyboard help",
+    onclick: (ev: Event) => { if (ev.target === ev.currentTarget) (ev.currentTarget as HTMLElement).remove(); } },
+    el("div", { class: "eula" }, el("h2", {}, "Keys"), ...rows.map(([k, v]) => el("p", {}, el("b", {}, k), `  ${v}`)),
+      el("button", { class: "ghost", type: "button", onclick: toggleHelp }, "Close"))));
+}
+let shortcutsOn = false;
+function installShortcuts(): void {
+  if (shortcutsOn) return;
+  shortcutsOn = true;
+  window.addEventListener("keydown", (ev) => {
+    if (ev.key === "F1") { ev.preventDefault(); toggleHelp(); return; }
+    if (ev.key === "Escape") { document.querySelector(".help-overlay")?.remove(); return; }
+    if (!ev.altKey) return;
+    const n = Number(ev.key);
+    if (n >= 1 && n <= 4) { ev.preventDefault(); ui.menu = MENUS[n - 1]; renderMenus(); }
+    else if (ev.key.toLowerCase() === "x") { ev.preventDefault(); document.querySelector<HTMLButtonElement>(".exit")?.click(); }
+  });
+}
+
 /** Replace the canvas. `left` and `right` go in the canvas header next to the sound toggle and clock. */
 export function shellWith(head: { left?: Node | null; right?: Node | null }, ...children: (Node | null)[]): HTMLElement {
   mountFrame();
   const body = el("div", { class: "canvas-body" }, ...children);
   clear(canvas);
-  canvas.append(el("header", { class: "bar" }, head.left ?? el("span", {}), el("span", { class: "bar-r" }, muteButton(), clockEl, head.right ?? null)), body);
+  canvas.append(el("header", { class: "bar" }, head.left ?? el("span", {}), el("span", { class: "bar-r" }, muteButton(), motionButton(), clockEl, head.right ?? null)), body);
   body.scrollTop = 0;
   return body;
 }

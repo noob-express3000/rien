@@ -213,3 +213,26 @@ button:disabled { opacity: .45; cursor: not-allowed; }
   40% { clip-path: inset(30% 0 10% 0); } 100% { filter: none; clip-path: inset(0); } }
 @keyframes blink { 50% { opacity: 0; } }
 @keyframes stamp { 0% { transform: scale(1.8) rotate(-12deg); opacity: 0; } 100% { transform: rotate(-3deg); opacity: 1; } }
+
+
+/* ------------------------------------------------------------------ overlays: agreement, boot, intro, help */
+.overlay { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 1rem;
+  background: rgba(0, 0, 0, .86); font-family: "VT323", ui-monospace, monospace; font-size: 1.2rem; }
+.boot-overlay { background: #000; }
+.boot { margin: 0; color: var(--accent); font: inherit; line-height: 1.4; min-width: min(80vw, 34rem); }
+.eula { width: min(46rem, 94vw); max-height: 92vh; display: flex; flex-direction: column; gap: .5rem; padding: 1rem 1.2rem;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 0 40px #8cff0020; }
+.eula-scroll { overflow-y: auto; flex: 1; min-height: 12rem; max-height: 52vh; padding-right: .6rem; scrollbar-width: none; }
+.eula-scroll::-webkit-scrollbar { display: none; }
+.eula-scroll h2 { margin-top: 0; font-size: 1.5rem; }
+.eula-scroll h3 { color: var(--accent); margin: 1rem 0 .1rem; letter-spacing: .06em; }
+.eula-scroll p { margin: .3rem 0; line-height: 1.25; }
+.eula-scroll hr { border: 0; border-top: 1px dashed var(--line); margin: 1rem 0; }
+.intro { position: relative; width: min(60rem, 96vw); }
+.intro video { width: 100%; border: 1px solid var(--line); border-radius: 10px; background: #000; }
+.intro .skip { position: absolute; right: .6rem; bottom: .6rem; }
+.help-overlay .eula p { margin: .15rem 0; }
+.canvas .eula button, .eula button { font-family: inherit; font-size: 1.1rem; }
+
+/* the owner's motion switch: stronger than the system preference, remembered in this browser */
+.reduce-motion *, .reduce-motion *::before, .reduce-motion *::after { animation-name: none !important; transition: none !important; }

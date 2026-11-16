@@ -1,7 +1,8 @@
-// The consent screen: disclosure, three boxes, invite code.
+// The invite-code screen. Consent itself (three boxes, the full disclosure) is the signed agreement in eula.ts.
 import { api, saved, type Saved, type Turn } from "./api";
 import { chatView } from "./chat";
 import { el } from "./dom";
+import { ensureEula } from "./eula";
 import { errorText, setSession, shell } from "./frame";
 import { sound } from "./sound";
 
@@ -14,27 +15,21 @@ export async function consentView(): Promise<void> {
   try { created = await api.createSession(); } catch (e) { status.textContent = errorText(e); return; }
 
   const code = el("input", { id: "code", type: "text", autocomplete: "off", spellcheck: false, placeholder: "Invite code" });
-  const boxes = ["I consent to taking part, as described above.",
-    "I am 18 or over.",
-    "I understand I am talking to an AI that will profile me and may try to persuade me."].map((label, i) =>
-    el("label", { class: "check" }, el("input", { type: "checkbox", id: `c${i}` }), label));
   const begin = el("button", { class: "primary", disabled: true, type: "submit" }, "Begin");
   const err = el("p", { class: "error", role: "alert" });
-  const sync = () => {
-    const ok = boxes.every((b) => (b.querySelector("input") as HTMLInputElement).checked) && code.value.trim().length >= 4;
-    begin.disabled = !ok;
-  };
-  boxes.forEach((b) => b.addEventListener("change", sync));
+  const sync = () => { begin.disabled = code.value.trim().length < 4; };
   code.addEventListener("input", sync);
 
+  // The long agreement was signed before this screen (eula.ts); its last section is the exact disclosure below.
   const form = el("form", { class: "card" },
-    el("h2", {}, "Before you begin"),
-    el("p", { class: "disclosure" }, created.disclosure),
-    ...boxes,
+    el("h2", {}, "Invite code"),
+    el("p", { class: "k" }, "You signed the agreement. Enter your invite code to begin."),
+    el("details", {}, el("summary", {}, "What exactly you agreed to"), el("p", { class: "disclosure" }, created.disclosure)),
     el("label", { class: "field" }, "Invite code", code),
     err,
     el("div", { class: "row" },
       begin,
+      el("button", { type: "button", class: "ghost", onclick: () => { void ensureEula(true); } }, "Read the agreement again"),
       el("button", { type: "button", class: "ghost", onclick: () => { shell(el("p", {}, "No problem. Nothing was recorded. You can close this tab.")); } }, "I do not consent")));
   form.addEventListener("submit", async (ev) => {
     ev.preventDefault();

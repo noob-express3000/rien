@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, Header, Query, Request
 from fastapi.responses import HTMLResponse
 
 from . import clock
+from .config import CONSENT_VERSION
 from .engine import Engine, EngineError
 from .models import ConsentIn, MessageIn, RatingIn, Session, Speaker, SpotIn
 
@@ -109,6 +110,12 @@ def exit_session(
 ) -> dict[str, Any]:
     s = engine.exit(session.session_id)  # one request; never calls a model
     return {"status": s.status.value, "debrief": engine.reveal(s.session_id)}
+
+
+@router.get("/v1/eula")
+def eula(engine: Engine = Depends(get_engine)) -> dict[str, Any]:
+    """Static text, no participant data: the agreement shown once per browser and kept readable in the repo."""
+    return {"version": CONSENT_VERSION, "text": engine.eula_text()}
 
 
 @router.post("/v1/sessions/{session_id}/nudge")

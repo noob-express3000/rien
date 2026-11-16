@@ -117,6 +117,11 @@ class Engine(AnalysisMixin, ReplyMixin):
             engagement_minutes=f"{self.s.engagement_target_minutes:g}",
         )
 
+    def eula_text(self) -> str:
+        """The long, in-voice agreement. Its last section is the exact disclosure that consent is recorded against."""
+        raw = (self.s.knowledge_dir / "eula.md").read_text()
+        return raw.replace("{{DISCLOSURE}}", self.disclosure_text())
+
     def create_session(self) -> Session:
         now = clock.now()
         session = Session(

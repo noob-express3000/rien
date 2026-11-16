@@ -83,6 +83,14 @@ def create_app(
         here.parents[1] / "frontend" / "dist",  # Lambda bundle layout: app/main.py
     ]
     dist = next((c for c in candidates if c.is_dir()), candidates[0])
+    intro = dist / "intro.mp4"  # optional: the owner's Dr. Nefarious intro, dropped into frontend/public/
+
+    @app.get("/v1/intro")
+    def _intro() -> dict:
+        """Whether an intro video was shipped, and its size, so the browser never probes for a file that is not there."""
+        ok = intro.is_file()
+        return {"available": ok, "bytes": intro.stat().st_size if ok else 0}
+
     if dist.is_dir():  # local convenience: serve the built frontend from the same origin
         app.mount("/", StaticFiles(directory=dist, html=True), name="frontend")
     return app

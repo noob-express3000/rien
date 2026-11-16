@@ -72,15 +72,27 @@ def main() -> int:
             page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
             page.on("pageerror", lambda e: errors.append(str(e)))
 
-            # --- consent
+            # --- boot sequence (skippable), then the agreement: Agree stays disabled until the end is reached and the
+            # three boxes are ticked; then the invite-code screen
             page.goto(base)
-            expect(page.get_by_role("heading", name="Before you begin")).to_be_visible()
+            expect(page.locator(".boot")).to_be_visible()
+            page.keyboard.press("Space")
+            dialog = page.get_by_role("dialog", name="User agreement")
+            expect(dialog).to_be_visible()
+            agree = dialog.get_by_role("button", name="I AGREE")
+            for i in range(3):
+                dialog.locator(f"#eula{i}").check()
+            expect(agree).to_be_disabled()  # ticked, but not read to the end
+            page.screenshot(path=str(SHOTS / "1-agreement.png"))
+            dialog.locator(".eula-scroll").evaluate("e => { e.scrollTop = e.scrollHeight; }")
+            expect(dialog.locator(".eula-scroll")).to_contain_text("THE PART THAT MATTERS")
+            expect(agree).to_be_enabled()
+            agree.click()
+            expect(page.get_by_role("heading", name="Invite code")).to_be_visible()
             begin = page.get_by_role("button", name="Begin")
-            expect(begin).to_be_disabled()  # cannot start without consent
+            expect(begin).to_be_disabled()  # no code yet
             page.screenshot(path=str(SHOTS / "1-consent.png"))
             page.fill("#code", "wrong-code")
-            for i in range(3):
-                page.check(f"#c{i}")
             expect(begin).to_be_enabled()
             begin.click()
             expect(page.locator(".error")).to_contain_text("invalid or already used")
@@ -120,14 +132,14 @@ def main() -> int:
             expect(page.locator(".bubble.ai").nth(0).locator(".spot.done")).to_be_visible()
 
             # mute toggle persists
-            mute = page.locator(".mute")
+            mute = page.locator(".mute").first
             before = mute.inner_text()
             mute.click()
             expect(mute).not_to_have_text(before)
             page.reload()
-            expect(page.locator(".mute")).not_to_have_text(before)
-            page.locator(".mute").click()
-            expect(page.locator(".mute")).to_have_text(before)
+            expect(page.locator(".mute").first).not_to_have_text(before)
+            page.locator(".mute").first.click()
+            expect(page.locator(".mute").first).to_have_text(before)
 
             # a markup-looking message must be shown as text, never executed
             page.fill("#msg", "<img src=x onerror=alert(1)> are you human?")
@@ -223,9 +235,13 @@ def main() -> int:
             p2 = rm.new_page()
             p2.on("pageerror", lambda e: errors.append(str(e)))
             p2.goto(base)
-            p2.fill("#code", "e2e-invite-2")
+            p2.keyboard.press("Space")
+            d2 = p2.get_by_role("dialog", name="User agreement")
             for i in range(3):
-                p2.check(f"#c{i}")
+                d2.locator(f"#eula{i}").check()
+            d2.locator(".eula-scroll").evaluate("e => { e.scrollTop = e.scrollHeight; }")
+            d2.get_by_role("button", name="I AGREE").click()
+            p2.fill("#code", "e2e-invite-2")
             p2.get_by_role("button", name="Begin").click()
             p2.fill("#msg", "Maybe, I guess.")
             p2.get_by_role("button", name="Send").click()
