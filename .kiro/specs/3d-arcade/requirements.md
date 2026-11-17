@@ -2,7 +2,7 @@
 
 ## Introduction
 
-The arcade's MAZE and TRAIL become 3D (Three.js), keeping every rule of the flat versions: the director cheats, persistence
+The arcade's MAZE becomes 3D (Three.js); TRAIL was built in 3D and later cut by the owner (2026-11-17), keeping every rule of the flat versions: the director cheats, persistence
 wears it down, and each game stays winnable. The flat versions remain as the fallback.
 
 Global constraints (apply to every requirement):
@@ -41,3 +41,12 @@ Global constraints (apply to every requirement):
 1. THE maze rules in Requirement 1.3 to 1.5 SHALL live in one pure module with property-based tests (fast-check) that run
    for arbitrary maze sizes, seeds and shift sequences.
 2. THE browser script SHALL start both games and report whether 3D or the fallback ran.
+
+### Requirement 5 — Full-screen maze with levels (added 2026-11-17)
+
+1. THE maze SHALL fill the screen, with its score, map and controls floating over the view, and a back button instead of the top bar.
+2. A run SHALL be three levels of growing size. Each level has 2, 3, then 4 shards on dead ends; the exit stays locked (red) until all
+   are collected.
+3. NO wall shift SHALL cut the player off from the exit or from any shard still needed, or wall in a shard (property-tested).
+4. THE player SHALL have footprints, three pings per level (light the next stretch of the route to the nearest thing still needed),
+   a map that grows on tap, hold-to-walk buttons, keys and swipes.

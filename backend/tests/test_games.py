@@ -27,7 +27,7 @@ def test_a_guarded_participant_starts_against_a_meaner_director_and_grit_softens
     assert guarded["cheat"] > calm["cheat"] and 0.2 <= calm["cheat"] < guarded["cheat"] <= 0.8
     after_grit = games.director_params("rps", 1.0, [{"retries_after_loss": 12}])
     assert after_grit["cheat"] < guarded["cheat"]
-    assert games.director_params("maze", 0.5, [])["shift_every"] and games.director_params("trail", 0.5, [])["decay"] > 0
+    assert games.director_params("maze", 0.5, [])["shift_every"] and games.director_params("rps", 0.5, [])["decay"] > 0
 
 
 def test_every_game_is_winnable_the_odds_reach_zero():

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import fc from "fast-check";
-import { carveMaze, seeded, shiftCandidates, shiftWalls, shortestPath, type Cell, type Grid } from "./mazecore.ts";
+import { carveMaze, deadEnds, placeShards, seeded, shiftCandidates, shiftWalls, shortestPath, type Cell, type Grid } from "./mazecore.ts";
 
 const odd = fc.integer({ min: 2, max: 20 }).map((n) => n * 2 + 1);  // 5..41
 const dims = fc.record({ W: odd, H: odd, seed: fc.integer() });
@@ -76,6 +76,48 @@ test("whatever the game model picks, even nonsense, a shift keeps every guarante
       const p = shortestPath(g, me, exit);
       assert.ok(p, "a route exists after a model-picked shift");
       if (p.length > 1) me = { x: p[1][0], y: p[1][1] };
+    }
+  }), RUNS);
+});
+
+test("shards sit on reachable dead ends, apart from the start and the exit", () => {
+  fc.assert(fc.property(dims, fc.integer({ min: 1, max: 5 }), ({ W, H, seed }, n) => {
+    const g = carveMaze(W, H, seeded(seed));
+    const shards = placeShards(g, startOf(), exitOf(g), n, seeded(seed + 3));
+    const ends = deadEnds(g, startOf(), [startOf(), exitOf(g)]);
+    assert.equal(shards.length, Math.min(n, ends.length));
+    assert.equal(new Set(shards.map((c) => `${c.x},${c.y}`)).size, shards.length);
+    for (const c of shards) {
+      assert.equal(g[c.y][c.x], 0);
+      assert.ok(shortestPath(g, startOf(), c));
+      assert.ok(!(c.x === 1 && c.y === 1) && !(c.x === exitOf(g).x && c.y === exitOf(g).y));
+    }
+  }), RUNS);
+});
+
+test("no sequence of shifts ever cuts the player off from a shard they still need", () => {
+  fc.assert(fc.property(dims, fc.integer({ min: 1, max: 60 }), fc.array(fc.oneof(fc.constant(null), fc.integer({ min: -2, max: 5 })),
+    { minLength: 1, maxLength: 60 }), ({ W, H, seed }, steps, picks) => {
+    const rnd = seeded(seed);
+    const g = carveMaze(W, H, seeded(seed + 1));
+    const exit = exitOf(g);
+    let me: Cell = startOf();
+    const left = placeShards(g, me, exit, 3, seeded(seed + 2));
+    for (let i = 0; i < steps; i++) {
+      shiftWalls(g, me, exit, rnd, picks[i % picks.length], left);
+      assert.ok(border(g));
+      assert.equal(g[me.y][me.x], 0);
+      assert.ok(shortestPath(g, me, exit), "the exit stays reachable");
+      for (const k of left) {
+        assert.equal(g[k.y][k.x], 0, "a shard cell is never walled in");
+        assert.ok(shortestPath(g, me, k), "every remaining shard stays reachable");
+      }
+      // walk toward the nearest shard (or the exit), collecting on arrival
+      const target = left[0] ?? exit;
+      const p = shortestPath(g, me, target)!;
+      if (p.length > 1) me = { x: p[1][0], y: p[1][1] };
+      const got = left.findIndex((k) => k.x === me.x && k.y === me.y);
+      if (got >= 0) left.splice(got, 1);
     }
   }), RUNS);
 });

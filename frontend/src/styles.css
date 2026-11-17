@@ -240,14 +240,12 @@ button.small, .canvas button.small { font-size: 1rem; padding: .15rem .7rem; let
 .stage { display: flex; flex-direction: column; gap: .7rem; }
 .mazecanvas { display: block; width: 100%; height: auto; touch-action: none; border: 1px solid var(--line); image-rendering: pixelated;
   background: #030503; }
-.mazecanvas.hit { border-color: var(--warn); box-shadow: 0 0 22px #ff3b3b88; }
 .dpad { display: grid; grid-template-columns: repeat(3, 4.4rem); grid-template-rows: repeat(2, 3.6rem); gap: .4rem; justify-content: center; }
 .dir { min-height: 0; font-size: 1.15rem; }
 .move3 { display: grid; grid-template-columns: 1fr 1.7fr 1fr 1fr; gap: .4rem; }
 .move3 .tile { min-height: 4rem; font-size: 1.1rem; letter-spacing: .06em; padding-inline: .2rem; }
 .dir.up { grid-column: 2; grid-row: 1; } .dir.left { grid-column: 1; grid-row: 2; }
 .dir.down { grid-column: 2; grid-row: 2; } .dir.right { grid-column: 3; grid-row: 2; }
-.tile.jump { min-height: 5rem; font-size: 1.8rem; letter-spacing: .2em; background: transparent; border-color: var(--accent); color: var(--accent); }
 .endcard { margin-top: 1rem; padding: 1rem 1.1rem; border-radius: 12px; border: 1px solid var(--line); background: #070b06; text-align: center; }
 .endcard.won { border-color: var(--accent); } .endcard.lost { border-color: var(--warn); }
 .verdict { font-size: 1.7rem; margin: .2rem 0 .6rem; }
@@ -312,9 +310,6 @@ blockquote { margin: .4rem 0; padding: .4rem .8rem; border-left: 3px solid var(-
 
 /* arcade */
 .director { color: var(--warn); letter-spacing: .1em; font-size: 1rem; margin: .1rem 0 0; min-height: 1.2em; opacity: .85; }
-.grit { position: relative; height: .9rem; margin-top: .6rem; border: 1px solid var(--line); border-radius: 3px; overflow: hidden; }
-.gritfill { display: block; height: 100%; width: 0; background: var(--accent); transition: width .3s; }
-.gritlabel { position: absolute; inset: 0; display: grid; place-items: center; font-size: .85rem; letter-spacing: .3em; mix-blend-mode: difference; color: #fff; }
 
 /* the safety net: one small bar at the bottom */
 .toast { position: fixed; left: .6rem; right: .6rem; bottom: calc(.8rem + env(safe-area-inset-bottom)); z-index: 120; display: flex; gap: .6rem;
@@ -391,10 +386,9 @@ button.wide { width: 100%; }
 .maze-stage { position: relative; }
 .minimap { position: absolute; top: .4rem; right: .4rem; width: 32%; height: auto; image-rendering: pixelated; background: rgba(0, 0, 0, .6);
   border: 1px solid var(--line); pointer-events: none; }
-.trail-meter { display: grid; grid-template-columns: repeat(16, 1fr); gap: 2px; margin-top: .4rem; }
-.trail-meter i { height: .45rem; border: 1px solid var(--line); }
-.trail-meter i.on { background: var(--accent); border-color: var(--accent); }
-.g-foot .tile.jump { width: 100%; }
+.meter { display: grid; grid-template-columns: repeat(16, 1fr); gap: 2px; margin-top: .4rem; }
+.meter i { height: .45rem; border: 1px solid var(--line); }
+.meter i.on { background: var(--accent); border-color: var(--accent); }
 .g-foot .move3 { margin-bottom: .2rem; }
 
 /* reveal: score first, sections fold, actions at the end */
@@ -421,3 +415,63 @@ button.wide { width: 100%; }
 .study .fold > summary h2 { font-size: 1.15rem; }
 .sources > summary { cursor: pointer; color: var(--dim); font-size: 1rem; letter-spacing: .1em; }
 .sources ul { font-size: 1rem; color: var(--dim); }
+
+/* ---------------------------------------------------------------- clean pass: no boxes where spacing does the job
+   (owner: "make windows unbordered and clean"). Borders stay only where they carry meaning: the Exit button, the input you type in,
+   a held card, the result of a round. */
+h2 { border-bottom: 0; }
+.canvas { border: 0; background: transparent; }
+.canvas .bar { border-bottom: 0; }
+.mark { border: 0; padding-inline: 0 .3rem; }
+.card, .canvas .card, .eula { border: 0; background: transparent; box-shadow: none; padding-inline: 0; }
+.bubble { border: 0; }
+.bubble.me { background: #10200a; }
+.bubble.ai { background: #0a120a; box-shadow: none; }
+.bubble.caught { box-shadow: inset 2px 0 0 var(--warn); }
+.claim { background: transparent; border-left-width: 2px; padding-block: .4rem; }
+.note { background: transparent; }
+.graph { border: 0; }
+.rewind .stage { border: 0; background: transparent; padding-inline: 0; }
+.fold, .group, .group:last-child, #record { border-color: #16260d; }
+.pick { border: 0; background: #0a120a; }
+.pick:hover:not(:disabled), .pick:focus-visible { background: #10200a; }
+.tile { border: 0; background: #0b130a; }
+.tile:hover:not(:disabled), .tile:active { background: #12210c; }
+.pill { border: 0; padding-inline: 0; }
+.pill.open { color: #ffb000; }
+.endcard { border: 0; background: transparent; }
+.rps-side { border: 0; background: #0a120a; }
+.rps-side.win { box-shadow: inset 0 -3px 0 var(--accent); }
+.chip.answer { border: 0; background: #0b130a; }
+.chip.answer:hover:not(:disabled) { background: #12210c; }
+.drawer-panel { border-right: 0; }
+blockquote { background: transparent; }
+.mazecanvas { border: 0; }
+
+/* ---------------------------------------------------------------- the maze: full screen, its controls float over the view */
+.canvas.bleed .bar { display: none; }
+.canvas-body.bleed-body { padding: 0; overflow: hidden; }
+.maze-full { position: relative; height: 100%; min-height: 0; overflow: hidden; background: #030503; }
+.m-view { position: absolute; inset: 0; display: grid; place-items: center; }
+.m-view .mazecanvas { width: 100%; height: 100%; }
+.m-view .mazecanvas[data-mode="2d"] { width: auto; height: auto; max-width: 100%; max-height: 100%; object-fit: contain; }
+.m-top { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: .8rem; flex-wrap: wrap;
+  padding: calc(.5rem + env(safe-area-inset-top)) .7rem .6rem; background: linear-gradient(#030503ee, #03050300); z-index: 2; }
+.m-top { flex-wrap: nowrap; white-space: nowrap; font-size: .95rem; gap: .9rem; }
+.m-top .pill { font-size: 1rem; letter-spacing: .08em; }
+.m-top > button { margin-right: auto; }
+.maze-full > .director { position: absolute; top: 3rem; left: .7rem; max-width: 62%; z-index: 2; }
+.maze-full .minimap { top: 3rem; right: .7rem; width: 28%; max-width: 9rem; z-index: 2; cursor: pointer; border: 0; background: #000a; }
+.maze-full .minimap.big { width: 78%; max-width: 26rem; top: 50%; right: 50%; transform: translate(50%, -50%); }
+.m-banner { position: absolute; top: 40%; left: 0; right: 0; text-align: center; font-size: 1.6rem; letter-spacing: .24em; color: var(--accent);
+  text-shadow: 0 0 12px #000; opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 2; }
+.m-banner.on { opacity: 1; }
+.m-controls { position: absolute; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem;
+  padding: 1.6rem .6rem calc(.6rem + env(safe-area-inset-bottom)); background: linear-gradient(#03050300, #030503ee 40%); z-index: 2; }
+.mbtn { min-height: 3.6rem; font-size: 1.05rem; letter-spacing: .1em; background: #0b130acc; user-select: none; -webkit-user-select: none; }
+.mbtn.main { color: var(--accent); }
+.m-controls .endcard { grid-column: 1 / -1; }
+button { border: 0; background: #0b130a; }
+button:hover:not(:disabled) { background: #12210c; }
+.ghost { background: #0b130a; }
+.danger { border: 1px solid var(--warn); }

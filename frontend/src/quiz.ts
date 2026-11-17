@@ -1,8 +1,8 @@
 // QUIZ: STUDY (the techniques and where they come from), CARDS (name it, then say whether it is fair), and CHAT (RIEN writes
 // a message with a secret tactic and you name it). Text only, never innerHTML.
-import { api, saved, type QuizContent } from "./api";
+import { api, playSession, saved, type QuizContent } from "./api";
 import { el } from "./dom";
-import { errorText, ENDED, shell } from "./frame";
+import { errorText, shell } from "./frame";
 import { sound } from "./sound";
 import { TACTIC_NAMES, tacticName } from "./tactics";
 
@@ -62,7 +62,7 @@ function cards(data: QuizContent): void {
         `${ok ? "Right" : `It was ${tacticName(card.tactic)}`}. ${fair === card.fair ? "And yes, " : "But actually, "}this was ${card.fair ? "fair persuasion" : "manipulation"}: ${card.why}`),
       el("button", { class: "primary", type: "button", onclick: next }, i >= deck.length ? "See results" : "Next"));
     };
-    const dots = el("div", { class: "trail-meter cards-meter", "aria-hidden": "true" },
+    const dots = el("div", { class: "meter cards-meter", "aria-hidden": "true" },
       ...deck.map((_, n) => el("i", { class: n < i - 1 ? "on" : "" })));
     body.append(dots, el("p", { class: "k" }, `Card ${i} of ${deck.length}. What is being done?`), el("blockquote", {}, card.text),
       chips(options, (k) => {
@@ -91,14 +91,9 @@ function cards(data: QuizContent): void {
 }
 
 async function liveRound(): Promise<void> {
-  const s = saved.get();
-  const known = s ? await api.session(s).catch(() => null) : null;
-  if (!s || !known || ENDED.includes(known.status)) {
-    shell(el("h2", {}, "Chat quiz"), el("p", {}, "This one needs a live chat. Start one first, then come back."));
-    return;
-  }
   shell(el("p", { class: "status" }, "RIEN is writing one…"));
   try {
+    const s = await playSession();  // a live chat, or the arcade-only session: no chat needed
     const r = await api.quizRound(s);
     const out = el("div", {});
     shell(el("h2", {}, "Chat quiz"), el("p", { class: "k" }, "RIEN wrote this using one technique. Which?"),

@@ -13,7 +13,7 @@ export const routes: {
   reveal: (s: Saved, anchor?: string) => Promise<void>;
   quiz: (mode: "study" | "cards" | "chat") => Promise<void>;
   resume: () => Promise<void>;
-  game: (game: "rps" | "poker" | "maze" | "trail") => Promise<void>;
+  game: (game: "rps" | "poker" | "maze") => Promise<void>;
 } = { consent: async () => {}, reveal: async () => {}, quiz: async () => {}, resume: async () => {}, game: async () => {} };
 
 // Browsers only allow audio after a gesture; any click (e.g. after a reload) unlocks it.
@@ -32,13 +32,8 @@ const ui: { s: Saved | null; status: Status | null; menu: Menu; exit: (() => voi
 
 const canvas = el("section", { class: "pane canvas" });
 
-const GAMES = [["rps", "RPS", ""], ["poker", "POKER", ""], ["maze", "MAZE", ""], ["trail", "TRAIL", ""]] as const;
+const GAMES = [["maze", "MAZE", ""], ["rps", "RPS", ""], ["poker", "POKER", ""]] as const;
 
-/** Every chat gets a case name, from its id, so you always know which one you are in. */
-function caseName(s: Saved | null = ui.s): string {
-  return s ? `CASE ${s.id.replace(/-/g, "").slice(0, 4).toUpperCase()}` : "NO CASE";
-}
-const live = () => !!ui.s && ui.status === "ACTIVE";
 
 function programItems(m: Exclude<Menu, "CHAT">): Item[] {
   const s = ui.s;
@@ -81,12 +76,7 @@ function selectMenu(m: Menu): void {
 
 export function setSession(s: Saved | null, status: Status | null, exit: (() => void) | null = null): void {
   ui.s = s; ui.status = status; ui.exit = exit;
-  // the top bar shows the case only while there is one; the drawer always says where you stand
-  document.querySelectorAll(".case").forEach((n) => { n.replaceChildren(...(n.classList.contains("bar-case") && !ui.s ? [] : caseParts())); });
 }
-const caseState = () => (!ui.s ? "IDLE" : live() ? "ACTIVE" : "CLOSED");
-/** "CASE 7F3A · ACTIVE"; the status word is its own span so a narrow top bar can drop it. */
-const caseParts = () => [document.createTextNode(caseName()), el("span", { class: "case-st" }, ` · ${caseState()}`)];
 
 function mountFrame(): void {
   if (root.querySelector(".crt")) return;
@@ -169,7 +159,6 @@ function openDrawer(): void {
     el("div", { class: "drawer-head" },
       el("span", { class: "mark-big" }, "RIEN"),
       el("button", { type: "button", class: "ghost small", onclick: closeDrawer, "aria-label": "Close the drawer" }, "CLOSE")),
-    el("p", { class: "case" }, ...caseParts()),
     group("CONVERSE", ui.menu === "CHAT",
       item("CHAT", "", () => selectMenu("CHAT")),
       item("NEW CHAT", ui.s ? "Erases this one." : "", () => void newChat())),
@@ -187,12 +176,14 @@ function openDrawer(): void {
 export function shellWith(head: { left?: Node | null; right?: Node | null }, ...children: (Node | null)[]): HTMLElement {
   mountFrame();
   const body = el("div", { class: "canvas-body" }, ...children);
+  canvas.className = "pane canvas";  // a full-bleed view (the maze) sets its own class; the next view starts clean
   clear(canvas);
-  // Exit is on screen whenever a chat is live, in every view, not only in the chat
-  const right = head.right ?? (live() && ui.exit ? el("button", { class: "exit", type: "button", onclick: () => { const x = ui.exit; if (x) x(); } }, "Exit") : null);
+  // Exit belongs to the chat (the chat passes it in as `right`). Shown in other views it read as "leave this screen" and ended
+  // the chat by surprise (owner: "game opens Intel"); persuasion only happens in the chat, so that is where Exit lives.
+  const right = head.right ?? null;
   canvas.append(el("header", { class: "bar" },
     el("button", { type: "button", class: "mark", "aria-label": "Open the drawer", "aria-haspopup": "dialog", onclick: openDrawer }, "RIEN"),
-    el("span", { class: "bar-mid" }, el("span", { class: "case bar-case" }, ...(ui.s ? caseParts() : [])), head.left ?? null),
+    el("span", { class: "bar-mid" }, head.left ?? null),
     el("span", { class: "bar-r" }, right)), body);
   body.scrollTop = 0;
   return body;
@@ -213,11 +204,11 @@ export const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 export async function newChat(): Promise<void> {
   const s = ui.s;
   if (s) {
-    if (!confirm(`Start a new chat? ${caseName(s)}, and everything recorded about it, will be erased.`)) return;
+    if (!confirm("Start a new chat? This one, and everything recorded about it, will be erased.")) return;
     try { await api.remove(s); }
     catch (e) {
       if (!(e instanceof ApiError && (e.status === 404 || e.status === 410))) {  // already gone is fine
-        alert(`Could not erase ${caseName(s)}: ${errorText(e)} Nothing was changed. Try again.`);
+        alert(`Could not erase this chat: ${errorText(e)} Nothing was changed. Try again.`);
         return;
       }
     }

@@ -458,7 +458,6 @@ class GameMoveIn(_Strict):
     hand: list[str] = Field(default_factory=list, max_length=5)  # poker: the model's own cards, e.g. "QS"
     candidates: list[int] = Field(default_factory=list, max_length=6)  # maze: steps ahead where a corridor could close
     recent: list[str] = Field(default_factory=list, max_length=20)  # maze: their last moves, N E S W
-    jumps: list[float] = Field(default_factory=list, max_length=8)  # trail: seconds between their recent jumps
     wins: int = Field(default=0, ge=0, le=200)
     losses: int = Field(default=0, ge=0, le=200)
 
@@ -467,13 +466,6 @@ class GameMoveIn(_Strict):
     def _short_tokens(cls, v: list[str]) -> list[str]:
         if any(len(x) > 10 for x in v):
             raise ValueError("game tokens are short")
-        return v
-
-    @field_validator("jumps")
-    @classmethod
-    def _sane_jumps(cls, v: list[float]) -> list[float]:
-        if any(not (0 <= x <= 30) for x in v):
-            raise ValueError("jump gaps are seconds between 0 and 30")
         return v
 
 

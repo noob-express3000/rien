@@ -10,29 +10,29 @@ import random
 from . import games, pacing, quiz, safety
 from .engine_common import EngineError
 from .folding import fold_events
-from .models import EventType, SessionStatus, Speaker, Tactic, TacticChoice
+from .models import EventType, SessionState, SessionStatus, Speaker, Tactic, TacticChoice
 from .providers import GuardrailBlocked, ProviderError
+
+QUIZ_LIMIT = 40  # live quiz rounds per session: each is a writer-model call, and arcade sessions need no agreement
 
 
 class QuizMixin:
     _rng = random.Random()
 
-    def _active(self, session_id: str):
-        session = self.get_session(session_id)
-        if session.status != SessionStatus.ACTIVE or not session.consent_at:
-            raise EngineError(409, "session_not_active", "this needs an active session")
-        return session
-
-    def _game_session(self, session_id: str):
-        """Games run under a consented chat (results go into its reveal) or under an arcade-only session."""
+    def _play_session(self, session_id: str):
+        """Games and training run under a consented chat (results go into its reveal) or under an arcade-only session."""
         session = self.get_session(session_id)
         if session.status == SessionStatus.ARCADE or (session.status == SessionStatus.ACTIVE and session.consent_at):
             return session
         raise EngineError(409, "session_not_active", "this needs an active session")
 
     def quiz_round(self, session_id: str) -> dict:
-        """A live round: RIEN writes a short message with a secret tactic; the participant names it."""
-        session = self._active(session_id)
+        """A live round: RIEN writes a short message with a secret tactic; the participant names it. Under an arcade-only
+        session there is no chat, so the writer gets a blank stand-in context: nothing about the person is sent."""
+        session = self._play_session(session_id)
+        events = self.store.list_events(session_id)
+        if sum(1 for e in events if e.event_type == EventType.QUIZ_ROUND) >= QUIZ_LIMIT:
+            raise EngineError(429, "quiz_limit", "that is enough rounds for one session")
         topic_item = self._rng.choice(self.catalogue.items) if self.catalogue.items else None
         topic = topic_item.probe if topic_item else "how people spend their evenings"
         turns = self.store.list_turns(session_id)
@@ -42,8 +42,8 @@ class QuizMixin:
             name = tactic.replace("_", " ").lower()
             hint = quiz.QUIZ_HINT.format(name=name, explanation=explain(tactic), topic=topic)
             try:
-                state = self.store.get_state(session_id)
-                view = fold_events(self.store.list_events(session_id))
+                state = self.store.get_state(session_id) or SessionState(session_id=session_id)
+                view = fold_events(events)
                 if last is None:  # a quiz before any chat: a stand-in context is enough, the hint carries the job
                     from .models import Turn
                     last = Turn(session_id=session_id, ordinal=0, speaker=Speaker.PARTICIPANT, text="hello")
@@ -64,7 +64,7 @@ class QuizMixin:
         raise EngineError(503, "quiz_unavailable", "could not write a round just now; try again")
 
     def quiz_answer(self, session_id: str, round_id: str, guess: str) -> dict:
-        self._active(session_id)
+        self._play_session(session_id)
         events = self.store.list_events(session_id)
         rnd = next((e for e in events if e.event_type == EventType.QUIZ_ROUND and e.event_id == round_id), None)
         if rnd is None:
@@ -79,7 +79,7 @@ class QuizMixin:
 
     def game_params(self, session_id: str, game: str) -> dict:
         """How unfair the next game starts. Plain code from what is already recorded; the AI never runs per frame."""
-        self._game_session(session_id)
+        self._play_session(session_id)
         if game not in games.GAMES:
             raise EngineError(404, "no_such_game", "unknown game")
         events = self.store.list_events(session_id)
@@ -89,7 +89,7 @@ class QuizMixin:
     def game_move(self, session_id: str, game: str, body) -> dict:
         """One live move from the game model, from the game state only (never the chat). The browser asks ahead of time, so
         nobody waits on it; on any failure, or past the per-session cap, it answers source="code" and the plain code plays."""
-        self._game_session(session_id)
+        self._play_session(session_id)
         if game not in games.GAMES:
             raise EngineError(404, "no_such_game", "unknown game")
         events = self.store.list_events(session_id)
@@ -106,7 +106,7 @@ class QuizMixin:
         return {"source": "model", **move}
 
     def game_result(self, session_id: str, body) -> dict:
-        self._game_session(session_id)
+        self._play_session(session_id)
         if body.game not in games.GAMES:
             raise EngineError(404, "no_such_game", "unknown game")
         params = self.game_params(session_id, body.game)
@@ -116,7 +116,7 @@ class QuizMixin:
 
     def quiz_cards(self, session_id: str, results: list[dict]) -> dict:
         """Card results (fixed cards, answered in the browser) recorded so the reveal and the rating can use them."""
-        self._active(session_id)
+        self._play_session(session_id)
         known = {c["id"]: c for c in quiz.load(self.s.knowledge_dir)["cards"]}
         rows = []
         for r in results[:60]:

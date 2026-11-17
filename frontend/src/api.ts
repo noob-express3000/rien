@@ -57,6 +57,23 @@ export const saved = {
   set(v: Saved) { sessionStorage.setItem(KEY, JSON.stringify(v)); },
   clear() { sessionStorage.removeItem(KEY); },
 };
+/** The session games and training run under: the live chat if there is one (results go into its reveal), otherwise the
+ *  arcade-only session, made on first use. Nothing here needs the agreement. */
+export async function playSession(): Promise<Saved> {
+  const ended: Status[] = ["DEBRIEFING", "EXITED", "COMPLETED", "DELETED"];
+  const chat = saved.get();
+  if (chat) {
+    const known = await api.session(chat).catch(() => null);
+    if (known && !ended.includes(known.status)) return chat;
+  }
+  const mine = arcadeSaved.get();
+  if (mine && await api.session(mine).then(() => true).catch(() => false)) return mine;
+  const made = await api.arcade();
+  const fresh = { id: made.session_id, token: made.token };
+  arcadeSaved.set(fresh);
+  return fresh;
+}
+
 /** The games-only session (no agreement). Kept apart from the chat session, so New chat and the reveal never touch it. */
 const ARCADE_KEY = "rien.arcade";
 export const arcadeSaved = {

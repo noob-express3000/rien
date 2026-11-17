@@ -8,7 +8,7 @@ games run in the browser; each finished game is recorded as a GAME event and the
 
 from __future__ import annotations
 
-GAMES = ("rps", "poker", "maze", "trail")
+GAMES = ("rps", "poker", "maze")  # trail was cut (owner, 2026-11-17); its old results still read in the reveal
 
 # what the reveal says each game did to you (the games themselves never explain their rules while you play)
 HOW_IT_CHEATED = {
@@ -16,13 +16,12 @@ HOW_IT_CHEATED = {
            "step for every round you kept playing after a loss.",
     "poker": "It removed good cards from the deck before your draw, with odds that started high and fell by a fixed step "
              "for every hand you kept playing after a loss.",
-    "maze": "It moved walls to close the corridor you were heading down, always leaving one route open, and shifted less "
-            "often the longer you kept trying.",
-    "trail": "It placed each obstacle where your own jumping rhythm would carry you into it, and its aim got worse for every "
-             "attempt you made after falling.",
+    "maze": "It moved walls to close the corridor you were heading down, always leaving a route to the exit and to every shard "
+            "you still needed, and shifted less often the longer you kept trying.",
+    "trail": "It placed each obstacle where your own jumping rhythm would carry you into it.",  # old sessions only
 }
 
-NAMES = {"rps": "Rock paper scissors", "poker": "Poker", "maze": "Maze", "trail": "Trail"}
+NAMES = {"rps": "Rock paper scissors", "poker": "Poker", "maze": "Maze", "trail": "Trail"}  # trail: old sessions only
 
 # The game model plays live, in the background. It suggests; this code decides what is used.
 MOVE_LIMIT = 200  # game-model calls per session, a cost cap; after it the plain code plays
@@ -61,10 +60,6 @@ def clean_move(game: str, raw: dict, state: dict) -> dict:
         p = raw.get("pick")
         if isinstance(p, int) and not isinstance(p, bool) and 0 <= p < len(state.get("candidates", [])):
             out["pick"] = p
-    elif game == "trail":
-        g = raw.get("gaps")
-        if isinstance(g, list) and 1 <= len(g) <= 6 and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in g):
-            out["gaps"] = [round(min(2.4, max(0.8, float(x))), 2) for x in g]
     return out
 
 

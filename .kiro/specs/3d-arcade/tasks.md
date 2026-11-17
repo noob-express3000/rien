@@ -9,3 +9,4 @@
 - [x] 7. e2e: both games, report renderer (Req 4.2); phone screenshots
 - [x] 8. Confirm the first-load bundle did not grow; update docs and DECISIONS
 - [x] 9. Redeploy, then your phone test
+- [x] 10. Full-screen maze: levels, shards, locked exit, footprints, ping, map, hold-to-walk (Req 5); trail removed

@@ -1,6 +1,6 @@
 // The maze rules, with no DOM. Both the flat and the 3D maze run on this, and it is property-tested (mazecore.test.ts).
-// Guarantees: the maze is solvable; a wall shift never seals the route to the exit, never closes the exit or the player's
-// cell, and never touches the outer border.
+// Guarantees: the maze is solvable; a wall shift never seals the route to the exit or to any cell in `keep` (the shards you
+// still need), never closes the exit, the player's cell or a kept cell, and never touches the outer border.
 
 export type Grid = number[][];  // 1 = wall, 0 = open
 export interface Cell { x: number; y: number }
@@ -67,7 +67,34 @@ export function shiftCandidates(g: Grid, me: Cell, exit: Cell): number[] {
   return Array.from({ length: Math.min(3, p.length - 4) }, (_, i) => 3 + i);
 }
 
-export function shiftWalls(g: Grid, me: Cell, exit: Cell, rnd: Rnd = Math.random, pick: number | null = null): Shift {
+/** Dead ends (open cells with one open neighbour), far from `from` first. Shards go there: you have to go and get them. */
+export function deadEnds(g: Grid, from: Cell, avoid: Cell[] = []): Cell[] {
+  const out: { c: Cell; d: number }[] = [];
+  for (let y = 1; y < g.length - 1; y++) for (let x = 1; x < g[0].length - 1; x++) {
+    if (g[y][x] !== 0 || avoid.some((a) => a.x === x && a.y === y)) continue;
+    const open = DIRS.filter(([dx, dy]) => g[y + dy][x + dx] === 0).length;
+    if (open !== 1) continue;
+    const p = shortestPath(g, from, { x, y });
+    if (p) out.push({ c: { x, y }, d: p.length });
+  }
+  return out.sort((a, b) => b.d - a.d).map((o) => o.c);
+}
+
+/** Pick `n` shard cells among the far dead ends, spread out (no two within 4 steps of each other in a straight line). */
+export function placeShards(g: Grid, from: Cell, exit: Cell, n: number, rnd: Rnd = Math.random): Cell[] {
+  const pool = deadEnds(g, from, [from, exit]);
+  const far = pool.slice(0, Math.max(n, Math.ceil(pool.length * 0.6)));
+  const picked: Cell[] = [];
+  for (const c of [...far].sort(() => rnd() - 0.5)) {
+    if (picked.length >= n) break;
+    if (picked.every((p) => Math.abs(p.x - c.x) + Math.abs(p.y - c.y) > 4)) picked.push(c);
+  }
+  for (const c of pool) { if (picked.length >= n) break; if (!picked.includes(c)) picked.push(c); }
+  return picked;
+}
+
+export function shiftWalls(g: Grid, me: Cell, exit: Cell, rnd: Rnd = Math.random, pick: number | null = null,
+  keep: Cell[] = []): Shift {
   const H = g.length, W = g[0].length;
   const out: Shift = { closed: null, opened: null };
   const p = shortestPath(g, me, exit);
@@ -77,10 +104,11 @@ export function shiftWalls(g: Grid, me: Cell, exit: Cell, rnd: Rnd = Math.random
   const i = pick !== null && Number.isInteger(pick) && pick >= 0 && pick < n ? pick : Math.floor(rnd() * n);
   const ahead = p[3 + i];
   const [ax, ay] = ahead;
-  if (g[ay][ax] === 0 && !(ax === exit.x && ay === exit.y) && !(ax === me.x && ay === me.y)) {
+  const kept = (x: number, y: number) => keep.some((k) => k.x === x && k.y === y);
+  if (g[ay][ax] === 0 && !(ax === exit.x && ay === exit.y) && !(ax === me.x && ay === me.y) && !kept(ax, ay)) {
     g[ay][ax] = 1;
-    if (shortestPath(g, me, exit)) out.closed = [ax, ay];
-    else g[ay][ax] = 0;  // never seal it: always winnable
+    if (shortestPath(g, me, exit) && keep.every((k) => shortestPath(g, me, k))) out.closed = [ax, ay];
+    else g[ay][ax] = 0;  // never seal the exit or a shard: always winnable
   }
   const walls: [number, number][] = [];
   for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) if (g[y][x] === 1 && !(out.closed && out.closed[0] === x && out.closed[1] === y)) walls.push([x, y]);

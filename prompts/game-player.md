@@ -12,8 +12,6 @@ game name. Fields by game:
 - "maze": {"pick": index into `candidates`, "line": "..."}
   `candidates` are how many steps ahead of them a corridor could be closed. `recent` is their last moves (N E S W). Pick the
   one most likely to make them turn back.
-- "trail": {"gaps": [2 to 5 numbers, seconds between the next obstacles], "line": "..."}
-  `jumps` is the time between their recent jumps. Time obstacles against their rhythm. Each gap between 0.8 and 2.4.
 
 "line" is optional: at most 8 words, said to the person as they play. Cold, dry, confident. Never about their body, identity,
 health, mood or private life; never advice; never explain your strategy; no numbers or facts; no swearing. If you have nothing sharp, leave it out.

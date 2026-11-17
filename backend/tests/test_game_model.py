@@ -26,7 +26,6 @@ STATES = {
     "rps": {"history": ["ROCK", "ROCK", "PAPER"], "wins": 1, "losses": 2},
     "poker": {"hand": ["2S", "7H", "QD", "QC", "9S"]},
     "maze": {"candidates": [3, 4, 5], "recent": ["E", "E", "S"]},
-    "trail": {"jumps": [1.2, 1.4, 1.1]},
 }
 
 
@@ -38,7 +37,7 @@ def test_each_game_gets_a_legal_model_move_and_it_is_recorded_without_chat_text(
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["source"] == "model"
-    assert {"rps": "move", "poker": "discard", "maze": "pick", "trail": "gaps"}[game] in body
+    assert {"rps": "move", "poker": "discard", "maze": "pick"}[game] in body
     ev = [e for e in store.list_events(s.id) if e.event_type == EventType.GAME_MOVE]
     assert len(ev) == 1 and ev[0].payload["usage"] and ev[0].payload["game"] == game
     assert "secret opinion" not in json.dumps(ev[0].payload)  # the game model sees the game, never the chat
@@ -71,7 +70,7 @@ def test_bad_input_is_rejected_and_the_game_must_exist_and_be_live(store):
     assert s.post("/games/chess/move", {}).status_code == 404
     assert s.post("/games/rps/move", {"history": ["ROCK"] * 31}).status_code == 422
     assert s.post("/games/rps/move", {"history": ["X" * 11]}).status_code == 422
-    assert s.post("/games/trail/move", {"jumps": [99]}).status_code == 422
+    assert s.post("/games/trail/move", {}).status_code == 404  # trail was cut
     assert s.post("/games/rps/move", {"chat": "hi"}).status_code == 422  # unknown fields are refused
     s.exit()
     assert s.post("/games/rps/move", STATES["rps"]).status_code == 409
@@ -88,9 +87,6 @@ def test_bad_input_is_rejected_and_the_game_must_exist_and_be_live(store):
     ("maze", {"pick": 3}, "pick", None),
     ("maze", {"pick": True}, "pick", None),
     ("maze", {"pick": 2}, "pick", 2),
-    ("trail", {"gaps": [0.1, 9, 1.5]}, "gaps", [0.8, 2.4, 1.5]),
-    ("trail", {"gaps": "fast"}, "gaps", None),
-    ("trail", {"gaps": []}, "gaps", None),
     ("rps", {"rps": {"move": "PAPER"}}, "move", "PAPER"),  # the wrapped shape gpt-oss sometimes returns
     ("poker", {"poker": {"discard": [0, 1, 4]}}, "discard", [0, 1, 4]),
 ])
@@ -176,14 +172,34 @@ def test_an_arcade_session_can_never_chat_profile_or_persuade(store):
     client, sid, h, p = _arcade(store)
     assert client.post(f"/v1/sessions/{sid}/messages", json={"text": "hi"}, headers=h).status_code == 409
     assert client.post(f"/v1/sessions/{sid}/nudge", headers=h).status_code in (200, 409)
-    assert client.post(f"/v1/sessions/{sid}/quiz/round", headers=h).status_code == 409
     assert client.post(f"/v1/sessions/{sid}/exit", headers=h).status_code == 409
     assert client.get(f"/v1/sessions/{sid}/reveal", headers=h).status_code == 409
     consent = {"participant_code": "", "consent": True, "age_confirmed": True, "understood_ai_role": True}
     assert client.post(f"/v1/sessions/{sid}/consent", json=consent).status_code == 409  # it cannot be turned into a chat
-    assert [c for c in p.calls if c != "play_game"] == []  # zero chat-side model calls
-    kinds = {e.event_type for e in store.list_events(sid)}
-    assert kinds <= {EventType.GAME_MOVE, EventType.GAME}
+    assert p.calls == []  # none of those refused paths ran a model
+    assert not store.list_events(sid)
+
+
+def test_the_chat_quiz_runs_in_the_arcade_with_nothing_about_the_person(store):
+    client, sid, h, p = _arcade(store)
+    r = client.post(f"/v1/sessions/{sid}/quiz/round", headers=h)
+    assert r.status_code == 200, r.text
+    rnd = r.json()
+    assert rnd["text"] and len(rnd["options"]) == 4
+    a = client.post(f"/v1/sessions/{sid}/quiz/answer", json={"round_id": rnd["round_id"], "guess": rnd["options"][0]}, headers=h)
+    assert a.status_code == 200 and "explanation" in a.json()
+    assert not store.list_turns(sid)  # still no chat
+    assert client.post(f"/v1/sessions/{sid}/messages", json={"text": "hi"}, headers=h).status_code == 409
+
+
+def test_quiz_rounds_are_capped_per_session(store, monkeypatch):
+    from app import engine_quiz
+
+    monkeypatch.setattr(engine_quiz, "QUIZ_LIMIT", 2)
+    client, sid, h, _ = _arcade(store)
+    for _ in range(2):
+        assert client.post(f"/v1/sessions/{sid}/quiz/round", headers=h).status_code == 200
+    assert client.post(f"/v1/sessions/{sid}/quiz/round", headers=h).status_code == 429
 
 
 def test_an_arcade_session_needs_its_own_token(store):

@@ -69,9 +69,9 @@ def main() -> int:
             page.wait_for_timeout(800)
             shot(name)
         page.locator(".quizopts button").first.click() if page.locator(".quizopts button").count() else None
-        for game in ("RPS", "POKER", "MAZE", "TRAIL"):
+        for game in ("RPS", "POKER", "MAZE"):
             nav("ARCADE", game)
-            shot(f"2{'RPMT'.index(game[0])}-{game.lower()}-intro")
+            shot(f"2{'RPM'.index(game[0])}-{game.lower()}-intro")
             page.get_by_role("button", name="START").click()
             page.wait_for_timeout(1500)
             if game == "RPS":
@@ -80,10 +80,14 @@ def main() -> int:
                     page.wait_for_timeout(200)
             if game == "POKER":
                 page.locator(".pcard").first.click()
-            if game == "TRAIL":
-                page.keyboard.press("Space")
-                page.wait_for_timeout(1200)
-            shot(f"2{'RPMT'.index(game[0])}-{game.lower()}-play")
+            if game == "MAZE":
+                for k in ("ArrowUp", "ArrowUp", "ArrowRight", "ArrowUp"):
+                    page.keyboard.press(k)
+                page.get_by_role("button", name="ping the route").click()
+                page.wait_for_timeout(900)
+            shot(f"2{'RPM'.index(game[0])}-{game.lower()}-play")
+            if game == "MAZE":
+                page.locator(".m-top").get_by_role("button", name="‹ ARCADE").click()
         page.locator(".mark").click()
         shot("30-drawer")
         page.keyboard.press("Escape")

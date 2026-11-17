@@ -135,6 +135,8 @@ def main() -> int:
             # mute toggle persists
             def group(name):  # open the drawer and expand one group; returns the group
                 if not page.locator(".drawer").count():
+                    if not page.locator(".mark").is_visible():  # the full-screen maze hides the top bar; its back button returns
+                        page.locator(".m-top").get_by_role("button", name=re.compile("ARCADE")).click()
                     page.locator(".mark").click()
                 g = page.locator(".drawer details.group", has=page.locator("summary", has_text=name))
                 g.evaluate("e => { e.open = true; }")
@@ -144,7 +146,7 @@ def main() -> int:
                 group(name).get_by_role("button", name=re.compile(rf"^{item}\b")).click()
                 expect(page.locator(".drawer")).to_have_count(0)  # choosing closes it
 
-            expect(page.locator(".case").first).to_contain_text(re.compile(r"CASE [0-9A-F]{4} · ACTIVE"))
+            assert page.locator(".case").count() == 0, "chat names are gone (owner)"
             mute = group("SYSTEM").locator(".mute").first  # settings live in the SYSTEM group
             before = mute.inner_text()
             mute.click()
@@ -188,6 +190,8 @@ def main() -> int:
 
             open_game("RPS")
             expect(page.get_by_role("heading", name="ROCK PAPER SCISSORS")).to_be_visible()
+            # Exit belongs to the chat: a game must not offer it (it used to end the chat by surprise)
+            assert page.locator(".exit").count() == 0, "a game shows the chat's Exit button"
             for _ in range(90):
                 if page.get_by_role("button", name="Again").count():
                     break
@@ -198,17 +202,17 @@ def main() -> int:
             expect(page.get_by_role("heading", name="MAZE")).to_be_visible()
             expect(page.locator("canvas.mazecanvas")).to_be_visible()
             print("maze renderer:", page.locator("canvas.mazecanvas").get_attribute("data-mode"))
+            expect(page.locator(".bar")).to_be_hidden()  # full screen: no top bar
+            expect(page.locator(".m-top .pill").first).to_have_attribute("aria-label", "level 1 of 3")
+            expect(page.locator(".m-top")).to_contain_text("SHARDS 0/2")
+            vbox = page.locator(".m-view").bounding_box()
+            assert vbox and vbox["height"] > 700, f"the maze is not full screen: {vbox}"
             for key in ("ArrowUp", "ArrowRight", "ArrowUp", "ArrowLeft", "ArrowUp"):
                 page.keyboard.press(key)
+            page.get_by_role("button", name="ping the route").click()
+            expect(page.get_by_role("button", name="ping the route")).to_have_text("PING 2")
             page.wait_for_timeout(700)  # let the camera ease into place
             page.screenshot(path=str(SHOTS / "6-maze.png"))
-            open_game("TRAIL")
-            expect(page.get_by_role("heading", name="TRAIL")).to_be_visible()
-            expect(page.locator("canvas.mazecanvas")).to_be_visible()
-            print("trail renderer:", page.locator("canvas.mazecanvas").get_attribute("data-mode"))
-            page.keyboard.press("Space")
-            page.wait_for_timeout(1500)  # obstacles on screen
-            page.screenshot(path=str(SHOTS / "6-trail.png"))
             open_game("POKER")
             expect(page.get_by_role("heading", name="POKER")).to_be_visible()
             page.locator(".quizopts button").first.click()
@@ -217,7 +221,7 @@ def main() -> int:
             nav("CONVERSE", "CHAT")
             expect(page.locator("#msg")).to_be_enabled()
 
-            # --- a phone: the tab bar sits at the bottom, Exit stays on screen, nothing overflows sideways
+            # --- a phone: Exit stays on screen in the chat, nothing overflows sideways
             page.set_viewport_size({"width": 390, "height": 844})
             expect(page.locator(".exit")).to_be_visible()
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"), "page scrolls sideways on a phone"
@@ -352,6 +356,13 @@ def main() -> int:
             expect(p3.locator(".pill.you")).to_be_visible()
             assert p3.evaluate("sessionStorage.getItem('rien.session')") is None, "the arcade must not start a chat"
             assert p3.evaluate("sessionStorage.getItem('rien.arcade')"), "no arcade session was made"
+            # the chat quiz needs no chat either: Rien writes a round under the arcade session
+            p3.locator(".mark").click()
+            p3.locator(".drawer details.group", has=p3.locator("summary", has_text="TRAINING")).evaluate("e => { e.open = true; }")
+            p3.locator(".drawer .item", has_text="CHAT QUIZ").click()
+            expect(p3.get_by_role("heading", name="Chat quiz")).to_be_visible()
+            p3.locator(".answers button").first.click()
+            expect(p3.get_by_role("button", name="Another")).to_be_visible()
             fresh.close()
 
             # --- reduced motion: the Rewind is shown complete, with no controls or typing

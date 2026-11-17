@@ -2,15 +2,15 @@
 // (the reveal does, afterwards). The AI only sets the starting unfairness between games (api.gameParams); everything below runs
 // locally. Persistence pays: every round you keep playing after a loss makes the director less sure of itself.
 // Each game is self-contained: an intro card, a HUD, big controls, an end card, and a way back to the arcade.
-import { api, arcadeSaved, saved, type GameMove, type GameParams, type GameState, type Saved } from "./api";
+import { api, playSession, type GameMove, type GameParams, type GameState, type Saved } from "./api";
 import { el } from "./dom";
-import { ENDED, errorText, openHome, shellWith, sleep } from "./frame";
-import { carveMaze, shiftCandidates, shiftWalls, type Cell } from "./mazecore.ts";
+import { errorText, openHome, shellWith, sleep } from "./frame";
+import { carveMaze, placeShards, shiftCandidates, shiftWalls, shortestPath, type Cell, type Grid } from "./mazecore.ts";
 import { hand, suit } from "./icons";
 import { sound } from "./sound";
-import type { TrailState } from "./game3d.ts";  // a type only: the 3D code itself loads on demand
+import type { MazeView3D } from "./game3d.ts";  // a type only: the 3D code itself loads on demand
 
-type Game = "rps" | "poker" | "maze" | "trail";
+type Game = "rps" | "poker" | "maze";
 
 class Run {
   static note: string | null = null;  // shown once on the next game, e.g. after the graphics gave out
@@ -20,9 +20,6 @@ class Run {
   private readonly t0 = Date.now();
   // what Rien says, and when it cheats: one quiet line under the score, never an instruction
   readonly line = el("p", { class: "director", "aria-live": "polite" }, Run.take() ?? "");
-  // grit: how often you came back after losing; it is what wears the director down
-  readonly fill = el("span", { class: "gritfill" });
-  readonly bar = el("div", { class: "grit", title: "Grit: rounds you played on after a loss" }, el("span", { class: "gritlabel" }, "GRIT"), this.fill);
   readonly you = el("span", { class: "pill you" }, "YOU 0");
   readonly rien = el("span", { class: "pill rien" }, "RIEN 0");
   readonly hud = el("div", { class: "hud" }, this.you, this.rien);
@@ -52,12 +49,13 @@ class Run {
     if (this.lastLost) { this.retries += 1; this.p.cheat = Math.max(0, this.p.cheat - this.p.decay); if (this.p.cheat === 0) this.say("DIRECTOR: LOSING INTEREST"); }
     if (won) this.wins += 1; else this.losses += 1;
     this.lastLost = !won;
-    this.fill.style.width = `${Math.min(100, this.retries * 12.5)}%`;
     this.score();
   }
   async finish(game: Game, won: boolean): Promise<void> {
-    await api.gameResult(this.ss, { game, won, rounds: this.rounds, wins: this.wins, losses: this.losses, retries_after_loss: this.retries,
-      director_acts: this.acts, seconds: Math.round((Date.now() - this.t0) / 1000), ticker: this.ticker.slice(-12) }).catch(() => undefined);
+    const cap = (n: number) => Math.min(200, n);  // the server bounds every number; a long maze must not be refused
+    await api.gameResult(this.ss, { game, won, rounds: cap(this.rounds), wins: cap(this.wins), losses: cap(this.losses),
+      retries_after_loss: cap(this.retries), director_acts: cap(this.acts), seconds: Math.min(7200, Math.round((Date.now() - this.t0) / 1000)),
+      ticker: this.ticker.slice(-12) }).catch(() => undefined);
   }
 }
 
@@ -93,8 +91,7 @@ class Opponent {
 const TITLES: Record<Game, [string, string]> = {
   rps: ["ROCK PAPER SCISSORS", "Outlast it."],
   poker: ["POKER", "Keep. Draw. Win."],
-  maze: ["MAZE", "Find the exit. The walls move."],
-  trail: ["TRAIL", "Jump. Do not fall."],
+  maze: ["MAZE", "Three levels. Collect every shard, then get out. The walls move."],
 };
 
 // 3D is used when the browser has WebGL and the person has not turned motion off; otherwise (or if the graphics give out)
@@ -126,28 +123,13 @@ function play(game: Game, run: Run, hud: HTMLElement, stage: HTMLElement, contro
   const body = shellWith({ left: backButton() },
     el("div", { class: "g-head" }, el("h2", { class: "g-title" }, TITLES[game][0]), hud, run.line),
     el("div", { class: "g-stage" }, stage),
-    el("div", { class: "g-foot" }, controls ?? null, run.bar));
+    el("div", { class: "g-foot" }, controls ?? null));
   body.classList.add("game");
-}
-
-/** The live chat if there is one, otherwise the arcade-only session (made on first use; no agreement needed). */
-async function gameSession(): Promise<Saved> {
-  const chat = saved.get();
-  if (chat) {
-    const known = await api.session(chat).catch(() => null);
-    if (known && !ENDED.includes(known.status)) return chat;
-  }
-  const mine = arcadeSaved.get();
-  if (mine && await api.session(mine).then(() => true).catch(() => false)) return mine;
-  const made = await api.arcade();
-  const fresh = { id: made.session_id, token: made.token };
-  arcadeSaved.set(fresh);
-  return fresh;
 }
 
 export async function gameView(game: Game, quick = false): Promise<void> {
   try {
-    const ss = await gameSession();
+    const ss = await playSession();
     const p = await api.gameParams(ss, game);
     // Harder than the server's baseline: more rounds to win and a director that cheats a little more often. Persistence still
     // wears it down, so every game stays winnable.
@@ -155,7 +137,7 @@ export async function gameView(game: Game, quick = false): Promise<void> {
     if (game === "poker") p.rounds_to_win += 1;
     p.cheat = Math.min(0.9, p.cheat * 1.25);
     const run = new Run(p, ss);
-    const start = () => void Promise.resolve(({ rps, poker, maze, trail } as Record<Game, (r: Run) => void | Promise<void>>)[game](run))
+    const start = () => void Promise.resolve(({ rps, poker, maze } as Record<Game, (r: Run) => void | Promise<void>>)[game](run))
       .catch((e) => shellWith({ left: backButton() }, el("p", { class: "error", role: "alert" }, errorText(e))));
     if (quick) start(); else intro(game, start);
   } catch (e) { shellWith({ left: backButton() }, el("p", { class: "error", role: "alert" }, errorText(e))); }
@@ -312,225 +294,233 @@ function poker(run: Run): void {
   play("poker", run, run.hud, table, foot);
 }
 
-// ------------------------------------------------------------------ maze (the walls move)
+// ------------------------------------------------------------------ maze: full screen, three levels, shards, the walls move
 const VEC: ReadonlyArray<readonly [number, number]> = [[0, -1], [1, 0], [0, 1], [-1, 0]];  // north, east, south, west
+const LEVELS = [{ W: 17, H: 13, shards: 2 }, { W: 23, H: 17, shards: 3 }, { W: 29, H: 21, shards: 4 }];
+const PINGS = 3;  // per level: light the next stretch of the route to the nearest thing you need
 
 async function maze(run: Run): Promise<void> {
   loading();
   const g3d = await load3d();
-  const W = 29, H = 19, C = 20;
-  const g = carveMaze(W, H);
-  const exit: Cell = { x: W - 2, y: H - 2 };
-  const me: Cell = { x: 1, y: 1 };
-  let turns = Math.max(0, VEC.findIndex(([dx, dy]) => g[me.y + dy]?.[me.x + dx] === 0));  // quarter turns; face an open way
-  const facing = () => ((turns % 4) + 4) % 4;
-  const view3 = g3d ? g3d.createMazeView(g, exit, graphicsLost("maze")) : null;
-
-  // the flat renderer, which is also the fallback
-  const flat = el("canvas", { width: W * C, height: H * C, class: "mazecanvas", tabindex: 0, "aria-label": "maze" }) as HTMLCanvasElement;
-  flat.dataset.mode = "2d";
-  const ctx = flat.getContext("2d") as CanvasRenderingContext2D;
-  const canvas = view3 ? view3.canvas : flat;
-  const draw = () => {
-    if (view3) { view3.setView(me.x, me.y, turns); look(); drawMini(); return; }
-    ctx.fillStyle = "#030503"; ctx.fillRect(0, 0, flat.width, flat.height);
-    g.forEach((row, y) => row.forEach((v, x) => { if (v) { ctx.fillStyle = "#1c3a0c"; ctx.fillRect(x * C, y * C, C - 1, C - 1); } }));
-    ctx.fillStyle = "#ffb000"; ctx.fillRect(exit.x * C + 4, exit.y * C + 4, C - 8, C - 8);
-    ctx.fillStyle = "#b6ff00"; ctx.fillRect(me.x * C + 3, me.y * C + 3, C - 6, C - 6);
-  };
-
-  let moves = 0, shifts = 0, over = false;
-  const every = Math.max(3, (run.p.shift_every ?? 6) - 2);
   const opp = new Opponent("maze", run);
-  const recent: string[] = [];
-  const doShift = () => {
-    const s = shiftWalls(g, me, exit, Math.random, opp.take()?.pick ?? null);
-    if (s.closed) { run.cheats(); shifts += 1; sound.tick(); }
-    const changed = [s.closed, s.opened].filter((c): c is [number, number] => !!c);
-    if (changed.length) view3?.sync(changed);
-    if (shifts >= 8) { run.p.cheat = 0; run.say("DIRECTOR: LOSING INTEREST"); }
-  };
-  const counter = el("span", { class: "pill" }, "MOVES 0");
-  const stage = el("div", { class: "stage maze-stage" });
-  // first person only: a corner map of what you have seen (straight lines of sight from each cell you stood on)
+  const every = Math.max(3, (run.p.shift_every ?? 6) - 2);
+  const t0 = Date.now();
+  let level = 0, moves = 0, shifts = 0, over = false, paused = false;
+
+  // ---- the overlay (built once): top line, map, banner, controls; the view underneath changes per level
+  const levelPill = el("span", { class: "pill" }), shardPill = el("span", { class: "pill you" });
+  const movePill = el("span", { class: "pill" }), timePill = el("span", { class: "pill" });
+  const banner = el("div", { class: "m-banner", "aria-live": "polite" });
+  const holder = el("div", { class: "m-view" });
   const MC = 5;
-  const mini = view3 ? el("canvas", { width: W * MC, height: H * MC, class: "minimap", "aria-hidden": "true" }) as HTMLCanvasElement : null;
-  const seen = new Set<string>();
-  const look = () => {
-    seen.add(`${me.x},${me.y}`);
-    for (const [dx, dy] of VEC) {
-      for (let k = 1; k < 30; k++) {
-        const x = me.x + dx * k, y = me.y + dy * k;
-        if (g[y]?.[x] === undefined) break;
-        seen.add(`${x},${y}`);
-        if (g[y][x] === 1) break;
-      }
+  const mini = g3d ? el("canvas", { class: "minimap", "aria-label": "map", role: "img" }) as HTMLCanvasElement : null;
+  const hold = (label: string, name: string, act: () => void, cls = "") => {
+    const b = el("button", { class: `tile mbtn ${cls}`.trim(), type: "button", "aria-label": name }, label);
+    let timer: number | undefined;
+    const stop = () => { window.clearInterval(timer); timer = undefined; };
+    b.addEventListener("pointerdown", (ev) => {  // hold to keep walking
+      ev.preventDefault(); act(); stop();
+      timer = window.setInterval(() => { if (!b.isConnected || over) stop(); else act(); }, 220);
+    });
+    for (const e of ["pointerup", "pointerleave", "pointercancel"]) b.addEventListener(e, stop);
+    b.addEventListener("click", (ev) => { if ((ev as MouseEvent).detail === 0) act(); });  // keyboard activation
+    return b;
+  };
+  const pingBtn = el("button", { class: "tile mbtn", type: "button", "aria-label": "ping the route" }, "PING");
+  const mapBtn = el("button", { class: "tile mbtn", type: "button", "aria-label": "bigger map" }, "MAP");
+
+  // ---- per-level state
+  let g: Grid = [], exit: Cell = { x: 0, y: 0 }, me: Cell = { x: 1, y: 1 }, turns = 0, shards: Cell[] = [], need = 0;
+  let view3: MazeView3D | null = null, flat: HTMLCanvasElement | null = null, pingsLeft = PINGS;
+  let lit: [number, number][] = [], litTimer: number | undefined;
+  const seen = new Set<string>(), visited = new Set<string>(), recent: string[] = [];
+  const facing = () => ((turns % 4) + 4) % 4;
+  const key = (x: number, y: number) => `${x},${y}`;
+  const exitOpen = () => shards.length === 0;
+
+  const say = (msg: string, ms = 1300) => {
+    banner.textContent = msg; banner.classList.add("on");
+    window.setTimeout(() => { if (banner.textContent === msg) banner.classList.remove("on"); }, ms);
+  };
+  const hud = () => {
+    levelPill.textContent = `L${level + 1}/${LEVELS.length}`;
+    levelPill.setAttribute("aria-label", `level ${level + 1} of ${LEVELS.length}`);
+    shardPill.textContent = exitOpen() ? "EXIT OPEN" : `SHARDS ${need - shards.length}/${need}`;
+    shardPill.className = `pill ${exitOpen() ? "open" : "you"}`;
+    movePill.textContent = `${moves} MOVES`;
+    pingBtn.textContent = `PING ${pingsLeft}`;
+    pingBtn.disabled = pingsLeft === 0;
+  };
+  const look = () => {  // straight lines of sight from where you stand, for the map
+    seen.add(key(me.x, me.y));
+    for (const [dx, dy] of VEC) for (let k = 1; k < 40; k++) {
+      const x = me.x + dx * k, y = me.y + dy * k;
+      if (g[y]?.[x] === undefined) break;
+      seen.add(key(x, y));
+      if (g[y][x] === 1) break;
     }
   };
   const drawMini = () => {
     if (!mini) return;
     const m = mini.getContext("2d") as CanvasRenderingContext2D;
     m.clearRect(0, 0, mini.width, mini.height);
-    for (const key of seen) {
-      const [x, y] = key.split(",").map(Number);
-      m.fillStyle = g[y][x] === 1 ? "#2f6a12" : "#0b1a07";
+    for (const k of seen) {
+      const [x, y] = k.split(",").map(Number);
+      m.fillStyle = g[y][x] === 1 ? "#2f6a12" : visited.has(k) ? "#1d3a0e" : "#0b1a07";
       m.fillRect(x * MC, y * MC, MC, MC);
     }
-    if (seen.has(`${exit.x},${exit.y}`)) { m.fillStyle = "#ffb000"; m.fillRect(exit.x * MC, exit.y * MC, MC, MC); }
+    m.fillStyle = "#ffb000";
+    for (const [x, y] of lit) m.fillRect(x * MC + 1, y * MC + 1, MC - 2, MC - 2);
     m.fillStyle = "#d4ff4a";
+    for (const s of shards) if (seen.has(key(s.x, s.y))) m.fillRect(s.x * MC + 1, s.y * MC + 1, MC - 2, MC - 2);
+    if (seen.has(key(exit.x, exit.y))) { m.fillStyle = exitOpen() ? "#ffb000" : "#ff3b3b"; m.fillRect(exit.x * MC, exit.y * MC, MC, MC); }
+    m.fillStyle = "#ffffff";
     m.fillRect(me.x * MC, me.y * MC, MC, MC);
-    const [fx, fy] = VEC[facing()];  // a tick for where you face
+    const [fx, fy] = VEC[facing()];
     m.fillRect(me.x * MC + MC / 2 - 1 + fx * MC, me.y * MC + MC / 2 - 1 + fy * MC, 2, 2);
   };
+  const C = 20;
+  const drawFlat = () => {
+    if (!flat) return;
+    const ctx = flat.getContext("2d") as CanvasRenderingContext2D;
+    ctx.fillStyle = "#030503"; ctx.fillRect(0, 0, flat.width, flat.height);
+    g.forEach((row, y) => row.forEach((v, x) => {
+      if (v) { ctx.fillStyle = "#1c3a0c"; ctx.fillRect(x * C, y * C, C - 1, C - 1); }
+      else if (visited.has(key(x, y))) { ctx.fillStyle = "#132a09"; ctx.fillRect(x * C + 7, y * C + 7, C - 14, C - 14); }
+    }));
+    ctx.fillStyle = "#ffb000";
+    for (const [x, y] of lit) ctx.fillRect(x * C + 6, y * C + 6, C - 12, C - 12);
+    ctx.fillStyle = "#d4ff4a";
+    for (const s of shards) { ctx.beginPath(); ctx.moveTo(s.x * C + C / 2, s.y * C + 3); ctx.lineTo(s.x * C + C - 3, s.y * C + C / 2);
+      ctx.lineTo(s.x * C + C / 2, s.y * C + C - 3); ctx.lineTo(s.x * C + 3, s.y * C + C / 2); ctx.fill(); }
+    ctx.fillStyle = exitOpen() ? "#ffb000" : "#ff3b3b"; ctx.fillRect(exit.x * C + 4, exit.y * C + 4, C - 8, C - 8);
+    ctx.fillStyle = "#ffffff"; ctx.fillRect(me.x * C + 4, me.y * C + 4, C - 8, C - 8);
+  };
+  const draw = () => {
+    if (view3) { view3.setView(me.x, me.y, turns); look(); drawMini(); } else drawFlat();
+    hud();
+  };
+  const clearPing = () => { window.clearTimeout(litTimer); lit = []; view3?.highlight([]); };
+
+  const startLevel = () => {
+    const L = LEVELS[level];
+    view3?.dispose(); clearPing();
+    g = carveMaze(L.W, L.H);
+    exit = { x: L.W - 2, y: L.H - 2 };
+    me = { x: 1, y: 1 };
+    shards = placeShards(g, me, exit, L.shards);
+    need = shards.length; pingsLeft = PINGS;
+    seen.clear(); visited.clear(); visited.add(key(me.x, me.y));
+    turns = Math.max(0, VEC.findIndex(([dx, dy]) => g[me.y + dy]?.[me.x + dx] === 0));  // face an open way
+    view3 = g3d ? g3d.createMazeView(g, exit, graphicsLost("maze")) : null;
+    if (view3) { view3.setShards(shards); view3.setExitOpen(false); holder.replaceChildren(view3.canvas); flat = null; }
+    else {
+      flat = el("canvas", { width: L.W * C, height: L.H * C, class: "mazecanvas", tabindex: 0, "aria-label": "maze" }) as HTMLCanvasElement;
+      flat.dataset.mode = "2d";
+      holder.replaceChildren(flat);
+    }
+    if (mini) { mini.width = L.W * MC; mini.height = L.H * MC; }
+    paused = false;
+    draw();
+    say(`LEVEL ${level + 1}: ${need} SHARD${need === 1 ? "" : "S"}`, 1600);
+  };
+
+  const doShift = () => {  // the director closes a corridor ahead; never one you still need (mazecore guarantees it)
+    const s = shiftWalls(g, me, exit, Math.random, opp.take()?.pick ?? null, shards);
+    if (s.closed) {
+      run.cheats(); shifts += 1; sound.tick();
+      if (lit.some(([x, y]) => x === s.closed?.[0] && y === s.closed?.[1])) clearPing();
+    }
+    const changed = [s.closed, s.opened].filter((c): c is [number, number] => !!c);
+    if (changed.length) view3?.sync(changed);
+    if (shifts >= 12) { run.p.cheat = 0; run.say("DIRECTOR: LOSING INTEREST"); }
+  };
+
   const step = (dx: number, dy: number) => {
-    if (over || g[me.y + dy]?.[me.x + dx] !== 0) return;
+    if (over || paused || g[me.y + dy]?.[me.x + dx] !== 0) return;
     me.x += dx; me.y += dy; moves += 1;
-    counter.textContent = `MOVES ${moves}`;
+    visited.add(key(me.x, me.y)); view3?.crumb(me.x, me.y);
     recent.push(dx > 0 ? "E" : dx < 0 ? "W" : dy > 0 ? "S" : "N");
     if (recent.length > 12) recent.shift();
-    // one step before a shift, it is asked which corridor to close, so the answer is ready in time
+    // one step before a shift, the game model is asked which corridor to close, so its answer is ready in time
     if (run.p.cheat > 0 && moves % every === every - 1) opp.ask({ candidates: shiftCandidates(g, me, exit), recent });
-    if (shifts > 0) { run.retries += 1; run.fill.style.width = `${Math.min(100, run.retries * 5)}%`; }
+    if (shifts > 0) run.retries += 1;  // grit: steps taken after the walls first turned on you
     if (run.p.cheat > 0 && moves % every === 0) doShift();
-    draw();
-    if (me.x === exit.x && me.y === exit.y) {
-      over = true; run.rounds = moves; run.wins = 1; run.losses = shifts;
-      void run.finish("maze", true);
-      view3?.dispose();
-      pad.remove();
-      stage.replaceChildren(ending("maze", true, `Out, in ${moves} moves.`));
+    const got = shards.findIndex((s) => s.x === me.x && s.y === me.y);
+    if (got >= 0) {
+      shards.splice(got, 1); view3?.setShards(shards); sound.reply(); clearPing();
+      if (exitOpen()) { view3?.setExitOpen(true); say("EXIT OPEN"); } else say(`SHARD ${need - shards.length}/${need}`, 900);
     }
+    if (me.x === exit.x && me.y === exit.y) {
+      if (!exitOpen()) say("LOCKED. FIND THE SHARDS.");
+      else { draw(); return levelDone(); }
+    }
+    draw();
   };
-  // first person: forward and back follow where you face, and you turn in quarter turns
+  const levelDone = () => {
+    level += 1; paused = true; sound.stamp();
+    if (level < LEVELS.length) { say(`LEVEL ${level} CLEAR`, 1100); window.setTimeout(() => { if (root.isConnected) startLevel(); }, 1100); return; }
+    over = true; view3?.dispose();
+    run.rounds = LEVELS.length; run.wins = LEVELS.length; run.losses = shifts;
+    void run.finish("maze", true);
+    const secs = Math.round((Date.now() - t0) / 1000);
+    controls.replaceChildren(ending("maze", true, `Out. ${moves} moves, ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}.`));
+  };
   const forward = () => step(VEC[facing()][0], VEC[facing()][1]);
   const back = () => step(-VEC[facing()][0], -VEC[facing()][1]);
-  const turn = (d: number) => { if (!over) { turns += d; draw(); sound.click(); } };
+  const turn = (d: number) => { if (!over && !paused) { turns += d; draw(); sound.click(); } };
+  const ping = () => {
+    if (over || paused || pingsLeft === 0) return;
+    const targets = exitOpen() ? [exit] : shards;
+    const routes = targets.map((c) => shortestPath(g, me, c)).filter((r): r is [number, number][] => !!r);
+    if (!routes.length) return;
+    const best = routes.sort((a, b) => a.length - b.length)[0];
+    pingsLeft -= 1; clearPing();
+    lit = best.slice(1, 10);
+    view3?.highlight(lit); sound.reply(); draw();
+    litTimer = window.setTimeout(() => { clearPing(); draw(); }, 3500);
+  };
+  pingBtn.addEventListener("click", ping);
+  const toggleMap = () => mini?.classList.toggle("big");
+  mapBtn.addEventListener("click", toggleMap);
+  mini?.addEventListener("click", toggleMap);
+
+  const controls = el("div", { class: "m-controls" }, ...(g3d
+    ? [hold("LEFT", "turn left", () => turn(-1)), hold("FORWARD", "walk forward", forward, "main"), hold("RIGHT", "turn right", () => turn(1)),
+       pingBtn, hold("BACK", "step back", back), mapBtn]
+    : [hold("LEFT", "left", () => step(-1, 0)), hold("UP", "up", () => step(0, -1), "main"), hold("RIGHT", "right", () => step(1, 0)),
+       pingBtn, hold("DOWN", "down", () => step(0, 1)), el("span", {})]));
+  const top = el("div", { class: "m-top" }, backButton(), el("h2", { class: "sr-only" }, "MAZE"), levelPill, shardPill, movePill, timePill);
+  const root = el("div", { class: "maze-full" }, holder, top, run.line, ...(mini ? [mini] : []), banner, controls);
 
   const onKey = (ev: KeyboardEvent) => {
-    if (!canvas.isConnected) { window.removeEventListener("keydown", onKey); return; }
+    if (!root.isConnected) { window.removeEventListener("keydown", onKey); return; }
     const k = ev.key.toLowerCase();
-    if (view3) {
-      const act = ({ arrowup: forward, w: forward, arrowdown: back, s: back, arrowleft: () => turn(-1), a: () => turn(-1), arrowright: () => turn(1), d: () => turn(1) } as Record<string, () => void>)[k];
-      if (act) { ev.preventDefault(); act(); }
-      return;
-    }
-    const m = ({ arrowup: [0, -1], arrowdown: [0, 1], arrowleft: [-1, 0], arrowright: [1, 0], w: [0, -1], s: [0, 1], a: [-1, 0], d: [1, 0] } as Record<string, [number, number]>)[k];
-    if (m) { ev.preventDefault(); step(m[0], m[1]); }
+    const act = (view3
+      ? { arrowup: forward, w: forward, arrowdown: back, s: back, arrowleft: () => turn(-1), a: () => turn(-1), arrowright: () => turn(1), d: () => turn(1) }
+      : { arrowup: () => step(0, -1), w: () => step(0, -1), arrowdown: () => step(0, 1), s: () => step(0, 1),
+          arrowleft: () => step(-1, 0), a: () => step(-1, 0), arrowright: () => step(1, 0), d: () => step(1, 0) } as Record<string, () => void>);
+    const fn = ({ ...act, p: ping, m: toggleMap } as Record<string, () => void>)[k];
+    if (fn) { ev.preventDefault(); fn(); }
   };
   window.addEventListener("keydown", onKey);
-  // swipe on the maze, for phones
-  let sx = 0, sy = 0;
-  canvas.addEventListener("pointerdown", (ev) => { sx = ev.clientX; sy = ev.clientY; });
-  canvas.addEventListener("pointerup", (ev) => {
+  let sx = 0, sy = 0;  // swipe on the view, for phones
+  holder.addEventListener("pointerdown", (ev) => { sx = ev.clientX; sy = ev.clientY; });
+  holder.addEventListener("pointerup", (ev) => {
     const dx = ev.clientX - sx, dy = ev.clientY - sy;
     if (Math.max(Math.abs(dx), Math.abs(dy)) < 18) return;
-    if (view3) {
-      if (Math.abs(dx) > Math.abs(dy)) turn(dx > 0 ? 1 : -1); else if (dy < 0) forward(); else back();
-    } else if (Math.abs(dx) > Math.abs(dy)) step(dx > 0 ? 1 : -1, 0); else step(0, dy > 0 ? 1 : -1);
+    if (view3) { if (Math.abs(dx) > Math.abs(dy)) turn(dx > 0 ? 1 : -1); else if (dy < 0) forward(); else back(); }
+    else if (Math.abs(dx) > Math.abs(dy)) step(dx > 0 ? 1 : -1, 0); else step(0, dy > 0 ? 1 : -1);
   });
-  const arrow = (cls: string, text: string, name: string, go: () => void) =>
-    el("button", { class: `tile dir ${cls}`, type: "button", "aria-label": name, onclick: go }, text);
-  const pad = view3
-    ? el("div", { class: "move3" }, arrow("", "LEFT", "turn left", () => turn(-1)), arrow("", "FORWARD", "forward", forward),
-      arrow("", "RIGHT", "turn right", () => turn(1)), arrow("", "BACK", "step back", back))
-    : el("div", { class: "dpad" }, arrow("up", "UP", "up", () => step(0, -1)), arrow("left", "LEFT", "left", () => step(-1, 0)),
-      arrow("down", "DOWN", "down", () => step(0, 1)), arrow("right", "RIGHT", "right", () => step(1, 0)));
-  stage.append(canvas, ...(mini ? [mini] : []));
-  play("maze", run, el("div", { class: "hud" }, counter), stage, pad);
-  draw();
-}
-
-// ------------------------------------------------------------------ trail (the obstacles learn your rhythm)
-interface TrailView { canvas: HTMLCanvasElement; draw(s: TrailState): void; dispose(): void }
-
-function flatTrailView(): TrailView {
-  const canvas = el("canvas", { width: 640, height: 200, class: "mazecanvas", tabindex: 0, "aria-label": "trail" }) as HTMLCanvasElement;
-  canvas.dataset.mode = "2d";
-  const ctx = canvas.getContext("2d") as CanvasRenderingContext2D;
-  const GROUND = 160;
-  return {
-    canvas,
-    draw(s) {
-      ctx.fillStyle = "#030503"; ctx.fillRect(0, 0, 640, 200);
-      ctx.fillStyle = "#1c3a0c"; ctx.fillRect(0, GROUND + 20, 640, 4);
-      ctx.fillStyle = "#b6ff00"; ctx.fillRect(40, GROUND + s.y - 4, 20, 24);
-      ctx.fillStyle = "#ff3b3b";
-      s.obstacles.forEach((o) => { ctx.beginPath(); ctx.moveTo(o.x, GROUND + 20); ctx.lineTo(o.x + 12, GROUND - 6); ctx.lineTo(o.x + 24, GROUND + 20); ctx.fill(); });
-    },
-    dispose() { /* nothing to release */ },
-  };
-}
-
-async function trail(run: Run): Promise<void> {
-  loading();
-  const g3d = await load3d();
-  const view: TrailView = g3d ? g3d.createTrailView(graphicsLost("trail")) : flatTrailView();
-  const canvas = view.canvas;
-  const GOAL = 16;
-  let y = 0, vy = 0, onGround = true, t = 0, cleared = 0, over = false, nextAt = 1.6;
-  const obstacles: { x: number; passed: boolean }[] = [];
-  const jumps: number[] = [];  // seconds between your jumps: the habit the director learns
-  const speed = () => Math.min(340, 260 + cleared * 6);  // it picks up as you go
-  const jump = () => { if (onGround && !over) { onGround = false; vy = -520; jumps.push(t); if (jumps.length > 8) jumps.shift(); sound.click(); } };
-  const habit = () => jumps.length < 3 ? 1.8 : jumps.slice(1).reduce((s, v, i) => s + (v - jumps[i]), 0) / (jumps.length - 1);
-  const opp = new Opponent("trail", run);
-  const planned: number[] = [];  // the model's next gaps, already clamped to fair limits on the server
-  const replan = () => {
-    if (planned.length >= 2 || opp.inflight) return;
-    const m = opp.take();
-    if (m?.gaps) { planned.push(...m.gaps); return; }
-    const gaps = jumps.slice(1).map((v, i) => Math.round((v - jumps[i]) * 100) / 100).filter((x) => x > 0 && x <= 30);
-    opp.ask({ jumps: gaps.slice(-8), wins: run.wins, losses: run.losses });
-  };
-  const spawn = () => {
-    obstacles.push({ x: 660, passed: false });
-    // a peek at your rhythm: arrive exactly when you would usually be mid-air from the PREVIOUS jump, or just after landing
-    nextAt = t + (run.cheats() ? Math.max(0.7, habit() * (Math.random() < 0.5 ? 0.55 : 1.05))
-      : planned.length ? (planned.shift() as number) : 1.1 + Math.random() * 1.1);
-    replan();
-  };
-  const stage = el("div", { class: "stage" });
-  const onKey = (ev: KeyboardEvent) => {
-    if (!canvas.isConnected) { window.removeEventListener("keydown", onKey); return; }
-    if (ev.key === " " || ev.key === "ArrowUp") { ev.preventDefault(); jump(); }
-  };
-  window.addEventListener("keydown", onKey);
-  canvas.addEventListener("pointerdown", jump);
-  const jumpBtn = el("button", { class: "tile jump", type: "button", onclick: jump }, "JUMP");
-  const progress = el("span", { class: "pill" }, `0 / ${GOAL}`);
-  const meter = el("div", { class: "trail-meter", "aria-hidden": "true" }, ...Array.from({ length: GOAL }, () => el("i", {})));
-  const mark = (n: number) => meter.querySelectorAll("i").forEach((s, i) => s.classList.toggle("on", i < n));
-  let last = performance.now();
-  const frame = (now: number) => {
+  const clock = window.setInterval(() => {
+    if (!root.isConnected) { window.clearInterval(clock); return; }
     if (over) return;
-    if (!canvas.isConnected) { view.dispose(); return; }
-    const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
-    vy += 1500 * dt; y += vy * dt;
-    if (y >= 0) { y = 0; vy = 0; onGround = true; }
-    if (t >= nextAt) spawn();
-    const v = speed();
-    obstacles.forEach((o) => { o.x -= v * dt; });
-    for (const o of obstacles) {
-      if (!o.passed && o.x < 70 && o.x > 30 && y > -24) {  // hit
-        run.round(false); cleared = 0; obstacles.length = 0; nextAt = t + 1.6; run.say("YOU FELL");
-        run.fill.style.width = `${Math.min(100, run.retries * 12.5)}%`;
-        canvas.classList.add("hit"); window.setTimeout(() => canvas.classList.remove("hit"), 220);
-        progress.textContent = `0 / ${GOAL}`; mark(0);
-        break;
-      }
-      if (!o.passed && o.x <= 30) { o.passed = true; cleared += 1; progress.textContent = `${cleared} / ${GOAL}`; mark(cleared); }
-    }
-    while (obstacles.length && obstacles[0].x < -30) obstacles.shift();
-    if (cleared >= GOAL) {
-      over = true; run.round(true);
-      view.dispose();
-      jumpBtn.remove();
-      void run.finish("trail", true); stage.replaceChildren(ending("trail", true, "You made it.")); return;
-    }
-    view.draw({ y, obstacles, speed: v, t });
-    requestAnimationFrame(frame);
-  };
-  stage.append(canvas, meter);
-  play("trail", run, el("div", { class: "hud" }, progress, run.you, run.rien), stage, jumpBtn);
-  requestAnimationFrame((n) => { last = n; frame(n); });
+    const secs = Math.round((Date.now() - t0) / 1000);
+    timePill.textContent = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
+  }, 500);
+
+  const body = shellWith({}, root);  // full screen: no top bar; the back button lives in the overlay
+  body.classList.add("bleed-body");
+  body.closest(".canvas")?.classList.add("bleed");
+  startLevel();
 }

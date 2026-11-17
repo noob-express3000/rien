@@ -394,10 +394,8 @@ class FakeProvider:
             out: dict = {"move": {"ROCK": "PAPER", "PAPER": "SCISSORS", "SCISSORS": "ROCK"}[common], "line": "Predictable."}
         elif game == "poker":
             out = {"discard": [i for i, c in enumerate(state.get("hand", [])) if c[:1] in "23456789"][:4]}
-        elif game == "maze":
-            out = {"pick": 0}
         else:
-            out = {"gaps": [1.3, 1.6, 1.1]}
+            out = {"pick": 0}
         return out, _usage(str(state), str(out), "play_game")
 
 
