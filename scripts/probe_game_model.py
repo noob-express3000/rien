@@ -35,7 +35,6 @@ CASES = [
     ("poker", {"hand": ["2S", "7H", "QD", "QC", "9S"]}),
     ("poker", {"hand": ["AS", "AH", "AD", "4C", "4S"]}),
     ("maze", {"candidates": [3, 4, 5], "recent": ["E", "E", "S", "S"]}),
-    ("trail", {"jumps": [1.2, 1.25, 1.18, 1.22]}),
 ]
 
 if __name__ == "__main__":
