@@ -1,0 +1,18 @@
+/* dollar auction */
+.au-stage { display: flex; flex-direction: column; align-items: center; gap: .9rem; }
+.au-prize { margin: 0; font-size: 1.6rem; letter-spacing: .2em; color: var(--accent); }
+.au-sides { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; width: 100%; }
+.au-side { display: flex; flex-direction: column; align-items: center; gap: .2rem; padding: 1rem .4rem; background: #070b06; }
+.au-who { font-size: .95rem; letter-spacing: .24em; color: var(--dim); }
+.au-bid { font-size: 4rem; line-height: 1; }
+.au-bid.you { color: var(--accent); }
+.au-bid.rien { color: var(--warn); }
+.au-paid { font-size: 1rem; color: var(--dim); letter-spacing: .1em; }
+.au-info { margin: 0; text-align: center; font-size: 1.2rem; min-height: 3.4em; }
+.au-trail { margin: 0; color: var(--dim); font-size: 1rem; letter-spacing: .08em; text-align: center; min-height: 1.2em; }
+.au-pad { display: grid; grid-template-columns: 1fr 1.4fr; gap: .6rem; }
+.au-pad .au-fold, .au-pad .au-bid-btn { min-height: 3.6rem; font-size: 1.3rem; }
+.au-pad.busy button { opacity: .55; }
+.au-pad .endcard, .au-pad > .wide { grid-column: 1 / -1; }
+.au-trap { margin: 0 0 .8rem; color: var(--dim); font-size: 1.15rem; }
+.au-pad .primary:hover:not(:disabled) { background: var(--button); }  /* same as the mimic pad: keep the lit button lit */
