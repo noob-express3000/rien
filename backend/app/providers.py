@@ -386,16 +386,12 @@ class FakeProvider:
         return d, _usage(text, d.reason, "monitor_output")
 
     def play_game(self, game: str, state: dict) -> tuple[dict, Usage]:
-        """A plain, predictable opponent: beats your most common move, keeps high cards, closes the nearest corridor."""
+        """A plain, predictable opponent: each game module's `fake` (for example, beat your most common throw)."""
+        from .games import SPECS
+
         self._enter("play_game")
-        if game == "rps":
-            hist = [h for h in state.get("history", []) if h in ("ROCK", "PAPER", "SCISSORS")]
-            common = max(set(hist), key=hist.count) if hist else "ROCK"
-            out: dict = {"move": {"ROCK": "PAPER", "PAPER": "SCISSORS", "SCISSORS": "ROCK"}[common], "line": "Predictable."}
-        elif game == "poker":
-            out = {"discard": [i for i, c in enumerate(state.get("hand", [])) if c[:1] in "23456789"][:4]}
-        else:
-            out = {"pick": 0}
+        spec = SPECS.get(game)
+        out = spec.fake(state) if spec and spec.fake else {}
         return out, _usage(str(state), str(out), "play_game")
 
 

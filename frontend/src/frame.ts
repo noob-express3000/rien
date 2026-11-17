@@ -13,8 +13,12 @@ export const routes: {
   reveal: (s: Saved, anchor?: string) => Promise<void>;
   quiz: (mode: "study" | "cards" | "chat") => Promise<void>;
   resume: () => Promise<void>;
-  game: (game: "rps" | "poker" | "maze") => Promise<void>;
-} = { consent: async () => {}, reveal: async () => {}, quiz: async () => {}, resume: async () => {}, game: async () => {} };
+  game: (id: string) => Promise<void>;
+  /** The arcade's games, found by arcade/index.ts; the frame only lists them. */
+  games: () => ReadonlyArray<{ id: string; title: string; group: "games" | "odd" }>;
+  campaign: (() => void) | null;
+} = { consent: async () => {}, reveal: async () => {}, quiz: async () => {}, resume: async () => {}, game: async () => {},
+  games: () => [], campaign: null };
 
 // Browsers only allow audio after a gesture; any click (e.g. after a reload) unlocks it.
 document.addEventListener("pointerdown", () => sound.unlock(), { once: false, passive: true });
@@ -25,21 +29,26 @@ document.addEventListener("click", (ev) => {
 }, true);
 
 type Menu = "CHAT" | "ARCADE" | "QUIZ" | "INTEL";
-interface Item { label: string; note: string; run?: () => void }
+interface Item { label: string; note: string; run?: () => void; section?: string }
 
 const ui: { s: Saved | null; status: Status | null; menu: Menu; exit: (() => void) | null } =
   { s: null, status: null, menu: "CHAT", exit: null };
 
 const canvas = el("section", { class: "pane canvas" });
 
-const GAMES = [["maze", "MAZE", ""], ["rps", "RPS", ""], ["poker", "POKER", ""]] as const;
 
 
 function programItems(m: Exclude<Menu, "CHAT">): Item[] {
   const s = ui.s;
   const ended = !!ui.status && ENDED.includes(ui.status);
   switch (m) {
-    case "ARCADE": return GAMES.map(([g, label, note]) => ({ label, note, run: () => void routes.game(g) }));
+    case "ARCADE": {
+      const camp = routes.campaign;
+      const list = (group: "games" | "odd", section: string) => routes.games().filter((g) => g.group === group)
+        .map((g, i) => ({ label: g.title, note: "", section: i === 0 ? section : undefined, run: () => void routes.game(g.id) }));
+      return [...(camp ? [{ label: "THE SEVEN ROOMS", note: "The campaign.", section: "CAMPAIGN", run: camp }] : []),
+        ...list("games", "GAMES"), ...list("odd", "ODD ONES")];
+    }
     case "QUIZ": return [
       { label: "CHAT QUIZ", note: "", run: () => void routes.quiz("chat") },
       { label: "CARDS", note: "", run: () => void routes.quiz("cards") },
@@ -59,11 +68,11 @@ const TITLES: Record<Exclude<Menu, "CHAT">, string> = { ARCADE: "ARCADE", QUIZ: 
 export function openHome(m: Exclude<Menu, "CHAT">): void {
   ui.menu = m;
   shellWith({ left: el("span", { class: "title" }, TITLES[m]) },
-    el("div", { class: "picker" }, ...programItems(m).map((it) => {
+    el("div", { class: "picker" }, ...programItems(m).flatMap((it) => {
       const b = el("button", { type: "button", class: "pick", disabled: !it.run },
         el("span", { class: "pick-t" }, it.label), it.note ? el("span", { class: "pick-n" }, it.note) : null);
       if (it.run) b.addEventListener("click", it.run);
-      return b;
+      return it.section ? [el("h3", { class: "pick-section" }, it.section), b] : [b];
     })));
 }
 
@@ -162,7 +171,10 @@ function openDrawer(): void {
     group("CONVERSE", ui.menu === "CHAT",
       item("CHAT", "", () => selectMenu("CHAT")),
       item("NEW CHAT", ui.s ? "Erases this one." : "", () => void newChat())),
-    group("ARCADE", ui.menu === "ARCADE", ...fromPrograms("ARCADE")),
+    // the arcade has too many games for the drawer: the drawer opens its home, where they are grouped
+    group("ARCADE", ui.menu === "ARCADE",
+      ...(routes.campaign ? [item("THE SEVEN ROOMS", "", routes.campaign)] : []),
+      item("ALL GAMES", "", () => openHome("ARCADE"))),
     group("TRAINING", ui.menu === "QUIZ", ...fromPrograms("QUIZ")),
     group("INTEL", ui.menu === "INTEL", ...fromPrograms("INTEL")),
     group("SYSTEM", false, muteButton(), motionButton(), item("KEYS AND HELP", "", toggleHelp)));

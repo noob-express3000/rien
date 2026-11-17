@@ -183,12 +183,13 @@ def main() -> int:
             expect(page.locator("#msg")).to_be_enabled()
 
             # --- the arcade: RPS to the end (it cheats, and it can be won), the others open and respond to input
-            def open_game(name):
-                nav("ARCADE", name)
+            def open_game(name):  # the drawer opens the arcade home; the games are grouped there
+                nav("ARCADE", "ALL GAMES")
+                page.locator(".picker button", has_text=name).click()
                 expect(page.locator(".gamecard")).to_be_visible()  # every game opens on its own card
                 page.get_by_role("button", name="START").click()
 
-            open_game("RPS")
+            open_game("ROCK PAPER")
             expect(page.get_by_role("heading", name="ROCK PAPER SCISSORS")).to_be_visible()
             # Exit belongs to the chat: a game must not offer it (it used to end the chat by surprise)
             assert page.locator(".exit").count() == 0, "a game shows the chat's Exit button"
@@ -330,7 +331,7 @@ def main() -> int:
             # --- after the chat has ended the games still play the model, under an arcade-only session
             sent = []
             page.on("request", lambda q: sent.append(q.url) if "/arcade" in q.url or "/move" in q.url else None)
-            open_game("RPS")
+            open_game("ROCK PAPER")
             for _ in range(90):
                 if page.get_by_role("button", name="Again").count():
                     break
@@ -350,7 +351,7 @@ def main() -> int:
             d3 = p3.get_by_role("dialog", name="User agreement")
             d3.get_by_role("button", name="Arcade only").click()
             expect(d3).to_have_count(0)
-            p3.locator(".picker button", has_text="RPS").click()
+            p3.locator(".picker button", has_text="ROCK PAPER").click()
             p3.get_by_role("button", name="START").click()
             p3.get_by_role("button", name="ROCK", exact=True).click()
             expect(p3.locator(".pill.you")).to_be_visible()

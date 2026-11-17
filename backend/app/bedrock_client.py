@@ -95,6 +95,8 @@ class BedrockProvider:
             for name in ("extractor", "objective-deriver", "tactic-planner", "response-writer", "monitor", "fact-checker",
                          "game-player")
         }
+        # one snippet per arcade game, appended to the shared game-player rules
+        self.game_prompts = {p.stem: p.read_text() for p in sorted((d / "games").glob("*.md"))}
 
     # ------------------------------------------------------------ plumbing
 
@@ -222,8 +224,8 @@ class BedrockProvider:
     def play_game(self, game: str, state: dict):
         # Its own model (game_model_id), warm enough not to play the same thing every time. Only the game state is sent.
         model = self.s.game_model_id or self.s.small_model_id
-        text, usage, _ = self._converse(model, self.prompts["game-player"], json.dumps({"game": game, **state}),
-                                        "play_game", 160, 0.8)
+        system = self.prompts["game-player"] + "\n\n" + self.game_prompts.get(game, "")
+        text, usage, _ = self._converse(model, system, json.dumps({"game": game, **state}), "play_game", 160, 0.8)
         try:
             return extract_json(text), usage
         except ValueError as e:

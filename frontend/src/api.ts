@@ -38,8 +38,9 @@ export interface QuizContent {
 
 export interface GameState { history?: string[]; hand?: string[]; candidates?: number[]; recent?: string[]; jumps?: number[];
   wins?: number; losses?: number }
-export interface GameMove { source: "model" | "code"; move?: string | null; discard?: number[] | null; pick?: number | null;
-  gaps?: number[] | null; line?: string }
+/** One game-model answer: `source` and `line`, plus the fields that game's backend `clean` returns (validate before use). */
+export interface GameMove { source: "model" | "code"; line?: string; move?: string | null; discard?: number[] | null;
+  pick?: number | null; [field: string]: unknown }
 export interface GameParams { game: string; cheat: number; decay: number; rounds_to_win: number; shift_every: number | null }
 export interface GameResult {
   game: string; won: boolean; rounds: number; wins: number; losses: number; retries_after_loss: number;

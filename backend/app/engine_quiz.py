@@ -92,6 +92,8 @@ class QuizMixin:
         self._play_session(session_id)
         if game not in games.GAMES:
             raise EngineError(404, "no_such_game", "unknown game")
+        if not games.uses_model(game):  # a code-only game: nothing to ask
+            return {"source": "code"}
         events = self.store.list_events(session_id)
         if sum(1 for e in events if e.event_type == EventType.GAME_MOVE) >= games.MOVE_LIMIT:
             return {"source": "code"}

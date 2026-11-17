@@ -5,7 +5,7 @@ import {
   NearestFilter, Object3D, OctahedronGeometry, PerspectiveCamera, PlaneGeometry, PointLight, RepeatWrapping, Scene, SRGBColorSpace,
   WebGLRenderer,
 } from "three";
-import type { Cell, Grid } from "./mazecore.ts";
+import type { Cell, Grid } from "./logic/mazecore.ts";
 
 const BG = 0x030503;
 const AMBER = 0xffb000, RED = 0xff3b3b, SHARD = 0xd4ff4a;

@@ -69,12 +69,13 @@ def main() -> int:
             page.wait_for_timeout(800)
             shot(name)
         page.locator(".quizopts button").first.click() if page.locator(".quizopts button").count() else None
-        for game in ("RPS", "POKER", "MAZE"):
-            nav("ARCADE", game)
+        for game in ("ROCK PAPER", "POKER", "MAZE"):
+            nav("ARCADE", "ALL GAMES")
+            page.locator(".picker button", has_text=game).click()
             shot(f"2{'RPM'.index(game[0])}-{game.lower()}-intro")
             page.get_by_role("button", name="START").click()
             page.wait_for_timeout(1500)
-            if game == "RPS":
+            if game == "ROCK PAPER":
                 for _ in range(4):
                     page.get_by_role("button", name="ROCK", exact=True).click()
                     page.wait_for_timeout(200)

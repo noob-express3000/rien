@@ -68,6 +68,15 @@ def create_session(engine: Engine = Depends(get_engine)) -> dict[str, Any]:
     }
 
 
+@router.get("/v1/games")
+def list_games() -> dict[str, Any]:
+    """Every game and how it cheats (no auth): the campaign's director's cut. The games never say this while you play."""
+    from . import games
+
+    return {"games": [{"id": s.id, "name": s.name, "how_it_cheated": s.how_it_cheated, "uses_model": s.clean is not None}
+                      for s in games.SPECS.values()]}
+
+
 @router.post("/v1/arcade")
 def create_arcade(engine: Engine = Depends(get_engine)) -> dict[str, Any]:
     s, token = engine.create_arcade()  # games only; no agreement needed, no model call here
