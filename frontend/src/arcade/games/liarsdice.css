@@ -1,0 +1,44 @@
+/* liar's dice: dice are drawn (the font has no die glyphs), spacing instead of boxes, nothing animates */
+.ld { display: flex; flex-direction: column; gap: 1rem; }
+.ld-row { display: flex; flex-direction: column; gap: .35rem; }
+.ld-who { font-size: 1rem; letter-spacing: .16em; color: var(--dim); }
+.ld-dice { display: flex; gap: .5rem; min-height: 3.2rem; }
+.ld-die { width: 3.2rem; height: 3.2rem; flex: none; }
+.ld-die .body { fill: #e9f2dc; }
+.ld-die .back { fill: #26500f; }
+.ld-die .pip { fill: #0a0d05; }
+.ld-die.miss { opacity: .35; }
+.ld-die.hit { transform: translateY(-6px); }
+.ld-die.hit .body { fill: var(--accent); }
+
+/* the current bid: big and clear */
+.ld-bid { display: flex; flex-direction: column; align-items: center; gap: .3rem; padding: .4rem 0; }
+.ld-label { font-size: 1rem; letter-spacing: .24em; color: var(--dim); }
+.ld-big { display: flex; align-items: center; gap: 1rem; color: var(--accent); }
+.ld-big .n { font-size: 5.5rem; line-height: 1; }
+.ld-big .n.dim { color: var(--dim); }
+.ld-bigdie { width: 5rem; height: 5rem; }
+.ld-trail { display: flex; gap: .7rem; min-height: 1.2rem; font-size: 1rem; color: var(--dim); }
+.ld-trail .you { color: var(--text); }
+.ld-status { margin: 0; min-height: 2.4em; text-align: center; font-size: 1.1rem; color: var(--dim); }
+.ld-status.lost { color: var(--warn); }
+
+/* controls: stepper, six face dice, bid + call */
+.ld-ctl { display: flex; flex-direction: column; gap: .5rem; }
+.ld-stepper { display: grid; grid-template-columns: 4rem 1fr 4rem; align-items: center; gap: .5rem; }
+.ld-count { text-align: center; font-size: 2.6rem; line-height: 1; }
+.ld-step { min-height: 3.4rem; font-size: 2rem; }
+.ld-faces { display: grid; grid-template-columns: repeat(6, 1fr); gap: .35rem; }
+.ld-face { padding: .3rem; min-height: 3.2rem; display: grid; place-items: center; background: transparent; }
+.ld-face .ld-die { width: 100%; height: auto; }
+.ld-face:disabled { opacity: .25; }
+.ld-face.on { outline: 3px solid var(--accent); outline-offset: -1px; }
+.ld-actions { display: grid; grid-template-columns: 2fr 1fr; gap: .5rem; }
+.ld-actions button { min-height: 3.4rem; }
+.ld-actions .cta { padding-inline: .5rem; }
+.ld-call { font-size: 1.3rem; letter-spacing: .12em; color: var(--warn); }
+.ld-ctl button:disabled { opacity: .35; }
+.ld-ctl .primary, .ld-ctl .primary:hover:not(:disabled) { background: var(--button); color: var(--button-text); }
+.ld-sign { width: 1.8rem; height: 1.8rem; fill: currentColor; }
+.ld-step { display: grid; place-items: center; }
+.ld-face, .ld-face:hover:not(:disabled) { background: transparent; }
