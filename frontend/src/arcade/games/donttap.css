@@ -1,0 +1,41 @@
+/* Don't tap. Baits fade and slide in once and stay for seconds (never a flash); with reduced motion they just appear. */
+.dt-hud { display: flex; flex-direction: column; gap: .4rem; }
+.dt-hud .hud { margin: 0; }
+.dt-bar { height: .9rem; background: #0a120a; }
+.dt-fill { height: 100%; width: 100%; background: var(--accent); }
+.dt-field { position: relative; flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .6rem; touch-action: manipulation; }
+.dt-count { margin: 0; font-size: 9rem; line-height: 1; color: var(--accent); }
+.dt-hint { margin: 0; color: var(--dim); font-size: 1.3rem; text-align: center; }
+.dt-field.done .dt-count { color: var(--dim); }
+
+.dt-bait { position: absolute; display: flex; padding: .8rem 1rem; background: #17230f; color: var(--text); opacity: 0; transform: translateY(-14px); transition: opacity .4s ease-out, transform .4s ease-out; }
+.dt-bait.on { opacity: 1; transform: none; }
+:root.reduce-motion .dt-bait { transition: none; transform: none; }
+@media (prefers-reduced-motion: reduce) { .dt-bait { transition: none; transform: none; } }
+.dt-bait .dt-h { display: block; font-size: 1.2rem; letter-spacing: .12em; color: var(--accent); }
+.dt-bait .dt-p { display: block; font-size: 1.25rem; color: var(--text); }
+.dt-bait .dt-big { display: block; font-size: 2.8rem; letter-spacing: .08em; line-height: 1.1; color: var(--accent); }
+.dt-bait .dt-btn { display: grid; place-items: center; min-height: 3.2rem; padding: 0 1.4rem; background: var(--button); color: var(--button-text); font-size: 1.4rem; letter-spacing: .12em; }
+.dt-bait .dt-btn.big { width: 100%; min-height: 100%; font-size: 2rem; }
+
+.dt-bait.notify { align-items: center; gap: .8rem; }
+.dt-dot { flex: none; width: 2.2rem; height: 2.2rem; background: var(--accent); }
+.dt-bait.won, .dt-bait.error { flex-direction: column; justify-content: center; align-items: center; gap: .7rem; text-align: center; }
+.dt-bait.error { background: #2a0e0e; }
+.dt-bait.error .dt-big { color: var(--warn); }
+.dt-bait.battery { flex-direction: column; justify-content: center; align-items: center; gap: .4rem; text-align: center; background: #2a2208; }
+.dt-bait.battery svg { width: 5rem; height: 2.5rem; color: #ffb000; }
+.dt-bait.battery .dt-h { color: #ffb000; }
+.dt-bait.claim { padding: 0; background: transparent; }
+
+.dt-bait.call { flex-direction: column; justify-content: center; align-items: center; gap: 1rem; text-align: center; background: #0b130a; z-index: 2; }
+.dt-ring { display: flex; justify-content: space-around; width: 100%; margin-top: 1.5rem; }
+.dt-ring-l { display: flex; justify-content: space-around; width: 100%; }
+.dt-pick { width: 5rem; height: 5rem; border-radius: 50%; display: grid; place-items: center; color: #050705; }
+.dt-pick svg { width: 2.4rem; height: 2.4rem; }
+.dt-pick.yes { background: #3ddc4a; animation: dt-ring 1.4s ease-in-out infinite; }  /* a slow pulse, under 1 a second's worth of change */
+.dt-pick.no { background: #e5483c; }
+.dt-pick.no svg { transform: rotate(135deg); }
+@keyframes dt-ring { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
+:root.reduce-motion .dt-pick.yes { animation: none; }
+@media (prefers-reduced-motion: reduce) { .dt-pick.yes { animation: none; } }
