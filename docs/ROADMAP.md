@@ -26,6 +26,9 @@ The build is functionally complete; this phase was clean-up. What remains needs 
 
 ## Done (this phase, newest first)
 
+- The menu is the only navigation (no back buttons, no arcade home, one flat ARCADE list); symbols for plain actions;
+  modern rounded look.
+
 - Arcade expansion: 13 games, The Seven Rooms campaign with case file, director's cut, hard mode and colour themes (spec
   `.kiro/specs/arcade-expansion/`).
 

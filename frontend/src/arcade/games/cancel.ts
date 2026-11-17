@@ -177,5 +177,5 @@ function closeIcon(): SVGElement {
 }
 
 export const GAME: GameDef = {
-  id: "cancel", title: "CANCEL THE SUBSCRIPTION", goal: "Get out of RIEN+. It will not be easy to find the way.", group: "odd", order: 110, start,
+  id: "cancel", title: "CANCEL THE SUBSCRIPTION", goal: "Get out of RIEN+. It will not be easy to find the way.", order: 110, start,
 };

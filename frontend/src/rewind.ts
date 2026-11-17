@@ -2,6 +2,7 @@
 // Notes come from recorded events (see backend/app/reveal_extras.py), never from private reasoning.
 import type { Claim } from "./api";
 import { el } from "./dom";
+import { icon, type IconName } from "./icon";
 import { sound } from "./sound";
 
 interface Line { text: string; event_ids: string[] }
@@ -38,10 +39,16 @@ export function rewindPlayer(notes: Claim[]): HTMLElement {
   let playing = false;
   let token = 0; // bumps on pause/skip to cancel an in-flight typing loop
 
-  const play = el("button", { class: "primary", type: "button" }, "> Play");
-  const step = el("button", { type: "button" }, "Step");
-  const skip = el("button", { type: "button" }, "Skip to end");
-  const controls = el("div", { class: "row" }, play, step, skip);
+  // round symbol buttons; each carries its name for screen readers (and tests)
+  const sym = (ic: IconName, name: string, cls = "") => {
+    const b = el("button", { class: `iconbtn lg ${cls}`.trim(), type: "button", "aria-label": name }, icon(ic));
+    return b;
+  };
+  const setSym = (b: HTMLButtonElement, ic: IconName, name: string) => { b.replaceChildren(icon(ic)); b.setAttribute("aria-label", name); };
+  const play = sym("play", "Play", "primary");
+  const step = sym("step", "Step");
+  const skip = sym("skip", "Skip to end");
+  const controls = el("div", { class: "row symrow" }, play, step, skip);
 
   const reveal = (s: Step) => { s.node.hidden = false; if (s.text !== undefined) s.node.textContent = s.text; };
   const scroll = (n: HTMLElement) => { stage.scrollTop = n.offsetTop - stage.offsetTop - stage.clientHeight / 2; };
@@ -65,7 +72,7 @@ export function rewindPlayer(notes: Claim[]): HTMLElement {
   }
 
   function done(): void {
-    playing = false; play.textContent = "Replay"; step.disabled = true; skip.disabled = true;
+    playing = false; setSym(play, "again", "Replay"); step.disabled = true; skip.disabled = true;
   }
 
   async function loop(): Promise<void> {
@@ -80,11 +87,11 @@ export function rewindPlayer(notes: Claim[]): HTMLElement {
       i = 0; step.disabled = false; skip.disabled = false;
     }
     playing = !playing;
-    play.textContent = playing ? "|| Pause" : "> Play";
+    setSym(play, playing ? "pause" : "play", playing ? "Pause" : "Play");
     if (playing) void loop(); else token++;
   });
   step.addEventListener("click", async () => {
-    playing = false; play.textContent = "> Play";
+    playing = false; setSym(play, "play", "Play");
     const my = ++token;
     await runStep(my);
     if (i >= steps.length) done();

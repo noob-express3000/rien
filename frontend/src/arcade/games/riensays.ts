@@ -97,5 +97,5 @@ function start(run: Run): void {
 }
 
 export const GAME: GameDef = {
-  id: "riensays", title: "RIEN SAYS", goal: "Obey only exact RIEN SAYS. Ignore everything else.", group: "odd", order: 140, start,
+  id: "riensays", title: "RIEN SAYS", goal: "Obey only exact RIEN SAYS. Ignore everything else.", order: 140, start,
 };

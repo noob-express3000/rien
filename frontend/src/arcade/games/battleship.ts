@@ -59,5 +59,5 @@ function start(run: Run): void {
 }
 
 export const GAME: GameDef = {
-  id: "battleship", title: "BATTLESHIP", goal: `Sink its ${FLEET.length} ships. It may not stay put.`, group: "games", order: 50, start,
+  id: "battleship", title: "BATTLESHIP", goal: `Sink its ${FLEET.length} ships. It may not stay put.`, order: 50, start,
 };

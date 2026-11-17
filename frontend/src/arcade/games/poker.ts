@@ -85,6 +85,6 @@ function start(run: Run): void {
 }
 
 export const GAME: GameDef = {
-  id: "poker", title: "POKER", goal: "Keep. Draw. Win.", group: "games", order: 20,
+  id: "poker", title: "POKER", goal: "Keep. Draw. Win.", order: 20,
   tweak: (p) => { p.rounds_to_win += 1; }, start,
 };

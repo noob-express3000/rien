@@ -57,7 +57,7 @@ def main() -> int:
         p2.goto(URL + "/?live-check")
         p2.keyboard.press("Space")
         p2.get_by_role("dialog", name="User agreement").get_by_role("button", name="Arcade only").click()
-        p2.locator(".picker button", has_text="ROCK PAPER").click()
+        p2.locator(".drawer .item", has_text="ROCK PAPER").click()
         p2.get_by_role("button", name="START").click()
         p2.get_by_role("button", name="ROCK", exact=True).click()
         p2.wait_for_timeout(1500)

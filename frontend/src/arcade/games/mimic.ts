@@ -93,5 +93,5 @@ function start(run: Run): void {
 }
 
 export const GAME: GameDef = {
-  id: "mimic", title: "MIMIC CHESTS", goal: "One chest bites. Pick well.", group: "odd", order: 150, start,
+  id: "mimic", title: "MIMIC CHESTS", goal: "One chest bites. Pick well.", order: 150, start,
 };

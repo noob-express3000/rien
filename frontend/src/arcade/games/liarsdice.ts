@@ -199,5 +199,5 @@ function start(run: Run): void {
 }
 
 export const GAME: GameDef = {
-  id: "liarsdice", title: "LIAR'S DICE", goal: "Outbid it or call it. Ones are plain.", group: "games", order: 40, start,
+  id: "liarsdice", title: "LIAR'S DICE", goal: "Outbid it or call it. Ones are plain.", order: 40, start,
 };

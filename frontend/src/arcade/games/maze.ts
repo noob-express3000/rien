@@ -2,6 +2,7 @@
 // picks which corridor ahead of you to close). First person in 3D (./maze3d.ts, loaded on demand), flat when WebGL or motion is off.
 import { el } from "../../dom";
 import { shellWith } from "../../frame";
+import { icon, type IconName } from "../../icon";
 import { sound } from "../../sound";
 import { Run, calm, type GameDef } from "../kit";
 import { carveMaze, placeShards, shiftCandidates, shiftWalls, shortestPath, type Cell, type Grid } from "../logic/mazecore.ts";
@@ -38,8 +39,8 @@ async function start(run: Run): Promise<void> {
   const holder = el("div", { class: "m-view" });
   const MC = 5;
   const mini = g3d ? el("canvas", { class: "minimap", "aria-label": "map", role: "img" }) as HTMLCanvasElement : null;
-  const hold = (label: string, name: string, act: () => void, cls = "") => {
-    const b = el("button", { class: `tile mbtn ${cls}`.trim(), type: "button", "aria-label": name }, label);
+  const hold = (ic: IconName, name: string, act: () => void, cls = "") => {
+    const b = el("button", { class: `tile mbtn ${cls}`.trim(), type: "button", "aria-label": name }, icon(ic));
     let timer: number | undefined;
     const stop = () => { window.clearInterval(timer); timer = undefined; };
     b.addEventListener("pointerdown", (ev) => {  // hold to keep walking
@@ -50,8 +51,9 @@ async function start(run: Run): Promise<void> {
     b.addEventListener("click", (ev) => { if ((ev as MouseEvent).detail === 0) act(); });  // keyboard activation
     return b;
   };
-  const pingBtn = el("button", { class: "tile mbtn", type: "button", "aria-label": "ping the route" }, "PING");
-  const mapBtn = el("button", { class: "tile mbtn", type: "button", "aria-label": "bigger map" }, "MAP");
+  const pingCount = el("span", { class: "m-badge" });
+  const pingBtn = el("button", { class: "tile mbtn", type: "button", "aria-label": "ping the route" }, icon("ping"), pingCount);
+  const mapBtn = el("button", { class: "tile mbtn", type: "button", "aria-label": "bigger map" }, icon("map"));
 
   // ---- per-level state
   let g: Grid = [], exit: Cell = { x: 0, y: 0 }, me: Cell = { x: 1, y: 1 }, turns = 0, shards: Cell[] = [], need = 0;
@@ -72,7 +74,7 @@ async function start(run: Run): Promise<void> {
     shardPill.textContent = exitOpen() ? "EXIT OPEN" : `SHARDS ${need - shards.length}/${need}`;
     shardPill.className = `pill ${exitOpen() ? "open" : "you"}`;
     movePill.textContent = `${moves} MOVES`;
-    pingBtn.textContent = `PING ${pingsLeft}`;
+    pingCount.textContent = String(pingsLeft);
     pingBtn.disabled = pingsLeft === 0;
   };
   const look = () => {  // straight lines of sight from where you stand, for the map
@@ -209,11 +211,12 @@ async function start(run: Run): Promise<void> {
   mini?.addEventListener("click", toggleMap);
 
   const controls = el("div", { class: "m-controls" }, ...(g3d
-    ? [hold("LEFT", "turn left", () => turn(-1)), hold("FORWARD", "walk forward", forward, "main"), hold("RIGHT", "turn right", () => turn(1)),
-       pingBtn, hold("BACK", "step back", back), mapBtn]
-    : [hold("LEFT", "left", () => step(-1, 0)), hold("UP", "up", () => step(0, -1), "main"), hold("RIGHT", "right", () => step(1, 0)),
-       pingBtn, hold("DOWN", "down", () => step(0, 1)), el("span", {})]));
-  const top = el("div", { class: "m-top" }, run.backButton(), el("h2", { class: "sr-only" }, "MAZE"), levelPill, shardPill, movePill, timePill);
+    ? [hold("turnLeft", "turn left", () => turn(-1)), hold("up", "walk forward", forward, "main"), hold("turnRight", "turn right", () => turn(1)),
+       pingBtn, hold("down", "step back", back), mapBtn]
+    : [hold("left", "left", () => step(-1, 0)), hold("up", "up", () => step(0, -1), "main"), hold("right", "right", () => step(1, 0)),
+       pingBtn, hold("down", "down", () => step(0, 1)), el("span", {})]));
+  // the menu button floats over the view (the top bar is transparent here); these sit beside it
+  const top = el("div", { class: "m-top" }, el("h2", { class: "sr-only" }, "MAZE"), levelPill, shardPill, movePill, timePill);
   const root = el("div", { class: "maze-full" }, holder, top, run.line, ...(mini ? [mini] : []), banner, controls);
 
   const onKey = (ev: KeyboardEvent) => {
@@ -249,5 +252,5 @@ async function start(run: Run): Promise<void> {
 }
 
 export const GAME: GameDef = {
-  id: "maze", title: "MAZE", goal: "Three levels. Collect every shard, then get out. The walls move.", group: "games", order: 5, start,
+  id: "maze", title: "MAZE", goal: "Three levels. Collect every shard, then get out. The walls move.", order: 5, start,
 };

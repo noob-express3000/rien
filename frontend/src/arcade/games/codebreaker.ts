@@ -95,5 +95,5 @@ function start(run: Run): void {
 }
 
 export const GAME: GameDef = {
-  id: "codebreaker", title: "CODE-BREAKER", goal: "Crack the 4-peg code. It may change it.", group: "games", order: 60, start,
+  id: "codebreaker", title: "CODE-BREAKER", goal: "Crack the 4-peg code. It may change it.", order: 60, start,
 };

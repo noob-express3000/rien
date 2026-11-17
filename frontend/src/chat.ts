@@ -1,7 +1,8 @@
 // The chat view: bubbles, the composer, the "caught you?" flag, and the held replies.
 import { api, type Saved, type Status, type Turn } from "./api";
 import { clear, el } from "./dom";
-import { ENDED, errorText, setSession, shellWith, sleep } from "./frame";
+import { ENDED, at, errorText, setSession, shellWith, sleep } from "./frame";
+import { icon } from "./icon";
 import { renderReveal, revealView } from "./reveal";
 import { sound } from "./sound";
 import { TACTIC_NAMES, tacticName } from "./tactics";
@@ -17,8 +18,7 @@ function spotControl(s: Saved, turnId: string, already: boolean, isLocked: () =>
     box.append(el("span", { class: "spot done", role: "status" }, guess ? `Caught: ${tacticName(guess)}` : "Caught"));
   };
   if (already) { stamp(null); return box; }
-  const open = el("button", { class: "spot", type: "button", "aria-label": "Caught you? Flag this reply" },
-    "caught?");
+  const open = el("button", { class: "spot", type: "button", "aria-label": "Caught you? Flag this reply" }, icon("flag"));
   const closed = () => { clear(box); box.append(open); };
   open.addEventListener("click", () => {
     if (isLocked()) return;
@@ -62,10 +62,11 @@ async function stutter(typing: HTMLElement, ms: number): Promise<void> {
 }
 
 export function chatView(s: Saved, turns: Turn[], count: number, status: Status, spotted: string[]): void {
+  at("CONVERSE", "chat");
   const log = el("div", { class: "log", role: "log", "aria-live": "polite" });
   const counter = el("span", { class: "counter sr-only", "aria-live": "polite" });  // for screen readers; not shown
   const input = el("textarea", { id: "msg", rows: 1, maxLength: 4000, placeholder: "Say something", "aria-label": "Your message" });
-  const send = el("button", { class: "primary", type: "submit" }, "Send");
+  const send = el("button", { class: "primary send", type: "submit", "aria-label": "Send" }, icon("send"));
   const banner = el("div", { class: "banner" });
   const spottedSet = new Set(spotted);
   let turnCount = count;

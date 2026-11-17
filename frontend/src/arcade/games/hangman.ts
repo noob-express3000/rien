@@ -62,5 +62,5 @@ function start(run: Run): void {
 }
 
 export const GAME: GameDef = {
-  id: "hangman", title: "HANGMAN", goal: "Find the word before the cold gets you. The word may change.", group: "games", order: 70, start,
+  id: "hangman", title: "HANGMAN", goal: "Find the word before the cold gets you. The word may change.", order: 70, start,
 };

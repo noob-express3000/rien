@@ -70,6 +70,6 @@ function start(run: Run): void {
 }
 
 export const GAME: GameDef = {
-  id: "rps", title: "ROCK PAPER SCISSORS", goal: "Outlast it.", group: "games", order: 10,
+  id: "rps", title: "ROCK PAPER SCISSORS", goal: "Outlast it.", order: 10,
   tweak: (p) => { p.rounds_to_win += 2; }, start,
 };

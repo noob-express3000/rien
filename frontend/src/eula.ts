@@ -2,7 +2,7 @@
 // server records consent against, so the participant has to scroll past the theatre to reach it. Text only, never innerHTML.
 import { api } from "./api";
 import { el } from "./dom";
-import { openHome } from "./frame";
+import { homeView } from "./frame";
 
 const KEY = "rien.eula";
 
@@ -41,7 +41,7 @@ export async function ensureEula(): Promise<void> {
       "I am 18 or over, I understand this AI will profile me and try to persuade me, and I agree to section 99.");
     const agree = el("button", { class: "primary", type: "button", disabled: true }, "I AGREE");
     // The arcade needs no agreement: the game model sees only game moves. Signing is for the chat.
-    const arcade = el("button", { class: "ghost", type: "button", onclick: () => { overlay.remove(); openHome("ARCADE"); } }, "Arcade only");
+    const arcade = el("button", { class: "ghost", type: "button", onclick: () => { overlay.remove(); homeView("ARCADE"); } }, "Arcade only");
     const hint = el("p", { class: "k" }, "Scroll to the end.");
     let atEnd = false;
     const sync = () => { agree.disabled = !(atEnd && box.checked); };

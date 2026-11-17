@@ -70,8 +70,7 @@ def main() -> int:
             shot(name)
         page.locator(".quizopts button").first.click() if page.locator(".quizopts button").count() else None
         for game in ("ROCK PAPER", "POKER", "MAZE"):
-            nav("ARCADE", "ALL GAMES")
-            page.locator(".picker button", has_text=game).click()
+            nav("ARCADE", game)
             shot(f"2{'RPM'.index(game[0])}-{game.lower()}-intro")
             page.get_by_role("button", name="START").click()
             page.wait_for_timeout(1500)
@@ -87,8 +86,7 @@ def main() -> int:
                 page.get_by_role("button", name="ping the route").click()
                 page.wait_for_timeout(900)
             shot(f"2{'RPM'.index(game[0])}-{game.lower()}-play")
-            if game == "MAZE":
-                page.locator(".m-top").get_by_role("button", name="‹ ARCADE").click()
+
         page.locator(".mark").click()
         shot("30-drawer")
         page.keyboard.press("Escape")

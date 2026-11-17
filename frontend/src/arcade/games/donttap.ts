@@ -134,5 +134,5 @@ function start(run: Run): void {
 }
 
 export const GAME: GameDef = {
-  id: "donttap", title: "DON'T TAP", goal: "Hold still. Rien will give you reasons to touch the screen.", group: "odd", order: 130, start,
+  id: "donttap", title: "DON'T TAP", goal: "Hold still. Rien will give you reasons to touch the screen.", order: 130, start,
 };

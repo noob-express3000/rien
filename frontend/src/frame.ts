@@ -1,7 +1,8 @@
-// The permanent frame: one top bar (the RIEN mark opens the drawer, the case name, Exit) and a full-screen canvas.
-// Everything else lives in the drawer, in collapsible groups.
+// The permanent frame: a full-screen canvas under one quiet top bar (the menu button, the view's own label, and Exit in the
+// chat). The menu is the only navigation: every place in the app is one item in it, so no view carries its own back button.
 import { api, ApiError, saved, type Saved, type Status } from "./api";
 import { clear, el } from "./dom";
+import { icon, type IconName } from "./icon";
 import { sound } from "./sound";
 
 const root = document.getElementById("app") as HTMLElement;
@@ -15,7 +16,7 @@ export const routes: {
   resume: () => Promise<void>;
   game: (id: string) => Promise<void>;
   /** The arcade's games, found by arcade/index.ts; the frame only lists them. */
-  games: () => ReadonlyArray<{ id: string; title: string; group: "games" | "odd" }>;
+  games: () => ReadonlyArray<{ id: string; title: string }>;
   campaign: (() => void) | null;
   /** True once the campaign is cleared: unlocks the colour themes. */
   unlocked: () => boolean;
@@ -30,59 +31,51 @@ document.addEventListener("click", (ev) => {
   if (b && !(b as HTMLButtonElement).disabled) sound.click();
 }, true);
 
-type Menu = "CHAT" | "ARCADE" | "QUIZ" | "INTEL";
-interface Item { label: string; note: string; run?: () => void; section?: string }
+type Group = "CONVERSE" | "ARCADE" | "TRAINING" | "INTEL" | "SYSTEM";
+const GROUP_ICON: Record<Group, IconName> = { CONVERSE: "chat", ARCADE: "arcade", TRAINING: "training", INTEL: "intel", SYSTEM: "system" };
+interface Item { key: string; label: string; note?: string; icon?: IconName; run?: () => void }
 
-const ui: { s: Saved | null; status: Status | null; menu: Menu; exit: (() => void) | null } =
-  { s: null, status: null, menu: "CHAT", exit: null };
+const ui: { s: Saved | null; status: Status | null; group: Group; here: string; exit: (() => void) | null } =
+  { s: null, status: null, group: "CONVERSE", here: "chat", exit: null };
 
 const canvas = el("section", { class: "pane canvas" });
 
+/** Views say where they are, so the menu can mark it and open on the right group. */
+export function at(group: Group, here: string): void { ui.group = group; ui.here = here; }
 
-
-function programItems(m: Exclude<Menu, "CHAT">): Item[] {
+function items(g: Exclude<Group, "SYSTEM">): Item[] {
   const s = ui.s;
   const ended = !!ui.status && ENDED.includes(ui.status);
-  switch (m) {
-    case "ARCADE": {
-      const camp = routes.campaign;
-      const list = (group: "games" | "odd", section: string) => routes.games().filter((g) => g.group === group)
-        .map((g, i) => ({ label: g.title, note: "", section: i === 0 ? section : undefined, run: () => void routes.game(g.id) }));
-      return [...(camp ? [{ label: "THE SEVEN ROOMS", note: "The campaign.", section: "CAMPAIGN", run: camp }] : []),
-        ...list("games", "GAMES"), ...list("odd", "ODD ONES")];
-    }
-    case "QUIZ": return [
-      { label: "CHAT QUIZ", note: "", run: () => void routes.quiz("chat") },
-      { label: "CARDS", note: "", run: () => void routes.quiz("cards") },
-      { label: "STUDY", note: "", run: () => void routes.quiz("study") }];
+  switch (g) {
+    case "CONVERSE": return [
+      { key: "chat", label: "CHAT", icon: "chat", run: openChat },
+      { key: "new", label: "NEW CHAT", note: s ? "Erases this one." : "", icon: "plus", run: () => void newChat() }];
+    case "ARCADE": return [  // one flat list: every game, and the campaign that runs through seven of them
+      ...(routes.campaign ? [{ key: "rooms", label: "THE SEVEN ROOMS", note: "The campaign.", icon: "door" as IconName, run: routes.campaign }] : []),
+      ...routes.games().map((game) => ({ key: `game:${game.id}`, label: game.title, run: () => void routes.game(game.id) }))];
+    case "TRAINING": return [
+      { key: "quiz:chat", label: "CHAT QUIZ", run: () => void routes.quiz("chat") },
+      { key: "quiz:cards", label: "CARDS", run: () => void routes.quiz("cards") },
+      { key: "quiz:study", label: "STUDY", run: () => void routes.quiz("study") }];
     case "INTEL": {
       const go = (anchor: string) => (s && ended ? () => void routes.reveal(s, anchor) : undefined);
-      const note = s && ended ? "" : "LOCKED";
-      return [{ label: "DEBRIEF", note, run: go("") }, { label: "REPLAY", note, run: go("rewind") },
-        { label: "MEASURE", note, run: go("graph") }, { label: "LOGS", note, run: go("logs") }];
+      const lock = s && ended ? undefined : "lock" as IconName;
+      const note = s && ended ? "" : "After the chat.";
+      return [{ key: "intel:", label: "DEBRIEF", note, icon: lock, run: go("") }, { key: "intel:rewind", label: "REPLAY", note, icon: lock, run: go("rewind") },
+        { key: "intel:graph", label: "MEASURE", note, icon: lock, run: go("graph") }, { key: "intel:logs", label: "LOGS", note, icon: lock, run: go("logs") }];
     }
   }
 }
 
-const TITLES: Record<Exclude<Menu, "CHAT">, string> = { ARCADE: "ARCADE", QUIZ: "TRAINING", INTEL: "INTEL" };
-
-/** A program's home: its options as tiles. Used by "back" buttons and Alt+2..4. */
-export function openHome(m: Exclude<Menu, "CHAT">): void {
-  ui.menu = m;
-  shellWith({ left: el("span", { class: "title" }, TITLES[m]) },
-    el("div", { class: "picker" }, ...programItems(m).flatMap((it) => {
-      const b = el("button", { type: "button", class: "pick", disabled: !it.run },
-        el("span", { class: "pick-t" }, it.label), it.note ? el("span", { class: "pick-n" }, it.note) : null);
-      if (it.run) b.addEventListener("click", it.run);
-      return it.section ? [el("h3", { class: "pick-section" }, it.section), b] : [b];
-    })));
+function openChat(): void {
+  at("CONVERSE", "chat");
+  if (!document.querySelector(".canvas .log")) void routes.resume();  // from anywhere else: restore the chat
 }
 
-function selectMenu(m: Menu): void {
-  if (m === "CHAT") {
-    ui.menu = m;
-    if (!document.querySelector(".canvas .log")) void routes.resume();  // back from a program: restore the chat
-  } else openHome(m);
+/** Nothing on screen yet (for example "Arcade only"): the wordmark, with the menu open over it. */
+export function homeView(group: Group = "ARCADE"): void {
+  shell(el("div", { class: "home" }, el("p", { class: "home-mark" }, "RIEN")));
+  openMenu(group);
 }
 
 export function setSession(s: Saved | null, status: Status | null, exit: (() => void) | null = null): void {
@@ -97,57 +90,46 @@ function mountFrame(): void {
     el("div", { class: "screen" }, canvas, el("div", { class: "glass", "aria-hidden": "true" }))));
 }
 
-function muteButton(): HTMLButtonElement {
-  const b = el("button", { class: "mute item", type: "button", "aria-pressed": String(sound.muted()) });
-  const label = () => { b.textContent = sound.muted() ? "SOUND OFF" : "SOUND ON"; b.setAttribute("aria-pressed", String(sound.muted())); };
-  b.addEventListener("click", () => { sound.unlock(); sound.setMuted(!sound.muted()); label(); });
-  label();
+/** A settings toggle: a symbol and a short caption that says the current state. */
+function toggle(cls: string, name: string, state: () => [IconName, string], flip: () => void): HTMLButtonElement {
+  const b = el("button", { class: `sys ${cls}`.trim(), type: "button", "aria-label": name });
+  const draw = () => { const [ic, cap] = state(); b.replaceChildren(icon(ic), el("span", { class: "sys-cap" }, cap)); };
+  b.addEventListener("click", () => { flip(); draw(); });
+  draw();
   return b;
 }
+
+const muteButton = () => toggle("mute", "Sound", () => (sound.muted() ? ["mute", "SOUND OFF"] : ["sound", "SOUND ON"]),
+  () => { sound.unlock(); sound.setMuted(!sound.muted()); });
 
 // Motion switch: a person can turn the CRT motion off without touching their system setting. Remembered in this browser.
 const MOTION_KEY = "rien.reduce-motion";
 if (localStorage.getItem(MOTION_KEY) === "1") document.documentElement.classList.add("reduce-motion");
-function motionButton(): HTMLButtonElement {
-  const b = el("button", { class: "mute item", type: "button" });
-  const label = () => {
-    const off = document.documentElement.classList.contains("reduce-motion");
-    b.textContent = off ? "MOTION OFF" : "MOTION ON"; b.setAttribute("aria-pressed", String(off));
-  };
-  b.addEventListener("click", () => {
-    const off = document.documentElement.classList.toggle("reduce-motion");
-    localStorage.setItem(MOTION_KEY, off ? "1" : "0"); label();
-  });
-  label();
-  return b;
-}
+const motionButton = () => toggle("mute", "Motion",
+  () => (document.documentElement.classList.contains("reduce-motion") ? ["still", "MOTION OFF"] : ["motion", "MOTION ON"]),
+  () => { const off = document.documentElement.classList.toggle("reduce-motion"); localStorage.setItem(MOTION_KEY, off ? "1" : "0"); });
 
 // Colour themes, unlocked by clearing the seven rooms. Remembered in this browser. Contrast is tested like the default theme.
 const THEMES = ["green", "amber", "ice"] as const;
 const THEME_KEY = "rien.theme";
+const currentTheme = () => localStorage.getItem(THEME_KEY) ?? "green";
 const applyTheme = (name: string) => {
   THEMES.forEach((t) => document.documentElement.classList.toggle(`theme-${t}`, t === name && t !== "green"));
 };
-applyTheme(localStorage.getItem(THEME_KEY) ?? "green");
-function themeButton(): HTMLButtonElement {
-  const b = el("button", { class: "mute item", type: "button" });
-  const label = () => { b.textContent = `THEME: ${(localStorage.getItem(THEME_KEY) ?? "green").toUpperCase()}`; };
-  b.addEventListener("click", () => {
-    const now = THEMES.indexOf((localStorage.getItem(THEME_KEY) ?? "green") as typeof THEMES[number]);
-    const next = THEMES[(now + 1) % THEMES.length];
-    localStorage.setItem(THEME_KEY, next); applyTheme(next); label();
-  });
-  label();
-  return b;
-}
+applyTheme(currentTheme());
+const themeButton = () => toggle("theme", "Colour theme", () => ["theme", currentTheme().toUpperCase()], () => {
+  const next = THEMES[(THEMES.indexOf(currentTheme() as typeof THEMES[number]) + 1) % THEMES.length];
+  localStorage.setItem(THEME_KEY, next); applyTheme(next);
+});
+const keysButton = () => toggle("", "Keys and help", () => ["keys", "KEYS"], toggleHelp);
 
-// Keyboard: F1 help, Alt+1..4 switch the program menu, Alt+X Exit (the button is always there too), Esc closes help.
-const MENUS: Menu[] = ["CHAT", "ARCADE", "QUIZ", "INTEL"];
+// Keyboard: F1 help, Alt+M the menu, Alt+1 the chat, Alt+2..4 the menu on ARCADE, TRAINING or INTEL, Alt+X Exit, Esc closes.
+const JUMP: Group[] = ["CONVERSE", "ARCADE", "TRAINING", "INTEL"];
 function toggleHelp(): void {
   const open = document.querySelector(".help-overlay");
   if (open) { open.remove(); return; }
-  const rows = [["F1", "this help"], ["Alt+M", "the drawer"], ["Alt+1 .. Alt+4", "CHAT, ARCADE, TRAINING, INTEL"], ["Alt+X", "Exit"], ["Esc", "close this"],
-    ["Enter / Shift+Enter", "send / new line"]];
+  const rows = [["F1", "this help"], ["Alt+M", "the menu"], ["Alt+1", "the chat"], ["Alt+2 .. Alt+4", "ARCADE, TRAINING, INTEL"],
+    ["Alt+X", "Exit"], ["Esc", "close this"], ["Enter / Shift+Enter", "send / new line"]];
   document.body.append(el("div", { class: "overlay help-overlay", role: "dialog", "aria-label": "Keyboard help",
     onclick: (ev: Event) => { if (ev.target === ev.currentTarget) (ev.currentTarget as HTMLElement).remove(); } },
     el("div", { class: "eula" }, el("h2", {}, "Keys"), ...rows.map(([k, v]) => el("p", {}, el("b", {}, k), `  ${v}`)),
@@ -159,54 +141,60 @@ function installShortcuts(): void {
   shortcutsOn = true;
   window.addEventListener("keydown", (ev) => {
     if (ev.key === "F1") { ev.preventDefault(); toggleHelp(); return; }
-    if (ev.key === "Escape") { document.querySelector(".help-overlay")?.remove(); closeDrawer(); return; }
+    if (ev.key === "Escape") { document.querySelector(".help-overlay")?.remove(); closeMenu(); return; }
     if (!ev.altKey) return;
     const n = Number(ev.key);
-    if (n >= 1 && n <= 4) { ev.preventDefault(); selectMenu(MENUS[n - 1]); }
-    else if (ev.key.toLowerCase() === "m") { ev.preventDefault(); if (document.querySelector(".drawer")) closeDrawer(); else openDrawer(); }
+    if (n === 1) { ev.preventDefault(); closeMenu(); openChat(); }
+    else if (n >= 2 && n <= 4) { ev.preventDefault(); openMenu(JUMP[n - 1]); }
+    else if (ev.key.toLowerCase() === "m") { ev.preventDefault(); if (document.querySelector(".drawer")) closeMenu(); else openMenu(); }
     else if (ev.key.toLowerCase() === "x") { ev.preventDefault(); document.querySelector<HTMLButtonElement>(".exit")?.click(); }
   });
 }
 
-// ------------------------------------------------------------------ the drawer: everything, grouped, collapsible
+// ------------------------------------------------------------------ the menu: every place in the app, in five groups
 
-function closeDrawer(): void { document.querySelector(".drawer")?.remove(); }
+function closeMenu(): void { document.querySelector(".drawer")?.remove(); }
 
-function openDrawer(): void {
-  closeDrawer();
-  const go = (run: () => void) => () => { closeDrawer(); run(); };
-  const item = (label: string, note: string, run?: () => void, cls = "") => {
-    const b = el("button", { type: "button", class: `item ${cls}`.trim(), disabled: !run },
-      el("span", { class: "item-t" }, label), note ? el("span", { class: "item-n" }, note) : null);
-    if (run) b.addEventListener("click", go(run));
+/** Open the menu, with one group open (the one you are in, unless told otherwise). Only one group is open at a time. */
+export function openMenu(open: Group = ui.group): void {
+  closeMenu();
+  const choose = (g: Group, it: Item) => () => { closeMenu(); at(g, it.key); it.run?.(); };
+  const row = (g: Group, it: Item, cls = "") => {
+    const b = el("button", { type: "button", class: `item ${cls}`.trim(), disabled: !it.run, "aria-current": ui.here === it.key ? "page" : null },
+      it.icon ? icon(it.icon) : null,
+      el("span", { class: "item-text" }, el("span", { class: "item-t" }, it.label), it.note ? el("span", { class: "item-n" }, it.note) : null));
+    if (it.run) b.addEventListener("click", choose(g, it));
     return b;
   };
-  const group = (title: string, open: boolean, ...items: HTMLElement[]) =>
-    el("details", { class: "group", open }, el("summary", {}, title), el("div", { class: "items" }, ...items));
-  const fromPrograms = (m: Exclude<Menu, "CHAT">) => programItems(m).map((it) => item(it.label, it.note, it.run));
-
-  const panel = el("nav", { class: "drawer-panel", "aria-label": "Everything" },
-    el("div", { class: "drawer-head" },
-      el("span", { class: "mark-big" }, "RIEN"),
-      el("button", { type: "button", class: "ghost small", onclick: closeDrawer, "aria-label": "Close the drawer" }, "CLOSE")),
-    group("CONVERSE", ui.menu === "CHAT",
-      item("CHAT", "", () => selectMenu("CHAT")),
-      item("NEW CHAT", ui.s ? "Erases this one." : "", () => void newChat())),
-    // the arcade has too many games for the drawer: the drawer opens its home, where they are grouped
-    group("ARCADE", ui.menu === "ARCADE",
-      ...(routes.campaign ? [item("THE SEVEN ROOMS", "", routes.campaign)] : []),
-      item("ALL GAMES", "", () => openHome("ARCADE"))),
-    group("TRAINING", ui.menu === "QUIZ", ...fromPrograms("QUIZ")),
-    group("INTEL", ui.menu === "INTEL", ...fromPrograms("INTEL")),
-    group("SYSTEM", false, muteButton(), motionButton(), ...(routes.unlocked() ? [themeButton()] : []),
-      item("KEYS AND HELP", "", toggleHelp)));
-  const overlay = el("div", { class: "drawer", role: "dialog", "aria-modal": "true", "aria-label": "The drawer",
-    onclick: (ev: Event) => { if (ev.target === ev.currentTarget) closeDrawer(); } }, panel);
+  const group = (g: Group, ...body: HTMLElement[]) => {
+    const summary = el("summary", {}, icon(GROUP_ICON[g], "g-ico"), el("span", { class: "g-name" }, g), icon("chevron", "g-chev"));
+    const d = el("details", { class: "group", open: g === open, "data-group": g }, summary, ...body);
+    // an accordion: opening one closes the others, so the menu stays short. On the tap itself, not on the "toggle" event: that
+    // event also fires (late) for the group the menu opens with, and would close a group opened just after.
+    summary.addEventListener("click", () => {
+      if (!d.open) panel.querySelectorAll("details.group").forEach((o) => { if (o !== d) (o as HTMLDetailsElement).open = false; });
+    });
+    return d;
+  };
+  const list = (g: Exclude<Group, "SYSTEM">) => el("div", { class: "items" }, ...items(g).map((it) => row(g, it)));
+  const arcade = items("ARCADE");
+  const panel: HTMLElement = el("nav", { class: "drawer-panel", "aria-label": "Menu" },
+    el("div", { class: "drawer-head" }, el("span", { class: "wordmark" }, "RIEN"),
+      el("button", { type: "button", class: "iconbtn close", "aria-label": "Close the menu", onclick: closeMenu }, icon("close"))),
+    group("CONVERSE", list("CONVERSE")),
+    group("ARCADE", el("div", { class: "items" }, ...arcade.filter((it) => it.icon).map((it) => row("ARCADE", it))),
+      el("div", { class: "items grid" }, ...arcade.filter((it) => !it.icon).map((it) => row("ARCADE", it, "tile")))),
+    group("TRAINING", list("TRAINING")),
+    group("INTEL", list("INTEL")),
+    group("SYSTEM", el("div", { class: "items sysrow" }, muteButton(), motionButton(), ...(routes.unlocked() ? [themeButton()] : []),
+      keysButton())));
+  const overlay = el("div", { class: "drawer", role: "dialog", "aria-modal": "true", "aria-label": "Menu",
+    onclick: (ev: Event) => { if (ev.target === ev.currentTarget) closeMenu(); } }, panel);
   document.body.append(overlay);
-  (panel.querySelector("summary") as HTMLElement | null)?.focus();
+  (panel.querySelector(`details[data-group="${open}"] summary`) as HTMLElement | null)?.focus();
 }
 
-/** Replace the canvas. `left` goes in the middle of the top bar (the case line if omitted), `right` on the right (Exit by default). */
+/** Replace the canvas. `left` sits next to the menu button (a view's own label), `right` on the right (the chat's Exit). */
 export function shellWith(head: { left?: Node | null; right?: Node | null }, ...children: (Node | null)[]): HTMLElement {
   mountFrame();
   const body = el("div", { class: "canvas-body" }, ...children);
@@ -216,7 +204,7 @@ export function shellWith(head: { left?: Node | null; right?: Node | null }, ...
   // the chat by surprise (owner: "game opens Intel"); persuasion only happens in the chat, so that is where Exit lives.
   const right = head.right ?? null;
   canvas.append(el("header", { class: "bar" },
-    el("button", { type: "button", class: "mark", "aria-label": "Open the drawer", "aria-haspopup": "dialog", onclick: openDrawer }, "RIEN"),
+    el("button", { type: "button", class: "mark iconbtn", "aria-label": "Menu", "aria-haspopup": "dialog", onclick: () => openMenu() }, icon("menu")),
     el("span", { class: "bar-mid" }, head.left ?? null),
     el("span", { class: "bar-r" }, right)), body);
   body.scrollTop = 0;
@@ -250,6 +238,6 @@ export async function newChat(): Promise<void> {
   saved.clear();
   sound.stopDrone();
   setSession(null, null);
-  ui.menu = "CHAT";
+  at("CONVERSE", "chat");
   void routes.consent();
 }

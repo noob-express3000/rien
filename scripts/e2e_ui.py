@@ -133,10 +133,8 @@ def main() -> int:
             expect(page.locator(".bubble.ai").nth(0).locator(".spot.done")).to_be_visible()
 
             # mute toggle persists
-            def group(name):  # open the drawer and expand one group; returns the group
+            def group(name):  # open the menu and expand one group; returns the group (the menu is the only navigation)
                 if not page.locator(".drawer").count():
-                    if not page.locator(".mark").is_visible():  # the full-screen maze hides the top bar; its back button returns
-                        page.locator(".m-top").get_by_role("button", name=re.compile("ARCADE")).click()
                     page.locator(".mark").click()
                 g = page.locator(".drawer details.group", has=page.locator("summary", has_text=name))
                 g.evaluate("e => { e.open = true; }")
@@ -183,9 +181,8 @@ def main() -> int:
             expect(page.locator("#msg")).to_be_enabled()
 
             # --- the arcade: RPS to the end (it cheats, and it can be won), the others open and respond to input
-            def open_game(name):  # the drawer opens the arcade home; the games are grouped there
-                nav("ARCADE", "ALL GAMES")
-                page.locator(".picker button", has_text=name).click()
+            def open_game(name):  # every game is one item in the menu's ARCADE group
+                nav("ARCADE", name)
                 expect(page.locator(".gamecard")).to_be_visible()  # every game opens on its own card
                 page.get_by_role("button", name="START").click()
 
@@ -203,7 +200,8 @@ def main() -> int:
             expect(page.get_by_role("heading", name="MAZE")).to_be_visible()
             expect(page.locator("canvas.mazecanvas")).to_be_visible()
             print("maze renderer:", page.locator("canvas.mazecanvas").get_attribute("data-mode"))
-            expect(page.locator(".bar")).to_be_hidden()  # full screen: no top bar
+            expect(page.locator(".canvas.bleed .bar .mark")).to_be_visible()  # full screen: only the menu button floats over it
+            assert page.evaluate("getComputedStyle(document.querySelector('.canvas.bleed .bar')).position") == "absolute"
             expect(page.locator(".m-top .pill").first).to_have_attribute("aria-label", "level 1 of 3")
             expect(page.locator(".m-top")).to_contain_text("SHARDS 0/2")
             vbox = page.locator(".m-view").bounding_box()
@@ -211,7 +209,7 @@ def main() -> int:
             for key in ("ArrowUp", "ArrowRight", "ArrowUp", "ArrowLeft", "ArrowUp"):
                 page.keyboard.press(key)
             page.get_by_role("button", name="ping the route").click()
-            expect(page.get_by_role("button", name="ping the route")).to_have_text("PING 2")
+            expect(page.locator(".m-badge")).to_have_text("2")  # pings left
             page.wait_for_timeout(700)  # let the camera ease into place
             page.screenshot(path=str(SHOTS / "6-maze.png"))
             open_game("POKER")
@@ -278,14 +276,14 @@ def main() -> int:
             # Rewind: nothing shown until Play; typing appears; Skip shows everything
             notes = page.locator(".rewind .note")
             expect(notes.first).to_be_hidden()
-            page.get_by_role("button", name="> Play").click()
+            page.get_by_role("button", name="Play", exact=True).click()
             expect(notes.first).to_be_visible()
             expect(page.locator(".rewind .note .line").first).not_to_be_empty(timeout=5000)
-            page.get_by_role("button", name="|| Pause").click()
+            page.get_by_role("button", name="Pause", exact=True).click()
             page.get_by_role("button", name="Skip to end").click()
             expect(page.locator(".rewind .note").last).to_be_visible()
             expect(page.locator(".rewind .line.flag").first).to_contain_text("You flagged this")
-            expect(page.get_by_role("button", name="Replay")).to_be_visible()
+            expect(page.get_by_role("button", name="Replay", exact=True)).to_be_visible()
             # the full record folds; a reader opens a section by tapping its title
             page.locator("details.fold summary", has_text="Observations").first.click()
             expect(page.locator(".claim.hypothesis").first).to_be_visible()
@@ -351,23 +349,25 @@ def main() -> int:
             d3 = p3.get_by_role("dialog", name="User agreement")
             d3.get_by_role("button", name="Arcade only").click()
             expect(d3).to_have_count(0)
-            p3.locator(".picker button", has_text="ROCK PAPER").click()
+            expect(p3.locator(".drawer details.group[data-group=ARCADE]")).to_have_attribute("open", "")  # lands on the menu
+            p3.locator(".drawer .item", has_text="ROCK PAPER").click()
             p3.get_by_role("button", name="START").click()
             p3.get_by_role("button", name="ROCK", exact=True).click()
             expect(p3.locator(".pill.you")).to_be_visible()
             assert p3.evaluate("sessionStorage.getItem('rien.session')") is None, "the arcade must not start a chat"
             assert p3.evaluate("sessionStorage.getItem('rien.arcade')"), "no arcade session was made"
-            # every game on the arcade home opens, starts, takes a tap, and goes back, without a page error
-            p3.locator(".m-top, .bar").first.get_by_role("button", name="‹ ARCADE").click() if p3.locator(".m-top").count() else None
-            p3.locator(".mark").click()
-            p3.locator(".drawer details.group", has=p3.locator("summary", has_text="ARCADE")).evaluate("e => { e.open = true; }")
-            p3.locator(".drawer .item", has_text="ALL GAMES").click()
-            titles = p3.locator(".picker button.pick").all_inner_texts()
+            # every game in the menu opens, starts and takes a tap, without a page error; the menu is the only way between them
+            def p3_arcade():
+                if not p3.locator(".drawer").count():
+                    p3.locator(".mark").click()
+                p3.locator(".drawer details.group[data-group=ARCADE]").evaluate("e => { e.open = true; }")
+                return p3.locator(".drawer details.group[data-group=ARCADE]")
+
+            titles = p3_arcade().locator(".item.tile").all_inner_texts()
+            assert p3.get_by_role("button", name=re.compile("‹|back", re.I)).count() == 0, "no back buttons: the menu is the navigation"
             games_seen = []
             for title in titles:
-                if "SEVEN ROOMS" in title:
-                    continue
-                p3.locator(".picker button.pick", has_text=title.split("\n")[0]).first.click()
+                p3_arcade().get_by_role("button", name=title.strip(), exact=True).click()
                 expect(p3.get_by_role("button", name="START")).to_be_visible()
                 p3.get_by_role("button", name="START").click()
                 p3.wait_for_timeout(700)
@@ -380,14 +380,11 @@ def main() -> int:
                 shot_name = title.split("\n")[0].lower().replace(" ", "-")[:20]
                 p3.screenshot(path=str(SHOTS / f"8-game-{shot_name}.png"))
                 games_seen.append(shot_name)
-                back = p3.get_by_role("button", name="‹ ARCADE").first
-                back.click()
-                expect(p3.locator(".picker")).to_be_visible()
             assert len(games_seen) >= 13, f"only {len(games_seen)} games on the arcade home: {games_seen}"
             print(f"games opened: {len(games_seen)}")
 
             # the seven rooms: the list, a door, a room, the campaign's own end buttons, and the case file between rooms
-            p3.locator(".picker button.pick", has_text="THE SEVEN ROOMS").click()
+            p3_arcade().locator(".item", has_text="THE SEVEN ROOMS").click()
             expect(p3.locator(".room")).to_have_count(7)
             expect(p3.locator(".room.next")).to_contain_text("THE CHOICE")
             p3.get_by_role("button", name="ENTER").click()
@@ -436,7 +433,7 @@ def main() -> int:
             expect(p3.locator(".file")).to_have_count(7)
             p3.locator(".mark").click()
             p3.locator(".drawer details.group", has=p3.locator("summary", has_text="SYSTEM")).evaluate("e => { e.open = true; }")
-            p3.locator(".drawer .item", has_text="THEME: GREEN").click()
+            p3.get_by_role("button", name="Colour theme").click()
             assert p3.evaluate("document.documentElement.classList.contains('theme-amber')"), "the amber theme did not apply"
             p3.keyboard.press("Escape")
             p3.screenshot(path=str(SHOTS / "9-campaign-cut-amber.png"))
@@ -470,7 +467,7 @@ def main() -> int:
             p2.locator(".exit").click()
             expect(p2.get_by_role("heading", name="Rewind: the case notes")).to_be_visible()
             expect(p2.locator(".rewind .note").last).to_be_visible()
-            expect(p2.get_by_role("button", name="> Play")).to_be_hidden()
+            expect(p2.get_by_role("button", name="Play", exact=True)).to_be_hidden()
             anim = p2.evaluate("getComputedStyle(document.querySelector('.bubble.ai')).animationName")
             assert anim in ("none", ""), f"bubbles animate under reduced motion: {anim}"
             rm.close()

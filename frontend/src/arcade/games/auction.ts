@@ -92,5 +92,5 @@ function start(run: Run): void {
 }
 
 export const GAME: GameDef = {
-  id: "auction", title: "DOLLAR AUCTION", goal: "Both top bids pay. Only one gets the 100.", group: "odd", order: 120, start,
+  id: "auction", title: "DOLLAR AUCTION", goal: "Both top bids pay. Only one gets the 100.", order: 120, start,
 };

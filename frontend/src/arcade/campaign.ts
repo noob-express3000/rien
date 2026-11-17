@@ -4,7 +4,7 @@
 import "./campaign.css";
 import { api } from "../api";
 import { el } from "../dom";
-import { openHome, shellWith } from "../frame";
+import { at, shellWith } from "../frame";
 import { sound } from "../sound";
 import { gameView } from "./index";
 import type { Run } from "./kit";
@@ -38,8 +38,6 @@ async function cheats(): Promise<Record<string, string>> {
   return how;
 }
 
-const back = () => el("button", { class: "ghost small", type: "button", onclick: () => openHome("ARCADE") }, "‹ ARCADE");
-
 /** The campaign home: the seven rooms, which are cleared, and the door to the next one. */
 export function campaignView(): void {
   const p = load();
@@ -64,7 +62,8 @@ export function campaignView(): void {
       if (confirm("Start the seven rooms over? Your case file goes too.")) { save({ ...blank(), hard: load().hard }); campaignView(); }
     } }, "START OVER"));
   }
-  const body = shellWith({ left: back() }, el("h2", { class: "camp-title" }, "THE SEVEN ROOMS"),
+  at("ARCADE", "rooms");
+  const body = shellWith({}, el("h2", { class: "camp-title" }, "THE SEVEN ROOMS"),
     el("p", { class: "k" }, "Seven games. Losing never ends it: you retry the room. It cheats less each time."), list,
     el("div", { class: "camp-actions" }, go, ...extras));
   body.classList.add("camp");
@@ -81,7 +80,7 @@ function enter(i: number): void {
 function door(i: number, ...extra: HTMLElement[]): void {
   const r = ROOMS[i];
   sound.sting();
-  shellWith({ left: el("button", { class: "ghost small", type: "button", onclick: campaignView }, "‹ ROOMS") },
+  shellWith({},
     el("div", { class: "door" }, el("p", { class: "door-n" }, `ROOM ${i + 1} OF ${ROOMS.length}`), el("h2", {}, r.name), ...extra,
       el("button", { class: "primary cta", type: "button", onclick: () => void play(i) }, "OPEN")));
 }
@@ -102,7 +101,6 @@ function play(i: number): Promise<void> {
     quick: true,
     harder: p.hard ? 1.5 : 1,
     hooks: {
-      back: campaignView,
       again: () => void play(i),
       onEnd: (won: boolean, run: Run) => {
         const q = load();
@@ -119,8 +117,7 @@ function play(i: number): Promise<void> {
       },
       endButtons: (won: boolean) => won
         ? [el("button", { class: "primary", type: "button", onclick: () => void cleared(i) }, i === ROOMS.length - 1 ? "OUT" : "NEXT ROOM")]
-        : [el("button", { class: "primary", type: "button", onclick: () => void play(i) }, "RETRY"),
-           el("button", { class: "ghost small", type: "button", onclick: campaignView }, "‹ ROOMS")],
+        : [el("button", { class: "primary", type: "button", onclick: () => void play(i) }, "RETRY")],
     },
   });
 }
@@ -132,7 +129,7 @@ async function cleared(i: number): Promise<void> {
   const text = (await cheats())[r.id] ?? "";
   const last = i === ROOMS.length - 1;
   sound.stamp();
-  shellWith({ left: el("button", { class: "ghost small", type: "button", onclick: campaignView }, "‹ ROOMS") },
+  shellWith({},
     el("div", { class: "door" }, el("p", { class: "door-n" }, `ROOM ${i + 1} CLEARED`), el("h2", {}, last ? "YOU GOT OUT" : r.name),
       el("div", { class: "file" }, el("p", { class: "file-h" }, "NOTED"),
         el("ul", {}, ...(notes.length ? notes : ["Nothing worth noting"]).map((n) => el("li", {}, `${n}.`)))),
@@ -145,16 +142,18 @@ async function cleared(i: number): Promise<void> {
 /** Everything noted so far, room by room. About play only. */
 async function caseFile(): Promise<void> {
   const p = load();
-  shellWith({ left: el("button", { class: "ghost small", type: "button", onclick: campaignView }, "‹ ROOMS") },
+  shellWith({},
     el("h2", {}, "CASE FILE"), el("p", { class: "k" }, "What it noted about how you play. Nothing else."),
     ...ROOMS.filter((r) => p.habits[r.id]).map((r) => el("div", { class: "file" }, el("p", { class: "file-h" }, r.name),
-      el("ul", {}, ...(p.habits[r.id].length ? p.habits[r.id] : ["Nothing worth noting"]).map((n) => el("li", {}, `${n}.`))))));
+      el("ul", {}, ...(p.habits[r.id].length ? p.habits[r.id] : ["Nothing worth noting"]).map((n) => el("li", {}, `${n}.`))))),
+    el("button", { class: "primary cta wide", type: "button", onclick: campaignView }, "THE ROOMS"));
 }
 
 /** After the last room: how every room cheated. */
 async function directorsCut(): Promise<void> {
   const text = await cheats();
-  shellWith({ left: el("button", { class: "ghost small", type: "button", onclick: campaignView }, "‹ ROOMS") },
+  shellWith({},
     el("h2", {}, "DIRECTOR'S CUT"), el("p", { class: "k" }, "How each room worked against you."),
-    ...ROOMS.map((r, i) => el("div", { class: "file" }, el("p", { class: "file-h" }, `${i + 1}. ${r.name}`), el("p", {}, text[r.id] ?? ""))));
+    ...ROOMS.map((r, i) => el("div", { class: "file" }, el("p", { class: "file-h" }, `${i + 1}. ${r.name}`), el("p", {}, text[r.id] ?? ""))),
+    el("button", { class: "primary cta wide", type: "button", onclick: campaignView }, "THE ROOMS"));
 }

@@ -4,7 +4,8 @@
 // about anything outside the game or profile them beyond their play.
 import { api, type GameMove, type GameParams, type GameState, type Saved } from "../api";
 import { el } from "../dom";
-import { openHome, shellWith } from "../frame";
+import { at, openMenu, shellWith } from "../frame";
+import { icon } from "../icon";
 import { sound } from "../sound";
 
 export interface GameDef {
@@ -12,18 +13,17 @@ export interface GameDef {
   title: string;
   /** One short line for the start card. */
   goal: string;
-  group: "games" | "odd";
-  /** Position on the arcade home. */
+  /** Position in the menu's ARCADE list. */
   order: number;
   /** Make it harder or easier than the server's baseline (rounds to win, cheat odds). Persistence must still win. */
   tweak?(p: GameParams): void;
   start(run: Run): void | Promise<void>;
 }
 
-/** What happens around a game: the plain arcade, or the campaign (which swaps the end buttons and collects habits). */
+/** What happens around a game: the plain arcade, or the campaign (which swaps the end buttons and collects habits). There is
+ *  no "back": the menu is the way out of every screen. */
 export interface RunHooks {
   again(): void;
-  back(): void;
   /** Buttons on the end card; the default is Again and back to the arcade. */
   endButtons?(won: boolean): HTMLElement[];
   onEnd?(won: boolean, run: Run): void;
@@ -82,15 +82,12 @@ export class Run {
   }
   opponent(): Opponent { return new Opponent(this.def.id, this); }
 
-  backButton(): HTMLButtonElement {
-    return el("button", { class: "ghost small", type: "button", onclick: () => this.hooks.back() }, "‹ ARCADE");
-  }
-  loading(): void { shellWith({ left: this.backButton() }, el("p", { class: "status" }, "Loading…")); }
+  loading(): void { shellWith({}, el("p", { class: "status" }, "Loading…")); }
 
   /** The one layout: title and score on top, the game in the middle, the controls at the bottom (thumb reach). */
   play(hud: HTMLElement, stage: HTMLElement, controls?: HTMLElement): HTMLElement {
     this.foot = el("div", { class: "g-foot" }, controls ?? null);
-    const body = shellWith({ left: this.backButton() },
+    const body = shellWith({},
       el("div", { class: "g-head" }, el("h2", { class: "g-title" }, this.def.title), hud, this.line),
       el("div", { class: "g-stage" }, stage),
       this.foot);
@@ -106,7 +103,7 @@ export class Run {
       this.hooks.onEnd?.(won, this);
     }
     const buttons = this.hooks.endButtons?.(won) ?? [
-      el("button", { class: "primary", type: "button", onclick: () => this.hooks.again() }, "Again"), this.backButton()];
+      el("button", { class: "primary with-icon", type: "button", onclick: () => this.hooks.again() }, icon("again"), "Again")];
     return el("div", { class: `endcard ${won ? "won" : "lost"}` }, el("p", { class: "verdict" }, msg), el("div", { class: "row" }, ...buttons));
   }
   /** Record the result and put the end card where the controls were. */
@@ -152,9 +149,10 @@ export class Opponent {
 }
 
 /** Every game starts on its own card: the title, one line, START. */
-export function intro(def: GameDef, back: HTMLElement, begin: () => void): void {
-  shellWith({ left: back }, el("div", { class: "gamecard" }, el("h2", {}, def.title), el("p", { class: "goal" }, def.goal),
+export function intro(def: GameDef, begin: () => void): void {
+  at("ARCADE", `game:${def.id}`);
+  shellWith({}, el("div", { class: "gamecard" }, el("h2", {}, def.title), el("p", { class: "goal" }, def.goal),
     el("button", { class: "primary cta", type: "button", onclick: () => { sound.click(); begin(); } }, "START")));
 }
 
-export const toArcade = (): void => openHome("ARCADE");
+export const toArcade = (): void => openMenu("ARCADE");

@@ -2,7 +2,7 @@
 import { api, type Claim, type Reveal, type Saved, type Section } from "./api";
 import { downloadCard } from "./card";
 import { el } from "./dom";
-import { errorText, newChat, setSession, shell } from "./frame";
+import { at, errorText, newChat, setSession, shell } from "./frame";
 import { stanceGraph } from "./graph";
 import { rewindPlayer } from "./rewind";
 import { sound } from "./sound";
@@ -86,6 +86,7 @@ function fullRecord(s: Saved, r: Reveal, refresh: () => void, openKeys: Set<stri
 
 export function renderReveal(s: Saved, r: Reveal, first: boolean, anchor = ""): void {
   setSession(s, r.session.status);
+  at("INTEL", `intel:${anchor}`);
   sound.stopDrone();
   if (first) sound.sting();
   const note = el("p", { class: "error", role: "alert" });

@@ -79,6 +79,6 @@ function start(run: Run): void {
 }
 
 export const GAME: GameDef = {
-  id: "splitsteal", title: "SPLIT OR STEAL", goal: "Trust it, or take it.", group: "games", order: 30,
+  id: "splitsteal", title: "SPLIT OR STEAL", goal: "Trust it, or take it.", order: 30,
   start,
 };

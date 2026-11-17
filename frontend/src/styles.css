@@ -169,9 +169,6 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .bar-mid { flex: 1; min-width: 0; display: flex; gap: .9rem; align-items: baseline; overflow: hidden; white-space: nowrap; }
 .bar-mid > * { overflow: hidden; text-overflow: ellipsis; }
 .case { color: var(--dim); letter-spacing: .16em; font-size: 1rem; margin: 0; }
-.mark { font: inherit; font-size: 1.35rem; letter-spacing: .32em; padding: .2rem .4rem .2rem .55rem; color: var(--accent);
-  background: transparent; border: 1px solid var(--line); border-radius: 2px; min-height: 2.4rem; }
-.mark:hover, .mark:focus-visible { border-color: var(--accent); }
 .bar-r { display: flex; gap: .6rem; align-items: center; }
 .title { color: var(--dim); letter-spacing: .14em; }
 .canvas .log { border: 0; background: transparent; padding: 0 .2rem; scrollbar-width: none; }
@@ -195,17 +192,9 @@ button:disabled { opacity: .45; cursor: not-allowed; }
   border-right: 1px solid var(--line); padding: calc(.8rem + env(safe-area-inset-top)) .9rem calc(1rem + env(safe-area-inset-bottom)); }
 .drawer-panel::-webkit-scrollbar { display: none; }
 .drawer-head { display: flex; justify-content: space-between; align-items: center; }
-.mark-big { color: var(--accent); font-size: 2.2rem; letter-spacing: .4em; }
 .drawer .case { margin: .2rem 0 1rem; }
 .group { border-top: 1px solid var(--line); }
 .group:last-child { border-bottom: 1px solid var(--line); }
-.group summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center;
-  padding: .8rem .2rem; font-size: 1.3rem; letter-spacing: .24em; color: var(--text); min-height: 3rem; }
-.group summary::-webkit-details-marker { display: none; }
-.group summary::after { content: "+"; color: var(--dim); font-size: 1.4rem; }
-.group[open] summary::after { content: "-"; }
-.group[open] summary { color: var(--accent); }
-.group summary:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
 .items { display: flex; flex-direction: column; gap: 2px; padding: 0 0 .7rem; }
 .item { display: flex; flex-direction: column; align-items: flex-start; gap: .05rem; width: 100%; text-align: left; font: inherit;
   background: transparent; color: var(--text); border: 0; border-left: 2px solid transparent; border-radius: 0;
@@ -214,7 +203,6 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .item-t { font-size: 1.2rem; letter-spacing: .14em; }
 .item-n { font-size: 1rem; color: var(--dim); line-height: 1.15; }
 .item:disabled .item-t { color: var(--dim); }
-.mute.item { font-size: 1.2rem; letter-spacing: .14em; }
 
 /* program picker: a program's options as big, readable cards */
 .picker { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: .8rem; padding-top: .3rem; }
@@ -401,8 +389,9 @@ button.wide { width: 100%; }
 .fold > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: .6rem; padding: .3rem 0; min-height: 3rem; }
 .fold > summary::-webkit-details-marker { display: none; }
 .fold > summary h2 { margin: 0; padding: 0; border: 0; font-size: 1.25rem; flex: 1; }
-.fold > summary::after { content: "+"; color: var(--dim); font-size: 1.4rem; }
-.fold[open] > summary::after { content: "-"; }
+.fold > summary::after { content: ""; width: .55rem; height: .55rem; margin: 0 .4rem .3rem 0; border-right: 2px solid var(--dim);
+  border-bottom: 2px solid var(--dim); transform: rotate(45deg); transition: transform .18s ease; }  /* a drawn chevron */
+.fold[open] > summary::after { transform: rotate(-135deg); margin-bottom: -.1rem; }
 .fold-n { color: var(--dim); font-size: .95rem; letter-spacing: .1em; }
 .fold-body { padding-bottom: .8rem; }
 .record-title { margin-top: 1.6rem; font-size: 1rem; letter-spacing: .24em; color: var(--dim); border: 0; }
@@ -426,7 +415,6 @@ button.wide { width: 100%; }
 h2 { border-bottom: 0; }
 .canvas { border: 0; background: transparent; }
 .canvas .bar { border-bottom: 0; }
-.mark { border: 0; padding-inline: 0 .3rem; }
 .card, .canvas .card, .eula { border: 0; background: transparent; box-shadow: none; padding-inline: 0; }
 .bubble { border: 0; }
 .bubble.me { background: #10200a; }
@@ -453,7 +441,6 @@ blockquote { background: transparent; }
 .mazecanvas { border: 0; }
 
 /* ---------------------------------------------------------------- the maze: full screen, its controls float over the view */
-.canvas.bleed .bar { display: none; }
 .canvas-body.bleed-body { padding: 0; overflow: hidden; }
 .maze-full { position: relative; height: 100%; min-height: 0; overflow: hidden; background: #030503; }
 .m-view { position: absolute; inset: 0; display: grid; place-items: center; }
@@ -483,3 +470,87 @@ button:not([class]):hover:not(:disabled), .ghost:hover:not(:disabled) { backgrou
 .danger { border: 1px solid var(--warn); }
 .pick-section { grid-column: 1 / -1; margin: .9rem 0 0; font-size: .95rem; letter-spacing: .24em; color: var(--dim); font-weight: 400; }
 .pick-section:first-child { margin-top: 0; }
+
+/* ================================================================ modern pass (owner, 2026-11-17: "modernise the UI", "use
+   symbols instead of buttons in some places", the menu is the only navigation). Soft rounded surfaces, no borders, round
+   symbol buttons. Everything above still holds unless overridden here. */
+:root { --r: 14px; --r-sm: 10px; --surface: #0a120a; --surface-2: #11200c; --surface-3: #18300f; }
+button, .tile, .pick, .card, .eula, .endcard, .log, input[type=text], textarea, select, .rps-side, .chip.answer { border-radius: var(--r); }
+.pcard { border-radius: 8px; }
+.icon { width: 1.35rem; height: 1.35rem; flex: none; display: block; }
+
+/* round symbol buttons */
+.iconbtn { display: inline-grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border-radius: 999px;
+  background: transparent; color: var(--text); flex: none; }
+.iconbtn:hover:not(:disabled), .iconbtn:focus-visible { background: var(--surface-2); color: var(--accent); }
+.iconbtn.lg { width: 3.4rem; height: 3.4rem; background: var(--surface); }
+.iconbtn.lg .icon { width: 1.5rem; height: 1.5rem; }
+.iconbtn.primary { background: var(--button); color: var(--button-text); }
+.iconbtn.primary:hover:not(:disabled) { background: var(--button); color: var(--button-text); }
+.symrow { gap: .8rem; }
+.with-icon { display: inline-flex; align-items: center; gap: .5rem; }
+
+/* the top bar: the menu button, a view's own label, Exit in the chat */
+.canvas .bar { min-height: 3.4rem; padding: .3rem .5rem; gap: .4rem; }
+.mark { color: var(--accent); }
+.mark .icon { width: 1.6rem; height: 1.6rem; }
+.bar-mid { color: var(--dim); letter-spacing: .16em; }
+.home { height: 100%; display: grid; place-items: center; }
+.home-mark { font-size: 4rem; letter-spacing: .5em; color: var(--accent); margin: 0; padding-left: .5em; opacity: .9; }
+
+/* the menu */
+.drawer { background: rgba(0, 0, 0, .6); backdrop-filter: blur(3px); }
+.drawer-panel { width: min(23rem, 88vw); background: #060a05; padding: calc(.6rem + env(safe-area-inset-top)) .7rem
+  calc(1rem + env(safe-area-inset-bottom)); box-shadow: 8px 0 40px #000a; }
+.drawer-head { display: flex; justify-content: space-between; align-items: center; padding: .2rem .3rem .8rem .5rem; }
+.wordmark { color: var(--accent); font-size: 2rem; letter-spacing: .42em; }
+.group, .group:last-child { border: 0; margin-bottom: .3rem; }
+.group > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: .75rem; min-height: 3.2rem;
+  padding: .35rem .7rem; border-radius: var(--r); font-size: 1.25rem; letter-spacing: .2em; color: var(--text); }
+.group > summary::-webkit-details-marker { display: none; }
+.group > summary:hover, .group > summary:focus-visible { background: var(--surface); outline: 0; }
+.group[open] > summary { background: var(--surface); color: var(--accent); }
+.g-name { flex: 1; }
+.g-ico { color: var(--dim); }
+.group[open] .g-ico { color: var(--accent); }
+.g-chev { width: 1.1rem; height: 1.1rem; color: var(--dim); transition: transform .18s ease; }
+.group[open] .g-chev { transform: rotate(180deg); }
+.items { padding: .35rem 0 .5rem .4rem; gap: 2px; }
+.item { flex-direction: row; align-items: center; gap: .7rem; border: 0; border-radius: var(--r-sm); padding: .55rem .8rem; min-height: 2.9rem; }
+.item:hover:not(:disabled), .item:focus-visible { border: 0; background: var(--surface); color: var(--accent); }
+.item[aria-current="page"] { background: var(--surface-2); color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.item .icon { color: var(--dim); }
+.item:disabled { opacity: .6; }
+.item-text { display: flex; flex-direction: column; gap: .05rem; }
+.items.grid { display: grid; grid-template-columns: 1fr 1fr; gap: .35rem; padding-top: 0; }
+.item.tile { min-height: 3.4rem; background: var(--surface); justify-content: flex-start; }
+.item.tile .item-t { font-size: 1.05rem; letter-spacing: .08em; line-height: 1.1; }
+.sysrow { display: grid; grid-template-columns: repeat(4, 1fr); gap: .35rem; }
+.sys { display: flex; flex-direction: column; align-items: center; gap: .35rem; padding: .7rem .2rem; background: var(--surface);
+  color: var(--text); border-radius: var(--r-sm); font: inherit; }
+.sys .icon { width: 1.5rem; height: 1.5rem; }
+.sys-cap { font-size: .8rem; letter-spacing: .1em; color: var(--dim); text-align: center; line-height: 1.1; }
+.sys[aria-pressed="true"] .icon { color: var(--dim); }
+
+/* chat: rounded bubbles with a corner that points at the speaker; a round send button */
+.bubble.me { border-radius: 18px 18px 6px 18px; }
+.canvas .composer { align-items: center; gap: .5rem; }
+.canvas .composer textarea { border-radius: 22px; padding: .7rem 1rem; border: 0; background: var(--surface); min-height: 3rem; }
+.canvas .composer textarea:focus-visible { outline: 1px solid #3c6a1b; outline-offset: 0; }  /* still visible, not loud */
+.send { width: 3rem; height: 3rem; min-height: 3rem; padding: 0; border-radius: 999px; display: grid; place-items: center; flex: none; }
+.send .icon { width: 1.4rem; height: 1.4rem; }
+.spot { border: 0; padding: .25rem; border-radius: 999px; }
+.spot .icon { width: 1.1rem; height: 1.1rem; }
+
+/* games: the start card, the end card */
+.endcard .with-icon .icon { width: 1.2rem; height: 1.2rem; }
+.mbtn { display: grid; place-items: center; position: relative; }
+.mbtn .icon { width: 1.7rem; height: 1.7rem; }
+.mbtn.main .icon { color: var(--accent); }
+.m-badge { position: absolute; top: .35rem; right: .55rem; font-size: .95rem; color: var(--accent); }
+
+/* the maze is full screen: the top bar floats over the view, and its pills sit beside the menu button */
+.canvas.bleed { position: relative; }
+.canvas.bleed .bar { position: absolute; top: 0; left: 0; right: 0; z-index: 3; background: transparent; pointer-events: none; }
+.canvas.bleed .bar > * { pointer-events: auto; }
+.canvas.bleed .m-top { padding-left: 3.6rem; }
