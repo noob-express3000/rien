@@ -357,6 +357,35 @@ def main() -> int:
             expect(p3.locator(".pill.you")).to_be_visible()
             assert p3.evaluate("sessionStorage.getItem('rien.session')") is None, "the arcade must not start a chat"
             assert p3.evaluate("sessionStorage.getItem('rien.arcade')"), "no arcade session was made"
+            # every game on the arcade home opens, starts, takes a tap, and goes back, without a page error
+            p3.locator(".m-top, .bar").first.get_by_role("button", name="‹ ARCADE").click() if p3.locator(".m-top").count() else None
+            p3.locator(".mark").click()
+            p3.locator(".drawer details.group", has=p3.locator("summary", has_text="ARCADE")).evaluate("e => { e.open = true; }")
+            p3.locator(".drawer .item", has_text="ALL GAMES").click()
+            titles = p3.locator(".picker button.pick").all_inner_texts()
+            games_seen = []
+            for title in titles:
+                if "SEVEN ROOMS" in title:
+                    continue
+                p3.locator(".picker button.pick", has_text=title.split("\n")[0]).first.click()
+                expect(p3.get_by_role("button", name="START")).to_be_visible()
+                p3.get_by_role("button", name="START").click()
+                p3.wait_for_timeout(700)
+                stage = p3.locator(".g-stage, .maze-full").first
+                expect(stage).to_be_visible()
+                taps = p3.locator(".g-foot button:enabled, .g-stage button:enabled")
+                if taps.count():
+                    taps.first.click()
+                p3.wait_for_timeout(300)
+                shot_name = title.split("\n")[0].lower().replace(" ", "-")[:20]
+                p3.screenshot(path=str(SHOTS / f"8-game-{shot_name}.png"))
+                games_seen.append(shot_name)
+                back = p3.get_by_role("button", name="‹ ARCADE").first
+                back.click()
+                expect(p3.locator(".picker")).to_be_visible()
+            assert len(games_seen) >= 13, f"only {len(games_seen)} games on the arcade home: {games_seen}"
+            print(f"games opened: {len(games_seen)}")
+
             # the chat quiz needs no chat either: Rien writes a round under the arcade session
             p3.locator(".mark").click()
             p3.locator(".drawer details.group", has=p3.locator("summary", has_text="TRAINING")).evaluate("e => { e.open = true; }")

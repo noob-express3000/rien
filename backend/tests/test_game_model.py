@@ -26,10 +26,21 @@ STATES = {
     "rps": {"history": ["ROCK", "ROCK", "PAPER"], "wins": 1, "losses": 2},
     "poker": {"hand": ["2S", "7H", "QD", "QC", "9S"]},
     "maze": {"candidates": [3, 4, 5], "recent": ["E", "E", "S"]},
+    "splitsteal": {"history": ["SPLIT", "SPLIT", "STEAL"]},
+    "auction": {"history": ["R5", "Y10"], "candidates": [10, 5, 5, 100]},
+    "mimic": {"history": ["L", "L", "M"]},
+    "liarsdice": {"history": ["2x3"], "hand": ["3", "3", "5", "1", "6"], "wins": 5, "losses": 5},
 }
+ANSWER_FIELD = {"rps": "move", "poker": "discard", "maze": "pick", "splitsteal": "move", "auction": "move", "mimic": "mimic",
+                "liarsdice": "call"}  # one field each game's clean() must return
+MODEL_GAMES = [g for g in games.GAMES if games.uses_model(g)]
 
 
-@pytest.mark.parametrize("game", games.GAMES)
+def test_every_model_game_is_covered_here():
+    assert set(MODEL_GAMES) <= set(STATES), "add a state and an answer field for the new game"
+
+
+@pytest.mark.parametrize("game", MODEL_GAMES)
 def test_each_game_gets_a_legal_model_move_and_it_is_recorded_without_chat_text(store, game):
     s, p = _session(store)
     s.say("my secret opinion about notifications")
@@ -37,7 +48,7 @@ def test_each_game_gets_a_legal_model_move_and_it_is_recorded_without_chat_text(
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["source"] == "model"
-    assert {"rps": "move", "poker": "discard", "maze": "pick"}[game] in body
+    assert ANSWER_FIELD[game] in body
     ev = [e for e in store.list_events(s.id) if e.event_type == EventType.GAME_MOVE]
     assert len(ev) == 1 and ev[0].payload["usage"] and ev[0].payload["game"] == game
     assert "secret opinion" not in json.dumps(ev[0].payload)  # the game model sees the game, never the chat

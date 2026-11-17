@@ -473,6 +473,7 @@ blockquote { background: transparent; }
 .m-controls .endcard { grid-column: 1 / -1; }
 button { border: 0; background: #0b130a; }
 button:hover:not(:disabled) { background: #12210c; }
+.primary:hover:not(:disabled) { background: var(--button); }  /* the global hover must not darken the main button (it looked disabled) */
 .ghost { background: #0b130a; }
 .danger { border: 1px solid var(--warn); }
 .pick-section { grid-column: 1 / -1; margin: .9rem 0 0; font-size: .95rem; letter-spacing: .24em; color: var(--dim); font-weight: 400; }
