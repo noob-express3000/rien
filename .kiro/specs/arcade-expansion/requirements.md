@@ -36,5 +36,5 @@ Global constraints (every requirement):
 ### Requirement 4 — The Seven Rooms campaign
 1. Seven rooms in order, each one game, each opened by one line from Rien. Losing never ends the run: you retry the room.
 2. Between rooms, a case file of how you play, from your moves only.
-3. A final room that uses what it learned about your play.
+3. A final room that opens with Rien reading your case file back to you (what it learned, from your play only).
 4. Unlocks: CRT colour themes, a director's cut (how it cheated, per room), and a hard mode. Progress is kept in the browser.

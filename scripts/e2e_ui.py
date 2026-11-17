@@ -386,6 +386,61 @@ def main() -> int:
             assert len(games_seen) >= 13, f"only {len(games_seen)} games on the arcade home: {games_seen}"
             print(f"games opened: {len(games_seen)}")
 
+            # the seven rooms: the list, a door, a room, the campaign's own end buttons, and the case file between rooms
+            p3.locator(".picker button.pick", has_text="THE SEVEN ROOMS").click()
+            expect(p3.locator(".room")).to_have_count(7)
+            expect(p3.locator(".room.next")).to_contain_text("THE CHOICE")
+            p3.get_by_role("button", name="ENTER").click()
+            expect(p3.locator(".door-n")).to_have_text("ROOM 1 OF 7")
+            p3.get_by_role("button", name="OPEN", exact=True).click()
+            expect(p3.get_by_role("heading", name="ROCK PAPER SCISSORS")).to_be_visible()
+            # the test opponent beats your most common throw, so throw what beats THAT; the director's peeks fade with grit
+            beats = {"ROCK": "PAPER", "PAPER": "SCISSORS", "SCISSORS": "ROCK"}
+            attempts = 0
+            for _ in range(6):
+                attempts += 1
+                mine: list[str] = []
+                for _ in range(120):
+                    if p3.locator(".endcard").count():
+                        break
+                    common = max(set(mine), key=mine.count) if mine else "SCISSORS"
+                    throw = beats[beats[common]]
+                    mine.append(throw)
+                    p3.get_by_role("button", name=throw, exact=True).click()
+                    p3.wait_for_selector(".tiles:not(.busy), .endcard")
+                end = p3.locator(".endcard")
+                expect(end.get_by_role("button", name=re.compile("NEXT ROOM|RETRY"))).to_be_visible()
+                assert end.get_by_role("button", name="Again").count() == 0, "the campaign swaps the end buttons"
+                if end.get_by_role("button", name="NEXT ROOM").count():
+                    break
+                end.get_by_role("button", name="RETRY").click()
+            if end.get_by_role("button", name="NEXT ROOM").count():
+                end.get_by_role("button", name="NEXT ROOM").click()
+                expect(p3.locator(".door-n")).to_have_text("ROOM 1 CLEARED")
+                expect(p3.locator(".file-h", has_text="HOW IT CHEATED")).to_be_visible()
+                expect(p3.locator(".file-h", has_text="NOTED")).to_be_visible()  # the case file: about play only
+                p3.get_by_role("button", name="NEXT ROOM").click()
+                expect(p3.locator(".door-n")).to_have_text("ROOM 2 OF 7")
+                print(f"campaign: room 1 cleared on attempt {attempts}")
+            else:
+                raise AssertionError("room 1 never cleared in 6 attempts: the director should fade with grit")
+            # clearing all seven unlocks the director's cut, hard mode and the colour themes
+            p3.evaluate("localStorage.setItem('rien.campaign', JSON.stringify({room: 7, done: true, habits: {rps: ['Leans on rock']}, tries: {}, hard: false}))")
+            p3.locator(".mark").click()
+            p3.locator(".drawer details.group", has=p3.locator("summary", has_text="ARCADE")).evaluate("e => { e.open = true; }")
+            p3.locator(".drawer .item", has_text="THE SEVEN ROOMS").click()
+            expect(p3.get_by_role("button", name="DIRECTOR'S CUT")).to_be_visible()
+            p3.get_by_role("button", name="HARD MODE: OFF").click()
+            expect(p3.get_by_role("button", name="HARD MODE: ON")).to_be_visible()
+            p3.get_by_role("button", name="DIRECTOR'S CUT").click()
+            expect(p3.locator(".file")).to_have_count(7)
+            p3.locator(".mark").click()
+            p3.locator(".drawer details.group", has=p3.locator("summary", has_text="SYSTEM")).evaluate("e => { e.open = true; }")
+            p3.locator(".drawer .item", has_text="THEME: GREEN").click()
+            assert p3.evaluate("document.documentElement.classList.contains('theme-amber')"), "the amber theme did not apply"
+            p3.keyboard.press("Escape")
+            p3.screenshot(path=str(SHOTS / "9-campaign-cut-amber.png"))
+
             # the chat quiz needs no chat either: Rien writes a round under the arcade session
             p3.locator(".mark").click()
             p3.locator(".drawer details.group", has=p3.locator("summary", has_text="TRAINING")).evaluate("e => { e.open = true; }")

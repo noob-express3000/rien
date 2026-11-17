@@ -16,6 +16,10 @@
   --exit-text: #ffffff;
   --warn: #ff3b3b;
 }
+/* themes unlocked by the campaign: they swap the accent family only; contrast is tested (test_theme.py) */
+html.theme-amber { --accent: #ffb000; --accent-strong: #e69a00; --button: #ffb000; --glow: #ffa000; --text: #fff1d6; --dim: #d2b48a; }
+html.theme-ice { --accent: #7fe7ff; --accent-strong: #5fd2f0; --button: #7fe7ff; --glow: #6fdcff; --text: #e6f9ff; --dim: #a3c6d1; }
+
 
 * { box-sizing: border-box; }
 /* `hidden` must win over component display rules (.row, .line, …) */
@@ -472,8 +476,9 @@ blockquote { background: transparent; }
 .mbtn.main { color: var(--accent); }
 .m-controls .endcard { grid-column: 1 / -1; }
 button { border: 0; background: #0b130a; }
-button:hover:not(:disabled) { background: #12210c; }
-.primary:hover:not(:disabled) { background: var(--button); }  /* the global hover must not darken the main button (it looked disabled) */
+/* hover only lightens plain buttons: game pieces (cards, dice, pads, chests) keep their own colours, and on a phone a hover
+   sticks after a tap, which made a held card look dark */
+button:not([class]):hover:not(:disabled), .ghost:hover:not(:disabled) { background: #12210c; }
 .ghost { background: #0b130a; }
 .danger { border: 1px solid var(--warn); }
 .pick-section { grid-column: 1 / -1; margin: .9rem 0 0; font-size: .95rem; letter-spacing: .24em; color: var(--dim); font-weight: 400; }

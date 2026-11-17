@@ -31,6 +31,20 @@ def test_contrast_meets_wcag_aa(fg, bg, need, what):
     assert contrast(t[fg], t[bg]) >= need, what
 
 
+THEMES = re.findall(r"html\.theme-([\w-]+)\s*{([^}]*)}", CSS)
+
+
+def test_the_unlockable_themes_exist():
+    assert {name for name, _ in THEMES} == {"amber", "ice"}
+
+
+@pytest.mark.parametrize("name,block", THEMES)
+@pytest.mark.parametrize("fg,bg,need,what", PAIRS)
+def test_unlockable_themes_meet_wcag_aa_too(name, block, fg, bg, need, what):
+    t = {**_tokens(), **{k.replace("-", "_"): v.lower() for k, v in re.findall(r"--([\w-]+):\s*(#[0-9a-fA-F]{6})", block)}}
+    assert contrast(t[fg], t[bg]) >= need, f"{name}: {what}"
+
+
 def test_motion_is_opt_in_and_no_fast_flashing():
     no_pref = CSS.split("@media (prefers-reduced-motion: no-preference)")
     assert len(no_pref) == 2

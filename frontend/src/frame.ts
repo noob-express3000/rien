@@ -17,8 +17,10 @@ export const routes: {
   /** The arcade's games, found by arcade/index.ts; the frame only lists them. */
   games: () => ReadonlyArray<{ id: string; title: string; group: "games" | "odd" }>;
   campaign: (() => void) | null;
+  /** True once the campaign is cleared: unlocks the colour themes. */
+  unlocked: () => boolean;
 } = { consent: async () => {}, reveal: async () => {}, quiz: async () => {}, resume: async () => {}, game: async () => {},
-  games: () => [], campaign: null };
+  games: () => [], campaign: null, unlocked: () => false };
 
 // Browsers only allow audio after a gesture; any click (e.g. after a reload) unlocks it.
 document.addEventListener("pointerdown", () => sound.unlock(), { once: false, passive: true });
@@ -120,6 +122,25 @@ function motionButton(): HTMLButtonElement {
   return b;
 }
 
+// Colour themes, unlocked by clearing the seven rooms. Remembered in this browser. Contrast is tested like the default theme.
+const THEMES = ["green", "amber", "ice"] as const;
+const THEME_KEY = "rien.theme";
+const applyTheme = (name: string) => {
+  THEMES.forEach((t) => document.documentElement.classList.toggle(`theme-${t}`, t === name && t !== "green"));
+};
+applyTheme(localStorage.getItem(THEME_KEY) ?? "green");
+function themeButton(): HTMLButtonElement {
+  const b = el("button", { class: "mute item", type: "button" });
+  const label = () => { b.textContent = `THEME: ${(localStorage.getItem(THEME_KEY) ?? "green").toUpperCase()}`; };
+  b.addEventListener("click", () => {
+    const now = THEMES.indexOf((localStorage.getItem(THEME_KEY) ?? "green") as typeof THEMES[number]);
+    const next = THEMES[(now + 1) % THEMES.length];
+    localStorage.setItem(THEME_KEY, next); applyTheme(next); label();
+  });
+  label();
+  return b;
+}
+
 // Keyboard: F1 help, Alt+1..4 switch the program menu, Alt+X Exit (the button is always there too), Esc closes help.
 const MENUS: Menu[] = ["CHAT", "ARCADE", "QUIZ", "INTEL"];
 function toggleHelp(): void {
@@ -177,7 +198,8 @@ function openDrawer(): void {
       item("ALL GAMES", "", () => openHome("ARCADE"))),
     group("TRAINING", ui.menu === "QUIZ", ...fromPrograms("QUIZ")),
     group("INTEL", ui.menu === "INTEL", ...fromPrograms("INTEL")),
-    group("SYSTEM", false, muteButton(), motionButton(), item("KEYS AND HELP", "", toggleHelp)));
+    group("SYSTEM", false, muteButton(), motionButton(), ...(routes.unlocked() ? [themeButton()] : []),
+      item("KEYS AND HELP", "", toggleHelp)));
   const overlay = el("div", { class: "drawer", role: "dialog", "aria-modal": "true", "aria-label": "The drawer",
     onclick: (ev: Event) => { if (ev.target === ev.currentTarget) closeDrawer(); } }, panel);
   document.body.append(overlay);

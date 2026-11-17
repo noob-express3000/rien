@@ -13,7 +13,7 @@ The build is functionally complete; this phase was clean-up. What remains needs 
 | Sounds never heard by a person | OWNER | Listen once |
 | Real participants (every number so far comes from simulated users) | OWNER | Also needed to tune catalogue weights and the 0.6 threshold |
 | Make the repo public, demo video, Kiro write-up, Devpost submission | OWNER | `docs/KIROWEEN.md`, `docs/DEMO_SCRIPT.md`, `docs/KIRO_WRITEUP_DRAFT.md` |
-| A replacement for Trail | IDEA | Owner to choose; turn-based fits the game model best |
+| Owner notes on the 13 games and the campaign | OWNER | Play each on a phone; feel, difficulty and pacing need a person |
 | Desktop layout tuning | IDEA | Same layout as phones, inside the CRT bezel; works, not tuned |
 | Dr. Nefarious intro video | OWNER | Optional; brief in `docs/mockups/dr-nefarious-intro.md`; drop it at `frontend/public/intro.mp4` (under 3 MB) |
 | Alarm emails | OWNER | Redeploy with `-c budget_email=you@example.com` (`docs/RUNBOOK.md`) |
@@ -25,6 +25,9 @@ The build is functionally complete; this phase was clean-up. What remains needs 
 | Safety patterns English only | LIMIT | `MODEL_CARD.md` |
 
 ## Done (this phase, newest first)
+
+- Arcade expansion: 13 games, The Seven Rooms campaign with case file, director's cut, hard mode and colour themes (spec
+  `.kiro/specs/arcade-expansion/`).
 
 - Second pass on the owner's phone test: Exit only in the chat (it ended the chat from the games), chat quiz without a chat, no case
   names, borderless windows, Trail cut, full-screen maze with three levels, shards, footprints, ping and map.

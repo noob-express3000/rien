@@ -7,6 +7,7 @@ import { ensureEula } from "./eula";
 import { el } from "./dom";
 import { ENDED, routes } from "./frame";
 import { GAMES, gameView } from "./arcade";
+import { campaignDone, campaignView } from "./arcade/campaign";
 import { quizView } from "./quiz";
 import { revealView } from "./reveal";
 
@@ -15,6 +16,8 @@ routes.reveal = revealView;
 routes.quiz = quizView;
 routes.game = (id) => gameView(id);
 routes.games = () => GAMES;
+routes.campaign = campaignView;
+routes.unlocked = campaignDone;
 routes.resume = resume;
 
 /** Put the right view on the canvas for this browser's session: the chat, the reveal, or the invite screen. */

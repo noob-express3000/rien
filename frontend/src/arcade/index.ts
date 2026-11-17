@@ -9,7 +9,7 @@ export const GAMES: GameDef[] = Object.values(found).map((m) => m.GAME).sort((a,
 const byId = new Map(GAMES.map((g) => [g.id, g]));
 
 /** Open a game: its start card, then the game. `quick` skips the card (Again). `hooks` lets the campaign take over the edges. */
-export async function gameView(id: string, opts: { quick?: boolean; hooks?: Partial<RunHooks> } = {}): Promise<void> {
+export async function gameView(id: string, opts: { quick?: boolean; hooks?: Partial<RunHooks>; harder?: number } = {}): Promise<void> {
   const def = byId.get(id);
   const hooks: RunHooks = { again: () => void gameView(id, { ...opts, quick: true }), back: toArcade, ...opts.hooks };
   const back = el("button", { class: "ghost small", type: "button", onclick: () => hooks.back() }, "‹ ARCADE");
@@ -17,7 +17,8 @@ export async function gameView(id: string, opts: { quick?: boolean; hooks?: Part
   try {
     const ss = await playSession();
     const p = await api.gameParams(ss, id);
-    p.cheat = Math.min(0.9, p.cheat * 1.25);  // a little meaner than the server's baseline; grit still wears it to zero
+    // a little meaner than the server's baseline (hard mode: meaner still); grit still wears it to zero
+    p.cheat = Math.min(0.9, p.cheat * 1.25 * (opts.harder ?? 1));
     def.tweak?.(p);
     const run = new Run(def, p, ss, hooks);
     const start = () => void Promise.resolve(def.start(run))

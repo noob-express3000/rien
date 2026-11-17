@@ -141,6 +141,7 @@ export const api = {
     call<{ recorded: number }>("POST", `/v1/sessions/${s.id}/quiz/cards`, { results }, s.token),
   gameParams: (s: Saved, game: string) => call<GameParams>("GET", `/v1/sessions/${s.id}/games/${game}/params`, undefined, s.token),
   arcade: () => call<{ session_id: string; token: string }>("POST", "/v1/arcade"),
+  games: () => call<{ games: { id: string; name: string; how_it_cheated: string; uses_model: boolean }[] }>("GET", "/v1/games"),
   gameMove: (s: Saved, game: string, state: GameState) =>
     call<GameMove>("POST", `/v1/sessions/${s.id}/games/${game}/move`, state, s.token),
   gameResult: (s: Saved, r: GameResult) => call<{ recorded: boolean }>("POST", `/v1/sessions/${s.id}/games`, r, s.token),
