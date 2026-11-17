@@ -18,6 +18,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from pathlib import Path
 
 URL = os.environ.get("RIEN_URL", "https://aw5nny7y7h.execute-api.eu-north-1.amazonaws.com").rstrip("/")
 CODE = os.environ.get("RIEN_CODE", "")
@@ -79,6 +80,12 @@ def home():
 def script():
     code, js = call("GET", state["js"], raw=True)
     assert code == 200 and len(js) > 10_000, f"script gave {code}, {len(js)} bytes"
+    # run from the repo after a build: the live site must serve THIS build (a deploy that silently did nothing still "works")
+    dist = Path(__file__).resolve().parents[1] / "frontend" / "dist" / "assets"
+    local = sorted(p.name for p in dist.glob("index-*.js")) if dist.is_dir() else []
+    if local and not os.environ.get("RIEN_URL"):
+        assert state["js"].endswith(local[-1]), f"live serves {state['js'].rsplit('/', 1)[-1]}, the local build is {local[-1]}: not deployed?"
+        return f"{len(js) // 1024} KB, matches the local build"
     return f"{len(js) // 1024} KB"
 
 
