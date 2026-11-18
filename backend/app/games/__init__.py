@@ -24,6 +24,7 @@ class GameSpec:
     how_it_cheated: str
     rounds_to_win: int = 1
     shift_every: int | None = None
+    fair: bool = False  # the one game with no director: the reveal says so instead of counting cheats
     clean: Callable[[dict, dict], dict] | None = None  # (raw model answer, game state) -> legal fields; None = no game model
     fake: Callable[[dict], dict] | None = None  # the FakeProvider's answer for this game, for tests and the local demo
 
@@ -48,6 +49,7 @@ GAMES = tuple(SPECS)
 _RETIRED = {"trail": ("Trail", "It placed each obstacle where your own jumping rhythm would carry you into it.")}
 NAMES = {**{k: v[0] for k, v in _RETIRED.items()}, **{s.id: s.name for s in SPECS.values()}}
 HOW_IT_CHEATED = {**{k: v[1] for k, v in _RETIRED.items()}, **{s.id: s.how_it_cheated for s in SPECS.values()}}
+FAIR = {s.id: s.fair for s in SPECS.values()}
 
 # The game model plays live, in the background. It suggests; code decides what is used.
 MOVE_LIMIT = 200  # game-model calls per session, a cost cap; after it the plain code plays

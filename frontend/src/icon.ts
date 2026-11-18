@@ -42,6 +42,7 @@ const ICONS = {
   right: [p("M4 12h15M12.5 5.5 19 12l-6.5 6.5")],
   ping: [c(12, 12, 2, solid), c(12, 12, 6), c(12, 12, 10, { opacity: "0.5" })],
   map: [p("M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20z"), p("M9 4v13.5M15 6.5V20")],
+  fire: [c(12, 12, 7), p("M12 2v5M12 17v5M2 12h5M17 12h5"), c(12, 12, 1.6, solid)],
 } satisfies Record<string, Part[]>;
 export type IconName = keyof typeof ICONS;
 

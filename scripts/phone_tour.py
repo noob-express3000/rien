@@ -87,10 +87,9 @@ def main() -> int:
             if game == "POKER":
                 page.locator(".pcard").first.click()
             if game == "MAZE":
-                for k in ("ArrowUp", "ArrowUp", "ArrowRight", "ArrowUp"):
+                for k in ("ArrowUp", "ArrowUp", "ArrowRight", "ArrowUp", " "):
                     page.keyboard.press(k)
-                page.get_by_role("button", name="ping the route").click()
-                page.wait_for_timeout(900)
+                page.wait_for_timeout(1500)
             shot(f"2{'RPM'.index(game[0])}-{game.lower()}-play")
 
         page.locator(".mark").click()

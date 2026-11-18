@@ -31,11 +31,9 @@ def test_every_model_game_has_a_prompt_snippet_and_a_fake_whose_moves_survive_cl
     assert games.clean_move(gid, {"nonsense": True}, {})  # junk never raises
 
 
-def test_the_list_says_how_every_game_cheats(store):
+def test_the_director_s_cut_endpoint_is_gone_with_the_campaign(store):
     client = TestClient(create_app_for_tests(store, FakeProvider()))
-    listed = {g["id"]: g for g in client.get("/v1/games").json()["games"]}
-    assert set(listed) == set(games.GAMES)
-    assert all(g["how_it_cheated"] == games.HOW_IT_CHEATED[k] for k, g in listed.items())
+    assert client.get("/v1/games").status_code in (404, 405)
 
 
 def test_a_code_only_game_never_calls_the_model(store, monkeypatch):

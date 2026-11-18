@@ -156,7 +156,6 @@ function start(run: Run): void {
       el("p", { class: "cx-sub" }, `${clock(endAt)} to get out. ${s.traps} ${s.traps === 1 ? "trap" : "traps"} fallen for.`),
       el("p", { class: "cx-sub" }, "Every trick this screen used:"), ...list));
     run.round(true);
-    run.habit(s.traps === 0 ? "Reads the small print" : s.traps > 3 ? "Takes the big button" : "Clicks the big button first");
     run.end(true, "You got out.");
   }
 

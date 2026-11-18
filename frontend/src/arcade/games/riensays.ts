@@ -85,7 +85,6 @@ function start(run: Run): void {
       : r === "none" ? "Too slow. That was RIEN SAYS." : "Wrong pad.";
     if (g.done) {
       run.round(g.won);
-      run.habit(g.mistakes === 0 ? "Reads every word" : "Acts on the wording before reading it");
       run.end(g.won, g.won ? `${TARGET} right.` : "Out of lives.");
       return;
     }

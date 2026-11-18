@@ -1,21 +1,11 @@
-"""The maze: the game model picks which corridor ahead of you to close."""
+"""The hunted maze: the one game that does not cheat. Code only (no game model); the hunters run in the browser and are
+property-tested there for fairness (frontend/src/arcade/logic/hunt.test.ts)."""
 
 from __future__ import annotations
 
 from . import GameSpec
 
-
-def clean(raw: dict, state: dict) -> dict:
-    p = raw.get("pick")
-    ok = isinstance(p, int) and not isinstance(p, bool) and 0 <= p < len(state.get("candidates", []))
-    return {"pick": p if ok else None}
-
-
-def fake(state: dict) -> dict:
-    return {"pick": 0}
-
-
 SPEC = GameSpec(
-    id="maze", name="Maze", shift_every=6, clean=clean, fake=fake,
-    how_it_cheated="It moved walls to close the corridor you were heading down, always leaving a route to the exit and to every "
-                   "shard you still needed, and shifted less often the longer you kept trying.")
+    id="maze", name="Maze", fair=True,
+    how_it_cheated="It did not cheat. The walls moved on a timer and showed which cells would change first, and the hunters "
+                   "knew only what they could see along a corridor, what they heard, and what they told each other.")

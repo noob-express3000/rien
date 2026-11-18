@@ -83,8 +83,6 @@ function start(run: Run): void {
     status.textContent = bitten ? "It was the mimic. You lose a life." : "Treasure.";
     const over = outcome(treasure, hits);
     if (over) {
-      const fav = CHESTS.map((x) => mine.filter((m) => m === x).length);
-      if (Math.max(...fav) > mine.length / 2 && mine.length >= 4) run.habit(`Favours the ${NAMES[CHESTS[fav.indexOf(Math.max(...fav))]].toLowerCase()} chest`);
       pad.replaceChildren(run.endCard(over === "won", over === "won" ? "You got out with the treasure." : "The mimic got you."));
     } else pad.replaceChildren(el("button", { class: "primary cta wide", type: "button", onclick: () => { done = false; next(); } }, "NEXT CHEST"));
   };

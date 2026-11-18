@@ -27,7 +27,8 @@ def test_a_guarded_participant_starts_against_a_meaner_director_and_grit_softens
     assert guarded["cheat"] > calm["cheat"] and 0.2 <= calm["cheat"] < guarded["cheat"] <= 0.8
     after_grit = games.director_params("rps", 1.0, [{"retries_after_loss": 12}])
     assert after_grit["cheat"] < guarded["cheat"]
-    assert games.director_params("maze", 0.5, [])["shift_every"] and games.director_params("rps", 0.5, [])["decay"] > 0
+    assert games.director_params("rps", 0.5, [])["decay"] > 0
+    assert games.FAIR["maze"] and not any(games.FAIR[g] for g in games.GAMES if g != "maze"), "only the maze plays fair"
 
 
 def test_every_game_is_winnable_the_odds_reach_zero():
@@ -58,6 +59,10 @@ def test_the_reveal_explains_how_each_game_cheated_and_rates_resistance(store, g
     assert "Resistance Rating:" in rating[0]["text"] and "not a measurement of you" in rating[0]["text"]
     assert any(c["detail"].get("part") == "grit" and c["detail"]["value"] == 50 for c in rating)  # 3 of 6 losses retried
     assert all(c["event_ids"] for c in secs["games"]["claims"] + rating)
+    # the maze is the one fair game: the reveal never counts cheats for it, and says it did not cheat
+    assert ("director cheated" in text) is (not games.FAIR[game])
+    if games.FAIR[game]:
+        assert "did not cheat" in text
 
 
 def test_a_session_with_nothing_played_still_gets_an_honest_rating_section(store):

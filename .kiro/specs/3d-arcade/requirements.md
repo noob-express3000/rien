@@ -1,5 +1,8 @@
 # Requirements — 3D Arcade
 
+> **Superseded in part (2026-11-18):** the maze's shards, locked exit and the director's targeted wall shifts were replaced by the hunted maze. See `.kiro/specs/hunted-maze/`.
+
+
 ## Introduction
 
 The arcade's MAZE becomes 3D (Three.js); TRAIL was built in 3D and later cut by the owner (2026-11-17), keeping every rule of the flat versions: the director cheats, persistence

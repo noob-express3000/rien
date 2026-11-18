@@ -88,7 +88,6 @@ function start(run: Run): void {
     field.classList.add("done");
     hint.textContent = won ? "Nothing was real." : "";
     run.round(won);
-    run.habit(won ? "Keeps still" : "Takes the bait");
     run.end(won, msg);
   };
   const lose = (what: string) => finish(false, what);

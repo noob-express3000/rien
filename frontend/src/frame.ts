@@ -17,11 +17,10 @@ export const routes: {
   game: (id: string) => Promise<void>;
   /** The arcade's games, found by arcade/index.ts; the frame only lists them. */
   games: () => ReadonlyArray<{ id: string; title: string }>;
-  campaign: (() => void) | null;
-  /** True once the campaign is cleared: unlocks the colour themes. */
+  /** True once the maze is cleared: unlocks the colour themes. */
   unlocked: () => boolean;
 } = { consent: async () => {}, reveal: async () => {}, quiz: async () => {}, resume: async () => {}, game: async () => {},
-  games: () => [], campaign: null, unlocked: () => false };
+  games: () => [], unlocked: () => false };
 
 // Browsers only allow audio after a gesture; any click (e.g. after a reload) unlocks it.
 document.addEventListener("pointerdown", () => sound.unlock(), { once: false, passive: true });
@@ -54,8 +53,7 @@ function items(g: Group): Item[] {
     case "CONVERSE": return [
       { key: "chat", label: "Chat", icon: "chat", run: openChat },
       { key: "new", label: "New chat", icon: "plus", run: () => void newChat() }];  // its confirm says what it erases
-    case "ARCADE": return [  // one flat list: the campaign, then every game
-      ...(routes.campaign ? [{ key: "rooms", label: "The seven rooms", icon: "door" as IconName, run: routes.campaign }] : []),
+    case "ARCADE": return [  // one flat list: every game
       ...routes.games().map((game) => ({ key: `game:${game.id}`, label: sentence(game.title), run: () => void routes.game(game.id) }))];
     case "TRAINING": return [
       { key: "quiz:chat", label: "Chat quiz", run: () => void routes.quiz("chat") },
@@ -112,7 +110,7 @@ const motionButton = () => toggle("mute", "Motion",
   () => (document.documentElement.classList.contains("reduce-motion") ? ["still", "MOTION OFF"] : ["motion", "MOTION ON"]),
   () => { const off = document.documentElement.classList.toggle("reduce-motion"); localStorage.setItem(MOTION_KEY, off ? "1" : "0"); });
 
-// Colour themes, unlocked by clearing the seven rooms. Remembered in this browser. Contrast is tested like the default theme.
+// Colour themes, unlocked by clearing the maze. Remembered in this browser. Contrast is tested like the default theme.
 const THEMES = ["green", "ice", "white"] as const;  // your phosphor; Rien stays amber
 const THEME_KEY = "rien.theme";
 const currentTheme = () => localStorage.getItem(THEME_KEY) ?? "green";

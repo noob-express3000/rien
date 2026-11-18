@@ -218,14 +218,18 @@ def main() -> int:
             expect(page.locator(".canvas.bleed .bar .mark")).to_be_visible()  # full screen: only the menu button floats over it
             assert page.evaluate("getComputedStyle(document.querySelector('.canvas.bleed .bar')).position") == "absolute"
             expect(page.locator(".m-top .pill").first).to_have_attribute("aria-label", "level 1 of 3")
-            expect(page.locator(".m-top")).to_contain_text("SHARDS 0/2")
+            # the hunted maze: health, a compass to the one door, hunters; you can fire, and the clock runs
+            expect(page.locator(".m-hp")).to_have_attribute("aria-label", "health 3 of 3")
+            expect(page.locator(".m-door")).to_contain_text(re.compile(r"DOOR \d+"))
             vbox = page.locator(".m-view").bounding_box()
             assert vbox and vbox["height"] > 700, f"the maze is not full screen: {vbox}"
-            for key in ("ArrowUp", "ArrowRight", "ArrowUp", "ArrowLeft", "ArrowUp"):
+            for key in ("ArrowUp", "ArrowRight", "ArrowUp", "ArrowLeft", "ArrowUp", " "):
                 page.keyboard.press(key)
-            page.get_by_role("button", name="ping the route").click()
-            expect(page.locator(".m-badge")).to_have_text("2")  # pings left
-            page.wait_for_timeout(700)  # let the camera ease into place
+            page.get_by_role("button", name="fire").click()
+            page.wait_for_timeout(1500)  # the hunters move on their own clock; let the camera ease into place
+            expect(page.locator(".m-top")).to_contain_text(re.compile(r"0:0[1-9]"))
+            maze_errors = [e for e in errors if "403" not in e and "e2e: deliberate" not in e]  # the same expected ones as at the end
+            assert not maze_errors, f"page errors in the maze: {maze_errors}"
             page.screenshot(path=str(SHOTS / "6-maze.png"))
             open_game("POKER")
             expect(page.get_by_role("heading", name="POKER")).to_be_visible()
@@ -398,59 +402,16 @@ def main() -> int:
             assert len(games_seen) >= 13, f"only {len(games_seen)} games on the arcade home: {games_seen}"
             print(f"games opened: {len(games_seen)}")
 
-            # the seven rooms: the list, a door, a room, the campaign's own end buttons, and the case file between rooms
-            p3_arcade().locator(".item", has_text="THE SEVEN ROOMS").click()
-            expect(p3.locator(".room")).to_have_count(7)
-            expect(p3.locator(".room.next")).to_contain_text("THE CHOICE")
-            p3.get_by_role("button", name="ENTER").click()
-            expect(p3.locator(".door-n")).to_have_text("ROOM 1 OF 7")
-            p3.get_by_role("button", name="OPEN", exact=True).click()
-            expect(p3.get_by_role("heading", name="ROCK PAPER SCISSORS")).to_be_visible()
-            # the test opponent beats your most common throw, so throw what beats THAT; the director's peeks fade with grit
-            beats = {"ROCK": "PAPER", "PAPER": "SCISSORS", "SCISSORS": "ROCK"}
-            attempts = 0
-            for _ in range(6):
-                attempts += 1
-                mine: list[str] = []
-                for _ in range(120):
-                    if p3.locator(".endcard").count():
-                        break
-                    common = max(set(mine), key=mine.count) if mine else "SCISSORS"
-                    throw = beats[beats[common]]
-                    mine.append(throw)
-                    p3.get_by_role("button", name=throw, exact=True).click()
-                    p3.wait_for_selector(".tiles:not(.busy), .endcard")
-                end = p3.locator(".endcard")
-                expect(end.get_by_role("button", name=re.compile("NEXT ROOM|RETRY"))).to_be_visible()
-                assert end.get_by_role("button", name="Again").count() == 0, "the campaign swaps the end buttons"
-                if end.get_by_role("button", name="NEXT ROOM").count():
-                    break
-                end.get_by_role("button", name="RETRY").click()
-            if end.get_by_role("button", name="NEXT ROOM").count():
-                end.get_by_role("button", name="NEXT ROOM").click()
-                expect(p3.locator(".door-n")).to_have_text("ROOM 1 CLEARED")
-                expect(p3.locator(".file-h", has_text="HOW IT CHEATED")).to_be_visible()
-                expect(p3.locator(".file-h", has_text="NOTED")).to_be_visible()  # the case file: about play only
-                p3.get_by_role("button", name="NEXT ROOM").click()
-                expect(p3.locator(".door-n")).to_have_text("ROOM 2 OF 7")
-                print(f"campaign: room 1 cleared on attempt {attempts}")
-            else:
-                raise AssertionError("room 1 never cleared in 6 attempts: the director should fade with grit")
-            # clearing all seven unlocks the director's cut, hard mode and the colour themes
-            p3.evaluate("localStorage.setItem('rien.campaign', JSON.stringify({room: 7, done: true, habits: {rps: ['Leans on rock']}, tries: {}, hard: false}))")
-            p3.locator(".mark").click()
-            p3.locator(".drawer details.group", has=p3.locator("summary", has_text="ARCADE")).evaluate("e => { e.open = true; }")
-            p3.locator(".drawer .item", has_text="THE SEVEN ROOMS").click()
-            expect(p3.get_by_role("button", name="DIRECTOR'S CUT")).to_be_visible()
-            p3.get_by_role("button", name="HARD MODE: OFF").click()
-            expect(p3.get_by_role("button", name="HARD MODE: ON")).to_be_visible()
-            p3.get_by_role("button", name="DIRECTOR'S CUT").click()
-            expect(p3.locator(".file")).to_have_count(7)
+            # the campaign is gone; clearing the maze unlocks the colour themes
+            assert p3_arcade().locator(".item", has_text=re.compile("seven rooms", re.I)).count() == 0, "the campaign is gone"
+            p3.evaluate("localStorage.setItem('rien.maze', 'cleared')")
+            p3.keyboard.press("Escape")
             p3.locator(".mark").click()
             p3.get_by_role("button", name="Colour theme").click()
             assert p3.evaluate("document.documentElement.classList.contains('theme-ice')"), "the ice theme did not apply"
             p3.keyboard.press("Escape")
-            p3.screenshot(path=str(SHOTS / "9-campaign-cut-ice.png"))
+            p3.evaluate("localStorage.removeItem('rien.theme'); document.documentElement.classList.remove('theme-ice')")
+            print("campaign gone; maze clear unlocks themes")
 
             # the chat quiz needs no chat either: Rien writes a round under the arcade session
             p3.locator(".mark").click()

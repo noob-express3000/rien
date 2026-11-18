@@ -25,13 +25,12 @@ def _session(store, provider=None):
 STATES = {
     "rps": {"history": ["ROCK", "ROCK", "PAPER"], "wins": 1, "losses": 2},
     "poker": {"hand": ["2S", "7H", "QD", "QC", "9S"]},
-    "maze": {"candidates": [3, 4, 5], "recent": ["E", "E", "S"]},
     "splitsteal": {"history": ["SPLIT", "SPLIT", "STEAL"]},
     "auction": {"history": ["R5", "Y10"], "candidates": [10, 5, 5, 100]},
     "mimic": {"history": ["L", "L", "M"]},
     "liarsdice": {"history": ["2x3"], "hand": ["3", "3", "5", "1", "6"], "wins": 5, "losses": 5},
 }
-ANSWER_FIELD = {"rps": "move", "poker": "discard", "maze": "pick", "splitsteal": "move", "auction": "move", "mimic": "mimic",
+ANSWER_FIELD = {"rps": "move", "poker": "discard", "splitsteal": "move", "auction": "move", "mimic": "mimic",
                 "liarsdice": "call"}  # one field each game's clean() must return
 MODEL_GAMES = [g for g in games.GAMES if games.uses_model(g)]
 
@@ -95,9 +94,6 @@ def test_bad_input_is_rejected_and_the_game_must_exist_and_be_live(store):
     ("poker", {"discard": [0, 1, 2, 3, 4]}, "discard", None),
     ("poker", {"discard": [3, 1]}, "discard", [1]),  # card 3 is one of the pair of queens: kept
     ("poker", {"discard": [0, 1, 4]}, "discard", [0, 1, 4]),
-    ("maze", {"pick": 3}, "pick", None),
-    ("maze", {"pick": True}, "pick", None),
-    ("maze", {"pick": 2}, "pick", 2),
     ("rps", {"rps": {"move": "PAPER"}}, "move", "PAPER"),  # the wrapped shape gpt-oss sometimes returns
     ("poker", {"poker": {"discard": [0, 1, 4]}}, "discard", [0, 1, 4]),
 ])

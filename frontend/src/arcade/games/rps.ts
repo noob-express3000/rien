@@ -55,10 +55,6 @@ function start(run: Run): void {
       status.textContent = `${m} against ${MOVES[theirs]}. ${won ? "You take it." : "It takes it."}`;
       if (run.wins >= need || run.losses >= need || run.rounds >= 25) {
         done = true;
-        // for the campaign's case file: how you throw, from your throws only
-        const most = MOVES.map((mv) => history.filter((h) => h === mv).length);
-        if (Math.max(...most) / history.length >= 0.45) run.habit(`Leans on ${MOVES[most.indexOf(Math.max(...most))].toLowerCase()}`);
-        if (history.length >= 2 && history.every((h, i) => i === 0 || h !== history[i - 1])) run.habit("Never throws the same twice");
         const w = run.wins >= need;
         pad.replaceWith(run.endCard(w, w ? "You won." : "It won."));
       } else think();

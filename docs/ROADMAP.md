@@ -13,7 +13,7 @@ The build is functionally complete; this phase was clean-up. What remains needs 
 | Sounds never heard by a person | OWNER | Listen once |
 | Real participants (every number so far comes from simulated users) | OWNER | Also needed to tune catalogue weights and the 0.6 threshold |
 | Make the repo public, demo video, Kiro write-up, Devpost submission | OWNER | `docs/KIROWEEN.md`, `docs/DEMO_SCRIPT.md`, `docs/KIRO_WRITEUP_DRAFT.md` |
-| Owner notes on the 13 games and the campaign | OWNER | Play each on a phone; feel, difficulty and pacing need a person |
+| Owner notes on the 13 games | OWNER | Play each on a phone; feel, difficulty and pacing need a person |
 | Desktop layout tuning | IDEA | Same layout as phones, inside the CRT bezel; works, not tuned |
 | Dr. Nefarious intro video | OWNER | Optional; brief in `docs/mockups/dr-nefarious-intro.md`; drop it at `frontend/public/intro.mp4` (under 3 MB) |
 | Alarm emails | OWNER | Redeploy with `-c budget_email=you@example.com` (`docs/RUNBOOK.md`) |
@@ -32,7 +32,10 @@ The build is functionally complete; this phase was clean-up. What remains needs 
 - The menu is the only navigation (no back buttons, no arcade home, one flat ARCADE list); symbols for plain actions;
   modern rounded look.
 
-- Arcade expansion: 13 games, The Seven Rooms campaign with case file, director's cut, hard mode and colour themes (spec
+- The hunted maze: bigger mazes with loops and rooms, one door, fair announced wall shifts, hunters that perceive only what they
+  can see or hear (fairness and win rates tested); the campaign removed, the maze unlocks the themes (spec `.kiro/specs/hunted-maze/`).
+
+- Arcade expansion: 13 games, The Seven Rooms campaign (removed 2026-11-18) and colour themes (spec
   `.kiro/specs/arcade-expansion/`).
 
 - Second pass on the owner's phone test: Exit only in the chat (it ended the chat from the games), chat quiz without a chat, no case

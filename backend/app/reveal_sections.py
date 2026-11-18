@@ -360,7 +360,7 @@ def quiz_section(c: Ctx) -> dict[str, Any] | None:
 
 def games_section(c: Ctx) -> dict[str, Any] | None:
     """Each finished game: how you did, and exactly how it cheated (the games never say while you play)."""
-    from .games import HOW_IT_CHEATED, NAMES
+    from .games import FAIR, HOW_IT_CHEATED, NAMES
 
     evs = c.view.activity.get("GAME", [])
     if not evs:
@@ -373,8 +373,8 @@ def games_section(c: Ctx) -> dict[str, Any] | None:
         claims.append(c.b.claim(
             f"{name}: {'you won' if p['won'] else 'you did not finish it'}, {p['wins']} wins and {p['losses']} losses over "
             f"{p['rounds']} rounds in {p['seconds']} s. After losing you kept going {p['retries_after_loss']} times (grit). "
-            f"The director cheated {p['director_acts']} times, starting at odds of {params.get('cheat')}. "
-            f"{HOW_IT_CHEATED.get(p['game'], '')}", [e.event_id], "game", game=p["game"],
+            + ("" if FAIR.get(p["game"]) else f"The director cheated {p['director_acts']} times, starting at odds of {params.get('cheat')}. ")
+            + f"{HOW_IT_CHEATED.get(p['game'], '')}", [e.event_id], "game", game=p["game"],
             ticker=p.get("ticker", [])[:8]))
     moves = c.view.activity.get("GAME_MOVE", [])
     if moves:

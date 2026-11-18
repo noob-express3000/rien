@@ -27,8 +27,8 @@
   --r: 14px;
   --r-sm: 10px;
 }
-/* themes unlocked by the campaign: they swap the accent family only; contrast is tested (test_theme.py) */
-/* unlocked by the campaign: they change YOUR phosphor only (Rien stays amber) */
+/* themes unlocked by clearing the maze: they swap the accent family only; contrast is tested (test_theme.py) */
+/* unlocked by clearing the maze: they change YOUR phosphor only (Rien stays amber) */
 html.theme-ice { --accent: #7fe7ff; --accent-strong: #5fd2f0; --button: #7fe7ff; --glow: #6fdcff; --me-bg: #0b1a1f; --me-text: #dff7ff; }
 html.theme-white { --accent: #f1f4ee; --accent-strong: #d9ded5; --button: #f1f4ee; --glow: #ffffff; --me-bg: #1b1e1c; --me-text: #f4f6f2; }
 
@@ -711,3 +711,22 @@ button, .tile, .pick, .card, .eula, .endcard, .log, input[type=text], textarea, 
   .game .ld { --die: clamp(1.3rem, 9cqh, 3.2rem); gap: .2rem; }
   .game .ld-step, .game .ld-actions button { min-height: 2.8rem; }
 }
+
+/* ================================================================ the hunted maze (2026-11-18, spec .kiro/specs/hunted-maze) */
+.m-top .m-hp .pips i { width: .6rem; height: .6rem; }
+.m-door { display: inline-flex; align-items: center; gap: .35rem; color: var(--rien); }
+.m-arrow { width: 1.1rem; height: 1.1rem; transition: transform .2s ease-out; }
+.mbtn.fire { color: var(--warn); }
+.mbtn.fire .icon { color: var(--warn); }
+/* hit: one red fade from the edges (once per hit, never a flash) */
+.m-hurt { position: absolute; inset: 0; pointer-events: none; z-index: 1; opacity: 0;
+  box-shadow: inset 0 0 90px 30px rgba(255, 59, 59, .55); }
+.m-hurt.on { animation: m-hurt .9s ease-out 1; }
+@keyframes m-hurt { from { opacity: 1; } to { opacity: 0; } }
+/* aimed at: a steady red band on that side of the screen while the aim lasts (s0 ahead, s1 right, s2 behind, s3 left) */
+.m-threat { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+.m-threat.s0 { box-shadow: inset 0 26px 22px -16px rgba(255, 59, 59, .8); }
+.m-threat.s1 { box-shadow: inset -26px 0 22px -16px rgba(255, 59, 59, .8); }
+.m-threat.s2 { box-shadow: inset 0 -26px 22px -16px rgba(255, 59, 59, .8); }
+.m-threat.s3 { box-shadow: inset 26px 0 22px -16px rgba(255, 59, 59, .8); }
+@media (prefers-reduced-motion: reduce) { .m-arrow { transition: none; } }

@@ -20,13 +20,9 @@ export interface GameDef {
   start(run: Run): void | Promise<void>;
 }
 
-/** What happens around a game: the plain arcade, or the campaign (which swaps the end buttons and collects habits). There is
- *  no "back": the menu is the way out of every screen. */
+/** What happens around a game. There is no "back": the menu is the way out of every screen. */
 export interface RunHooks {
   again(): void;
-  /** Buttons on the end card; the default is Again and back to the arcade. */
-  endButtons?(won: boolean): HTMLElement[];
-  onEnd?(won: boolean, run: Run): void;
 }
 
 export const calm = (): boolean =>
@@ -37,8 +33,6 @@ export class Run {
   static take(): string | null { const n = Run.note; Run.note = null; return n; }
   wins = 0; losses = 0; rounds = 0; retries = 0; acts = 0; lastLost = false;
   readonly ticker: string[] = [];
-  /** Lines for the campaign's case file: how you PLAY ("Opens with rock"), never anything about you. */
-  readonly habits: string[] = [];
   private readonly t0 = Date.now();
   private recorded = false;
   private need = 0;
@@ -56,7 +50,6 @@ export class Run {
     this.ticker.push(msg); this.line.textContent = msg;
     if (this.ticker.length > 30) this.ticker.shift();
   }
-  habit(text: string): void { if (!this.habits.includes(text)) this.habits.push(text); }
   calm(): boolean { return calm(); }
   /** First-to-N games show drawn pips instead of a bare number. */
   pips(need: number): void { this.need = need; this.score(); }
@@ -101,10 +94,8 @@ export class Run {
     if (!this.recorded) {
       this.recorded = true;
       void this.record(won);
-      this.hooks.onEnd?.(won, this);
     }
-    const buttons = this.hooks.endButtons?.(won) ?? [
-      el("button", { class: "primary with-icon", type: "button", onclick: () => this.hooks.again() }, icon("again"), "Again")];
+    const buttons = [el("button", { class: "primary with-icon", type: "button", onclick: () => this.hooks.again() }, icon("again"), "Again")];
     return el("div", { class: `endcard ${won ? "won" : "lost"}` }, el("p", { class: "verdict" }, msg), el("div", { class: "row" }, ...buttons));
   }
   /** Record the result and put the end card where the controls were. */

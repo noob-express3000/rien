@@ -65,8 +65,6 @@ function start(run: Run): void {
     if (over) {
       done = true;
       const won = over === "you";
-      const splits = mine.filter((x) => x === "SPLIT").length;
-      run.habit(splits > mine.length / 2 ? "Keeps trusting" : "Steals more than splits");
       pad.replaceWith(run.endCard(won, won ? `You won, ${ys} to ${rs}.` : ys === rs ? `Tied at ${ys}. Ties go to Rien.` : `It won, ${rs} to ${ys}.`));
     } else think();
   };

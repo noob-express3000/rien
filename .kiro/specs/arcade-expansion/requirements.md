@@ -1,5 +1,8 @@
 # Requirements — Arcade expansion
 
+> **Superseded in part (2026-11-18):** the Seven Rooms campaign (Requirement 4), the director's cut and hard mode were removed; the hunted maze replaces them and now unlocks the themes. See `.kiro/specs/hunted-maze/`.
+
+
 ## Introduction
 
 The arcade grows from 3 games to 13 and gains a campaign ("The Seven Rooms"). Owner, 2026-11-17: "It's an arcade."

@@ -67,10 +67,9 @@ function start(run: Run): void {
     const won = n.you > n.rien;
     run.round(won);
     if (you >= 3 * STEP && folder === "you") dragged += 1;  // you bid on, then folded
-    if (!n.sold) { info.textContent = `You never bid, so nobody gets the prize. You 0, Rien ${signed(n.rien)}.`; run.habit("Walks away before bidding"); }
+    if (!n.sold) { info.textContent = `You never bid, so nobody gets the prize. You 0, Rien ${signed(n.rien)}.`; }
     else if (folder === "rien") info.textContent = `Rien folds. The prize is yours. You ${signed(n.you)}, Rien ${signed(n.rien)}.`;
     else { info.textContent = `You fold. Rien takes the prize. You ${signed(n.you)}, Rien ${signed(n.rien)}.`; run.say(FOLDS[lot % FOLDS.length]); }
-    if (n.sold && folder === "you" && you >= 3 * STEP) run.habit("Keeps bidding after it has paid");
     youP.textContent = `YOU ${signed(youTot)}`; rienP.textContent = `RIEN ${signed(rienTot)}`;
     if (lot + 1 >= AUCTIONS) {
       const w = matchWon(youTot, rienTot);

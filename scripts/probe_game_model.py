@@ -34,7 +34,6 @@ CASES = [
     ("rps", {"history": ["PAPER", "PAPER", "SCISSORS", "PAPER"], "wins": 1, "losses": 3}),
     ("poker", {"hand": ["2S", "7H", "QD", "QC", "9S"]}),
     ("poker", {"hand": ["AS", "AH", "AD", "4C", "4S"]}),
-    ("maze", {"candidates": [3, 4, 5], "recent": ["E", "E", "S", "S"]}),
     ("splitsteal", {"history": ["SPLIT", "SPLIT", "SPLIT"], "wins": 9, "losses": 9}),
     ("auction", {"history": ["R10", "Y15", "R20", "Y25"], "candidates": [25, 20, 5, 100]}),
     ("mimic", {"history": ["L", "L", "M", "L"]}),
