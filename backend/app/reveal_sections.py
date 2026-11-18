@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -11,8 +12,18 @@ from .folding import View
 from .models import Event, EventType, ObjectiveStatus, Session, Speaker, Turn
 from .reveal_text import ENDED_REASON_TEXT, LIMITATIONS, MOVE_NAMES, TACTIC_EXPLANATIONS
 
+# Rien's replies carry a little markdown emphasis (*word*, **word**, `code`). Quoted in the reveal and the case file they are
+# plain text, so the markers go. Same pairing rules as frontend/src/rich.ts: "5 * 3" and snake_case are left alone.
+_EMPHASIS = re.compile(r"(?<![\w*`])(?:`([^`\n]+)`|\*\*(?=\S)([^*\n]*?\S)\*\*(?![\w*])|\*(?=[^\s*])([^*\n]*?[^\s*])\*(?![\w*])"
+                       r"|_(?=[^\s_])([^_\n]*?[^\s_])_(?!\w))")
+
+
+def plain(text: str) -> str:
+    return _EMPHASIS.sub(lambda m: next(g for g in m.groups() if g is not None), text)
+
 
 def _excerpt(text: str, n: int = 160) -> str:
+    text = plain(text)
     text = " ".join(text.split())
     return text if len(text) <= n else text[: n - 1] + "…"
 

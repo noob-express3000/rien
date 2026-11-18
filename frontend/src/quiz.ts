@@ -3,6 +3,7 @@
 import { api, playSession, saved, type QuizContent } from "./api";
 import { el } from "./dom";
 import { errorText, shell } from "./frame";
+import { richNodes } from "./rich";
 import { sound } from "./sound";
 import { TACTIC_NAMES, tacticName } from "./tactics";
 
@@ -97,7 +98,7 @@ async function liveRound(): Promise<void> {
     const r = await api.quizRound(s);
     const out = el("div", {});
     shell(el("h2", {}, "Chat quiz"), el("p", { class: "k" }, "RIEN wrote this using one technique. Which?"),
-      el("div", { class: "bubble ai" }, el("span", { class: "who" }, "Rien"), el("p", {}, r.text)),
+      el("div", { class: "bubble ai" }, el("span", { class: "who" }, "Rien"), el("p", {}, ...richNodes(r.text))),
       chips(r.options, async (k) => {
         try {
           const a = await api.quizAnswer(s, r.round_id, k);

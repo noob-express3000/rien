@@ -554,3 +554,8 @@ button, .tile, .pick, .card, .eula, .endcard, .log, input[type=text], textarea, 
 .canvas.bleed .bar { position: absolute; top: 0; left: 0; right: 0; z-index: 3; background: transparent; pointer-events: none; }
 .canvas.bleed .bar > * { pointer-events: auto; }
 .canvas.bleed .m-top { padding-left: 3.6rem; }
+
+/* Rien's emphasis (rendered from its markdown by src/rich.ts). The retro font has no italic face, so it is slanted and lifted. */
+.bubble em { font-style: italic; color: var(--text); text-shadow: 0 0 8px #ffffff22; }
+.bubble strong { font-weight: 700; color: var(--text); }
+.bubble code { font: inherit; padding: 0 .3em; border-radius: 4px; background: #ffffff10; }

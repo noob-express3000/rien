@@ -3,6 +3,7 @@ import { api, type Saved, type Status, type Turn } from "./api";
 import { clear, el } from "./dom";
 import { ENDED, at, errorText, setSession, shellWith, sleep } from "./frame";
 import { icon } from "./icon";
+import { richNodes } from "./rich";
 import { renderReveal, revealView } from "./reveal";
 import { sound } from "./sound";
 import { TACTIC_NAMES, tacticName } from "./tactics";
@@ -76,7 +77,9 @@ export function chatView(s: Saved, turns: Turn[], count: number, status: Status,
   const openerId = turns.find((t) => t.speaker === "ENTITY" && t.ordinal === 1)?.turn_id;
 
   const bubble = (who: "me" | "ai", text: string, turnId?: string) => {
-    const b = el("div", { class: `bubble ${who}`, "aria-label": who === "me" ? "You" : "Rien" }, el("p", {}, text));  // position says who
+    // position says who; Rien's emphasis is rendered, your text is shown exactly as you typed it
+    const b = el("div", { class: `bubble ${who}`, "aria-label": who === "me" ? "You" : "Rien" },
+      el("p", {}, ...(who === "ai" ? richNodes(text) : [text])));
     if (who === "ai") {
       b.style.setProperty("--guard", String(guard));
       log.querySelectorAll(".bubble.ai.latest").forEach((x) => x.classList.remove("latest"));
