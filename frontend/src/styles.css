@@ -604,3 +604,110 @@ button, .tile, .pick, .card, .eula, .endcard, .log, input[type=text], textarea, 
 .fs-never:hover, .fs-never:focus-visible { color: var(--text); outline: 0; }
 @media (min-width: 700px) { .flagsheet { align-items: center; } .fs-panel { border-radius: var(--r); } }
 @keyframes fs-up { from { transform: translateY(24px); } to { transform: none; } }  /* slide only: a fade showed the chat through it */
+
+/* ================================================================ games fit the window (owner, 2026-11-18: "basic UI alignment
+   issues"). Every game sized its pieces from the width only, so in a short or wide window cards, dice and chests grew past the play
+   area and slid under the title and the controls. Measured by scripts/game_fit.py over 13 games and 7 window sizes: at least 35 of 91 combinations spilled (only the upright phone was clean). Now:
+   the play area is a size container and the big pieces follow its height too (cqh); a wide window puts the controls in a column
+   beside the play area; if something still cannot fit, the play area scrolls instead of overlapping. */
+.canvas-body.game { width: min(100%, 46rem); margin-inline: auto; }
+.g-stage { container-type: size; justify-content: safe center; overflow-y: auto; scrollbar-width: none; }
+.g-stage::-webkit-scrollbar { display: none; }
+.g-head { flex: none; }
+.g-foot { flex: none; }
+@media (min-aspect-ratio: 4/3) and (min-width: 640px) {
+  .canvas-body.game.has-pad { width: min(100%, 66rem); display: grid; grid-template-columns: minmax(0, 1fr) minmax(15rem, 21rem);
+    grid-template-rows: auto minmax(0, 1fr); column-gap: 2rem; row-gap: .5rem; }
+  .canvas-body.game.has-pad > .g-head { grid-column: 1 / -1; }
+  .canvas-body.game.has-pad > .g-stage { grid-column: 1; grid-row: 2; }
+  .canvas-body.game.has-pad > .g-foot { grid-column: 2; grid-row: 2; align-self: end; }
+}
+
+/* rock paper scissors, split or steal: the drawn hands and bags follow the height */
+.game .rps-ico { width: clamp(2.6rem, 30cqh, 6.5rem); height: clamp(2.6rem, 30cqh, 6.5rem); }
+.game .rps-q, .game .ss-q { font-size: clamp(1.8rem, 16cqh, 3.4rem); }
+.game .rps-side, .game .ss-side { padding-block: clamp(.3rem, 3cqh, .8rem); }
+.game .ss-art { width: clamp(2.6rem, 28cqh, 6rem); height: clamp(2.6rem, 28cqh, 6rem); }
+.game .ss-stage, .game .rps-arena { gap: clamp(.3rem, 2.5cqh, .8rem); }
+
+/* poker: two rows of cards, the table as wide as the height allows (card = 5:7, plus the labels and the verdict) */
+.game .ptable { width: min(100%, calc((100cqh - 7.5rem) * 1.785 + 1.6rem)); margin-inline: auto; gap: clamp(.3rem, 2.5cqh, .9rem); }
+
+/* liar's dice: the dice and the big bid follow the height; the face picker's dice stay die-sized */
+.game .ld { --die: clamp(1.7rem, 9cqh, 3.2rem); gap: clamp(.25rem, 2.2cqh, 1rem); }
+.game .ld .ld-die { width: var(--die); height: var(--die); }
+.game .ld-dice { min-height: var(--die); }
+.game .ld-big .n { font-size: clamp(2rem, 15cqh, 5.5rem); }
+.game .ld-bigdie { width: clamp(1.8rem, 13cqh, 5rem); height: clamp(1.8rem, 13cqh, 5rem); }
+.game .ld-bid { padding: 0; }
+.game .ld-status { min-height: 1.3em; }
+.game .ld-face .ld-die { width: min(100%, 3rem); height: auto; }
+.game .ld-face { min-height: 2.8rem; }
+
+/* battleship: the grid is a square as big as the area allows; cells stay tappable */
+.game .bs-grid { width: min(100%, 24rem, calc(100cqh - 3.2rem)); }
+.game .bs-cell { min-width: 0; min-height: 0; }
+
+/* code-breaker: ten rows of pegs share the height */
+.game .cb-board { --peg: clamp(.8rem, calc((100cqh - 7rem) / 10 - .3rem), 2.2rem); gap: clamp(.1rem, .6cqh, .25rem); }
+.game .cb-board .cb-peg { width: var(--peg); height: var(--peg); font-size: calc(var(--peg) * .55); }
+.game .cb-board .cb-peg.c2 { padding-top: calc(var(--peg) * .25); }
+.game .cb-board .cb-row { gap: clamp(.6rem, 3cqh, 1.4rem); padding-block: 0; }
+.game .cb-board .cb-pegs { gap: calc(var(--peg) * .22); }
+.game .cb-board .cb-row, .game .cb-board .cb-fbslot { line-height: 1; }  /* the slot was a 31px text line, taller than the pegs */
+.game .cb-board .cb-fbslot { display: inline-flex; align-items: center; }
+.game .cb-board .cb-fb { grid-template-columns: repeat(2, calc(var(--peg) * .38)); gap: 2px; }
+.game .cb-board .cb-fb i { width: calc(var(--peg) * .38); height: calc(var(--peg) * .38); }
+
+/* Rien says: the instruction and the word shrink with the height */
+.game .rs { gap: clamp(.3rem, 3cqh, .9rem); padding: 0; }
+.game .rs-said { font-size: clamp(1.4rem, 12cqh, 2.3rem); min-height: 2.2em; }
+.game .rs-word { font-size: clamp(2rem, 18cqh, 4rem); }
+.game .rs-feedback { font-size: clamp(1rem, 7cqh, 1.4rem); }
+@media (max-height: 700px) { .game .rs-pad { min-height: 4.2rem; } .game .rs-pads { gap: .5rem; } }
+
+/* dollar auction */
+.game .au-stage { gap: clamp(.3rem, 3cqh, .9rem); }
+.game .au-bid { font-size: clamp(2rem, 18cqh, 4rem); }
+.game .au-side { padding-block: clamp(.3rem, 3cqh, 1rem); }
+.game .au-info { min-height: 2.4em; }
+
+/* cancel the subscription: the small print sits closer on short screens */
+@media (max-height: 760px) { .game .cx-links { margin-top: .5rem; } .game .cx { gap: .5rem; } .game .cx-body { gap: .6rem; } }
+
+/* mimic chests: three chests as wide as the height allows (a chest is about 6:5 plus its padding) */
+.game .mc-stage { gap: clamp(.3rem, 3cqh, 1rem); }
+.game .mc-row { width: min(100%, calc((100cqh - 3.5rem) * 3.3)); }
+.game .mc-slot { padding-block: clamp(.2rem, 2cqh, .8rem); }
+@media (max-height: 700px) { .game .mc-btn { min-height: 3.4rem; } }
+.game .ld-row { align-items: center; }  /* both hands centred, under the centred bid */
+.game .dt-count { font-size: clamp(3rem, 40cqh, 9rem); }
+.game .hm-slot { min-width: 0; font-size: clamp(1.3rem, 6.5cqw, 2.4rem); }  /* long words shrink instead of spilling */
+@media (min-aspect-ratio: 4/3) and (min-width: 640px) { .canvas-body.game.has-pad { width: min(100%, 76rem); } }
+
+/* very short windows (a phone on its side): title and score share a line, and the pads tighten */
+@media (max-height: 480px) {
+  .canvas-body.game { padding-top: .3rem; padding-bottom: .3rem; gap: .3rem; }
+  .game .g-head { flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: 1.2rem; row-gap: 0; }
+  .game .g-head .director { flex-basis: 100%; margin: 0; }
+  .game .g-foot { padding-bottom: calc(.3rem + env(safe-area-inset-bottom)); }
+  .game .hm-key { min-height: 2.3rem; font-size: 1.15rem; }
+  .game .hm-keys { gap: .25rem; }
+  .game .hm-stage { gap: .4rem; }
+  .game .au-info { min-height: 0; font-size: 1.05rem; }
+  .game .cx h3 { font-size: 1.25rem; }
+  .game .cx-big { min-height: 2.75rem; }
+  .game .cx { gap: .3rem; padding-block: 0; }
+  .game .cx-note { min-height: 1.2em; font-size: 1rem; }
+  .game .ld-who, .game .ld-label { font-size: .85rem; }
+  .game .ld-status { font-size: .95rem; }
+  .game .ld .ld-big .n { font-size: clamp(1.7rem, 15cqh, 5.5rem); }
+  .game .cx-links { margin-top: 0; }
+  .game .cx-links .cx-quiet { font-size: .85rem; min-height: 2.2rem; padding: .1rem .35rem; }
+  .canvas .bar { min-height: 2.5rem; padding-block: .1rem; }  /* every screen: the bar takes less of a short window */
+  .game .cx-brand { font-size: 1.15rem; }
+  .game .cx-body { gap: .4rem; }
+  .game .cx-sub { font-size: 1rem; }
+  .game .ld { --die: clamp(1.3rem, 9cqh, 3.2rem); gap: .2rem; }
+  .game .ld-step, .game .ld-actions button { min-height: 2.8rem; }
+}

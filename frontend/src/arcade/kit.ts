@@ -91,7 +91,8 @@ export class Run {
       el("div", { class: "g-head" }, el("h2", { class: "g-title" }, this.def.title), hud, this.line),
       el("div", { class: "g-stage" }, stage),
       this.foot);
-    body.classList.add("game");
+    // with a pad, a wide window puts the controls beside the play area (see "games fit the window" in styles.css)
+    body.classList.add("game", controls ? "has-pad" : "no-pad");
     return body;
   }
 
