@@ -1,7 +1,7 @@
 /* split or steal */
 .ss-stage { display: flex; flex-direction: column; align-items: center; gap: .8rem; }
 .ss-faces { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; width: 100%; }
-.ss-side { display: flex; flex-direction: column; align-items: center; gap: .3rem; padding: .8rem .4rem; background: #070b06; }
+.ss-side { display: flex; flex-direction: column; align-items: center; gap: .3rem; padding: .8rem .4rem; background: var(--surface); }
 .ss-who { font-size: .95rem; letter-spacing: .24em; color: var(--dim); }
 .ss-art { width: 6rem; height: 6rem; display: grid; place-items: center; color: var(--text); }
 .ss-svg { width: 100%; height: 100%; }

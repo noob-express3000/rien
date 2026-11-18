@@ -5,7 +5,7 @@
 .ld-dice { display: flex; gap: .5rem; min-height: 3.2rem; }
 .ld-die { width: 3.2rem; height: 3.2rem; flex: none; }
 .ld-die .body { fill: #e9f2dc; }
-.ld-die .back { fill: #26500f; }
+.ld-die .back { fill: color-mix(in srgb, var(--rien) 30%, var(--void)); }  /* Rien's hidden dice: amber */
 .ld-die .pip { fill: #0a0d05; }
 .ld-die.miss { opacity: .35; }
 .ld-die.hit { transform: translateY(-6px); }

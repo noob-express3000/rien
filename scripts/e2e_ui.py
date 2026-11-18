@@ -140,20 +140,25 @@ def main() -> int:
                 g.evaluate("e => { e.open = true; }")
                 return g
 
+            def foot():  # the settings row, always visible at the bottom of the menu
+                if not page.locator(".drawer").count():
+                    page.locator(".mark").click()
+                return page.locator(".drawer .menu-foot")
+
             def nav(name, item):  # everything lives in the drawer, in collapsible groups
-                group(name).get_by_role("button", name=re.compile(rf"^{item}\b")).click()
+                group(name).get_by_role("button", name=re.compile(rf"^{re.escape(item)}\b", re.I)).click()
                 expect(page.locator(".drawer")).to_have_count(0)  # choosing closes it
 
             assert page.locator(".case").count() == 0, "chat names are gone (owner)"
-            mute = group("SYSTEM").locator(".mute").first  # settings live in the SYSTEM group
+            mute = foot().locator(".mute").first  # settings are pinned at the foot of the menu
             before = mute.inner_text()
             mute.click()
             expect(mute).not_to_have_text(before)
             page.keyboard.press("Escape")
             expect(page.locator(".drawer")).to_have_count(0)
             page.reload()
-            expect(group("SYSTEM").locator(".mute").first).not_to_have_text(before)
-            group("SYSTEM").locator(".mute").first.click()
+            expect(foot().locator(".mute").first).not_to_have_text(before)
+            foot().locator(".mute").first.click()
             expect(page.locator(".mute").first).to_have_text(before)
             page.keyboard.press("Escape")
 
@@ -363,11 +368,11 @@ def main() -> int:
                 p3.locator(".drawer details.group[data-group=ARCADE]").evaluate("e => { e.open = true; }")
                 return p3.locator(".drawer details.group[data-group=ARCADE]")
 
-            titles = p3_arcade().locator(".item.tile").all_inner_texts()
+            titles = p3_arcade().locator(".item.game").all_inner_texts()
             assert p3.get_by_role("button", name=re.compile("‹|back", re.I)).count() == 0, "no back buttons: the menu is the navigation"
             games_seen = []
             for title in titles:
-                p3_arcade().get_by_role("button", name=title.strip(), exact=True).click()
+                p3_arcade().locator(".item.game", has_text=title.strip()).first.click()
                 expect(p3.get_by_role("button", name="START")).to_be_visible()
                 p3.get_by_role("button", name="START").click()
                 p3.wait_for_timeout(700)
@@ -432,11 +437,10 @@ def main() -> int:
             p3.get_by_role("button", name="DIRECTOR'S CUT").click()
             expect(p3.locator(".file")).to_have_count(7)
             p3.locator(".mark").click()
-            p3.locator(".drawer details.group", has=p3.locator("summary", has_text="SYSTEM")).evaluate("e => { e.open = true; }")
             p3.get_by_role("button", name="Colour theme").click()
-            assert p3.evaluate("document.documentElement.classList.contains('theme-amber')"), "the amber theme did not apply"
+            assert p3.evaluate("document.documentElement.classList.contains('theme-ice')"), "the ice theme did not apply"
             p3.keyboard.press("Escape")
-            p3.screenshot(path=str(SHOTS / "9-campaign-cut-amber.png"))
+            p3.screenshot(path=str(SHOTS / "9-campaign-cut-ice.png"))
 
             # the chat quiz needs no chat either: Rien writes a round under the arcade session
             p3.locator(".mark").click()

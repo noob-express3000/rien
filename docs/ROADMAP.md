@@ -26,6 +26,9 @@ The build is functionally complete; this phase was clean-up. What remains needs 
 
 ## Done (this phase, newest first)
 
+- Two phosphors: green is you, amber is Rien, red is danger, on neutral graphite; themes ice and white; the menu rebuilt on one
+  grid (one left edge, one row height, settings pinned at the bottom).
+
 - The menu is the only navigation (no back buttons, no arcade home, one flat ARCADE list); symbols for plain actions;
   modern rounded look.
 

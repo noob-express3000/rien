@@ -29,7 +29,33 @@ PALETTES: dict[str, dict[str, str]] = {
         "accent": "#b6ff00", "accent_strong": "#9be000", "button": "#b6ff00", "button_text": "#0a0d05",
         "glow": "#8cff00", "exit_bg": "#000000", "exit_text": "#ffffff", "warn": "#ff3b3b",
     },
+    # Owner's pick, 2026-11-18: neutral graphite surfaces; green is you (and what you can press), amber is Rien, red is danger.
+    "D · Two phosphors": {
+        "bg": "#08090a",
+        "panel": "#0e1011",
+        "line": "#23282b",
+        "text": "#e8ebe6",
+        "dim": "#98a19b",
+        "accent": "#b6ff00",
+        "accent_strong": "#9be000",
+        "button": "#b6ff00",
+        "button_text": "#0a0d05",
+        "glow": "#8cff00",
+        "exit_bg": "#000000",
+        "exit_text": "#ffffff",
+        "warn": "#ff3b3b",
+        "surface": "#121517",
+        "surface_2": "#181c1f",
+        "surface_3": "#1f2427",
+        "void": "#050607",
+        "me_bg": "#0f1c0c",
+        "me_text": "#e4f6d8",
+        "rien": "#ffb340",
+        "rien_text": "#ffe9c4",
+        "rien_bg": "#1a1408",
+    },
 }
+CURRENT = "D · Two phosphors"  # the palette frontend/src/styles.css ships; backend/tests/test_theme.py checks it token by token
 
 # (foreground, background, minimum ratio, what it is)
 PAIRS = [
@@ -38,6 +64,13 @@ PAIRS = [
     ("accent", "panel", 4.5, "accent text in panels"), ("accent_strong", "bg", 3.0, "large display text"),
     ("button_text", "button", 4.5, "primary button"), ("exit_text", "exit_bg", 4.5, "Exit button"),
     ("warn", "panel", 4.5, "warnings"),
+]
+# pairs only the two-phosphor palette has (checked when the palette defines them)
+PAIRS_D = [
+    ("text", "surface", 4.5, "text on surfaces"), ("dim", "surface", 4.5, "secondary text on surfaces"),
+    ("me_text", "me_bg", 4.5, "your bubbles"), ("rien_text", "rien_bg", 4.5, "Rien's bubbles"),
+    ("rien", "rien_bg", 4.5, "Rien's emphasis in its bubbles"), ("rien", "panel", 4.5, "Rien's lines and score"),
+    ("accent", "surface", 4.5, "accent on surfaces"),
 ]
 
 

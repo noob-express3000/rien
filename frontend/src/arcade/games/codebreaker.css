@@ -2,11 +2,11 @@
 .cb-stage { display: flex; flex-direction: column; align-items: center; gap: .35rem; }
 .cb-board { display: flex; flex-direction: column; gap: .25rem; width: 100%; max-width: 22rem; }
 .cb-row { display: flex; align-items: center; justify-content: center; gap: 1.4rem; padding: .1rem .5rem; opacity: .75; }
-.cb-row.now { opacity: 1; background: #0a120a; }
+.cb-row.now { opacity: 1; background: var(--surface); }
 .cb-pegs { display: inline-flex; gap: .5rem; }
 .cb-peg { display: inline-grid; place-items: center; width: 2.2rem; height: 2.2rem; color: #0a0d05; font-size: 1.2rem; line-height: 1; }
 .cb-peg b { font-weight: 400; }
-.cb-peg.empty { background: #0f1c10; clip-path: circle(28%); }
+.cb-peg.empty { background: var(--surface-2); clip-path: circle(28%); }
 .cb-peg.c0 { background: #ff5a36; clip-path: circle(48%); }
 .cb-peg.c1 { background: #4a96ff; clip-path: inset(8%); }
 .cb-peg.c2 { background: #f0e442; clip-path: polygon(50% 4%, 98% 92%, 2% 92%); padding-top: .55rem; }
@@ -15,7 +15,7 @@
 .cb-peg.c5 { background: #ffa32b; clip-path: polygon(33% 0, 67% 0, 67% 33%, 100% 33%, 100% 67%, 67% 67%, 67% 100%, 33% 100%, 33% 67%, 0 67%, 0 33%, 33% 33%); }
 /* answer pegs: solid = right place, ring = right colour wrong place */
 .cb-fb { display: inline-grid; grid-template-columns: repeat(2, .85rem); gap: 4px; vertical-align: middle; }
-.cb-fb i { width: .85rem; height: .85rem; border-radius: 50%; background: #0f1c10; display: block; }
+.cb-fb i { width: .85rem; height: .85rem; border-radius: 50%; background: var(--surface-2); display: block; }
 .cb-fb i.exact { background: var(--accent); }
 .cb-fb i.colour { background: transparent; box-shadow: inset 0 0 0 2px var(--accent); }
 .cb-legend { display: flex; align-items: center; gap: .3rem; margin: .1rem 0 0; color: var(--dim); font-size: 1rem; }

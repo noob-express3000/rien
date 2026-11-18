@@ -10,7 +10,9 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
-from palettes import PAIRS, PALETTES, contrast  # noqa: E402
+from palettes import CURRENT, PAIRS, PAIRS_D, PALETTES, contrast  # noqa: E402
+
+ALL_PAIRS = PAIRS + PAIRS_D
 
 CSS = (ROOT / "frontend" / "src" / "styles.css").read_text()
 
@@ -20,12 +22,12 @@ def _tokens() -> dict[str, str]:
     return {k.replace("-", "_"): v.lower() for k, v in re.findall(r"--([\w-]+):\s*(#[0-9a-fA-F]{6})", block)}
 
 
-def test_css_tokens_are_exactly_the_biohazard_palette():
-    expected = {k: v.lower() for k, v in PALETTES["C · Biohazard"].items()}
+def test_css_tokens_are_exactly_the_current_palette():
+    expected = {k: v.lower() for k, v in PALETTES[CURRENT].items()}
     assert _tokens() == expected
 
 
-@pytest.mark.parametrize("fg,bg,need,what", PAIRS)
+@pytest.mark.parametrize("fg,bg,need,what", ALL_PAIRS)
 def test_contrast_meets_wcag_aa(fg, bg, need, what):
     t = _tokens()
     assert contrast(t[fg], t[bg]) >= need, what
@@ -35,11 +37,11 @@ THEMES = re.findall(r"html\.theme-([\w-]+)\s*{([^}]*)}", CSS)
 
 
 def test_the_unlockable_themes_exist():
-    assert {name for name, _ in THEMES} == {"amber", "ice"}
+    assert {name for name, _ in THEMES} == {"ice", "white"}
 
 
 @pytest.mark.parametrize("name,block", THEMES)
-@pytest.mark.parametrize("fg,bg,need,what", PAIRS)
+@pytest.mark.parametrize("fg,bg,need,what", ALL_PAIRS)
 def test_unlockable_themes_meet_wcag_aa_too(name, block, fg, bg, need, what):
     t = {**_tokens(), **{k.replace("-", "_"): v.lower() for k, v in re.findall(r"--([\w-]+):\s*(#[0-9a-fA-F]{6})", block)}}
     assert contrast(t[fg], t[bg]) >= need, f"{name}: {what}"

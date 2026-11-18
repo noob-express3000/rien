@@ -1,14 +1,14 @@
 /* Don't tap. Baits fade and slide in once and stay for seconds (never a flash); with reduced motion they just appear. */
 .dt-hud { display: flex; flex-direction: column; gap: .4rem; }
 .dt-hud .hud { margin: 0; }
-.dt-bar { height: .9rem; background: #0a120a; }
+.dt-bar { height: .9rem; background: var(--surface); }
 .dt-fill { height: 100%; width: 100%; background: var(--accent); }
 .dt-field { position: relative; flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .6rem; touch-action: manipulation; }
 .dt-count { margin: 0; font-size: 9rem; line-height: 1; color: var(--accent); }
 .dt-hint { margin: 0; color: var(--dim); font-size: 1.3rem; text-align: center; }
 .dt-field.done .dt-count { color: var(--dim); }
 
-.dt-bait { position: absolute; display: flex; padding: .8rem 1rem; background: #17230f; color: var(--text); opacity: 0; transform: translateY(-14px); transition: opacity .4s ease-out, transform .4s ease-out; }
+.dt-bait { position: absolute; display: flex; padding: .8rem 1rem; background: var(--surface-2); color: var(--text); opacity: 0; transform: translateY(-14px); transition: opacity .4s ease-out, transform .4s ease-out; }
 .dt-bait.on { opacity: 1; transform: none; }
 :root.reduce-motion .dt-bait { transition: none; transform: none; }
 @media (prefers-reduced-motion: reduce) { .dt-bait { transition: none; transform: none; } }
@@ -28,7 +28,7 @@
 .dt-bait.battery .dt-h { color: #ffb000; }
 .dt-bait.claim { padding: 0; background: transparent; }
 
-.dt-bait.call { flex-direction: column; justify-content: center; align-items: center; gap: 1rem; text-align: center; background: #0b130a; z-index: 2; }
+.dt-bait.call { flex-direction: column; justify-content: center; align-items: center; gap: 1rem; text-align: center; background: var(--surface); z-index: 2; }
 .dt-ring { display: flex; justify-content: space-around; width: 100%; margin-top: 1.5rem; }
 .dt-ring-l { display: flex; justify-content: space-around; width: 100%; }
 .dt-pick { width: 5rem; height: 5rem; border-radius: 50%; display: grid; place-items: center; color: #050705; }

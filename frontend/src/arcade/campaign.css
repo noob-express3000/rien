@@ -1,12 +1,12 @@
 /* The Seven Rooms */
 .camp-title { margin-top: .4rem; }
 .rooms { list-style: none; margin: 1rem 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
-.room { display: grid; grid-template-columns: 2.2rem 1fr auto; align-items: center; gap: .6rem; padding: .7rem .4rem; background: #0a120a; }
+.room { display: grid; grid-template-columns: 2.2rem 1fr auto; align-items: center; gap: .6rem; padding: .7rem .4rem; background: var(--surface); }
 .room-n { font-size: 1.3rem; color: var(--dim); text-align: center; }
 .room-name { font-size: 1.2rem; letter-spacing: .14em; }
 .room-state { font-size: .95rem; letter-spacing: .14em; color: var(--dim); }
 .room.cleared .room-state { color: var(--accent); }
-.room.next { background: #10200a; }
+.room.next { background: var(--surface-2); }
 .room.next .room-name, .room.next .room-n { color: var(--accent); }
 .room.locked .room-name { color: #4d5f42; }
 .camp-actions { display: flex; flex-direction: column; gap: .5rem; margin-top: 1rem; }

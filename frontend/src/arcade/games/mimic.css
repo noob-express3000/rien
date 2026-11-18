@@ -1,7 +1,7 @@
 /* mimic chests */
 .mc-stage { display: flex; flex-direction: column; align-items: center; gap: 1rem; }
 .mc-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; width: 100%; }
-.mc-slot { display: grid; place-items: center; padding: .8rem .2rem; background: #070b06; opacity: .55; }
+.mc-slot { display: grid; place-items: center; padding: .8rem .2rem; background: var(--surface); opacity: .55; }
 .mc-slot.chosen, .mc-slot.is-mimic { opacity: 1; }
 .mc-svg { width: 100%; height: auto; color: var(--dim); }
 .mc-svg .body { fill: #3a5a12; }

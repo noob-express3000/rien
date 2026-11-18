@@ -31,9 +31,13 @@ document.addEventListener("click", (ev) => {
   if (b && !(b as HTMLButtonElement).disabled) sound.click();
 }, true);
 
-type Group = "CONVERSE" | "ARCADE" | "TRAINING" | "INTEL" | "SYSTEM";
-const GROUP_ICON: Record<Group, IconName> = { CONVERSE: "chat", ARCADE: "arcade", TRAINING: "training", INTEL: "intel", SYSTEM: "system" };
-interface Item { key: string; label: string; note?: string; icon?: IconName; run?: () => void }
+type Group = "CONVERSE" | "ARCADE" | "TRAINING" | "INTEL";
+const GROUP_ICON: Record<Group, IconName> = { CONVERSE: "chat", ARCADE: "arcade", TRAINING: "training", INTEL: "intel" };
+/** A menu row. `icon` sits in the row's icon column (left empty when there is none, so every name starts at the same edge);
+ *  `locked` shows a lock at the end of the row. No notes under names: they made the rows uneven. */
+interface Item { key: string; label: string; icon?: IconName; locked?: boolean; run?: () => void }
+/** Menu names in sentence case ("Rock paper scissors"); views keep their own headings. */
+const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
 
 const ui: { s: Saved | null; status: Status | null; group: Group; here: string; exit: (() => void) | null } =
   { s: null, status: null, group: "CONVERSE", here: "chat", exit: null };
@@ -43,26 +47,25 @@ const canvas = el("section", { class: "pane canvas" });
 /** Views say where they are, so the menu can mark it and open on the right group. */
 export function at(group: Group, here: string): void { ui.group = group; ui.here = here; }
 
-function items(g: Exclude<Group, "SYSTEM">): Item[] {
+function items(g: Group): Item[] {
   const s = ui.s;
   const ended = !!ui.status && ENDED.includes(ui.status);
   switch (g) {
     case "CONVERSE": return [
-      { key: "chat", label: "CHAT", icon: "chat", run: openChat },
-      { key: "new", label: "NEW CHAT", note: s ? "Erases this one." : "", icon: "plus", run: () => void newChat() }];
-    case "ARCADE": return [  // one flat list: every game, and the campaign that runs through seven of them
-      ...(routes.campaign ? [{ key: "rooms", label: "THE SEVEN ROOMS", note: "The campaign.", icon: "door" as IconName, run: routes.campaign }] : []),
-      ...routes.games().map((game) => ({ key: `game:${game.id}`, label: game.title, run: () => void routes.game(game.id) }))];
+      { key: "chat", label: "Chat", icon: "chat", run: openChat },
+      { key: "new", label: "New chat", icon: "plus", run: () => void newChat() }];  // its confirm says what it erases
+    case "ARCADE": return [  // one flat list: the campaign, then every game
+      ...(routes.campaign ? [{ key: "rooms", label: "The seven rooms", icon: "door" as IconName, run: routes.campaign }] : []),
+      ...routes.games().map((game) => ({ key: `game:${game.id}`, label: sentence(game.title), run: () => void routes.game(game.id) }))];
     case "TRAINING": return [
-      { key: "quiz:chat", label: "CHAT QUIZ", run: () => void routes.quiz("chat") },
-      { key: "quiz:cards", label: "CARDS", run: () => void routes.quiz("cards") },
-      { key: "quiz:study", label: "STUDY", run: () => void routes.quiz("study") }];
-    case "INTEL": {
+      { key: "quiz:chat", label: "Chat quiz", run: () => void routes.quiz("chat") },
+      { key: "quiz:cards", label: "Cards", run: () => void routes.quiz("cards") },
+      { key: "quiz:study", label: "Study", run: () => void routes.quiz("study") }];
+    case "INTEL": {  // opens after a chat has ended
       const go = (anchor: string) => (s && ended ? () => void routes.reveal(s, anchor) : undefined);
-      const lock = s && ended ? undefined : "lock" as IconName;
-      const note = s && ended ? "" : "After the chat.";
-      return [{ key: "intel:", label: "DEBRIEF", note, icon: lock, run: go("") }, { key: "intel:rewind", label: "REPLAY", note, icon: lock, run: go("rewind") },
-        { key: "intel:graph", label: "MEASURE", note, icon: lock, run: go("graph") }, { key: "intel:logs", label: "LOGS", note, icon: lock, run: go("logs") }];
+      const locked = !(s && ended);
+      return [{ key: "intel:", label: "Debrief", locked, run: go("") }, { key: "intel:rewind", label: "Replay", locked, run: go("rewind") },
+        { key: "intel:graph", label: "Measure", locked, run: go("graph") }, { key: "intel:logs", label: "Logs", locked, run: go("logs") }];
     }
   }
 }
@@ -110,7 +113,7 @@ const motionButton = () => toggle("mute", "Motion",
   () => { const off = document.documentElement.classList.toggle("reduce-motion"); localStorage.setItem(MOTION_KEY, off ? "1" : "0"); });
 
 // Colour themes, unlocked by clearing the seven rooms. Remembered in this browser. Contrast is tested like the default theme.
-const THEMES = ["green", "amber", "ice"] as const;
+const THEMES = ["green", "ice", "white"] as const;  // your phosphor; Rien stays amber
 const THEME_KEY = "rien.theme";
 const currentTheme = () => localStorage.getItem(THEME_KEY) ?? "green";
 const applyTheme = (name: string) => {
@@ -159,16 +162,21 @@ function closeMenu(): void { document.querySelector(".drawer")?.remove(); }
 export function openMenu(open: Group = ui.group): void {
   closeMenu();
   const choose = (g: Group, it: Item) => () => { closeMenu(); at(g, it.key); it.run?.(); };
-  const row = (g: Group, it: Item, cls = "") => {
-    const b = el("button", { type: "button", class: `item ${cls}`.trim(), disabled: !it.run, "aria-current": ui.here === it.key ? "page" : null },
-      it.icon ? icon(it.icon) : null,
-      el("span", { class: "item-text" }, el("span", { class: "item-t" }, it.label), it.note ? el("span", { class: "item-n" }, it.note) : null));
+  // every row is the same grid: [icon column][name][end], so all names start at one edge and every row is one height
+  const row = (g: Group, it: Item) => {
+    const b = el("button", { type: "button", class: `item${g === "ARCADE" && !it.icon ? " game" : ""}`, disabled: !it.run,
+      "aria-current": ui.here === it.key ? "page" : null },
+      el("span", { class: "slot" }, it.icon ? icon(it.icon) : null),
+      el("span", { class: "item-t" }, it.label),
+      el("span", { class: "end" }, it.locked ? icon("lock") : null));
     if (it.run) b.addEventListener("click", choose(g, it));
     return b;
   };
-  const group = (g: Group, ...body: HTMLElement[]) => {
-    const summary = el("summary", {}, icon(GROUP_ICON[g], "g-ico"), el("span", { class: "g-name" }, g), icon("chevron", "g-chev"));
-    const d = el("details", { class: "group", open: g === open, "data-group": g }, summary, ...body);
+  const group = (g: Group) => {
+    const summary = el("summary", {}, el("span", { class: "slot" }, icon(GROUP_ICON[g])), el("span", { class: "g-name" }, g),
+      el("span", { class: "end" }, icon("chevron", "g-chev")));
+    const d = el("details", { class: "group", open: g === open, "data-group": g }, summary,
+      el("div", { class: "items" }, ...items(g).map((it) => row(g, it))));
     // an accordion: opening one closes the others, so the menu stays short. On the tap itself, not on the "toggle" event: that
     // event also fires (late) for the group the menu opens with, and would close a group opened just after.
     summary.addEventListener("click", () => {
@@ -176,22 +184,18 @@ export function openMenu(open: Group = ui.group): void {
     });
     return d;
   };
-  const list = (g: Exclude<Group, "SYSTEM">) => el("div", { class: "items" }, ...items(g).map((it) => row(g, it)));
-  const arcade = items("ARCADE");
+  // the settings sit pinned at the bottom, always in reach; only the middle scrolls when the arcade list is open
   const panel: HTMLElement = el("nav", { class: "drawer-panel", "aria-label": "Menu" },
     el("div", { class: "drawer-head" }, el("span", { class: "wordmark" }, "RIEN"),
       el("button", { type: "button", class: "iconbtn close", "aria-label": "Close the menu", onclick: closeMenu }, icon("close"))),
-    group("CONVERSE", list("CONVERSE")),
-    group("ARCADE", el("div", { class: "items" }, ...arcade.filter((it) => it.icon).map((it) => row("ARCADE", it))),
-      el("div", { class: "items grid" }, ...arcade.filter((it) => !it.icon).map((it) => row("ARCADE", it, "tile")))),
-    group("TRAINING", list("TRAINING")),
-    group("INTEL", list("INTEL")),
-    group("SYSTEM", el("div", { class: "items sysrow" }, muteButton(), motionButton(), ...(routes.unlocked() ? [themeButton()] : []),
-      keysButton())));
+    el("div", { class: "menu-scroll" }, group("CONVERSE"), group("ARCADE"), group("TRAINING"), group("INTEL")),
+    el("div", { class: "menu-foot", role: "group", "aria-label": "Settings" },
+      muteButton(), motionButton(), ...(routes.unlocked() ? [themeButton()] : []), keysButton()));
   const overlay = el("div", { class: "drawer", role: "dialog", "aria-modal": "true", "aria-label": "Menu",
     onclick: (ev: Event) => { if (ev.target === ev.currentTarget) closeMenu(); } }, panel);
   document.body.append(overlay);
   (panel.querySelector(`details[data-group="${open}"] summary`) as HTMLElement | null)?.focus();
+  panel.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest" });
 }
 
 /** Replace the canvas. `left` sits next to the menu button (a view's own label), `right` on the right (the chat's Exit). */
