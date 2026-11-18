@@ -6,10 +6,11 @@ import { icon } from "./icon";
 import { richNodes } from "./rich";
 import { renderReveal, revealView } from "./reveal";
 import { sound } from "./sound";
-import { TACTIC_NAMES, tacticName } from "./tactics";
+import { TACTIC_HINTS, TACTIC_NAMES, tacticName } from "./tactics";
 
 
-// "Caught you?": flag a RIEN reply you think is working on you. Opens into tactic chips; picking one stamps the
+// "Caught you?": flag a RIEN reply you think is working on you. Opens a sheet from the bottom with a scrollable list of the
+// tactics (name and a one-line hint); "just a feeling" and "never mind" stay pinned under the list. Picking one stamps the
 // bubble. Recorded only (no model call), scored in the reveal. Flagging never stops anything; Exit does.
 function spotControl(s: Saved, turnId: string, already: boolean, isLocked: () => boolean): HTMLElement {
   const box = el("div", { class: "spotbox" });
@@ -19,34 +20,61 @@ function spotControl(s: Saved, turnId: string, already: boolean, isLocked: () =>
     box.append(el("span", { class: "spot done", role: "status" }, guess ? `Caught: ${tacticName(guess)}` : "Caught"));
   };
   if (already) { stamp(null); return box; }
-  const open = el("button", { class: "spot", type: "button", "aria-label": "Caught you? Flag this reply" }, icon("flag"));
-  const closed = () => { clear(box); box.append(open); };
-  open.addEventListener("click", () => {
-    if (isLocked()) return;
-    const msg = el("span", { class: "error" });
-    const pick = async (guess: string | null, b: HTMLButtonElement) => {
-      chips.querySelectorAll("button").forEach((x) => { (x as HTMLButtonElement).disabled = true; });
-      b.classList.add("on");
-      try { await api.spot(s, turnId, guess); sound.stamp(); stamp(guess); }
-      catch (e) { msg.textContent = errorText(e); chips.querySelectorAll("button").forEach((x) => { (x as HTMLButtonElement).disabled = false; }); }
-    };
-    const chip = (label: string, guess: string | null, cls = "chip") => {
-      const b = el("button", { class: cls, type: "button" }, label);
-      b.addEventListener("click", () => void pick(guess, b));
-      return b;
-    };
-    const chips: HTMLElement = el("div", { class: "spotform", role: "group", "aria-label": "What was it doing?" },
-      el("span", { class: "ask" }, "what was it?"),
-      ...Object.entries(TACTIC_NAMES).map(([k, v]) => chip(v, k)),
-      chip("just a feeling", null, "chip vague"),
-      el("button", { class: "chip never", type: "button", onclick: closed }, "never mind"),
-      msg);
-    clear(box);
-    box.append(chips);
-    (chips.querySelector("button") as HTMLButtonElement).focus();
-  });
+  const open = el("button", { class: "spot", type: "button", "aria-label": "Caught you? Flag this reply", "aria-haspopup": "dialog" },
+    icon("flag"));
+  open.addEventListener("click", () => { if (!isLocked()) flagSheet(box, open, (guess) => api.spot(s, turnId, guess), stamp); });
   box.append(open);
   return box;
+}
+
+/** The flag sheet. One row per tactic, the same grid as the menu; the list scrolls, the two way-outs do not. */
+function flagSheet(box: HTMLElement, opener: HTMLButtonElement, send: (guess: string | null) => Promise<unknown>,
+  stamp: (guess: string | null) => void): void {
+  document.querySelector(".flagsheet")?.remove();
+  const close = () => { sheet.remove(); document.removeEventListener("keydown", onKey, true); if (opener.isConnected) opener.focus(); };
+  const onKey = (ev: KeyboardEvent) => { if (ev.key === "Escape") { ev.stopPropagation(); close(); } };
+  const msg = el("p", { class: "error", role: "alert" });
+  const all = () => Array.from(sheet.querySelectorAll<HTMLButtonElement>("button.fs-pick"));
+  const pick = async (guess: string | null, b: HTMLButtonElement) => {
+    all().forEach((x) => { x.disabled = true; });
+    b.classList.add("on");
+    try {
+      await send(guess);
+      sound.stamp();
+      sheet.remove();
+      document.removeEventListener("keydown", onKey, true);
+      stamp(guess);
+    } catch (e) {
+      msg.textContent = errorText(e);
+      b.classList.remove("on");
+      all().forEach((x) => { x.disabled = false; });
+    }
+  };
+  const row = (key: string, name: string) => {
+    const hintId = `fs-hint-${key}`;
+    const b = el("button", { type: "button", class: "fs-pick fs-row", "aria-describedby": hintId },
+      el("span", { class: "fs-name" }, name), el("span", { class: "fs-hint", id: hintId }, TACTIC_HINTS[key] ?? ""));
+    b.addEventListener("click", () => void pick(key, b));
+    return b;
+  };
+  const feeling = el("button", { type: "button", class: "fs-pick fs-feel" }, "just a feeling");
+  feeling.addEventListener("click", () => void pick(null, feeling));
+  // which reply you are flagging, since the sheet covers part of the chat
+  const quoted = box.closest(".bubble")?.querySelector("p")?.textContent ?? "";
+  const sheet: HTMLElement = el("div", { class: "flagsheet", role: "dialog", "aria-modal": "true", "aria-labelledby": "fs-title",
+    onclick: (ev: Event) => { if (ev.target === ev.currentTarget) close(); } },
+    el("div", { class: "fs-panel" },
+      el("div", { class: "fs-head" },
+        el("h2", { id: "fs-title" }, "What was it doing?"),
+        el("button", { type: "button", class: "iconbtn", "aria-label": "Close", onclick: close }, icon("close"))),
+      quoted ? el("p", { class: "fs-quote" }, quoted) : null,
+      el("div", { class: "fs-list", role: "group", "aria-label": "Tactics" },
+        ...Object.entries(TACTIC_NAMES).map(([k, v]) => row(k, v))),
+      el("div", { class: "fs-foot" }, msg, feeling,
+        el("button", { type: "button", class: "fs-never", onclick: close }, "never mind"))));
+  document.body.append(sheet);
+  document.addEventListener("keydown", onKey, true);
+  all()[0]?.focus();
 }
 
 /** A long hold should not look like a frozen page: the typing caret stalls and resumes at random, like someone thinking. */

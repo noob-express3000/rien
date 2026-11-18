@@ -64,6 +64,12 @@ def main() -> int:
             page.get_by_role("button", name="Send").click()
             page.wait_for_timeout(900)
         shot("00-chat")
+        page.locator(".bubble.ai").last.get_by_role("button", name="Caught you? Flag this reply").click()
+        page.wait_for_timeout(400)
+        shot("01-flag-sheet")
+        page.locator(".fs-list").evaluate("e => { e.scrollTop = e.scrollHeight; }")
+        shot("02-flag-sheet-scrolled")
+        page.get_by_role("button", name="never mind").click()
         for item, name in (("CHAT QUIZ", "10-quiz-chat"), ("CARDS", "11-quiz-cards"), ("STUDY", "12-quiz-study")):
             nav("TRAINING", item)
             page.wait_for_timeout(800)

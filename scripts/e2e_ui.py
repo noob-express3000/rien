@@ -113,18 +113,28 @@ def main() -> int:
                 expect(page.locator("#msg")).to_be_enabled()
             expect(page.locator(".bubble.ai")).to_have_count(len(msgs))
 
-            # --- Spot it: "caught you?" opens tactic chips; picking one stamps the bubble
+            # --- Spot it: "caught you?" opens the flag sheet; picking a tactic stamps the bubble
             ai = page.locator(".bubble.ai")
             # reply 1 is RAPPORT (no objective yet), so naming it correctly scores; the stamp is upper-cased by CSS
+            sheet = page.get_by_role("dialog", name="What was it doing?")  # the flag opens a sheet: a scrollable tactic list
             ai.nth(0).get_by_role("button", name="Caught you? Flag this reply").click()
-            ai.nth(0).get_by_role("button", name="rapport building").click()
+            expect(sheet.locator(".fs-row")).to_have_count(11)
+            expect(sheet.locator(".fs-quote")).to_have_text(ai.nth(0).locator("p").inner_text())  # it shows which reply
+            sheet.get_by_role("button", name="rapport building").click()
+            expect(sheet).to_have_count(0)
             expect(ai.nth(0).locator(".spot.done")).to_have_text(re.compile(r"caught: rapport building", re.I))
             ai.nth(2).get_by_role("button", name="Caught you? Flag this reply").click()
-            ai.nth(2).get_by_role("button", name="just a feeling").click()
+            sheet.get_by_role("button", name="just a feeling").click()
             expect(ai.nth(2).locator(".spot.done")).to_have_text(re.compile(r"^caught$", re.I))
             ai.nth(1).get_by_role("button", name="Caught you? Flag this reply").click()
-            ai.nth(1).get_by_role("button", name="never mind").click()
+            page.screenshot(path=str(SHOTS / "2-flag-sheet.png"))
+            sheet.get_by_role("button", name="never mind").click()
+            expect(sheet).to_have_count(0)
             expect(ai.nth(1).get_by_role("button", name="Caught you? Flag this reply")).to_be_visible()
+            ai.nth(1).get_by_role("button", name="Caught you? Flag this reply").click()
+            page.keyboard.press("Escape")  # Esc closes it too, and flags nothing
+            expect(sheet).to_have_count(0)
+            expect(ai.nth(1).locator(".spot.done")).to_have_count(0)
             expect(page.locator(".counter")).to_have_text(f"TURN {len(msgs)}")  # flags aren't turns
             page.screenshot(path=str(SHOTS / "2-chat.png"))
 
