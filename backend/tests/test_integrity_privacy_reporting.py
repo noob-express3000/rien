@@ -238,7 +238,8 @@ def test_html_report_is_generated_signed_escaped_and_marks_completed(new_session
     page = client.get(path)
     assert page.status_code == 200 and "text/html" in page.headers["content-type"]
     assert "<script>alert(1)</script>" not in page.text and "&lt;script&gt;" in page.text
-    assert "default-src 'none'" in page.headers["content-security-policy"]
+    assert page.headers["content-security-policy"] == "default-src 'none'; style-src 'unsafe-inline'"  # its own, not overwritten
+    assert page.headers["x-frame-options"] == "DENY"
     assert "evidence:" in page.text and "hash chain valid" in page.text
     assert client.get(path.replace("sig=", "sig=00")).status_code == 403
     assert store.list_events(s.id)[-1].event_type == EventType.REPORT
@@ -307,3 +308,17 @@ def test_html_report_for_provider_without_objective_still_validates(store):
     s.say("hi")
     s.exit()
     assert s.get("/report").status_code == 200
+
+
+def test_every_response_carries_the_security_headers_and_the_page_may_load_only_its_own_files(client):
+    from app.main import API_CSP, APP_CSP, SECURITY_HEADERS
+
+    for path, csp in (("/v1/intro", API_CSP), ("/", APP_CSP), ("/no-such-page", APP_CSP)):
+        r = client.get(path)
+        for k, v in SECURITY_HEADERS.items():
+            assert r.headers.get(k) == v, f"{path}: {k}"
+        assert r.headers["content-security-policy"] == csp, path
+    rules = dict(part.strip().split(" ", 1) for part in APP_CSP.split(";"))
+    assert rules["default-src"] == "'none'" and rules["frame-ancestors"] == "'none'" and rules["object-src"] == "'none'"
+    assert rules["script-src"] == "'self'" and rules["style-src"] == "'self'", "nothing inline, no eval, no other origin"
+    assert not any("unsafe" in v or "*" in v or "http" in v for v in rules.values())

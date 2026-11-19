@@ -20,6 +20,23 @@ from .store import InMemoryStore, Store, hash_code
 
 log = logging.getLogger("rien")
 
+# Security headers on every response (2026-11-18). The page loads only its own script, stylesheet, fonts and the optional intro
+# video; nothing inline, no eval, no other origin. `data:` is the empty favicon and `blob:` the share-card download. No frames,
+# either way. HSTS is honoured over HTTPS only (the deployed site); local http is unaffected.
+APP_CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; "
+           "connect-src 'self'; media-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; "
+           "frame-ancestors 'none'; object-src 'none'")
+API_CSP = "default-src 'none'; frame-ancestors 'none'"
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "X-Frame-Options": "DENY",
+    "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Cross-Origin-Resource-Policy": "same-origin",
+}
+
 
 def build_store(s: Settings) -> Store:
     if s.storage == "aws":
@@ -69,9 +86,12 @@ def create_app(
     @app.middleware("http")
     async def _headers(request: Request, call_next):
         resp = await call_next(request)
-        resp.headers.setdefault("X-Content-Type-Options", "nosniff")
-        resp.headers.setdefault("Referrer-Policy", "no-referrer")
         path = request.url.path
+        for k, v in SECURITY_HEADERS.items():
+            resp.headers.setdefault(k, v)
+        # the page may load only its own files; the API answers JSON and may load nothing. A response that sets its own policy
+        # (the case-file report) keeps it: setdefault never overwrites.
+        resp.headers.setdefault("Content-Security-Policy", API_CSP if path.startswith("/v1/") else APP_CSP)
         if path.startswith("/v1/"):
             resp.headers.setdefault("Cache-Control", "no-store")
         elif path.startswith("/assets/"):  # Vite names these by content hash, so they never change
