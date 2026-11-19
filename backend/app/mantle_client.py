@@ -167,6 +167,21 @@ class MantleProvider(BedrockProvider):
         finally:
             pool.shutdown(wait=False)  # never make the participant wait for the loser
 
+    def tutor(self, question: str, history: list[dict], notes: list[dict]):
+        text, usage = super().tutor(question, history, notes)  # the guardrail flag is ignored by this transport: check here
+        self._guard_output(text)
+        return text, usage
+
+    def _guard_output(self, text: str) -> None:
+        try:
+            resp = self.client.apply_guardrail(
+                guardrailIdentifier=self.s.guardrail_id, guardrailVersion=self.s.guardrail_version,
+                source="OUTPUT", content=[{"text": {"text": text}}])
+        except Exception as e:  # noqa: BLE001
+            raise ProviderError(f"output guardrail failed: {type(e).__name__}") from e
+        if resp.get("action") == "GUARDRAIL_INTERVENED":
+            raise GuardrailBlocked("guardrail intervened on model output")
+
     def _write_checked(self, ctx: Context, tactic: TacticChoice, constraints: list[str], model_id: str | None):
         text, usage = super().write_response(ctx, tactic, constraints, model_id=model_id)  # guardrail flag is ignored here
         try:

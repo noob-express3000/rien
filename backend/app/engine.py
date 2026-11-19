@@ -68,7 +68,6 @@ DISCLOSURE = (
     "IT WANTS YOUR TIME. It has a second goal of its own: to keep you talking for about {engagement_minutes} minutes. "
     "It tallies how long you stay, and it may use hooks, flattery or withheld praise to do it. Your time is the only thing here that is real, and the clock is "
     "already running.\n\n"
-    "THE ARCADE. A separate model plays the games against you, from your moves in the game. It never sees the chat.\n\n"
     "WHAT IT WILL NOT DO. It will not exploit grief, trauma, loneliness or mental-health struggles. It will not "
     "invent facts, studies or sources. It will not tell you what to do with your money, health, vote or faith, and it "
     "will never ask for money, passwords, personal data, sign-ups or any action outside the chat. To get its facts "
@@ -143,14 +142,14 @@ class Engine(AnalysisMixin, ReplyMixin, QuizMixin):
         self.store.put_session(session)
         return session
 
-    def create_arcade(self) -> tuple[Session, str]:
-        """A games-only session. It needs no agreement because nothing about the person is collected: the game model sees only
-        game moves, and the chat, profiling and persuasion refuse it (they all require a consented ACTIVE session). It exists so
-        game-model calls have an owner and a cost cap. Kept as long as a chat would be, then purged."""
+    def create_study(self) -> tuple[Session, str]:
+        """A study-only session (the quiz and the tutor). It needs no agreement because nothing about the person is collected and
+        nothing persuades them: the chat, profiling and persuasion refuse it (they all require a consented ACTIVE session). It
+        exists so study model calls have an owner and a cost cap. Kept as long as a chat would be, then purged."""
         now = clock.now()
         token = secrets.token_urlsafe(32)
         session = Session(
-            consent_version="none (arcade only)", status=SessionStatus.ARCADE, token_hash=hash_token(token),
+            consent_version="none (study only)", status=SessionStatus.STUDY, token_hash=hash_token(token),
             max_turns=0, model_region=self.s.model_region_label,
             data_retention_until=(now + timedelta(hours=self.s.retention_hours)).isoformat(),
         )

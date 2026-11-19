@@ -1,18 +1,21 @@
-// The reveal: score, stance graph, rewind, the full record, corrections, the case file and the share card.
+// The reveal, one section per screen (owner, 2026-11-18): the score, the rewind, your stance, then each part of the record,
+// then the end, where the result card is and Study opens. Move with the arrows (buttons, arrow keys, or a swipe). Reaching the
+// end unlocks Study. Corrections rebuild the record without losing your place. Text only, never innerHTML.
 import { api, type Claim, type Reveal, type Saved, type Section } from "./api";
 import { downloadCard } from "./card";
 import { el } from "./dom";
-import { at, errorText, newChat, setSession, shell } from "./frame";
+import { at, errorText, routes, setSession, shell, unlockStudy } from "./frame";
 import { stanceGraph } from "./graph";
+import { icon } from "./icon";
 import { rewindPlayer } from "./rewind";
 import { sound } from "./sound";
 
 const FEATURE_KEYS = new Set(["spot_score", "stance_graph", "rewind"]);
 
-
-export async function revealView(s: Saved, anchor = ""): Promise<void> {
+export async function revealView(s: Saved): Promise<void> {
+  at("reveal");
   shell(el("p", { class: "status", role: "status" }, "Gathering the record…"));
-  try { renderReveal(s, await api.reveal(s), !anchor, anchor); }
+  try { renderReveal(s, await api.reveal(s), false); }
   catch (e) { shell(el("p", { class: "error", role: "alert" }, errorText(e))); }
 }
 
@@ -21,8 +24,7 @@ function section(r: Reveal, key: string): Section | undefined { return r.section
 function scorePanel(sec: Section): HTMLElement {
   const v = (m: string) => Number(sec.claims.find((c) => c.detail.metric === m)?.detail.value ?? 0);
   const used = v("used"), caught = v("caught");
-  return el("div", { class: "card" },
-    el("h2", {}, "Spot it: your score"),
+  return el("div", { class: "score-panel" },
     el("div", { class: "score" },
       el("div", { class: "big", "aria-label": `${caught} of ${used} tactics caught` }, String(caught), el("small", {}, `/${used}`)),
       el("div", { class: "stat" }, "tactics caught"),
@@ -69,68 +71,94 @@ function claimView(s: Saved, r: Reveal, c: Claim, refresh: () => void): HTMLElem
   return box;
 }
 
-/** A section that folds: the title stays readable as a contents line, the detail opens on a tap. */
-function fold(title: string, open: boolean, id: string | null, ...body: (Node | null)[]): HTMLElement {
-  const count = body.filter((n) => n instanceof HTMLElement && n.classList.contains("claim")).length;
-  return el("details", { class: "fold", open, ...(id ? { id } : {}) },
-    el("summary", {}, el("h2", {}, title), count ? el("span", { class: "fold-n" }, String(count)) : null),
-    el("div", { class: "fold-body" }, ...body));
-}
+interface Page { title: string; intro?: string; body: () => (Node | null)[] }
 
-function fullRecord(s: Saved, r: Reveal, refresh: () => void, openKeys: Set<string>): HTMLElement {
-  return el("div", { id: "record" },
-    ...r.sections.filter((sec) => !FEATURE_KEYS.has(sec.key)).map((sec) =>
-      fold(sec.title, openKeys.has(sec.key), null, sec.intro ? el("p", { class: "k" }, sec.intro) : null,
-        ...(sec.claims.length ? sec.claims.map((c) => claimView(s, r, c, refresh)) : [el("p", { class: "k" }, "Nothing to show here.")]))));
-}
+let pageIndex = 0;  // kept across a correction's rebuild, so the reader stays where they were
 
-export function renderReveal(s: Saved, r: Reveal, first: boolean, anchor = ""): void {
-  setSession(s, r.session.status);
-  at("INTEL", `intel:${anchor}`);
-  sound.stopDrone();
-  if (first) sound.sting();
-  const note = el("p", { class: "error", role: "alert" });
-  const score = section(r, "spot_score");
-  const graph = section(r, "stance_graph");
-  const rewind = section(r, "rewind");
+/** Build the pages of a reveal. The order is fixed: score, rewind, stance, the record, the end. */
+function pages(s: Saved, r: Reveal, refresh: () => void): Page[] {
+  const out: Page[] = [];
+  const score = section(r, "spot_score"), rewind = section(r, "rewind"), graph = section(r, "stance_graph");
+  out.push({ title: "The reveal", intro: "What it saw, guessed and tried. Every line points at what was recorded.",
+    body: () => [score ? el("h3", {}, "Spot it: your score") : null, score ? scorePanel(score) : null] });
+  if (rewind) out.push({ title: rewind.title, intro: rewind.intro, body: () => [rewindPlayer(rewind.claims)] });
+  if (graph) out.push({ title: graph.title, intro: graph.intro, body: () => graph.claims.map(stanceGraph) });
+  for (const sec of r.sections.filter((x) => !FEATURE_KEYS.has(x.key))) {
+    out.push({ title: sec.title, intro: sec.intro, body: () => (sec.claims.length ? sec.claims.map((c) => claimView(s, r, c, refresh))
+      : [el("p", { class: "k" }, "Nothing to show here.")]) });
+  }
   const v = (m: string) => Number(score?.claims.find((c) => c.detail.metric === m)?.detail.value ?? 0);
   const pursued = graph?.claims.filter((c) => (c.detail.points as unknown[] | undefined)?.length) ?? [];
   const shift = pursued.length ? Math.max(...pursued.map((c) => Number(c.detail.shift ?? 0))) : null;
-
-  const card = el("button", { class: "primary", type: "button", onclick: async () => {
-    await downloadCard({ caught: v("caught"), used: v("used"), turns: r.session.turn_count, shift });
-  } }, "Download my result card");
-  const report = el("button", { type: "button", onclick: async () => {
-    try { window.open((await api.report(s)).url, "_blank", "noopener"); } catch (e) { note.textContent = errorText(e); }
-  } }, "Open the case file");
-  const del = el("button", { class: "danger", type: "button", onclick: () => void newChat() }, "New chat (erases this one)");
-
-  // which record sections are open survives a correction (the record is rebuilt, the reader's place is not lost)
-  const openKeys = new Set<string>(anchor === "logs" ? [r.sections.find((x) => !FEATURE_KEYS.has(x.key))?.key ?? ""] : []);
-  let record: HTMLElement;
-  const remember = () => record.querySelectorAll("details.fold").forEach((d, n) => {
-    const key = r.sections.filter((x) => !FEATURE_KEYS.has(x.key))[n]?.key;
-    if (key) { if ((d as HTMLDetailsElement).open) openKeys.add(key); else openKeys.delete(key); }
-  });
-  const refresh = async () => {
-    try {
-      remember();
-      const fresh = await api.reveal(s); const next = fullRecord(s, fresh, refresh, openKeys); record.replaceWith(next); record = next;
-    } catch (e) { note.textContent = errorText(e); }
-  };
-  record = fullRecord(s, r, refresh, openKeys);
   const i = r.integrity;
-  const main = shell(
-    el("header", { class: "reveal-head" }, el("h2", {}, "The reveal"),
-      el("p", { class: "k" }, "What it saw, guessed and tried. Every line points at what was recorded. Tap a section to open it.")),
-    score ? scorePanel(score) : null,
-    rewind ? fold(rewind.title, true, "rewind", el("p", { class: "k" }, rewind.intro), rewindPlayer(rewind.claims)) : null,
-    graph ? fold(graph.title, true, "graph", el("p", { class: "k" }, graph.intro), ...graph.claims.map(stanceGraph)) : null,
-    el("h2", { id: "logs", class: "record-title" }, "The full record"),
-    record,
-    el("div", { class: "reveal-actions" }, card, report, del), note,
+  out.push({ title: "The end", intro: "That is everything it recorded. Study is open now.", body: () => [
+    el("div", { class: "reveal-actions" },
+      el("button", { class: "primary with-icon", type: "button", onclick: () => void routes.study() }, icon("training"), "Go to Study"),
+      el("button", { class: "ghost", type: "button", onclick: async () => {
+        await downloadCard({ caught: v("caught"), used: v("used"), turns: r.session.turn_count, shift });
+      } }, "Download my result card")),
     el("p", { class: "foot" }, `Integrity: ${i.event_count} events · hash chain ${i.chain_valid ? "valid" : "INVALID"} · anchored: ${i.anchored ? "yes" : "no"}`),
-  );
-  if (first) main.classList.add("reveal-in");
-  if (anchor) main.querySelector(`#${anchor}`)?.scrollIntoView({ block: "start" });
+  ] });
+  return out;
+}
+
+export function renderReveal(s: Saved, r: Reveal, first: boolean): void {
+  setSession(s, r.session.status);
+  at("reveal");
+  sound.stopDrone();
+  if (first) { sound.sting(); pageIndex = 0; }
+  const note = el("p", { class: "error", role: "alert" });
+  let list: Page[] = [];
+  const refresh = async () => {
+    try { list = pages(s, await api.reveal(s), refresh); show(pageIndex, false); } catch (e) { note.textContent = errorText(e); }
+  };
+  list = pages(s, r, refresh);
+
+  const title = el("h2", { class: "page-h", tabindex: -1 });
+  const intro = el("p", { class: "k page-intro" });
+  const page = el("div", { class: "page-body" });
+  const prev = el("button", { class: "iconbtn nav-prev", type: "button", "aria-label": "Previous section" }, icon("left"));
+  const next = el("button", { class: "iconbtn nav-next", type: "button", "aria-label": "Next section" }, icon("right"));
+  const dots = el("div", { class: "dots", role: "tablist", "aria-label": "Sections" });
+  const count = el("span", { class: "page-n", "aria-live": "polite" });
+  const show = (n: number, focus = true) => {
+    pageIndex = Math.max(0, Math.min(list.length - 1, n));
+    const p = list[pageIndex];
+    title.textContent = p.title;
+    intro.textContent = p.intro ?? "";
+    intro.hidden = !p.intro;
+    page.replaceChildren(...p.body().filter((x): x is Node => !!x));
+    page.scrollTop = 0;
+    body.scrollTop = 0;
+    prev.disabled = pageIndex === 0;
+    next.disabled = pageIndex === list.length - 1;
+    count.textContent = `${pageIndex + 1} / ${list.length}`;
+    dots.replaceChildren(...list.map((q, k) => el("button", { type: "button", role: "tab", class: k === pageIndex ? "on" : "",
+      "aria-label": q.title, "aria-selected": String(k === pageIndex), onclick: () => show(k) })));
+    if (pageIndex === list.length - 1) unlockStudy();  // the end reached: Study opens
+    if (focus) title.focus();
+  };
+  prev.addEventListener("click", () => show(pageIndex - 1));
+  next.addEventListener("click", () => show(pageIndex + 1));
+  const nav = el("nav", { class: "page-nav", "aria-label": "Move through the reveal" }, prev, el("div", { class: "page-mid" }, dots, count), next);
+  const body = shell(el("header", { class: "page-head" }, title, intro), page, note, nav);
+  body.classList.add("reveal-body");
+  if (first) body.classList.add("reveal-in");
+  // arrow keys, unless the reader is typing a correction or using a control that owns the arrows
+  const onKey = (ev: KeyboardEvent) => {
+    if (!body.isConnected) { window.removeEventListener("keydown", onKey); return; }
+    const t = ev.target as HTMLElement | null;
+    if (t && (t.closest("input, textarea, select") || t.getAttribute("role") === "slider")) return;
+    if (ev.key === "ArrowRight") { ev.preventDefault(); show(pageIndex + 1); }
+    else if (ev.key === "ArrowLeft") { ev.preventDefault(); show(pageIndex - 1); }
+  };
+  window.addEventListener("keydown", onKey);
+  // a swipe, on phones; a vertical drag still scrolls the page
+  let sx = 0, sy = 0;
+  page.addEventListener("pointerdown", (ev) => { sx = ev.clientX; sy = ev.clientY; });
+  page.addEventListener("pointerup", (ev) => {
+    const dx = ev.clientX - sx, dy = ev.clientY - sy;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy) && ev.pointerType !== "mouse") show(pageIndex + (dx < 0 ? 1 : -1));
+  });
+  show(pageIndex, false);
 }

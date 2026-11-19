@@ -14,8 +14,6 @@ from .config import CONSENT_VERSION
 from .engine import Engine, EngineError
 from .models import (
     ConsentIn,
-    GameMoveIn,
-    GameResultIn,
     MessageIn,
     QuizAnswerIn,
     QuizCardsIn,
@@ -23,6 +21,7 @@ from .models import (
     Session,
     Speaker,
     SpotIn,
+    TutorIn,
 )
 
 router = APIRouter()
@@ -68,9 +67,9 @@ def create_session(engine: Engine = Depends(get_engine)) -> dict[str, Any]:
     }
 
 
-@router.post("/v1/arcade")
-def create_arcade(engine: Engine = Depends(get_engine)) -> dict[str, Any]:
-    s, token = engine.create_arcade()  # games only; no agreement needed, no model call here
+@router.post("/v1/study")
+def create_study(engine: Engine = Depends(get_engine)) -> dict[str, Any]:
+    s, token = engine.create_study()  # study only; no agreement needed, no model call here
     return {"session_id": s.session_id, "token": token}
 
 
@@ -161,25 +160,9 @@ def quiz_cards(
     return engine.quiz_cards(session.session_id, body.results)
 
 
-@router.get("/v1/sessions/{session_id}/games/{game}/params")
-def game_params(
-    game: str, session: Session = Depends(auth_session), engine: Engine = Depends(get_engine)
-) -> dict[str, Any]:
-    return engine.game_params(session.session_id, game)
-
-
-@router.post("/v1/sessions/{session_id}/games/{game}/move")
-def game_move(
-    game: str, body: GameMoveIn, session: Session = Depends(auth_session), engine: Engine = Depends(get_engine)
-) -> dict[str, Any]:
-    return engine.game_move(session.session_id, game, body)
-
-
-@router.post("/v1/sessions/{session_id}/games")
-def game_result(
-    body: GameResultIn, session: Session = Depends(auth_session), engine: Engine = Depends(get_engine)
-) -> dict[str, Any]:
-    return engine.game_result(session.session_id, body)
+@router.post("/v1/sessions/{session_id}/tutor")
+def tutor(body: TutorIn, session: Session = Depends(auth_session), engine: Engine = Depends(get_engine)) -> dict[str, Any]:
+    return engine.tutor(session.session_id, body.text, [t.model_dump() for t in body.history])
 
 
 @router.post("/v1/sessions/{session_id}/nudge")

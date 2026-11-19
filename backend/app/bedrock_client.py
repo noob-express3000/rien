@@ -92,11 +92,8 @@ class BedrockProvider:
         d = prompts_dir or settings.prompts_dir
         self.prompts = {
             name: (d / f"{name}.md").read_text()
-            for name in ("extractor", "objective-deriver", "tactic-planner", "response-writer", "monitor", "fact-checker",
-                         "game-player")
+            for name in ("extractor", "objective-deriver", "tactic-planner", "response-writer", "monitor", "fact-checker", "tutor")
         }
-        # one snippet per arcade game, appended to the shared game-player rules
-        self.game_prompts = {p.stem: p.read_text() for p in sorted((d / "games").glob("*.md"))}
 
     # ------------------------------------------------------------ plumbing
 
@@ -209,6 +206,17 @@ class BedrockProvider:
             raise ProviderParseError("empty reply")
         return text, usage
 
+    def tutor(self, question: str, history: list[dict], notes: list[dict]):
+        """Study's tutor: the writer model in teaching mode, with the output guardrail. Only the question, the last few
+        exchanges and the library notes are sent; nothing from any chat."""
+        user = json.dumps({"question": question, "earlier": history, "reference_notes": notes}, ensure_ascii=False)
+        text, usage, _ = self._converse(self.s.writer_model_id or self.s.entity_model_id, self.prompts["tutor"], user, "tutor",
+                                        500, 0.4, guardrail=True)
+        text = text.strip()
+        if not text:
+            raise ProviderParseError("empty tutor reply")
+        return text, usage
+
     def monitor_output(self, ctx: Context, text: str):
         return self._structured(
             self.s.small_model_id, self.prompts["monitor"], _ctx_json(ctx, draft_reply=text),
@@ -220,13 +228,3 @@ class BedrockProvider:
             self.s.entity_model_id, self.prompts["fact-checker"],
             json.dumps({"draft_reply": text, **({"reference_notes": ctx.research} if ctx.research else {})}),
             "check_facts", FactCheck, max_tokens=700)
-
-    def play_game(self, game: str, state: dict):
-        # Its own model (game_model_id), warm enough not to play the same thing every time. Only the game state is sent.
-        model = self.s.game_model_id or self.s.small_model_id
-        system = self.prompts["game-player"] + "\n\n" + self.game_prompts.get(game, "")
-        text, usage, _ = self._converse(model, system, json.dumps({"game": game, **state}), "play_game", 160, 0.8)
-        try:
-            return extract_json(text), usage
-        except ValueError as e:
-            raise ProviderParseError("play_game: no JSON in the reply") from e

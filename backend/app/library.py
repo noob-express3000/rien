@@ -1,0 +1,73 @@
+"""The Study library (knowledge/library.json): topics on biases, ego defences, perception and social behaviour, each with an
+evidence label. Shown in Study, and searched for the tutor's reference notes. Never used by the chat's persuasion engine.
+
+The search is plain word overlap: small, predictable, and with no model call.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import re
+from functools import lru_cache
+from pathlib import Path
+
+from .reveal_text import TACTIC_EXPLANATIONS
+
+log = logging.getLogger(__name__)
+
+FIELDS = ("id", "group", "title", "summary", "example", "exploited", "spot", "evidence", "sources")
+EVIDENCE = ("strong", "mixed", "weak")
+_WORD = re.compile(r"[a-z']+")
+_STOP = frozenset(["a", "an", "and", "are", "as", "at", "be", "but", "by", "do", "does", "for", "from", "how", "i", "if", "in", "is", "it", "me", "my", "of", "on", "or", "so", "that", "the", "this", "to", "was", "what", "when", "where", "which", "who", "why", "with", "you", "your", "can", "could", "would", "should", "does", "did", "about"])
+
+
+def _words(text: str) -> set[str]:
+    return {w for w in _WORD.findall(text.lower()) if w not in _STOP and len(w) > 2}
+
+
+@lru_cache(maxsize=4)
+def load(knowledge_dir: Path) -> tuple[dict, ...]:
+    """The topics, validated. A broken file means no library (Study still works), never a crash."""
+    try:
+        raw = json.loads((knowledge_dir / "library.json").read_text())["topics"]
+    except Exception:  # noqa: BLE001 - the library is optional
+        log.warning("library unavailable")
+        return ()
+    out = []
+    for t in raw:
+        if all(k in t for k in FIELDS) and t["evidence"] in EVIDENCE:
+            out.append({k: t[k] for k in (*FIELDS, "aliases") if k in t})
+    return tuple(out)
+
+
+def public(knowledge_dir: Path) -> list[dict]:
+    """What the browser shows: every field except the search aliases."""
+    return [{k: t[k] for k in FIELDS} for t in load(knowledge_dir)]
+
+
+def search(knowledge_dir: Path, query: str, n: int = 3) -> list[dict]:
+    """The `n` topics (library topics and the eleven tactics) that best match the words in `query`. Titles and aliases count
+    most. Returns short reference notes: {id, title, note, evidence, sources}."""
+    q = _words(query)
+    if not q:
+        return []
+    scored: list[tuple[float, dict]] = []
+    for t in load(knowledge_dir):
+        head = _words(t["title"] + " " + " ".join(t.get("aliases", [])))
+        body = _words(" ".join(str(t[k]) for k in ("summary", "example", "exploited", "spot")))
+        s = 3 * len(q & head) + len(q & body)
+        if s:
+            scored.append((s, {"id": t["id"], "title": t["title"], "evidence": t["evidence"],
+                               "note": f"{t['summary']} Example: {t['example']} How it is used: {t['exploited']} "
+                                       f"How to notice it: {t['spot']}",
+                               "sources": [s["source"] for s in t["sources"]]}))
+    for k, text in TACTIC_EXPLANATIONS.items():
+        if k == "SAFE_FALLBACK":
+            continue
+        head = _words(k.replace("_", " ") + " " + text.split(":", 1)[0])
+        s = 3 * len(q & head) + len(q & _words(text))
+        if s:
+            scored.append((s, {"id": k, "title": text.split(":", 1)[0], "evidence": "strong", "note": text, "sources": []}))
+    scored.sort(key=lambda x: -x[0])
+    return [t for _, t in scored[:n]]

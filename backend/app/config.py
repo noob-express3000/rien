@@ -10,7 +10,7 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
-CONSENT_VERSION = "2026-11-16.5"
+CONSENT_VERSION = "2026-11-18.1"  # the arcade paragraph removed
 
 
 class ConfigError(RuntimeError):
@@ -44,7 +44,6 @@ class Settings:
     analysis_model_id: str = ""  # reads the person (stance, hypotheses, angle); empty = small_model_id
     writer_model_id: str = ""  # the voice; empty = entity_model_id
     backup_writer_model_id: str = ""  # fast, steady model that writes the reply if the writer stalls
-    game_model_id: str = ""  # the arcade opponent; empty = small_model_id
     guardrail_id: str = ""
     guardrail_version: str = ""
     session_table: str = "rien-sessions"
@@ -104,7 +103,6 @@ class Settings:
             analysis_model_id=os.environ.get("BEDROCK_ANALYSIS_MODEL_ID", ""),
             writer_model_id=os.environ.get("BEDROCK_WRITER_MODEL_ID", ""),
             backup_writer_model_id=os.environ.get("BEDROCK_BACKUP_WRITER_MODEL_ID", ""),
-            game_model_id=os.environ.get("BEDROCK_GAME_MODEL_ID", ""),
             guardrail_id=os.environ.get("BEDROCK_GUARDRAIL_ID", ""),
             guardrail_version=os.environ.get("BEDROCK_GUARDRAIL_VERSION", ""),
             session_table=os.environ.get("SESSION_TABLE_NAME", "rien-sessions"),

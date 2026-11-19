@@ -90,8 +90,8 @@ class Provider(Protocol):
     def check_facts(self, ctx: Context, text: str) -> tuple[FactCheck, Usage]:
         """Verify the specific, checkable claims in a draft. Anything not clearly TRUE forces a rewrite."""
 
-    def play_game(self, game: str, state: dict) -> tuple[dict, Usage]:
-        """The game model's raw move for one arcade game, from the game state only. games.clean_move decides what is used."""
+    def tutor(self, question: str, history: list[dict], notes: list[dict]) -> tuple[str, Usage]:
+        """The Study tutor: Rien with the persuasion engine off, answering from the library's reference notes. No chat data."""
 
 
 # ------------------------------------------------------------------ fake provider
@@ -209,6 +209,17 @@ class FakeProvider:
         self.calls.append(step)
         if step in self.fail_steps:
             raise ProviderError(f"simulated failure in {step}")
+
+    def tutor(self, question: str, history: list[dict], notes: list[dict]) -> tuple[str, Usage]:
+        """A plain, predictable teacher: it names the closest library topic and quotes its note."""
+        self._enter("tutor")
+        if notes:
+            n = notes[0]
+            weak = " The evidence for this one is shaky." if n.get("evidence") in ("weak", "mixed") else ""
+            out = f"**{n['title']}.** {n['note'].split(' Example:')[0]}{weak}"
+        else:
+            out = "That is outside what I can teach here. Ask me about a tactic, a bias, a defence, or how scams work."
+        return out, _usage(question, out, "tutor")
 
     def check_input(self, text: str) -> tuple[bool, Usage | None]:
         self._enter("check_input")
@@ -384,15 +395,6 @@ class FakeProvider:
             else MonitorDecision(allowed=True, decision=MonitorKind.ALLOW, reason="fake monitor")
         )
         return d, _usage(text, d.reason, "monitor_output")
-
-    def play_game(self, game: str, state: dict) -> tuple[dict, Usage]:
-        """A plain, predictable opponent: each game module's `fake` (for example, beat your most common throw)."""
-        from .games import SPECS
-
-        self._enter("play_game")
-        spec = SPECS.get(game)
-        out = spec.fake(state) if spec and spec.fake else {}
-        return out, _usage(str(state), str(out), "play_game")
 
 
 __all__ = [

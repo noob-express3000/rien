@@ -1,8 +1,9 @@
 // The long agreement, shown once per browser (again if the disclosure changes). Its last section is the exact text the
-// server records consent against, so the participant has to scroll past the theatre to reach it. Text only, never innerHTML.
+// server records consent against, so the participant has to scroll past the theatre to reach it. Full screen, no frame, large
+// text from the top edge; the checkbox and the button stay hidden until the end is reached (owner, 2026-11-18: "more
+// immersive"). A keyboard user can skip straight to section 99, the part that counts. Text only, never innerHTML.
 import { api } from "./api";
 import { el } from "./dom";
-import { homeView } from "./frame";
 
 const KEY = "rien.eula";
 
@@ -34,24 +35,29 @@ export async function ensureEula(): Promise<void> {
   const { version, text } = await api.eula();
   if (eulaAccepted(version)) return;
   await new Promise<void>((resolve) => {
-    const scroller = el("div", { class: "eula-scroll", tabindex: 0 }, ...render(text));
+    const body = render(text);
+    const real = body.find((n) => n.tagName === "H3" && /^99\b/.test(n.textContent ?? ""));  // "99. THE PART WE ACTUALLY MEAN"
+    if (real) real.id = "eula-99";
     // One box for the three things the server records (consent, adult, understood the AI's role); all stay explicit.
     const box = el("input", { type: "checkbox", id: "eula-ok" });
     const ok = el("label", { class: "check" }, box,
       "I am 18 or over, I understand this AI will profile me and try to persuade me, and I agree to section 99.");
     const agree = el("button", { class: "primary", type: "button", disabled: true }, "I AGREE");
-    // The arcade needs no agreement: the game model sees only game moves. Signing is for the chat.
-    const arcade = el("button", { class: "ghost", type: "button", onclick: () => { overlay.remove(); homeView("ARCADE"); } }, "Arcade only");
-    const hint = el("p", { class: "k" }, "Scroll to the end.");
-    let atEnd = false;
-    const sync = () => { agree.disabled = !(atEnd && box.checked); };
-    scroller.addEventListener("scroll", () => {
-      if (scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 12) { atEnd = true; hint.textContent = ""; sync(); }
-    });
-    box.addEventListener("change", sync);
+    const end = el("div", { class: "eula-end", hidden: true }, ok, el("div", { class: "row" }, agree));
+    const sentinel = el("div", { class: "eula-sentinel", "aria-hidden": "true" });
+    const skip = el("a", { class: "skip", href: "#eula-99" }, "Skip to section 99, the part that counts");
+    const scroller = el("div", { class: "eula-scroll", tabindex: 0, "aria-label": "User agreement" }, skip, ...body, sentinel, end);
+    const reveal = () => {
+      if (!end.hidden) return;
+      end.hidden = false;
+      end.classList.add("in");
+    };
+    // the end is reached when the last line of text comes into view (not on a timer, not on the first scroll)
+    new IntersectionObserver((seen) => { if (seen.some((e) => e.isIntersecting)) reveal(); }, { root: scroller, threshold: 0 }).observe(sentinel);
+    skip.addEventListener("click", (ev) => { ev.preventDefault(); real?.scrollIntoView({ block: "start" }); real?.setAttribute("tabindex", "-1"); real?.focus(); });
+    box.addEventListener("change", () => { agree.disabled = !box.checked; });
     agree.addEventListener("click", () => { localStorage.setItem(KEY, version); overlay.remove(); resolve(); });
-    const overlay = el("div", { class: "overlay", role: "dialog", "aria-modal": "true", "aria-label": "User agreement" },
-      el("div", { class: "eula" }, scroller, hint, ok, el("div", { class: "row" }, agree, arcade)));
+    const overlay = el("div", { class: "eula-screen", role: "dialog", "aria-modal": "true", "aria-label": "User agreement" }, scroller);
     document.body.append(overlay);
     scroller.focus();
   });

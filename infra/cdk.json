@@ -10,7 +10,6 @@
     "analysis_model_id": "openai.gpt-oss-120b",
     "writer_model_id": "moonshotai.kimi-k2.5",
     "backup_writer_model_id": "zai.glm-4.7",
-    "game_model_id": "openai.gpt-oss-20b",
     "exa_secret_name": "RIEN_EXA",
     "guardrail_id": "fkq5aa8gktlj",
     "guardrail_version": "7",

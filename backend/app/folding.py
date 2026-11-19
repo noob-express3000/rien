@@ -23,7 +23,7 @@ class View:
     inputs: list[Event] = field(default_factory=list)
     ratings: list[Event] = field(default_factory=list)
     spots: dict[str, Event] = field(default_factory=dict)  # entity turn id -> first SPOT event
-    activity: dict[str, list[Event]] = field(default_factory=dict)  # QUIZ_* and GAME events by type
+    activity: dict[str, list[Event]] = field(default_factory=dict)  # QUIZ_* events by type (and retired GAME events from older sessions)
     consent: Event | None = None
     debrief: Event | None = None
     exit_event: Event | None = None

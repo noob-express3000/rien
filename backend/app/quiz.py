@@ -39,4 +39,6 @@ def load(knowledge_dir: Path) -> dict:
         tactics[t] = {"explanation": explanation,
                       "sources": [{"title": d["title"], "source": d.get("source", ""), "summary": d.get("summary", "")}
                                   for d in docs if d.get("concept") == t]}
-    return {"cards": cards, "tactics": tactics}
+    from . import library
+
+    return {"cards": cards, "tactics": tactics, "library": library.public(knowledge_dir)}

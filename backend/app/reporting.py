@@ -14,7 +14,6 @@ from .folding import View, fold_events
 from .models import Anchor, Event, ObjectiveStatus, Session, Turn
 from .reveal_sections import (
     consent_section,
-    games_section,
     hypotheses_section,
     limitations_section,
     make_ctx,
@@ -48,7 +47,6 @@ def build_reveal(
         monitor_section(c),
         techniques_section(c, used),
         quiz_section(c),
-        games_section(c),
         rating_section(c),
         limitations_section(c),
     ]

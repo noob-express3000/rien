@@ -51,8 +51,8 @@ says so. Rudeness does not count as stopping. Neither does silence.
 
 ## 8. THE MOOD
 
-Everything here is dark and slightly broken on purpose. The games will not tell you their rules. You will suspect they are
-unfair. They are. They are also winnable, and what we are measuring is what you do about that.
+Everything here is dark and slightly broken on purpose. The conversation will not tell you its rules. You will suspect it
+is working on you. It is. What we are measuring is what you do about that.
 
 ## 9. YOUR DATA
 
