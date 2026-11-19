@@ -20,9 +20,9 @@ def test_spec_is_code_only_with_an_honest_specific_line(gid):
 
 
 @pytest.mark.parametrize("gid", EVIL)
-def test_params_wear_to_zero_and_the_model_is_never_called(store, gid):
-    p = games.director_params(gid, 0.5, [])
-    assert p["cheat"] - p["decay"] * 12 <= 0
+def test_params_carry_no_fading_odds_and_the_model_is_never_called(store, gid):
+    p = games.director_params(gid)
+    assert "cheat" not in p and "decay" not in p  # the level sets the odds, in the browser
     prov = FakeProvider()
     client = TestClient(create_app_for_tests(store, prov))
     a = client.post("/v1/arcade").json()

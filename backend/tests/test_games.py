@@ -22,28 +22,25 @@ def _result(**over):
     return {**base, **over}
 
 
-def test_a_guarded_participant_starts_against_a_meaner_director_and_grit_softens_it():
-    calm, guarded = games.director_params("rps", 0.0, []), games.director_params("rps", 1.0, [])
-    assert guarded["cheat"] > calm["cheat"] and 0.2 <= calm["cheat"] < guarded["cheat"] <= 0.8
-    after_grit = games.director_params("rps", 1.0, [{"retries_after_loss": 12}])
-    assert after_grit["cheat"] < guarded["cheat"]
-    assert games.director_params("rps", 0.5, [])["decay"] > 0
-    assert games.FAIR["maze"] and not any(games.FAIR[g] for g in games.GAMES if g != "maze"), "only the maze plays fair"
-
-
-def test_every_game_is_winnable_the_odds_reach_zero():
+def test_the_server_sends_no_fading_odds_the_level_decides_and_only_the_maze_plays_fair():
     for g in games.GAMES:
-        p = games.director_params(g, 1.0, [])
-        assert p["cheat"] - p["decay"] * 12 <= 0  # a dozen rounds of grit and the cheating is gone
+        p = games.director_params(g)
+        assert "cheat" not in p and "decay" not in p, "the odds come from the level, in the browser, and never fade"
+        assert p["rounds_to_win"] >= 1
+    assert games.FAIR["maze"] and not any(games.FAIR[g] for g in games.GAMES if g != "maze"), "only the maze plays fair"
+    assert not any("fell by a fixed step" in t or "the less often it did" in t for t in games.HOW_IT_CHEATED.values())
 
 
 def test_params_and_results_are_recorded_and_unknown_games_rejected(store):
     s = _session(store)
-    assert s.get("/games/rps/params").json()["cheat"] > 0
+    assert s.get("/games/rps/params").json()["rounds_to_win"] >= 1
     assert s.get("/games/chess/params").status_code == 404
     assert s.post("/games", _result()).json()["recorded"] is True
     assert s.post("/games", _result(game="chess")).status_code == 404
     assert s.post("/games", _result(wins=999)).status_code == 422  # bounded input
+    assert s.post("/games", _result(level=6)).status_code == 422
+    assert s.post("/games", _result(odds=1.5)).status_code == 422
+    assert s.post("/games", _result(level=3, odds=0.62)).json()["recorded"] is True
 
 
 @pytest.mark.parametrize("game", games.GAMES)
@@ -70,3 +67,14 @@ def test_a_session_with_nothing_played_still_gets_an_honest_rating_section(store
     s.exit()
     secs = {x["key"]: x for x in s.get("/reveal").json()["sections"]}
     assert "games" not in secs and "Nothing to rate" in secs["rating"]["claims"][0]["text"]
+
+
+def test_the_reveal_names_the_level_and_the_odds_and_never_says_the_cheating_faded(store):
+    s = _session(store)
+    s.say("hello there")
+    s.post("/games", _result(game="poker", won=False, level=4, odds=0.95, director_acts=6))
+    s.exit()
+    secs = {x["key"]: x for x in s.get("/reveal").json()["sections"]}
+    text = " ".join(c["text"] for c in secs["games"]["claims"])
+    assert "Level 4 of 5" in text and "up to 95%" in text and "more while you were ahead" in text
+    assert "never let up" in secs["games"]["intro"] and "always winnable" not in secs["games"]["intro"]

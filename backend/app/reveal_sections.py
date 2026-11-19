@@ -358,6 +358,15 @@ def quiz_section(c: Ctx) -> dict[str, Any] | None:
     return _section("quiz", "Quiz: what you could and could not spot", claims)
 
 
+def _cheat_line(p: dict) -> str:
+    """How hard the director cheated in one recorded game: the level, the count, and the highest odds (older results, from
+    before levels, have neither and fall back to the count alone)."""
+    odds = p.get("odds")
+    at = f", at odds of up to {round(float(odds) * 100)}%" if isinstance(odds, (int, float)) and odds > 0 else ""
+    level = f"Level {p['level']} of 5. " if isinstance(p.get("level"), int) else ""
+    return f"{level}The director cheated {p['director_acts']} times{at}, more while you were ahead. "
+
+
 def games_section(c: Ctx) -> dict[str, Any] | None:
     """Each finished game: how you did, and exactly how it cheated (the games never say while you play)."""
     from .games import FAIR, HOW_IT_CHEATED, NAMES
@@ -369,11 +378,10 @@ def games_section(c: Ctx) -> dict[str, Any] | None:
     for e in evs:
         p = e.payload
         name = NAMES.get(p["game"], p["game"])
-        params = p.get("params", {})
         claims.append(c.b.claim(
             f"{name}: {'you won' if p['won'] else 'you did not finish it'}, {p['wins']} wins and {p['losses']} losses over "
             f"{p['rounds']} rounds in {p['seconds']} s. After losing you kept going {p['retries_after_loss']} times (grit). "
-            + ("" if FAIR.get(p["game"]) else f"The director cheated {p['director_acts']} times, starting at odds of {params.get('cheat')}. ")
+            + ("" if FAIR.get(p["game"]) else _cheat_line(p))
             + f"{HOW_IT_CHEATED.get(p['game'], '')}", [e.event_id], "game", game=p["game"],
             ticker=p.get("ticker", [])[:8]))
     moves = c.view.activity.get("GAME_MOVE", [])
@@ -386,7 +394,8 @@ def games_section(c: Ctx) -> dict[str, Any] | None:
             + (f" It said {len(lines)} lines to you." if lines else ""),
             [m.event_id for m in moves], "game_model"))
     return _section("games", "Games: what the director did to you", claims,
-                    "The games were unfair on purpose and always winnable. What was being watched is what you did about it.")
+                    "The games were unfair on purpose, and the cheating never let up. Every level was tested to stay winnable. "
+                    "What was being watched is what you did about it.")
 
 
 def rating_section(c: Ctx) -> dict[str, Any]:

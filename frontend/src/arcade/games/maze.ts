@@ -253,5 +253,5 @@ async function start(run: Run): Promise<void> {
 
 export const GAME: GameDef = {
   id: "maze", title: "MAZE",
-  goal: "Three levels. One door out. The walls move, and they hunt you. This one plays fair.", order: 5, start,
+  goal: "Three levels. One door out. The walls move, and they hunt you. This one plays fair.", order: 5, start, fair: true,
 };

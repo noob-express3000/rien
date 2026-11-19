@@ -479,6 +479,8 @@ class GameResultIn(_Strict):
     losses: int = Field(ge=0, le=200)
     retries_after_loss: int = Field(ge=0, le=200)  # grit: rounds or attempts continued after losing
     director_acts: int = Field(ge=0, le=500)  # how many times it cheated
+    level: int = Field(default=1, ge=1, le=5)  # the level played
+    odds: float = Field(default=0.0, ge=0.0, le=1.0)  # the highest odds it cheated at (more while you were ahead)
     seconds: int = Field(ge=0, le=7200)
     ticker: list[str] = Field(default_factory=list, max_length=30)
 

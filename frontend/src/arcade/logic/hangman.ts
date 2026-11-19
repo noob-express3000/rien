@@ -16,10 +16,10 @@ export interface Game {
   lives: number;
 }
 
-export function newGame(rnd: Rnd = Math.random, words: readonly string[] = WORDS): Game {
+export function newGame(rnd: Rnd = Math.random, words: readonly string[] = WORDS, lives: number = LIVES): Game {
   const length = LENGTHS[Math.floor(rnd() * LENGTHS.length)];
   const pool = words.filter((w) => w.length === length);
-  return { length, word: pool[Math.floor(rnd() * pool.length)], pool, guessed: [], lives: LIVES };
+  return { length, word: pool[Math.floor(rnd() * pool.length)], pool, guessed: [], lives };
 }
 
 /** The pattern a word shows for the letters guessed so far, for example "_a__e". */

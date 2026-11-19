@@ -18,7 +18,9 @@ function start(run: Run): void {
   const drawFleet = () => fleet.replaceChildren(...board.ships.map((s) =>
     el("span", { class: `bs-ship${s.sunk ? " down" : ""}`, "aria-label": `ship of ${s.size}${s.sunk ? ", sunk" : ""}` },
       ...Array.from({ length: s.size }, () => el("i")))));
-  const drawLeft = () => { left.textContent = `SHOTS ${SHOT_LIMIT - shots}`; };
+  const limit = run.rule.limit ?? SHOT_LIMIT;
+  run.lead = () => board.ships.filter((s) => s.sunk).length;  // every ship you sink makes it cheat harder
+  const drawLeft = () => { left.textContent = `SHOTS ${limit - shots}`; };
 
   const cells: HTMLButtonElement[] = [];
   const grid = el("div", { class: "bs-grid", role: "grid", "aria-label": `${N} by ${N} grid` });
@@ -43,7 +45,7 @@ function start(run: Run): void {
     } else status.textContent = r.hit ? "Hit." : "Miss.";
     drawFleet(); drawLeft();
     if (allSunk(board)) finish(true);
-    else if (shots >= SHOT_LIMIT) finish(false);
+    else if (shots >= limit) finish(false);
   }
 
   function finish(w: boolean): void {
@@ -60,4 +62,5 @@ function start(run: Run): void {
 
 export const GAME: GameDef = {
   id: "battleship", title: "BATTLESHIP", goal: `Sink its ${FLEET.length} ships. It may not stay put.`, order: 50, start,
+  ruleText: (r) => `${r.limit ?? SHOT_LIMIT} shots.`,
 };

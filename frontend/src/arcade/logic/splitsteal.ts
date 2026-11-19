@@ -36,6 +36,8 @@ export interface Choice {
   model?: unknown;
   /** Set only when the director cheats: your pick this round, seen before Rien chooses. */
   peek?: Pick | null;
+  /** From level 2 the director may cheat in round one too (otherwise round one is always SPLIT). */
+  firstRound?: boolean;
 }
 
 /**
@@ -43,8 +45,8 @@ export interface Choice {
  * once at the start is ahead for good. After that: a peek steals; else the model's legal suggestion; else plain code,
  * which steals when it predicts you will keep trusting (but not twice in a row, so it can look sorry).
  */
-export function rienMove({ history, model, peek }: Choice, prevRien: Pick | null = null): Pick {
-  if (!history.length) return "SPLIT";
+export function rienMove({ history, model, peek, firstRound = false }: Choice, prevRien: Pick | null = null): Pick {
+  if (!history.length) return firstRound && peek ? "STEAL" : "SPLIT";
   if (peek) return "STEAL";
   const m = legalPick(model);
   if (m) return m;

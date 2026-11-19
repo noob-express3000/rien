@@ -6,5 +6,6 @@ from . import GameSpec
 
 SPEC = GameSpec(
     id="hangman", name="Hangman",
-    how_it_cheated="It never fixed its word, only the length. After your letters it switched to another word that still matched every "
-                   "letter and gap you had seen, choosing the biggest group of words so your guess kept missing. The longer you kept trying, the less often it did.")
+    how_it_cheated="It never fixed its word, only the length. After your letters it switched to another word that still matched "
+                   "every letter and gap you had seen, choosing the biggest group of words so your guess kept missing. It did it "
+                   "more often at each level, and more while you were finding letters.")

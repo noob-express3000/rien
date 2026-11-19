@@ -83,16 +83,13 @@ export interface Game { lives: number; right: number; done: boolean; won: boolea
 export const start = (): Game => ({ lives: LIVES, right: 0, done: false, won: false, mistakes: 0 });
 
 /** Score one answer. Right answers count toward the target; a wrong one costs a life. */
-export function score(g: Game, correct: boolean): Game {
+export function score(g: Game, correct: boolean, target: number = TARGET): Game {
   if (g.done) return g;
   const n = { ...g };
   if (correct) n.right += 1; else { n.lives -= 1; n.mistakes += 1; }
-  if (n.right >= TARGET) { n.done = true; n.won = true; } else if (n.lives <= 0) n.done = true;
+  if (n.right >= target) { n.done = true; n.won = true; } else if (n.lives <= 0) n.done = true;
   return n;
 }
-
-/** The director cheats less with every mistake you made (persistence softens it). */
-export const nastyNow = (cheat: boolean, mistakes: number, rnd: Rnd): boolean => cheat && rnd() >= Math.min(0.9, 0.3 * mistakes);
 
 /** What a perfect player answers. */
 export const perfect = (i: Instruction): Response => i.expect ?? "none";

@@ -730,3 +730,14 @@ button, .tile, .pick, .card, .eula, .endcard, .log, input[type=text], textarea, 
 .m-threat.s2 { box-shadow: inset 0 -26px 22px -16px rgba(255, 59, 59, .8); }
 .m-threat.s3 { box-shadow: inset 26px 0 22px -16px rgba(255, 59, 59, .8); }
 @media (prefers-reduced-motion: reduce) { .m-arrow { transition: none; } }
+
+/* ================================================================ arcade levels (2026-11-18): five per game, the cheating never fades */
+.end .badge { font-size: .95rem; letter-spacing: .06em; color: var(--dim); }
+.item[aria-current="page"] .end .badge { color: var(--accent); }
+.g-title .g-level { margin-left: .8rem; color: var(--dim); letter-spacing: .14em; font-size: .9em; }
+.lv-pick { display: grid; grid-template-columns: 3rem 1fr 3rem; align-items: center; gap: .4rem; max-width: 20rem; margin: .8rem auto .2rem; }
+.lv-pick .iconbtn { min-height: 3rem; }
+.lv-pick .iconbtn:disabled { opacity: .25; }
+.lv-name { margin: 0; font-size: 1.3rem; letter-spacing: .2em; color: var(--accent); }
+.lv-rule { margin: 0 auto 1rem; max-width: 24rem; color: var(--dim); font-size: 1.05rem; }
+.endcard .level-note { margin: 0 0 .5rem; color: var(--accent); letter-spacing: .12em; text-transform: uppercase; font-size: .95rem; }

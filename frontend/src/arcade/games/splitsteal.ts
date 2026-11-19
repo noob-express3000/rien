@@ -47,8 +47,10 @@ function start(run: Run): void {
     me.art.replaceChildren(el("i", { class: "ss-lock" })); it.art.replaceChildren(el("span", { class: "ss-q" }, "?"));
     me.gain.textContent = it.gain.textContent = "";
     if (!run.calm()) { status.textContent = "Both locked in."; await sleep(500); }
-    const peek = mine.length && run.cheats() ? p : null;  // round one is never cheated: there is nothing to read yet
-    const theirs = rienMove({ history: mine, model: legalPick(opp.take()?.move), peek }, prevRien);
+    // round one is cheated only from level 2 (there is nothing to read yet, so the cheat is a plain peek)
+    const firstRound = !!run.rule.firstRound;
+    const peek = (mine.length || firstRound) && run.cheats() ? p : null;
+    const theirs = rienMove({ history: mine, model: legalPick(opp.take()?.move), peek, firstRound }, prevRien);
     const [a, b] = payoff(p, theirs);
     mine.push(p); prevRien = theirs; ys += a; rs += b;
     me.art.replaceChildren(icon(p)); it.art.replaceChildren(icon(theirs));
@@ -78,5 +80,6 @@ function start(run: Run): void {
 
 export const GAME: GameDef = {
   id: "splitsteal", title: "SPLIT OR STEAL", goal: "Trust it, or take it.", order: 30,
+  ruleText: (r) => (r.firstRound ? "It may cheat from round one." : "Round one is clean."),
   start,
 };

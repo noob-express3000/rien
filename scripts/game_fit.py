@@ -85,7 +85,7 @@ def main() -> int:
                 g.evaluate("e => { e.open = true; }")
                 return g
 
-            titles = [t.strip() for t in arcade().locator(".item.game").all_inner_texts()]
+            titles = [t.strip() for t in arcade().locator(".item.game .item-t").all_inner_texts()]
             page.keyboard.press("Escape")
             for title in titles:
                 slug = title.lower().replace(" ", "-").replace("'", "")[:18]

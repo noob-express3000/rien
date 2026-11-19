@@ -21,5 +21,5 @@ def fake(state: dict) -> dict:
 SPEC = GameSpec(
     id="mimic", name="Mimic chests", rounds_to_win=5, clean=clean, fake=fake,
     how_it_cheated="When the director cheated, it guessed which chest you would open from your earlier picks and hid the mimic "
-                   "there; otherwise the mimic went in a random chest. It never saw your pick before it hid the mimic. The odds of "
-                   "cheating started high and fell by a fixed step for every round you kept playing after losing a life.")
+                   "there; otherwise the mimic went in a random chest. It never saw your pick before it hid the mimic. It cheated "
+                   "more often at each level and more while you were ahead, and it never let up.")

@@ -64,8 +64,8 @@ function drawBait(b: Bait): HTMLElement {
 const IGNORED_KEYS = new Set(["Tab", "Shift", "Control", "Alt", "Meta", "CapsLock", "Escape"]);
 
 function start(run: Run): void {
-  const length = pickDuration(Math.random);
-  const list = schedule(Math.random, length, () => run.cheats());  // the director adds well-timed baits early, fewer as you persist
+  const length = pickDuration(Math.random) + (run.rule.seconds ?? 0);
+  const list = schedule(Math.random, length, () => run.cheats());  // the director adds a well-timed second bait behind early ones
   const GRACE = 1200;  // ms: your START tap and its key repeat are not counted
   const t0 = Date.now() + GRACE;
   let over = false;
@@ -134,4 +134,5 @@ function start(run: Run): void {
 
 export const GAME: GameDef = {
   id: "donttap", title: "DON'T TAP", goal: "Hold still. Rien will give you reasons to touch the screen.", order: 130, start,
+  ruleText: (r) => `${45 + (r.seconds ?? 0)} to ${60 + (r.seconds ?? 0)} seconds.`,
 };

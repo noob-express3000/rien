@@ -59,7 +59,7 @@ test("always winnable by walking away: folding before you bid wins the match aga
   }), RUNS);
 });
 
-test("persistence pays: once the director stops rigging, following Rien up always ends with a profit", () => {
+test("an auction that is not rigged: following Rien up always ends with a profit", () => {
   fc.assert(fc.property(fc.double({ min: 0, max: 1, noNaN: true }), fc.double({ min: 0, max: 1, noNaN: true }), fc.array(anything, { maxLength: 8 }),
     (o, c, models) => {
       const cap = drawCap(c);

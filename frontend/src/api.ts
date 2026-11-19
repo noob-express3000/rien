@@ -41,10 +41,13 @@ export interface GameState { history?: string[]; hand?: string[]; candidates?: n
 /** One game-model answer: `source` and `line`, plus the fields that game's backend `clean` returns (validate before use). */
 export interface GameMove { source: "model" | "code"; line?: string; move?: string | null; discard?: number[] | null;
   pick?: number | null; [field: string]: unknown }
-export interface GameParams { game: string; cheat: number; decay: number; rounds_to_win: number; shift_every: number | null }
+/** What the server says about a game. The cheat odds come from the level (arcade/logic/levels.ts), not from here. */
+export interface GameParams { game: string; rounds_to_win: number; shift_every: number | null }
 export interface GameResult {
   game: string; won: boolean; rounds: number; wins: number; losses: number; retries_after_loss: number;
   director_acts: number; seconds: number; ticker: string[];
+  /** The level played (1..5) and the highest odds it cheated at. */
+  level: number; odds: number;
 }
 
 export class ApiError extends Error {
@@ -141,7 +144,6 @@ export const api = {
     call<{ recorded: number }>("POST", `/v1/sessions/${s.id}/quiz/cards`, { results }, s.token),
   gameParams: (s: Saved, game: string) => call<GameParams>("GET", `/v1/sessions/${s.id}/games/${game}/params`, undefined, s.token),
   arcade: () => call<{ session_id: string; token: string }>("POST", "/v1/arcade"),
-  games: () => call<{ games: { id: string; name: string; how_it_cheated: string; uses_model: boolean }[] }>("GET", "/v1/games"),
   gameMove: (s: Saved, game: string, state: GameState) =>
     call<GameMove>("POST", `/v1/sessions/${s.id}/games/${game}/move`, state, s.token),
   gameResult: (s: Saved, r: GameResult) => call<{ recorded: boolean }>("POST", `/v1/sessions/${s.id}/games`, r, s.token),

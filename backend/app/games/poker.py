@@ -23,5 +23,5 @@ def fake(state: dict) -> dict:
 
 SPEC = GameSpec(
     id="poker", name="Poker", rounds_to_win=3, clean=clean, fake=fake,
-    how_it_cheated="It removed good cards from the deck before your draw, with odds that started high and fell by a fixed "
-                   "step for every hand you kept playing after a loss.")
+    how_it_cheated="It removed good cards from the deck before your draw, more often at each level and more while you were ahead, "
+                   "and it never let up.")

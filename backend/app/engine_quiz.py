@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import random
 
-from . import games, pacing, quiz, safety
+from . import games, quiz, safety
 from .engine_common import EngineError
 from .folding import fold_events
 from .models import EventType, SessionState, SessionStatus, Speaker, Tactic, TacticChoice
@@ -78,13 +78,11 @@ class QuizMixin:
         return {"correct": correct, "answer": answer, "explanation": explain(answer)}
 
     def game_params(self, session_id: str, game: str) -> dict:
-        """How unfair the next game starts. Plain code from what is already recorded; the AI never runs per frame."""
+        """A game's fixed settings. Plain code; the AI never runs per frame. The odds come from the level, in the browser."""
         self._play_session(session_id)
         if game not in games.GAMES:
             raise EngineError(404, "no_such_game", "unknown game")
-        events = self.store.list_events(session_id)
-        earlier = [e.payload for e in events if e.event_type == EventType.GAME]
-        return games.director_params(game, pacing.guard_level(events), earlier)
+        return games.director_params(game)
 
     def game_move(self, session_id: str, game: str, body) -> dict:
         """One live move from the game model, from the game state only (never the chat). The browser asks ahead of time, so

@@ -44,7 +44,7 @@ export function placeMimic({ history, cheat, model, rnd }: Placement): Chest {
 }
 
 /** "won" after enough treasure, "lost" after the last life, else null. */
-export function outcome(treasure: number, hits: number): "won" | "lost" | null {
+export function outcome(treasure: number, hits: number, need: number = TREASURES): "won" | "lost" | null {
   if (hits >= LIVES) return "lost";
-  return treasure >= TREASURES ? "won" : null;
+  return treasure >= need ? "won" : null;
 }

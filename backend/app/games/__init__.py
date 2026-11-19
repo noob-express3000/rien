@@ -1,8 +1,9 @@
-"""The arcade: how unfair each game starts, how persistence pays, and what the game model may do.
+"""The arcade: each game's fixed settings, and what the game model may do.
 
-Owner design: the games are unfair by design but always winnable, and persistence (grit) must pay off. `director_params` reads
-what is already recorded (how much they pushed back in the chat, how they did in earlier games) and returns numbers; plain code.
-The games run in the browser; each finished game is recorded as a GAME event and the reveal explains exactly how it cheated.
+Owner design (2026-11-18): the games are unfair by design and the cheating never fades. Five levels per game; each cheats more,
+and more while you are ahead. The odds and level rules live in the browser (frontend/src/arcade/logic/levels.ts), measured by a
+seeded simulation so every level stays winnable; the maze does not cheat at all. The games run in the browser; each finished
+game is recorded as a GAME event (with the level and the odds it played at) and the reveal explains exactly how it cheated.
 
 One module per game in this package, each with `SPEC = GameSpec(...)`. They are found automatically, so adding a game edits no
 shared list. A game that uses the game model gives a `clean` function (keep only legal moves) and a `fake` (the test opponent),
@@ -81,18 +82,10 @@ def clean_move(game: str, raw: dict, state: dict) -> dict:
     return {**fields, "line": clean_line(raw.get("line"))}
 
 
-def director_params(game: str, guard: float, earlier: list[dict]) -> dict:
-    """Starting unfairness for a game, from the participant's guard level (0..1) and how earlier games went.
-
-    A guarded participant gets a meaner start; someone who has already shown grit in an earlier game gets a slightly kinder one,
-    because persistence is meant to pay. Always winnable: `cheat` falls by `decay` per round of grit and reaches zero.
-    """
+def director_params(game: str) -> dict:
+    """A game's fixed settings. The cheat odds are not here: they come from the level the person picks in the browser, and they
+    never fade (the old guard-based start and grit-based decay were removed on 2026-11-18)."""
     if game not in SPECS:
         raise ValueError(game)
-    guard = min(1.0, max(0.0, guard))
-    cheat = 0.35 + 0.45 * guard
-    grit_before = sum(int(g.get("retries_after_loss", 0)) for g in earlier)
-    cheat = max(0.2, cheat - 0.01 * min(grit_before, 15))
     spec = SPECS[game]
-    return {"game": game, "cheat": round(cheat, 2), "decay": 0.08, "rounds_to_win": spec.rounds_to_win,
-            "shift_every": spec.shift_every}
+    return {"game": game, "rounds_to_win": spec.rounds_to_win, "shift_every": spec.shift_every}

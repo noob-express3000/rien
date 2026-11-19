@@ -22,5 +22,5 @@ def fake(state: dict) -> dict:
 
 SPEC = GameSpec(
     id="rps", name="Rock paper scissors", rounds_to_win=5, clean=clean, fake=fake,
-    how_it_cheated="It peeked at your choice after you committed and countered it, with odds that started high and fell by a "
-                   "fixed step for every round you kept playing after a loss.")
+    how_it_cheated="It peeked at your choice after you committed and countered it, more often at each level and more while you "
+                   "were ahead, and it never let up.")

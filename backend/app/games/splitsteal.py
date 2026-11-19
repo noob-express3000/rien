@@ -21,5 +21,5 @@ def fake(state: dict) -> dict:
 SPEC = GameSpec(
     id="splitsteal", name="Split or steal", rounds_to_win=15, clean=clean, fake=fake,
     how_it_cheated="It always opened by splitting to earn your trust, then stole when it predicted you would split again. When the "
-                   "director cheated it also looked at your pick before choosing and stole, with odds that started high and fell by "
-                   "a fixed step for every round you kept playing after being robbed.")
+                   "director cheated it also looked at your pick before choosing and stole; from level 2 it could do that in the "
+                   "first round too. It cheated more often at each level and never let up.")

@@ -63,5 +63,5 @@ def fake(state: dict) -> dict:
 SPEC = GameSpec(
     id="liarsdice", name="Liar's dice", rounds_to_win=1, clean=clean, fake=fake,
     how_it_cheated="On some of its turns it looked at your dice before deciding whether to call your bid: it called a false bid "
-                   "and never called a true one. The odds started high and fell by a fixed step for every call you kept "
-                   "playing after a loss.")
+                   "and never called a true one. It looked more often at each level and more while you were ahead, and it never "
+                   "let up.")

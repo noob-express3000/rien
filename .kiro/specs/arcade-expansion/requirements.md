@@ -1,6 +1,8 @@
 # Requirements — Arcade expansion
 
 > **Superseded in part (2026-11-18):** the Seven Rooms campaign (Requirement 4), the director's cut and hard mode were removed; the hunted maze replaces them and now unlocks the themes. See `.kiro/specs/hunted-maze/`.
+>
+> **Superseded in part (2026-11-18):** "always winnable, persistence pays" (the odds fading with grit) was replaced by five levels with cheating that never fades, measured winnable per level; see `frontend/src/arcade/logic/levels.ts` and DECISIONS.md.
 
 
 ## Introduction

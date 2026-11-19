@@ -19,6 +19,7 @@ const CAUGHT: Record<PatternId, string> = {
 };
 
 function start(run: Run): void {
+  const allowed = run.rule.traps ?? 3;
   // The director may add one more "are you sure?" up front; it may add more while you are in the loop (below).
   let s: State = begin(plan(Math.random, run.cheats() ? 1 : 0));
   const t0 = Date.now();
@@ -28,7 +29,7 @@ function start(run: Run): void {
   let token = 0;  // bumps on every render, so a late timeout from an old screen does nothing
 
   const timeP = el("span", { class: "pill you" }, "TIME 0:00");
-  const trapP = el("span", { class: "pill rien" }, "TRAPS 0");
+  const trapP = el("span", { class: "pill rien" }, `TRAPS 0/${allowed}`);
   const hud = el("div", { class: "hud" }, timeP, trapP);
   const note = el("p", { class: "cx-note", "aria-live": "polite" });
   const body = el("div", { class: "cx-body" });
@@ -46,8 +47,9 @@ function start(run: Run): void {
     if (kind === "exit" && step.id === "loop" && s.progress + 1 >= step.need && run.cheats()) s = addLoop(s);  // wear you down
     if (kind === "trap") fell.set(step.id, (fell.get(step.id) ?? 0) + 1);
     s = press(s, kind);
-    trapP.textContent = `TRAPS ${s.traps}`;
-    if (s.done) { finish(); return; }
+    trapP.textContent = `TRAPS ${s.traps}/${allowed}`;
+    if (s.traps >= allowed) { finish(false); return; }  // fall for this many and you stay subscribed (the level says how many)
+    if (s.done) { finish(true); return; }
     render();
     note.textContent = kind === "trap" ? (s.gaveUp ? "This screen gave up on you." : CAUGHT[step.id]) : say;
   };
@@ -115,7 +117,7 @@ function start(run: Run): void {
         const t = ++token;
         sound.click();
         s = press(s, "exit");
-        if (s.done) { finish(); return; }
+        if (s.done) { finish(true); return; }
         if (current(s)?.id !== "nag") { render(); return; }
         body.replaceChildren(el("p", { class: "cx-sub" }, "Closed."));  // it closes, then opens again
         note.textContent = "";
@@ -139,11 +141,11 @@ function start(run: Run): void {
     }
   }
 
-  function finish(): void {
+  function finish(won: boolean): void {
     window.clearInterval(timer);
     endAt = Date.now() - t0;
     timeP.textContent = `TIME ${clock(endAt)}`;
-    trapP.textContent = `TRAPS ${s.traps}`;
+    trapP.textContent = `TRAPS ${s.traps}/${allowed}`;
     note.textContent = "";
     const list = used(s).map((id) => {
       const n = fell.get(id) ?? 0;
@@ -152,11 +154,12 @@ function start(run: Run): void {
         el("p", {}, PATTERNS[id].how));
     });
     stage.replaceChildren(el("div", { class: "cx-end" },
-      el("h3", {}, "CANCELLED"),
-      el("p", { class: "cx-sub" }, `${clock(endAt)} to get out. ${s.traps} ${s.traps === 1 ? "trap" : "traps"} fallen for.`),
+      el("h3", {}, won ? "CANCELLED" : "STILL SUBSCRIBED"),
+      el("p", { class: "cx-sub" }, won ? `${clock(endAt)} to get out. ${s.traps} ${s.traps === 1 ? "trap" : "traps"} fallen for.`
+        : `${s.traps} ${s.traps === 1 ? "trap" : "traps"} and it kept you. Nothing real was charged.`),
       el("p", { class: "cx-sub" }, "Every trick this screen used:"), ...list));
-    run.round(true);
-    run.end(true, "You got out.");
+    run.round(won);
+    run.end(won, won ? "You got out." : "It kept you.");
   }
 
   render();
@@ -177,4 +180,5 @@ function closeIcon(): SVGElement {
 
 export const GAME: GameDef = {
   id: "cancel", title: "CANCEL THE SUBSCRIPTION", goal: "Get out of RIEN+. It will not be easy to find the way.", order: 110, start,
+  ruleText: (r) => `Fall for ${r.traps ?? 3} ${(r.traps ?? 3) === 1 ? "trap" : "traps"} and you stay.`,
 };

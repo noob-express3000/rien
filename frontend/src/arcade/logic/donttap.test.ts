@@ -57,7 +57,7 @@ test("at most two at once, the call screen comes alone, and a kind never stacks 
   }), RUNS);
 });
 
-test("the director is asked about early slots only, so persistence (no cheats) thins the schedule and late baits are plain", () => {
+test("the director is asked about early slots only, so without cheats the schedule is thinner and late baits are plain", () => {
   fc.assert(fc.property(fc.integer(), (seed) => {
     const len = 50;
     let asked = 0;

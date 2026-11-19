@@ -37,7 +37,9 @@ function start(run: Run): void {
   const status = el("p", { class: "versus", "aria-live": "polite" }, "Four pegs. Colours may repeat.");
 
   const board = el("div", { class: "cb-board" });
-  const rows = Array.from({ length: GUESS_LIMIT }, () => {
+  const limit = run.rule.limit ?? GUESS_LIMIT;
+  run.lead = () => (turns.length ? turns[turns.length - 1].fb.exact - 1 : 0);  // pegs in place beyond the first: it cheats harder
+  const rows = Array.from({ length: limit }, () => {
     const pegs = el("span", { class: "cb-pegs" }), fb = el("span", { class: "cb-fbslot" }, answer(null));
     const r = el("div", { class: "cb-row" }, pegs, fb);
     board.append(r);
@@ -62,7 +64,7 @@ function start(run: Run): void {
     if (done) return;
     drawRow(turn(), row);
     send.disabled = row.length < PEGS;
-    left.textContent = `GUESSES ${GUESS_LIMIT - turn()}`;
+    left.textContent = `GUESSES ${limit - turn()}`;
     rows.forEach((r, i) => r.r.classList.toggle("now", i === turn()));
   };
   function add(c: number): void { if (done || row.length >= PEGS) return; sound.click(); row.push(c); refresh(); }
@@ -76,14 +78,14 @@ function start(run: Run): void {
     rows[i].fb.replaceChildren(answer(fb));
     row = [];
     if (isWin(fb)) finish(true);
-    else if (turns.length >= GUESS_LIMIT) finish(false);
+    else if (turns.length >= limit) finish(false);
     else { status.textContent = `${fb.exact} in place, ${fb.colour} misplaced.`; refresh(); }
   });
 
   function finish(w: boolean): void {
     done = true;
     rows.forEach((r) => r.r.classList.remove("now"));
-    left.textContent = `GUESSES ${GUESS_LIMIT - turns.length}`;
+    left.textContent = `GUESSES ${limit - turns.length}`;
     status.replaceChildren(document.createTextNode(w ? "Cracked." : "The code was "), ...(w ? [] : secret.code.map(peg)));
     pad.replaceWith(el("div", { class: "cb-slot" }));
     run.round(w);
@@ -96,4 +98,5 @@ function start(run: Run): void {
 
 export const GAME: GameDef = {
   id: "codebreaker", title: "CODE-BREAKER", goal: "Crack the 4-peg code. It may change it.", order: 60, start,
+  ruleText: (r) => `${r.limit ?? GUESS_LIMIT} guesses.`,
 };

@@ -21,6 +21,6 @@ def fake(state: dict) -> dict:
 
 SPEC = GameSpec(
     id="auction", name="Dollar auction", rounds_to_win=1, clean=clean, fake=fake,
-    how_it_cheated="In some auctions it refused to fold at all and raised every time you did, past the value of the prize, so "
-                   "that you paid more to protect what you had already paid. The odds of that started high and fell by a fixed step "
-                   "for every auction you kept playing after losing one. Walking away before your first bid cost nothing.")
+    how_it_cheated="In some auctions it refused to fold at all and raised every time you did, past the value of the prize, so that "
+                   "you paid more to protect what you had already paid. It did that more often at each level and more while you "
+                   "were ahead, and it never let up. Walking away before your first bid cost nothing.")

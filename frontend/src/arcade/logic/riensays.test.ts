@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import fc from "fast-check";
-import { isRienSays, judge, LIVES, next, nastyNow, PADS, perfect, score, start, TARGET, type Game, type Instruction, type Response } from "./riensays.ts";
+import { isRienSays, judge, LIMIT, LIVES, next, PADS, perfect, score, start, TARGET, type Game, type Instruction, type Response } from "./riensays.ts";
 import { seeded } from "./mazecore.ts";
 
 const RUNS = { numRuns: 400 };
@@ -91,11 +91,13 @@ test("both kinds of instruction come up often enough to play (some to tap, some 
   }), { numRuns: 100 });
 });
 
-test("persistence softens it: with no cheat it is never nasty, and each mistake makes a nasty one less likely", () => {
+test("with no cheat an order is never nasty, and with the cheat it always is (it never softens: owner, 2026-11-18)", () => {
   fc.assert(fc.property(fc.integer(), (seed) => {
     const rnd = seeded(seed);
-    for (let m = 0; m < 5; m++) assert.equal(nastyNow(false, m, rnd), false);
-    const count = (m: number) => { const r = seeded(seed); let n = 0; for (let k = 0; k < 300; k++) if (nastyNow(true, m, r)) n += 1; return n; };
-    assert.ok(count(0) === 300 && count(1) < count(0) && count(3) <= count(1));
+    for (let k = 0; k < 40; k++) assert.equal(next(rnd, false).nasty, false);
+    for (let k = 0; k < 40; k++) {
+      const i = next(rnd, true);
+      assert.ok(i.limit === LIMIT.nasty, "a cheated order gets the short time");
+    }
   }), RUNS);
 });

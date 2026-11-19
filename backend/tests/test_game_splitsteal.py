@@ -29,4 +29,4 @@ def test_the_fake_builds_trust_then_steals():
 
 def test_the_reveal_text_is_specific_and_the_target_is_fifteen():
     s = games.SPECS["splitsteal"]
-    assert s.rounds_to_win == 15 and "trust" in s.how_it_cheated and "fell" in s.how_it_cheated
+    assert s.rounds_to_win == 15 and "trust" in s.how_it_cheated and "first round" in s.how_it_cheated

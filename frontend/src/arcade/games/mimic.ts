@@ -37,12 +37,13 @@ const NAMES: Record<Chest, string> = { L: "LEFT", M: "MIDDLE", R: "RIGHT" };
 const BITES = ["Predictable.", "Again.", "Noted."];  // fixed, cold, about the game only
 
 function start(run: Run): void {
+  const need = run.rule.need ?? TREASURES;
   const pipRow = (n: number, on: number) => el("span", { class: "pips" }, ...Array.from({ length: n }, (_, i) => el("i", { class: i < on ? "on" : "" })));
   const treasureP = el("span", { class: "pill you" }), livesP = el("span", { class: "pill rien" });
   const hud = el("div", { class: "hud" }, treasureP, livesP);
   let treasure = 0, hits = 0;
   const paint = () => {
-    treasureP.replaceChildren(document.createTextNode("TREASURE"), pipRow(TREASURES, treasure));
+    treasureP.replaceChildren(document.createTextNode("TREASURE"), pipRow(need, treasure));
     livesP.replaceChildren(document.createTextNode("LIVES"), pipRow(LIVES, LIVES - hits));
   };
   paint();
@@ -81,7 +82,7 @@ function start(run: Run): void {
     run.round(!bitten);
     paint();
     status.textContent = bitten ? "It was the mimic. You lose a life." : "Treasure.";
-    const over = outcome(treasure, hits);
+    const over = outcome(treasure, hits, need);
     if (over) {
       pad.replaceChildren(run.endCard(over === "won", over === "won" ? "You got out with the treasure." : "The mimic got you."));
     } else pad.replaceChildren(el("button", { class: "primary cta wide", type: "button", onclick: () => { done = false; next(); } }, "NEXT CHEST"));
@@ -92,4 +93,5 @@ function start(run: Run): void {
 
 export const GAME: GameDef = {
   id: "mimic", title: "MIMIC CHESTS", goal: "One chest bites. Pick well.", order: 150, start,
+  ruleText: (r) => `${r.need ?? TREASURES} treasures, ${LIVES} lives.`,
 };

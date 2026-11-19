@@ -30,4 +30,4 @@ def test_the_state_fits_the_game_model_schema():
 
 def test_the_reveal_text_names_the_cheat_without_figures():
     s = games.SPECS["auction"]
-    assert "fold" in s.how_it_cheated and "fell" in s.how_it_cheated
+    assert "fold" in s.how_it_cheated and "never let up" in s.how_it_cheated

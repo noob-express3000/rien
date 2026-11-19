@@ -6,5 +6,6 @@ from . import GameSpec
 
 SPEC = GameSpec(
     id="codebreaker", name="Code-breaker",
-    how_it_cheated="It changed its secret code after your guesses, always to a code that matched every clue it had already shown you, "
-                   "choosing the one whose answer to your latest guess told you the least. The longer you kept trying, the less often it did.")
+    how_it_cheated="It changed its secret code after your guesses, always to a code that matched every clue it had already shown "
+                   "you, choosing the one whose answer to your latest guess told you the least. It did it more often at each "
+                   "level, and more as your guesses got closer.")

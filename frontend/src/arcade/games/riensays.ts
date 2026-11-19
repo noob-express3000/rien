@@ -2,7 +2,7 @@
 // (doing nothing is correct, and the timer just runs out). The rules and the wordings are in ../logic/riensays.ts.
 import { el } from "../../dom";
 import { sound } from "../../sound";
-import { judge, LIMIT, LIVES, nastyNow, next, pad, PADS, score, start as newGame, TARGET, type Game, type Instruction, type Response } from "../logic/riensays.ts";
+import { judge, LIMIT, LIVES, next, pad, PADS, score, start as newGame, TARGET, type Game, type Instruction, type Response } from "../logic/riensays.ts";
 import type { GameDef, Run } from "../kit";
 import "./riensays.css";
 
@@ -27,7 +27,9 @@ function start(run: Run): void {
   let open = false;     // an instruction is waiting for an answer
   let timeout = 0, tick = 0, shownAt = 0;
 
-  const right = el("span", { class: "pill you" }, `RIGHT 0/${TARGET}`);
+  const target = run.rule.need ?? TARGET;
+  run.lead = () => Math.floor(g.right / 4) - g.mistakes;  // a point per four right, less a point per mistake
+  const right = el("span", { class: "pill you" }, `RIGHT 0/${target}`);
   const lives = el("span", { class: "pips", "aria-label": `${LIVES} lives` });
   const livesPill = el("span", { class: "pill rien" }, "LIVES", lives);
   const drawLives = () => lives.replaceChildren(...Array.from({ length: LIVES }, (_, i) => el("i", { class: i < g.lives ? "on" : "" })));
@@ -54,8 +56,8 @@ function start(run: Run): void {
 
   function ask(): void {
     if (!stage.isConnected || g.done) return;
-    // The director's cheat picks the nasty wordings; every mistake you make softens it.
-    cur = next(Math.random, nastyNow(run.cheats(), g.mistakes, Math.random));
+    // The director's cheat picks the nasty wordings. It never softens.
+    cur = next(Math.random, run.cheats());
     say(cur);
     feedback.textContent = "";
     open = true;
@@ -77,15 +79,15 @@ function start(run: Run): void {
     window.clearInterval(tick);
     if (r !== "none") sound.click();
     const ok = judge(cur, r);
-    g = score(g, ok);
-    right.textContent = `RIGHT ${g.right}/${TARGET}`;
+    g = score(g, ok, target);
+    right.textContent = `RIGHT ${g.right}/${target}`;
     drawLives();
     if (ok) feedback.textContent = cur.obey ? "Right." : "Right. You ignored it.";
     else feedback.textContent = cur.expect === null ? (cur.obey ? "RIEN SAYS don't tap. You tapped." : "That was not RIEN SAYS.")
       : r === "none" ? "Too slow. That was RIEN SAYS." : "Wrong pad.";
     if (g.done) {
       run.round(g.won);
-      run.end(g.won, g.won ? `${TARGET} right.` : "Out of lives.");
+      run.end(g.won, g.won ? `${target} right.` : "Out of lives.");
       return;
     }
     window.setTimeout(ask, 1000);
@@ -97,4 +99,5 @@ function start(run: Run): void {
 
 export const GAME: GameDef = {
   id: "riensays", title: "RIEN SAYS", goal: "Obey only exact RIEN SAYS. Ignore everything else.", order: 140, start,
+  ruleText: (r) => `${r.need ?? TARGET} right, ${LIVES} lives.`,
 };

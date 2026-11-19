@@ -17,8 +17,7 @@ ROOT = Path(__file__).resolve().parents[2]
 def test_every_game_has_a_name_an_honest_cheat_line_and_sane_numbers(gid):
     s = games.SPECS[gid]
     assert s.id == gid and s.name and len(s.how_it_cheated) > 30 and s.rounds_to_win >= 1
-    p = games.director_params(gid, 1.0, [])
-    assert 0 < p["cheat"] <= 0.8 and p["cheat"] - p["decay"] * 12 <= 0  # always winnable: grit wears the odds to zero
+    assert games.director_params(gid)["rounds_to_win"] == s.rounds_to_win
 
 
 @pytest.mark.parametrize("gid", [g for g in games.GAMES if games.uses_model(g)])

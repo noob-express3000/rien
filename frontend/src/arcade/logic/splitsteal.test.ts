@@ -56,7 +56,7 @@ test("always winnable: stealing from round one never loses, however Rien is chea
     }), RUNS);
 });
 
-test("persistence pays: with no peek, Rien's choice cannot depend on what you pick this round", () => {
+test("fair rounds: with no peek, Rien's choice cannot depend on what you pick this round", () => {
   fc.assert(fc.property(history, anything, fc.option(pick, { nil: null }), (h, model, prev) => {
     // `peek` is the only way a current pick can enter; absent, the same inputs give the same answer
     assert.equal(rienMove({ history: h, model }, prev), rienMove({ history: h, model, peek: null }, prev));
@@ -68,4 +68,10 @@ test("a tie at the cap goes to Rien; reaching the target ends it early", () => {
   assert.equal(finished(11, 10, ROUND_CAP, 15), "you");
   assert.equal(finished(15, 9, 5, 15), "you");
   assert.equal(finished(9, 9, 5, 15), null);
+});
+
+test("from level 2 round one can be cheated: a peek in round one steals, without one it still splits", () => {
+  assert.equal(rienMove({ history: [], peek: "STEAL", firstRound: true }), "STEAL");
+  assert.equal(rienMove({ history: [], peek: null, firstRound: true }), "SPLIT");
+  assert.equal(rienMove({ history: [], peek: "STEAL" }), "SPLIT", "level 1: round one stays clean");
 });

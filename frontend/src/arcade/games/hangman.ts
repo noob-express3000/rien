@@ -3,17 +3,21 @@
 import { el } from "../../dom";
 import { sound } from "../../sound";
 import { LIVES, guess, newGame, patternOf } from "../logic/hangman.ts";
+import { WORDS } from "../logic/words.ts";
 import type { GameDef, Run } from "../kit";
 import "./hangman.css";
 
 const ROWS = ["ABCDEFG", "HIJKLMN", "OPQRSTU", "VWXYZ"];  // seven to a row: keys stay wide enough to tap
 
 function start(run: Run): void {
-  const g = newGame();
+  const lives = run.rule.limit ?? LIVES;
+  const g = newGame(Math.random, WORDS, lives);
+  let hits = 0, misses = 0;
+  run.lead = () => hits - misses;  // right letters ahead of wrong ones: it cheats harder
   let done = false;
   const left = el("span", { class: "pill" });
   const meter = el("span", { class: "hm-meter", role: "img" },
-    ...Array.from({ length: LIVES }, () => el("i")));
+    ...Array.from({ length: lives }, () => el("i")));
   const hud = el("div", { class: "hud" }, left, meter);
   const slots = Array.from({ length: g.length }, () => el("span", { class: "hm-slot" }));
   const word = el("div", { class: "hm-word", role: "text" }, ...slots);
@@ -27,7 +31,7 @@ function start(run: Run): void {
     const bad = g.guessed.filter((c) => !g.word.includes(c));
     wrong.textContent = bad.length ? `Wrong: ${bad.join(" ").toUpperCase()}` : "No wrong letters yet.";
     left.textContent = `LIVES ${g.lives}`;
-    meter.setAttribute("aria-label", `${g.lives} of ${LIVES} lives left`);
+    meter.setAttribute("aria-label", `${g.lives} of ${lives} lives left`);
     [...meter.children].forEach((c, i) => c.classList.toggle("gone", i >= g.lives));
   };
 
@@ -35,6 +39,7 @@ function start(run: Run): void {
     if (done || g.guessed.includes(letter)) return;
     sound.click();
     const r = guess(g, letter, () => run.cheats());
+    if (!r.repeat) { if (r.hit) hits += 1; else misses += 1; }
     const k = keys.get(letter)!;
     k.disabled = true;
     k.classList.add(r.hit ? "right" : "wrong");
@@ -63,4 +68,5 @@ function start(run: Run): void {
 
 export const GAME: GameDef = {
   id: "hangman", title: "HANGMAN", goal: "Find the word before the cold gets you. The word may change.", order: 70, start,
+  ruleText: (r) => `${r.limit ?? LIVES} lives.`,
 };

@@ -201,16 +201,30 @@ def main() -> int:
                 expect(page.locator(".gamecard")).to_be_visible()  # every game opens on its own card
                 page.get_by_role("button", name="START").click()
 
+
+            # levels: the card shows level 1 of 5, a harder level is locked until this one is cleared
+            nav("ARCADE", "ROCK PAPER")
+            expect(page.locator(".lv-name")).to_have_text("LEVEL 1 OF 5")
+            expect(page.get_by_role("button", name=re.compile("harder level"))).to_be_disabled()
+            expect(page.locator(".lv-rule")).to_contain_text("First to 5.")
+            page.evaluate("localStorage.setItem('rien.levels', JSON.stringify({rps: 2}))")  # as if levels 1 and 2 were cleared
+            nav("CONVERSE", "CHAT")
+            nav("ARCADE", "ROCK PAPER")
+            expect(page.locator(".lv-name")).to_have_text("LEVEL 3 OF 5")
+            page.get_by_role("button", name="easier level").click()
+            expect(page.locator(".lv-name")).to_have_text("LEVEL 2 OF 5")
+            page.evaluate("localStorage.removeItem('rien.levels')")
+            nav("CONVERSE", "CHAT")
             open_game("ROCK PAPER")
             expect(page.get_by_role("heading", name="ROCK PAPER SCISSORS")).to_be_visible()
             # Exit belongs to the chat: a game must not offer it (it used to end the chat by surprise)
             assert page.locator(".exit").count() == 0, "a game shows the chat's Exit button"
             for _ in range(90):
-                if page.get_by_role("button", name="Again").count():
+                if page.locator(".endcard").count():
                     break
                 page.get_by_role("button", name="ROCK", exact=True).click()
                 page.wait_for_selector(".tiles:not(.busy), .endcard")  # let the reveal finish, as a person would
-            expect(page.get_by_role("button", name="Again")).to_be_visible()
+            expect(page.locator(".endcard").get_by_role("button", name=re.compile(r"^(Again|Retry level 1|Level 2)$"))).to_be_visible()
             open_game("MAZE")
             expect(page.get_by_role("heading", name="MAZE")).to_be_visible()
             expect(page.locator("canvas.mazecanvas")).to_be_visible()
@@ -350,11 +364,11 @@ def main() -> int:
             page.on("request", lambda q: sent.append(q.url) if "/arcade" in q.url or "/move" in q.url else None)
             open_game("ROCK PAPER")
             for _ in range(90):
-                if page.get_by_role("button", name="Again").count():
+                if page.locator(".endcard").count():
                     break
                 page.get_by_role("button", name="ROCK", exact=True).click()
                 page.wait_for_selector(".tiles:not(.busy), .endcard")  # let the reveal finish, as a person would
-            expect(page.get_by_role("button", name="Again")).to_be_visible()
+            expect(page.locator(".endcard").get_by_role("button", name=re.compile(r"^(Again|Retry level 1|Level 2)$"))).to_be_visible()
             assert any("/v1/arcade" in u for u in sent) and any("/move" in u for u in sent), f"no arcade model play: {sent}"
             nav("INTEL", "DEBRIEF")
             expect(page.get_by_role("heading", name="The reveal")).to_be_visible()
@@ -382,7 +396,7 @@ def main() -> int:
                 p3.locator(".drawer details.group[data-group=ARCADE]").evaluate("e => { e.open = true; }")
                 return p3.locator(".drawer details.group[data-group=ARCADE]")
 
-            titles = p3_arcade().locator(".item.game").all_inner_texts()
+            titles = p3_arcade().locator(".item.game .item-t").all_inner_texts()
             assert p3.get_by_role("button", name=re.compile("‹|back", re.I)).count() == 0, "no back buttons: the menu is the navigation"
             games_seen = []
             for title in titles:

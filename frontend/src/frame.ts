@@ -17,10 +17,12 @@ export const routes: {
   game: (id: string) => Promise<void>;
   /** The arcade's games, found by arcade/index.ts; the frame only lists them. */
   games: () => ReadonlyArray<{ id: string; title: string }>;
+  /** A game's level badge for the menu ("L2", "5/5"), or "" for a game without levels. */
+  badge: (id: string) => string;
   /** True once the maze is cleared: unlocks the colour themes. */
   unlocked: () => boolean;
 } = { consent: async () => {}, reveal: async () => {}, quiz: async () => {}, resume: async () => {}, game: async () => {},
-  games: () => [], unlocked: () => false };
+  games: () => [], badge: () => "", unlocked: () => false };
 
 // Browsers only allow audio after a gesture; any click (e.g. after a reload) unlocks it.
 document.addEventListener("pointerdown", () => sound.unlock(), { once: false, passive: true });
@@ -34,7 +36,7 @@ type Group = "CONVERSE" | "ARCADE" | "TRAINING" | "INTEL";
 const GROUP_ICON: Record<Group, IconName> = { CONVERSE: "chat", ARCADE: "arcade", TRAINING: "training", INTEL: "intel" };
 /** A menu row. `icon` sits in the row's icon column (left empty when there is none, so every name starts at the same edge);
  *  `locked` shows a lock at the end of the row. No notes under names: they made the rows uneven. */
-interface Item { key: string; label: string; icon?: IconName; locked?: boolean; run?: () => void }
+interface Item { key: string; label: string; icon?: IconName; locked?: boolean; badge?: string; run?: () => void }
 /** Menu names in sentence case ("Rock paper scissors"); views keep their own headings. */
 const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
 
@@ -54,7 +56,7 @@ function items(g: Group): Item[] {
       { key: "chat", label: "Chat", icon: "chat", run: openChat },
       { key: "new", label: "New chat", icon: "plus", run: () => void newChat() }];  // its confirm says what it erases
     case "ARCADE": return [  // one flat list: every game
-      ...routes.games().map((game) => ({ key: `game:${game.id}`, label: sentence(game.title), run: () => void routes.game(game.id) }))];
+      ...routes.games().map((game) => ({ key: `game:${game.id}`, label: sentence(game.title), badge: routes.badge(game.id), run: () => void routes.game(game.id) }))];
     case "TRAINING": return [
       { key: "quiz:chat", label: "Chat quiz", run: () => void routes.quiz("chat") },
       { key: "quiz:cards", label: "Cards", run: () => void routes.quiz("cards") },
@@ -166,7 +168,7 @@ export function openMenu(open: Group = ui.group): void {
       "aria-current": ui.here === it.key ? "page" : null },
       el("span", { class: "slot" }, it.icon ? icon(it.icon) : null),
       el("span", { class: "item-t" }, it.label),
-      el("span", { class: "end" }, it.locked ? icon("lock") : null));
+      el("span", { class: "end" }, it.locked ? icon("lock") : it.badge ? el("span", { class: "badge", "aria-label": `level ${it.badge}` }, it.badge) : null));
     if (it.run) b.addEventListener("click", choose(g, it));
     return b;
   };

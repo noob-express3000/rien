@@ -4,12 +4,10 @@ import { sleep } from "../../frame";
 import { sound } from "../../sound";
 import { hand } from "../icons";
 import type { GameDef, Run } from "../kit";
-
-const MOVES = ["ROCK", "PAPER", "SCISSORS"] as const;
-const beats = (a: number, b: number) => (a + 1) % 3 === b ? false : a !== b;  // a beats b when b = (a + 2) % 3
+import { MOVES, ROUND_CAP, beats, rienThrow } from "../logic/rps.ts";
 
 function start(run: Run): void {
-  const need = run.p.rounds_to_win;
+  const need = run.rule.need ?? run.p.rounds_to_win;
   run.pips(need);
   const slot = (who: string) => {
     const icon = el("div", { class: "rps-ico" }, el("span", { class: "rps-q" }, "?"));
@@ -40,8 +38,8 @@ function start(run: Run): void {
         await sleep(170);
       }
       const predicted = opp.take()?.move;
-      const theirs = run.cheats() ? (mine + 1) % 3  // a peek: the move that beats yours
-        : predicted ? MOVES.indexOf(predicted as typeof MOVES[number]) : Math.floor(Math.random() * 3);
+      // a cheat is a peek: the move that beats yours; otherwise the model's throw, or chance
+      const theirs = rienThrow(mine, run.cheats(), predicted ? MOVES.indexOf(predicted as typeof MOVES[number]) : null, Math.random);
       history.push(m);
       show(me, mine); show(it, theirs);
       const won = beats(mine, theirs), drew = mine === theirs;
@@ -53,7 +51,7 @@ function start(run: Run): void {
       me.box.classList.add(won ? "win" : "lose"); it.box.classList.add(won ? "lose" : "win");
       run.round(won);
       status.textContent = `${m} against ${MOVES[theirs]}. ${won ? "You take it." : "It takes it."}`;
-      if (run.wins >= need || run.losses >= need || run.rounds >= 25) {
+      if (run.wins >= need || run.losses >= need || run.rounds >= ROUND_CAP) {
         done = true;
         const w = run.wins >= need;
         pad.replaceWith(run.endCard(w, w ? "You won." : "It won."));
@@ -66,6 +64,6 @@ function start(run: Run): void {
 }
 
 export const GAME: GameDef = {
-  id: "rps", title: "ROCK PAPER SCISSORS", goal: "Outlast it.", order: 10,
-  tweak: (p) => { p.rounds_to_win += 2; }, start,
+  id: "rps", title: "ROCK PAPER SCISSORS", goal: "Outlast it.", order: 10, start,
+  ruleText: (r) => `First to ${r.need ?? 5}.`,
 };
