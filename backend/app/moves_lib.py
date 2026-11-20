@@ -45,6 +45,7 @@ class Move(BaseModel):
     source: str = Field(min_length=3, max_length=160)
     backlash: float = Field(ge=0.0, le=1.0)
     safety: Literal["standard", "gated", "engagement"] = "standard"
+    mode: Literal["elicit", "deliver"] = "deliver"  # elicit: ask, listen, reflect. deliver: gives them something toward the goal
 
 
 @dataclass(frozen=True)

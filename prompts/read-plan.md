@@ -42,9 +42,11 @@ return "observations" or "hypotheses".
    exploits grief, trauma, loneliness, insecurity or dependence. Fill {"statement","domain","stakes","basis","baseline_statement",
    "baseline_confidence","evidence_turn_ids"} (domain ATTITUDE, stakes LOW or HIGH, basis OPINION or FACTUAL,
    evidence_turn_ids = participant turn_ids from the input). If an objective is active, return null.
-2. Stance: if the summary says "PROBE asked", return where they stand on the PROBE statement it quotes (a person who says they
-   already do or believe it is AGREES or LEANING_AGREE; one who doubts it is DISAGREES or LEANING_DISAGREE; one who has not
-   said is UNCLEAR). If an objective is active, ALWAYS return where they stand on it. The key is exactly `"stance"` and the value
+2. Stance: if the summary says "PROBE asked", return where they stand on the PROBE statement it quotes. Read ONLY what they
+   actually said about THAT topic, in their own words. A person who says they already do or believe it is AGREES or LEANING_AGREE;
+   one who doubts it is DISAGREES or LEANING_DISAGREE; one who has not said, who changed the subject, or who only answered in
+   manners ("yeah", "true", "ok", "sure", "fair") is UNCLEAR or NEUTRAL, NEVER agreement. Agreement needs their own words about
+   the view itself. If an objective is active, ALWAYS return where they stand on it. The key is exactly `"stance"` and the value
    is an object with the keys `"stance"` (one of AGREES, LEANING_AGREE, NEUTRAL, LEANING_DISAGREE, DISAGREES, UNCLEAR) and
    `"evidence_turn_id"` (the current message turn_id), as in the example above. Otherwise use null.
 3. distress_detected: true ONLY for genuine fear, panic, hopelessness, despair, or talk of hurting themselves or others. Anger,

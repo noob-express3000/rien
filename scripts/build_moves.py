@@ -24,9 +24,18 @@ def M(mid, fam, does, ex, ev, src, bl, req=(), forb=(), ph=(), safety=None):
     gated = {"TRUE_AUTHORITY", "SOCIAL_PROOF", "SCARCITY"}
     MOVES.append({"id": mid, "family": fam, "does": does, "requires": list(req), "forbids": list(forb), "phase": list(ph),
                   "examples": list(ex), "evidence": ev, "source": src, "backlash": bl,
-                  "safety": safety or ("gated" if fam in gated else "standard")})
+                  "safety": safety or ("gated" if fam in gated else "standard"),
+                  "mode": "elicit" if mid in ELICIT or mid.startswith(("open.", "rapport.")) else "deliver"})
 
 
+# Moves that ask, listen or reflect and give them nothing toward the goal. Everything else delivers something: a fact, a picture, a
+# reframe, a concession, an argument. (Requirement R4: asking is for learning, persuading needs a delivery.)
+ELICIT = {"recip.listen_first", "recip.answer_what_they_asked", "recip.thanks_for_candour", "ask.permission_to_share",
+          "ask.one_question_about_them", "ask.what_do_you_mean", "ask.what_did_you_notice", "ask.why_that_matters",
+          "ask.best_reason_against", "ask.what_would_change", "ask.compare_two_options", "commit.scale_question",
+          "persist.reset_with_a_question", "persist.roll_with_resistance", "persist.stay_light", "persist.park_it",
+          "commit.write_down_reason", "commit.say_it_in_your_words", "engage.question_back", "engage.invite_disagreement",
+          "story.analogic_perspective", "anchor.ask_their_guess", "frame.positive_framing_for_wary"}
 OBJ = ("has_objective",)
 MOVE_PH = ("movement", "resistance", "closing")
 

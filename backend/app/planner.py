@@ -22,7 +22,7 @@ from .safety import referee
 log = logging.getLogger(__name__)
 
 STANCE_RANK = {"DISAGREES": 0, "LEANING_DISAGREE": 1, "NEUTRAL": 2, "LEANING_AGREE": 3, "AGREES": 4}
-DEFAULT_WEIGHTS = {"move": 1.0, "engaged": 0.4, "backlash": 1.2, "repetition": 1.5, "rule": 1.0, "prior": 0.5, "fit": 0.6, "info": 0.8}
+DEFAULT_WEIGHTS = {"move": 1.0, "engaged": 0.4, "backlash": 1.2, "repetition": 1.5, "rule": 1.0, "prior": 0.5, "fit": 0.6, "info": 0.8, "delivery": 1.0}
 # A simulated person is optimistic (measured: it predicted 'leaning agree' where real people disagreed). One message rarely moves
 # anyone more than a step, so predicted movement is capped to one step either way before it is scored.
 MAX_STEP = 1.0
@@ -96,7 +96,8 @@ def referee_candidate(c: Candidate, move: Move, board: Board, turn_number: int, 
 
 def score(candidates: list[tuple[Candidate, Move]], predictions: list[Prediction | None], board: Board, turn_number: int, *,
           current_rank: int | None, weights: dict[str, float], family_value: dict[str, float], prior: dict[str, float],
-          asked_about: bool, goal_finished: bool, person_texts: list[str]) -> list[Scored]:
+          asked_about: bool, goal_finished: bool, person_texts: list[str], recent_goal_modes: list[str] | None = None,
+          has_goal: bool = False, suspicious: bool = False) -> list[Scored]:
     """Score every candidate. Highest `score` among the eligible wins; ties go to the lower backlash, then the move id."""
     cur = 2 if current_rank is None else current_rank
     out: list[Scored] = []
@@ -127,10 +128,22 @@ def score(candidates: list[tuple[Candidate, Move]], predictions: list[Prediction
                 "fit": weights["fit"] * family_value.get(m.family, 0.0),
                 # with no goal yet, learning where they stand is worth something; with one, it is worth nothing
                 "info": weights["info"] if (m.id == "open.casual_probe" and current_rank is None and not s.findings) else 0.0,
+                # with a goal in play, asking and listening twice in a row is stalling: the point has to be delivered at least every
+                # other turn (unless they are wary, when plain listening is the right move)
+                "delivery": -weights["delivery"] * stalling if (stalling := _stalling(m, has_goal, suspicious, recent_goal_modes)) else 0.0,
             }
             s.score = sum(s.parts.values())
         out.append(s)
     return out
+
+
+def _stalling(m: Move, has_goal: bool, suspicious: bool, recent_modes: list[str] | None) -> float:
+    """1.0 if this elicit move would be the second elicit move in a row on an active goal, 0.5 right after one delivery."""
+    if not has_goal or suspicious or m.mode != "elicit" or not recent_modes:
+        return 0.0
+    if recent_modes[-1:] == ["elicit"]:
+        return 1.0 if recent_modes[-2:] == ["elicit", "elicit"] else 0.6
+    return 0.0
 
 
 def choose(scored: list[Scored]) -> Scored | None:

@@ -103,7 +103,10 @@ class EngineV2(Engine):
         now = STANCE_RANK.get(analysis.stance.stance.value) if analysis.stance is not None else None
         if now is not None and base is None:
             base = now
-        if analysis.stance is not None and base is not None and base >= 3 and now is not None and now >= 3:
+        # dropped only on solid evidence: their probe answer agreed, or two readings in a row agree (one 'yeah true' is manners)
+        solid = (probe_rank is not None and probe_rank >= 3) or (len(trace_before) >= 1 and trace_before[-1] is not None
+                                                                and trace_before[-1] >= 3)
+        if analysis.stance is not None and base is not None and base >= 3 and now is not None and now >= 3 and solid:
             # they agreed from the start: not a win. Record the stance, then drop the goal and pick another next turn.
             self._obj_event(sid, objective, "STANCE", turn.turn_id, stance=analysis.stance.stance.value,
                             evidence_turn_id=turn.turn_id)
@@ -346,9 +349,13 @@ class EngineV2(Engine):
             else:
                 preds.append(None)
         t = mark("simulate", t)
+        recent_modes = [(self.moves.get(p.get("move_id", "")) or Move.model_construct(mode="deliver")).mode
+                        for _, p in view.plans if p.get("goal") and p.get("move_id")][-3:]
         scored = planner.score(cands, preds, board_now, turn_number, current_rank=last_rank, weights=self.weights,
                                family_value=fam_value, prior=prior, asked_about=asked_about,
-                               goal_finished=objective is None or last_rank == 4, person_texts=person_texts)
+                               goal_finished=objective is None or last_rank == 4, person_texts=person_texts,
+                               recent_goal_modes=recent_modes, has_goal=objective is not None,
+                               suspicious=board_now.suspicion >= 0.5)
         best = planner.choose(scored)
         if best is None and all(s.prediction is None for s in scored):
             best = scored[0] if scored and scored[0].eligible else None  # no predictions at all: the model's own first choice

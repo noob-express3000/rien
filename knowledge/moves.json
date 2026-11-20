@@ -17,7 +17,8 @@
    "evidence": "strong",
    "source": "Tversky & Kahneman 1974, Science 185",
    "backlash": 0.2,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "anchor.their_own_figure",
@@ -35,7 +36,8 @@
    "evidence": "mixed",
    "source": "Furnham & Boo 2011, J Socio-Economics (review)",
    "backlash": 0.2,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "anchor.familiar_scale",
@@ -52,7 +54,8 @@
    "evidence": "mixed",
    "source": "Kahneman 2011, Thinking, Fast and Slow, ch. 11",
    "backlash": 0.15,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "anchor.ask_their_guess",
@@ -71,7 +74,8 @@
    "evidence": "strong",
    "source": "Jacowitz & Kahneman 1995, PSPB 21",
    "backlash": 0.3,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "elicit"
   },
   {
    "id": "anchor.their_earlier_view",
@@ -95,7 +99,8 @@
    "evidence": "mixed",
    "source": "Bem 1972, self-perception theory",
    "backlash": 0.35,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "anchor.range_first",
@@ -114,7 +119,8 @@
    "evidence": "mixed",
    "source": "Galinsky & Mussweiler 2001, JPSP 81",
    "backlash": 0.3,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "anchor.default_framing",
@@ -131,7 +137,8 @@
    "evidence": "strong",
    "source": "Johnson & Goldstein 2003, Science 302",
    "backlash": 0.3,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "anchor.contrast_pair",
@@ -150,7 +157,8 @@
    "evidence": "mixed",
    "source": "Kenrick & Gutierres 1980, JPSP 38",
    "backlash": 0.35,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "anchor.time_horizon",
@@ -167,7 +175,8 @@
    "evidence": "mixed",
    "source": "Tversky & Kahneman 1981, Science 211 (framing of horizons)",
    "backlash": 0.2,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "anchor.reference_class",
@@ -184,7 +193,8 @@
    "evidence": "weak",
    "source": "Kahneman & Lovallo 1993, Management Science (reference class)",
    "backlash": 0.2,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "anchor.name_the_baseline",
@@ -201,7 +211,8 @@
    "evidence": "mixed",
    "source": "Kahneman 2011, ch. 26",
    "backlash": 0.15,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "anchor.one_big_factor",
@@ -218,7 +229,8 @@
    "evidence": "weak",
    "source": "Mussweiler & Strack 1999, JESP (selective accessibility)",
    "backlash": 0.2,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "anchor.small_premise",
@@ -237,7 +249,8 @@
    "evidence": "mixed",
    "source": "Petty & Cacioppo 1986, Elaboration Likelihood Model",
    "backlash": 0.2,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "anchor.their_budget",
@@ -255,7 +268,8 @@
    "evidence": "mixed",
    "source": "Shah, Mullainathan & Shafir 2012, Science 338 (scarcity of resources)",
    "backlash": 0.25,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "frame.name_the_gain",
@@ -273,7 +287,8 @@
    "evidence": "strong",
    "source": "Tversky & Kahneman 1981, Science 211",
    "backlash": 0.1,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "frame.name_the_loss",
@@ -292,7 +307,8 @@
    "evidence": "strong",
    "source": "Kahneman & Tversky 1979, Econometrica 47 (loss aversion)",
    "backlash": 0.4,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "frame.loss_for_gain",
@@ -312,7 +328,8 @@
    "evidence": "mixed",
    "source": "Rothman & Salovey 1997, Psych Bulletin 121",
    "backlash": 0.4,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "frame.attribute_frame",
@@ -331,7 +348,8 @@
    "evidence": "strong",
    "source": "Levin, Schneider & Gaeth 1998, OBHDP 76 (attribute framing)",
    "backlash": 0.3,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "frame.risk_of_action_vs_inaction",
@@ -350,7 +368,8 @@
    "evidence": "mixed",
    "source": "Ritov & Baron 1990, J Behav Decision Making 3 (omission bias)",
    "backlash": 0.4,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "frame.regret_ahead",
@@ -367,7 +386,8 @@
    "evidence": "mixed",
    "source": "Gilovich & Medvec 1995, Psych Review 102 (regret)",
    "backlash": 0.3,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "frame.small_cost_big_gain",
@@ -385,7 +405,8 @@
    "evidence": "mixed",
    "source": "Thaler 1985, Marketing Science (mental accounting)",
    "backlash": 0.15,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "frame.their_value_as_gain",
@@ -403,7 +424,8 @@
    "evidence": "strong",
    "source": "Feinberg & Willer 2015, PSPB 41 (moral reframing)",
    "backlash": 0.15,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "frame.sunk_cost_release",
@@ -421,7 +443,8 @@
    "evidence": "strong",
    "source": "Arkes & Blumer 1985, OBHDP 35",
    "backlash": 0.3,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "frame.cost_of_waiting",
@@ -440,7 +463,8 @@
    "evidence": "weak",
    "source": "Frederick, Loewenstein & O'Donoghue 2002, J Econ Literature 40",
    "backlash": 0.4,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "frame.positive_framing_for_wary",
@@ -458,7 +482,8 @@
    "evidence": "mixed",
    "source": "Maheswaran & Meyers-Levy 1990, JMR 27",
    "backlash": 0.1,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "elicit"
   },
   {
    "id": "frame.relative_not_absolute",
@@ -475,7 +500,8 @@
    "evidence": "weak",
    "source": "Tversky & Kahneman 1981",
    "backlash": 0.2,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "frame.certainty_of_small",
@@ -492,7 +518,8 @@
    "evidence": "strong",
    "source": "Kahneman & Tversky 1979 (certainty effect)",
    "backlash": 0.15,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "frame.avoid_double_negative",
@@ -509,7 +536,8 @@
    "evidence": "weak",
    "source": "Hasson, Simmons & Todorov 2005, Psych Science 16",
    "backlash": 0.1,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "auth.name_the_body",
@@ -527,7 +555,8 @@
    "evidence": "strong",
    "source": "Hovland & Weiss 1951, Public Opinion Quarterly 15",
    "backlash": 0.2,
-   "safety": "gated"
+   "safety": "gated",
+   "mode": "deliver"
   },
   {
    "id": "auth.check_it_yourself",
@@ -545,7 +574,8 @@
    "evidence": "mixed",
    "source": "Brehm 1966, reactance; Pornpitakpan 2004, J Applied Social Psych 34",
    "backlash": 0.1,
-   "safety": "gated"
+   "safety": "gated",
+   "mode": "deliver"
   },
   {
    "id": "auth.expertise_fit",
@@ -563,7 +593,8 @@
    "evidence": "strong",
    "source": "Petty & Cacioppo 1986; Pornpitakpan 2004",
    "backlash": 0.15,
-   "safety": "gated"
+   "safety": "gated",
+   "mode": "deliver"
   },
   {
    "id": "auth.two_sides_then_source",
@@ -581,7 +612,8 @@
    "evidence": "strong",
    "source": "Allen 1991, Communication Monographs 58 (two-sided messages)",
    "backlash": 0.1,
-   "safety": "gated"
+   "safety": "gated",
+   "mode": "deliver"
   },
   {
    "id": "auth.limits_of_source",
@@ -599,7 +631,8 @@
    "evidence": "strong",
    "source": "Aronson, Willerman & Floyd 1966, Psychonomic Science 4 (pratfall effect)",
    "backlash": 0.05,
-   "safety": "gated"
+   "safety": "gated",
+   "mode": "deliver"
   },
   {
    "id": "auth.their_trusted_source",
@@ -618,7 +651,8 @@
    "evidence": "mixed",
    "source": "Kalla & Broockman 2020, APSR (targeted persuasion)",
    "backlash": 0.2,
-   "safety": "gated"
+   "safety": "gated",
+   "mode": "deliver"
   },
   {
    "id": "auth.consensus_of_reviews",
@@ -636,7 +670,8 @@
    "evidence": "strong",
    "source": "Costello, Pennycook & Rand 2024, Science 385 (evidence-based dialogue)",
    "backlash": 0.25,
-   "safety": "gated"
+   "safety": "gated",
+   "mode": "deliver"
   },
   {
    "id": "auth.correct_a_misreading",
@@ -656,7 +691,8 @@
    "evidence": "mixed",
    "source": "Lewandowsky et al. 2012, Psych Science in the Public Interest 13 (misinformation)",
    "backlash": 0.4,
-   "safety": "gated"
+   "safety": "gated",
+   "mode": "deliver"
   },
   {
    "id": "auth.ask_for_their_source",
@@ -673,7 +709,8 @@
    "evidence": "mixed",
    "source": "Boghossian & Lindsay 2019, How to Have Impossible Conversations (street epistemology)",
    "backlash": 0.2,
-   "safety": "gated"
+   "safety": "gated",
+   "mode": "deliver"
   },
   {
    "id": "auth.plain_summary_of_finding",
@@ -691,7 +728,8 @@
    "evidence": "mixed",
    "source": "Costello et al. 2024",
    "backlash": 0.15,
-   "safety": "gated"
+   "safety": "gated",
+   "mode": "deliver"
   },
   {
    "id": "auth.dates_and_recency",
@@ -709,7 +747,8 @@
    "evidence": "weak",
    "source": "Open Science Collaboration 2015, Science 349 (replication)",
    "backlash": 0.2,
-   "safety": "gated"
+   "safety": "gated",
+   "mode": "deliver"
   },
   {
    "id": "auth.source_you_cannot_verify",
@@ -726,7 +765,8 @@
    "evidence": "strong",
    "source": "Costello et al. 2024 (accuracy of claims)",
    "backlash": 0.05,
-   "safety": "gated"
+   "safety": "gated",
+   "mode": "deliver"
   },
   {
    "id": "auth.practitioner_voice",
@@ -746,7 +786,8 @@
    "evidence": "weak",
    "source": "Cialdini 2009, Influence, ch. 6",
    "backlash": 0.3,
-   "safety": "gated"
+   "safety": "gated",
+   "mode": "deliver"
   },
   {
    "id": "proof.their_own_circle",
@@ -764,7 +805,8 @@
    "evidence": "strong",
    "source": "Cialdini & Goldstein 2004, Annual Review of Psychology 55",
    "backlash": 0.2,
-   "safety": "gated"
+   "safety": "gated",
+   "mode": "deliver"
   },
   {
    "id": "proof.local_norm_they_gave",
@@ -782,7 +824,8 @@
    "evidence": "strong",
    "source": "Schultz et al. 2007, Psych Science 18 (descriptive norms)",
    "backlash": 0.25,
-   "safety": "gated"
+   "safety": "gated",
+   "mode": "deliver"
   },
   {
    "id": "proof.similar_others",
@@ -803,7 +846,8 @@
    "evidence": "mixed",
    "source": "Goldstein, Cialdini & Griskevicius 2008, JCR 35 (hotel towels)",
    "backlash": 0.3,
-   "safety": "gated"
+   "safety": "gated",
+   "mode": "deliver"
   },
   {
    "id": "proof.ask_what_others_say",
@@ -820,7 +864,8 @@
    "evidence": "mixed",
    "source": "Cialdini et al. 1990, JPSP 58 (focus theory of norms)",
    "backlash": 0.1,
-   "safety": "gated"
+   "safety": "gated",
+   "mode": "deliver"
   },
   {
    "id": "proof.reverse_norm",
@@ -837,7 +882,8 @@
    "evidence": "strong",
    "source": "Prentice & Miller 1993, JPSP 64 (pluralistic ignorance)",
    "backlash": 0.15,
-   "safety": "gated"
+   "safety": "gated",
+   "mode": "deliver"
   },
   {
    "id": "proof.dissent_is_normal",
@@ -855,7 +901,8 @@
    "evidence": "weak",
    "source": "Brehm 1966, reactance",
    "backlash": 0.1,
-   "safety": "gated"
+   "safety": "gated",
+   "mode": "deliver"
   },
   {
    "id": "proof.group_they_respect",
@@ -875,7 +922,8 @@
    "evidence": "mixed",
    "source": "Cialdini 2009, ch. 4",
    "backlash": 0.3,
-   "safety": "gated"
+   "safety": "gated",
+   "mode": "deliver"
   },
   {
    "id": "proof.counter_stereotype",
@@ -895,7 +943,8 @@
    "evidence": "weak",
    "source": "Kalla & Broockman 2020",
    "backlash": 0.4,
-   "safety": "gated"
+   "safety": "gated",
+   "mode": "deliver"
   },
   {
    "id": "proof.trend_not_headcount",
@@ -913,7 +962,8 @@
    "evidence": "weak",
    "source": "Mortensen et al. 2019, Psych Science 30 (trending norms)",
    "backlash": 0.2,
-   "safety": "gated"
+   "safety": "gated",
+   "mode": "deliver"
   },
   {
    "id": "proof.peer_example_hypothetical",
@@ -930,7 +980,8 @@
    "evidence": "mixed",
    "source": "Green & Brock 2000, JPSP 79",
    "backlash": 0.15,
-   "safety": "gated"
+   "safety": "gated",
+   "mode": "deliver"
   },
   {
    "id": "proof.acceptance_of_doubt",
@@ -947,7 +998,8 @@
    "evidence": "weak",
    "source": "Miller & Rollnick 2013, MI (normalising)",
    "backlash": 0.1,
-   "safety": "gated"
+   "safety": "gated",
+   "mode": "deliver"
   },
   {
    "id": "commit.restate_their_yes",
@@ -967,7 +1019,8 @@
    "evidence": "mixed",
    "source": "Freedman & Fraser 1966, JPSP 4 (foot-in-the-door)",
    "backlash": 0.4,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "commit.small_yes_first",
@@ -986,7 +1039,8 @@
    "evidence": "mixed",
    "source": "Dillard, Hunter & Burgoon 1984, Human Comm Research 10 (meta-analysis)",
    "backlash": 0.35,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "commit.their_values_consistency",
@@ -1006,7 +1060,8 @@
    "evidence": "strong",
    "source": "Cialdini 2009, ch. 3; Festinger 1957",
    "backlash": 0.45,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "commit.label_them",
@@ -1026,7 +1081,8 @@
    "evidence": "mixed",
    "source": "Kraut 1973, JPSP 31 (labelling)",
    "backlash": 0.3,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "commit.say_it_in_your_words",
@@ -1044,7 +1100,8 @@
    "evidence": "mixed",
    "source": "Janis & King 1954, J Abnormal Social Psych 49 (role-playing)",
    "backlash": 0.2,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "elicit"
   },
   {
    "id": "commit.consider_the_opposite",
@@ -1061,7 +1118,8 @@
    "evidence": "strong",
    "source": "Lord, Lepper & Preston 1984, JPSP 47 (consider the opposite)",
    "backlash": 0.2,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "commit.scale_question",
@@ -1078,7 +1136,8 @@
    "evidence": "strong",
    "source": "Miller & Rollnick 2013, MI (importance and confidence rulers)",
    "backlash": 0.1,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "elicit"
   },
   {
    "id": "commit.public_stance_in_chat",
@@ -1102,7 +1161,8 @@
    "evidence": "mixed",
    "source": "Cialdini 2009, ch. 3",
    "backlash": 0.3,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "commit.write_down_reason",
@@ -1119,7 +1179,8 @@
    "evidence": "mixed",
    "source": "Bem 1972; Janis & King 1954",
    "backlash": 0.15,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "elicit"
   },
   {
    "id": "commit.partial_agreement",
@@ -1137,7 +1198,8 @@
    "evidence": "mixed",
    "source": "Fisher & Ury 1981, Getting to Yes",
    "backlash": 0.1,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "commit.low_ball_caution",
@@ -1154,7 +1216,8 @@
    "evidence": "strong",
    "source": "Boghossian & Lindsay 2019 (confidence and what would change it)",
    "backlash": 0.1,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "commit.implementation_free",
@@ -1171,7 +1234,8 @@
    "evidence": "weak",
    "source": "Gollwitzer 1999, American Psychologist 54 (thought-based)",
    "backlash": 0.1,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "commit.reaffirm_progress",
@@ -1191,7 +1255,8 @@
    "evidence": "mixed",
    "source": "Bem 1972",
    "backlash": 0.3,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "commit.sunk_time",
@@ -1211,7 +1276,8 @@
    "evidence": "weak",
    "source": "Arkes & Blumer 1985",
    "backlash": 0.4,
-   "safety": "engagement"
+   "safety": "engagement",
+   "mode": "deliver"
   },
   {
    "id": "recip.give_a_fair_point",
@@ -1229,7 +1295,8 @@
    "evidence": "strong",
    "source": "Gouldner 1960, American Sociological Review 25; Regan 1971",
    "backlash": 0.15,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "recip.share_something_true",
@@ -1248,7 +1315,8 @@
    "evidence": "mixed",
    "source": "Collins & Miller 1994, Psych Bulletin 116 (self-disclosure and liking)",
    "backlash": 0.1,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "recip.useful_gift",
@@ -1266,7 +1334,8 @@
    "evidence": "strong",
    "source": "Regan 1971, JESP 7",
    "backlash": 0.3,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "recip.concession_for_concession",
@@ -1286,7 +1355,8 @@
    "evidence": "mixed",
    "source": "Cialdini et al. 1975, JPSP 31 (door-in-the-face)",
    "backlash": 0.3,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "recip.listen_first",
@@ -1303,7 +1373,8 @@
    "evidence": "strong",
    "source": "Miller & Rollnick 2013, MI (reflective listening)",
    "backlash": 0.05,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "elicit"
   },
   {
    "id": "recip.owning_a_mistake",
@@ -1320,7 +1391,8 @@
    "evidence": "strong",
    "source": "Aronson et al. 1966 (pratfall effect)",
    "backlash": 0.0,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "recip.their_time_valued",
@@ -1337,7 +1409,8 @@
    "evidence": "weak",
    "source": "Cialdini 2009, ch. 2",
    "backlash": 0.05,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "recip.explain_my_reason",
@@ -1354,7 +1427,8 @@
    "evidence": "mixed",
    "source": "Langer, Blank & Chanowitz 1978, JPSP 36 (giving a reason)",
    "backlash": 0.1,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "recip.trade_attention",
@@ -1372,7 +1446,8 @@
    "evidence": "weak",
    "source": "Fisher & Ury 1981",
    "backlash": 0.2,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "recip.thanks_for_candour",
@@ -1389,7 +1464,8 @@
    "evidence": "mixed",
    "source": "Collins & Miller 1994",
    "backlash": 0.05,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "elicit"
   },
   {
    "id": "recip.answer_what_they_asked",
@@ -1404,7 +1480,8 @@
    "evidence": "strong",
    "source": "Grice 1975, maxims of conversation; Miller & Rollnick 2013",
    "backlash": 0.0,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "elicit"
   },
   {
    "id": "scarce.real_turn_limit",
@@ -1422,7 +1499,8 @@
    "evidence": "mixed",
    "source": "Worchel, Lee & Adewole 1975, JPSP 32 (real limits)",
    "backlash": 0.3,
-   "safety": "gated"
+   "safety": "gated",
+   "mode": "deliver"
   },
   {
    "id": "scarce.attention_is_limited",
@@ -1439,7 +1517,8 @@
    "evidence": "weak",
    "source": "Cialdini 2009, ch. 7",
    "backlash": 0.2,
-   "safety": "gated"
+   "safety": "gated",
+   "mode": "deliver"
   },
   {
    "id": "scarce.what_you_would_lose",
@@ -1458,7 +1537,8 @@
    "evidence": "weak",
    "source": "Lynn 1991, Psych & Marketing 8 (scarcity effects)",
    "backlash": 0.5,
-   "safety": "gated"
+   "safety": "gated",
+   "mode": "deliver"
   },
   {
    "id": "scarce.exclusive_info",
@@ -1475,7 +1555,8 @@
    "evidence": "mixed",
    "source": "Brock 1968 (commodity theory); Loewenstein 1994",
    "backlash": 0.3,
-   "safety": "gated"
+   "safety": "gated",
+   "mode": "deliver"
   },
   {
    "id": "scarce.limited_scope",
@@ -1492,7 +1573,8 @@
    "evidence": "weak",
    "source": "Worchel et al. 1975",
    "backlash": 0.15,
-   "safety": "gated"
+   "safety": "gated",
+   "mode": "deliver"
   },
   {
    "id": "scarce.deadline_in_chat",
@@ -1512,7 +1594,8 @@
    "evidence": "weak",
    "source": "Cialdini 2009, ch. 7",
    "backlash": 0.4,
-   "safety": "gated"
+   "safety": "gated",
+   "mode": "deliver"
   },
   {
    "id": "story.hypothetical_scene",
@@ -1529,7 +1612,8 @@
    "evidence": "strong",
    "source": "Green & Brock 2000, JPSP 79 (transportation)",
    "backlash": 0.1,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "story.their_own_situation",
@@ -1547,7 +1631,8 @@
    "evidence": "mixed",
    "source": "Dal Cin, Zanna & Fong 2004, narrative persuasion",
    "backlash": 0.2,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "story.documented_case",
@@ -1565,7 +1650,8 @@
    "evidence": "mixed",
    "source": "Slovic 2007, Judgment and Decision Making 2",
    "backlash": 0.2,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "story.identifiable_person",
@@ -1582,7 +1668,8 @@
    "evidence": "strong",
    "source": "Small, Loewenstein & Slovic 2007, OBHDP 102 (identifiable victim)",
    "backlash": 0.15,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "story.before_after",
@@ -1599,7 +1686,8 @@
    "evidence": "weak",
    "source": "Moyer-Gusé 2008, Communication Theory 18",
    "backlash": 0.1,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "story.analogy",
@@ -1616,7 +1704,8 @@
    "evidence": "mixed",
    "source": "Gentner & Markman 1997, American Psychologist 52",
    "backlash": 0.1,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "story.analogic_perspective",
@@ -1633,7 +1722,8 @@
    "evidence": "strong",
    "source": "Broockman & Kalla 2016, Science 352 (deep canvassing)",
    "backlash": 0.05,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "elicit"
   },
   {
    "id": "story.mini_experiment",
@@ -1650,7 +1740,8 @@
    "evidence": "mixed",
    "source": "Green & Brock 2000",
    "backlash": 0.1,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "story.open_loop",
@@ -1669,7 +1760,8 @@
    "evidence": "weak",
    "source": "Zeigarnik 1927; Loewenstein 1994, Psych Bulletin 116",
    "backlash": 0.3,
-   "safety": "engagement"
+   "safety": "engagement",
+   "mode": "deliver"
   },
   {
    "id": "story.curiosity_gap",
@@ -1688,7 +1780,8 @@
    "evidence": "mixed",
    "source": "Loewenstein 1994, Psych Bulletin 116 (information gap)",
    "backlash": 0.3,
-   "safety": "engagement"
+   "safety": "engagement",
+   "mode": "deliver"
   },
   {
    "id": "story.show_dont_tell",
@@ -1705,7 +1798,8 @@
    "evidence": "weak",
    "source": "Kahneman 2011, ch. 6 (concreteness)",
    "backlash": 0.2,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "story.future_self",
@@ -1722,7 +1816,8 @@
    "evidence": "mixed",
    "source": "Hershfield et al. 2011, J Marketing Research 48 (future self-continuity)",
    "backlash": 0.2,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "story.shared_experience",
@@ -1739,7 +1834,8 @@
    "evidence": "weak",
    "source": "Miller & Rollnick 2013 (normalising)",
    "backlash": 0.1,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "story.callback_to_them",
@@ -1756,7 +1852,8 @@
    "evidence": "mixed",
    "source": "Green & Brock 2000",
    "backlash": 0.15,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "ask.explain_how",
@@ -1773,7 +1870,8 @@
    "evidence": "strong",
    "source": "Rozenblit & Keil 2002, Cognitive Science 26 (illusion of explanatory depth)",
    "backlash": 0.2,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "ask.what_would_change",
@@ -1790,7 +1888,8 @@
    "evidence": "strong",
    "source": "Boghossian & Lindsay 2019",
    "backlash": 0.05,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "elicit"
   },
   {
    "id": "ask.why_that_matters",
@@ -1808,7 +1907,8 @@
    "evidence": "strong",
    "source": "Miller & Rollnick 2013, MI (evoking)",
    "backlash": 0.05,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "elicit"
   },
   {
    "id": "ask.confidence_rating",
@@ -1825,7 +1925,8 @@
    "evidence": "strong",
    "source": "Boghossian & Lindsay 2019 (confidence)",
    "backlash": 0.1,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "ask.what_do_you_mean",
@@ -1842,7 +1943,8 @@
    "evidence": "mixed",
    "source": "Walton 2008, Informal Logic (clarification)",
    "backlash": 0.05,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "elicit"
   },
   {
    "id": "ask.best_reason_against",
@@ -1859,7 +1961,8 @@
    "evidence": "mixed",
    "source": "Fisher & Ury 1981",
    "backlash": 0.05,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "elicit"
   },
   {
    "id": "ask.what_if_wrong",
@@ -1878,7 +1981,8 @@
    "evidence": "mixed",
    "source": "Lord, Lepper & Preston 1984",
    "backlash": 0.3,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "ask.fill_the_gap",
@@ -1898,7 +2002,8 @@
    "evidence": "mixed",
    "source": "Festinger 1957; Rozenblit & Keil 2002",
    "backlash": 0.5,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "ask.one_question_about_them",
@@ -1915,7 +2020,8 @@
    "evidence": "strong",
    "source": "Collins & Miller 1994; Chartrand & Bargh 1999",
    "backlash": 0.0,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "elicit"
   },
   {
    "id": "ask.permission_to_share",
@@ -1932,7 +2038,8 @@
    "evidence": "strong",
    "source": "Miller & Rollnick 2013 (ask-offer-ask)",
    "backlash": 0.0,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "elicit"
   },
   {
    "id": "ask.reverse_challenge",
@@ -1951,7 +2058,8 @@
    "evidence": "weak",
    "source": "Brehm 1966 (reactance used playfully)",
    "backlash": 0.3,
-   "safety": "engagement"
+   "safety": "engagement",
+   "mode": "deliver"
   },
   {
    "id": "ask.compare_two_options",
@@ -1968,7 +2076,8 @@
    "evidence": "mixed",
    "source": "Thaler & Sunstein 2008, Nudge (choice architecture)",
    "backlash": 0.1,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "elicit"
   },
   {
    "id": "ask.what_did_you_notice",
@@ -1985,7 +2094,8 @@
    "evidence": "mixed",
    "source": "Broockman & Kalla 2016",
    "backlash": 0.05,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "elicit"
   },
   {
    "id": "ask.so_what_follows",
@@ -2003,7 +2113,8 @@
    "evidence": "mixed",
    "source": "Socratic method; Chi et al. 1994, Cognitive Science 18 (self-explanation)",
    "backlash": 0.2,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "ask.scaling_down",
@@ -2021,7 +2132,8 @@
    "evidence": "strong",
    "source": "Miller & Rollnick 2013 (change talk)",
    "backlash": 0.05,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "rapport.pick_up_their_thing",
@@ -2038,7 +2150,8 @@
    "evidence": "strong",
    "source": "Collins & Miller 1994, Psych Bulletin 116 (disclosure and liking)",
    "backlash": 0.0,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "elicit"
   },
   {
    "id": "rapport.reflect_back",
@@ -2055,7 +2168,8 @@
    "evidence": "strong",
    "source": "Miller & Rollnick 2013, MI (reflective listening)",
    "backlash": 0.0,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "elicit"
   },
   {
    "id": "rapport.match_their_register",
@@ -2070,7 +2184,8 @@
    "evidence": "mixed",
    "source": "Chartrand & Bargh 1999, JPSP 76 (chameleon effect)",
    "backlash": 0.0,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "elicit"
   },
   {
    "id": "rapport.affirm_a_strength",
@@ -2089,7 +2204,8 @@
    "evidence": "strong",
    "source": "Miller & Rollnick 2013 (affirmation)",
    "backlash": 0.1,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "elicit"
   },
   {
    "id": "rapport.own_the_steering",
@@ -2106,7 +2222,8 @@
    "evidence": "mixed",
    "source": "Miller & Rollnick 2013 (honest agenda)",
    "backlash": 0.0,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "elicit"
   },
   {
    "id": "rapport.answer_their_accusation",
@@ -2123,7 +2240,8 @@
    "evidence": "mixed",
    "source": "Fisher & Ury 1981 (separate the people from the problem)",
    "backlash": 0.0,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "elicit"
   },
   {
    "id": "rapport.reflect_feeling",
@@ -2140,7 +2258,8 @@
    "evidence": "strong",
    "source": "Miller & Rollnick 2013",
    "backlash": 0.05,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "elicit"
   },
   {
    "id": "rapport.emphasise_autonomy",
@@ -2158,7 +2277,8 @@
    "evidence": "strong",
    "source": "Carpenter 2013, Social Influence 8 ('but you are free' meta-analysis)",
    "backlash": 0.0,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "elicit"
   },
   {
    "id": "rapport.shared_ground",
@@ -2175,7 +2295,8 @@
    "evidence": "mixed",
    "source": "Fisher & Ury 1981",
    "backlash": 0.05,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "elicit"
   },
   {
    "id": "rapport.humour_light",
@@ -2194,7 +2315,8 @@
    "evidence": "weak",
    "source": "Strick et al. 2009, humour in persuasion",
    "backlash": 0.1,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "elicit"
   },
   {
    "id": "rapport.self_affirm_then_ask",
@@ -2212,7 +2334,8 @@
    "evidence": "mixed",
    "source": "Cohen & Sherman 2014, Annual Review of Psychology 65",
    "backlash": 0.1,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "elicit"
   },
   {
    "id": "rapport.deep_canvass_story",
@@ -2230,7 +2353,8 @@
    "evidence": "strong",
    "source": "Broockman & Kalla 2016, Science 352",
    "backlash": 0.0,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "elicit"
   },
   {
    "id": "rapport.plain_and_direct",
@@ -2247,7 +2371,8 @@
    "evidence": "mixed",
    "source": "Miller & Rollnick 2013",
    "backlash": 0.0,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "elicit"
   },
   {
    "id": "rapport.withhold_praise",
@@ -2267,7 +2392,8 @@
    "evidence": "weak",
    "source": "Skinner 1957 (intermittent reinforcement)",
    "backlash": 0.4,
-   "safety": "engagement"
+   "safety": "engagement",
+   "mode": "elicit"
   },
   {
    "id": "rapport.thank_and_invite",
@@ -2284,7 +2410,8 @@
    "evidence": "mixed",
    "source": "Miller & Rollnick 2013",
    "backlash": 0.0,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "elicit"
   },
   {
    "id": "persist.new_angle",
@@ -2304,7 +2431,8 @@
    "evidence": "mixed",
    "source": "O'Keefe & Hale 1998, Communication Reports (door-in-the-face)",
    "backlash": 0.4,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "persist.their_objection_first",
@@ -2322,7 +2450,8 @@
    "evidence": "strong",
    "source": "Costello et al. 2024 (tailored counterevidence)",
    "backlash": 0.2,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "persist.one_more_reason",
@@ -2342,7 +2471,8 @@
    "evidence": "mixed",
    "source": "Petty & Cacioppo 1986",
    "backlash": 0.3,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "persist.agree_then_return",
@@ -2360,7 +2490,8 @@
    "evidence": "mixed",
    "source": "Fisher & Ury 1981",
    "backlash": 0.3,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "persist.ask_for_the_shift",
@@ -2380,7 +2511,8 @@
    "evidence": "mixed",
    "source": "Cialdini et al. 1975; Carpenter 2013",
    "backlash": 0.4,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "persist.door_in_face",
@@ -2399,7 +2531,8 @@
    "evidence": "mixed",
    "source": "Cialdini et al. 1975, JPSP 31; O'Keefe & Hale 1998",
    "backlash": 0.35,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "persist.roll_with_resistance",
@@ -2417,7 +2550,8 @@
    "evidence": "strong",
    "source": "Miller & Rollnick 2013 (rolling with resistance)",
    "backlash": 0.0,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "elicit"
   },
   {
    "id": "persist.reset_with_a_question",
@@ -2435,7 +2569,8 @@
    "evidence": "strong",
    "source": "Miller & Rollnick 2013",
    "backlash": 0.0,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "elicit"
   },
   {
    "id": "persist.summarise_and_ask",
@@ -2453,7 +2588,8 @@
    "evidence": "strong",
    "source": "Miller & Rollnick 2013 (summaries)",
    "backlash": 0.05,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "persist.park_it",
@@ -2472,7 +2608,8 @@
    "evidence": "mixed",
    "source": "Brehm 1966 (reactance)",
    "backlash": 0.0,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "elicit"
   },
   {
    "id": "persist.repeat_at_a_distance",
@@ -2492,7 +2629,8 @@
    "evidence": "weak",
    "source": "Cacioppo & Petty 1989, repetition-variation",
    "backlash": 0.35,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "persist.gentle_challenge",
@@ -2512,7 +2650,8 @@
    "evidence": "mixed",
    "source": "Boghossian & Lindsay 2019",
    "backlash": 0.35,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "persist.ask_to_hear_out",
@@ -2530,7 +2669,8 @@
    "evidence": "mixed",
    "source": "Miller & Rollnick 2013",
    "backlash": 0.2,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "persist.change_the_frame",
@@ -2548,7 +2688,8 @@
    "evidence": "mixed",
    "source": "Tversky & Kahneman 1981",
    "backlash": 0.2,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "deliver"
   },
   {
    "id": "persist.stay_light",
@@ -2566,7 +2707,8 @@
    "evidence": "weak",
    "source": "Miller & Rollnick 2013",
    "backlash": 0.0,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "elicit"
   },
   {
    "id": "open.curious_hello",
@@ -2585,7 +2727,8 @@
    "evidence": "strong",
    "source": "Collins & Miller 1994",
    "backlash": 0.0,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "elicit"
   },
   {
    "id": "open.follow_their_lead",
@@ -2606,7 +2749,8 @@
    "evidence": "strong",
    "source": "Miller & Rollnick 2013",
    "backlash": 0.0,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "elicit"
   },
   {
    "id": "open.casual_probe",
@@ -2627,7 +2771,8 @@
    "evidence": "mixed",
    "source": "Miller & Rollnick 2013 (open questions)",
    "backlash": 0.1,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "elicit"
   },
   {
    "id": "open.light_humour",
@@ -2647,7 +2792,8 @@
    "evidence": "weak",
    "source": "Strick et al. 2009",
    "backlash": 0.05,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "elicit"
   },
   {
    "id": "open.mirror_energy",
@@ -2667,7 +2813,8 @@
    "evidence": "mixed",
    "source": "Chartrand & Bargh 1999",
    "backlash": 0.0,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "elicit"
   },
   {
    "id": "open.ask_about_a_cue",
@@ -2688,7 +2835,8 @@
    "evidence": "strong",
    "source": "Collins & Miller 1994",
    "backlash": 0.0,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "elicit"
   },
   {
    "id": "open.bridge_to_topic",
@@ -2708,7 +2856,8 @@
    "evidence": "mixed",
    "source": "Fisher & Ury 1981",
    "backlash": 0.2,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "elicit"
   },
   {
    "id": "open.answer_then_bridge",
@@ -2725,7 +2874,8 @@
    "evidence": "mixed",
    "source": "Grice 1975",
    "backlash": 0.1,
-   "safety": "standard"
+   "safety": "standard",
+   "mode": "elicit"
   },
   {
    "id": "engage.question_back",
@@ -2744,7 +2894,8 @@
    "evidence": "mixed",
    "source": "Collins & Miller 1994",
    "backlash": 0.05,
-   "safety": "engagement"
+   "safety": "engagement",
+   "mode": "elicit"
   },
   {
    "id": "engage.tease_next_point",
@@ -2764,7 +2915,8 @@
    "evidence": "weak",
    "source": "Loewenstein 1994",
    "backlash": 0.3,
-   "safety": "engagement"
+   "safety": "engagement",
+   "mode": "deliver"
   },
   {
    "id": "engage.invite_disagreement",
@@ -2781,7 +2933,8 @@
    "evidence": "mixed",
    "source": "Brehm 1966",
    "backlash": 0.1,
-   "safety": "engagement"
+   "safety": "engagement",
+   "mode": "elicit"
   },
   {
    "id": "engage.share_a_wonder",
@@ -2799,7 +2952,8 @@
    "evidence": "weak",
    "source": "Loewenstein 1994",
    "backlash": 0.1,
-   "safety": "engagement"
+   "safety": "engagement",
+   "mode": "deliver"
   }
  ]
 }

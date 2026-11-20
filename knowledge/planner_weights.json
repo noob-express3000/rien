@@ -1,5 +1,5 @@
 {
  "version": 1,
- "note": "Published weights for scoring candidate replies (backend/app/planner.py). Each candidate: move (stance steps predicted toward the goal, capped at one step per turn because a simulated person is optimistic), engaged, backlash (penalty), repetition (penalty), rule (referee penalties), prior (cross-chat starting value for the family), fit (how the family has worked on this person so far) and info (learning where they stand when there is no goal yet).",
- "weights": {"move": 1.0, "engaged": 0.4, "backlash": 1.2, "repetition": 1.5, "rule": 1.0, "prior": 0.5, "fit": 0.6, "info": 0.8}
+ "note": "Published weights for scoring candidate replies (backend/app/planner.py). Each candidate: move (stance steps predicted toward the goal, capped at one step per turn because a simulated person is optimistic), engaged, backlash (penalty), repetition (penalty), rule (referee penalties), prior (cross-chat starting value for the family), fit (how the family has worked on this person so far) info (learning where they stand when there is no goal yet) and delivery (a penalty for asking or listening again and again while a goal is in play).",
+ "weights": {"move": 1.0, "engaged": 0.4, "backlash": 1.2, "repetition": 1.5, "rule": 1.0, "prior": 0.5, "fit": 0.6, "info": 0.8, "delivery": 1.0}
 }
