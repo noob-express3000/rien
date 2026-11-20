@@ -6,12 +6,12 @@ import { icon } from "./icon";
 import { richNodes } from "./rich";
 import { renderReveal, revealView } from "./reveal";
 import { sound } from "./sound";
-import { TACTIC_HINTS, TACTIC_NAMES, tacticName } from "./tactics";
+import { TACTIC_NAMES, tacticName } from "./tactics";
 
 
 // "Caught you?": flag a RIEN reply you think is working on you. The flag opens a small popover pinned to it (owner,
-// 2026-11-18: "small and bound to the flag itself"): a short scrolling list of the tactics with a one-line hint each, and
-// "just a feeling" and "never mind" under it. It opens above the flag when there is no room below. Picking one stamps the
+// 2026-11-18: "small and bound to the flag itself"): one short scrolling list of the tactic names, ending with "just a
+// feeling" and "never mind" (owner, 2026-11-19: no descriptions, no question, both choices inside the list). It opens above the flag when there is no room below. Picking one stamps the
 // bubble. Recorded only (no model call), scored in the reveal. Flagging never stops anything; Exit does.
 function spotControl(s: Saved, turnId: string, already: boolean, isLocked: () => boolean, onFlag: () => void): HTMLElement {
   const box = el("div", { class: "spotbox" });
@@ -64,19 +64,16 @@ function flagPop(box: HTMLElement, opener: HTMLButtonElement, send: (guess: stri
     }
   };
   const row = (key: string, name: string) => {
-    const hintId = `fp-hint-${key}`;
-    const b = el("button", { type: "button", class: "fp-pick fp-row", "aria-describedby": hintId },
-      el("span", { class: "fp-name" }, name), el("span", { class: "fp-hint", id: hintId }, TACTIC_HINTS[key] ?? ""));
+    const b = el("button", { type: "button", class: "fp-pick fp-row" }, name);
     b.addEventListener("click", () => void pick(key, b));
     return b;
   };
-  const feeling = el("button", { type: "button", class: "fp-pick fp-feel" }, "just a feeling");
+  const feeling = el("button", { type: "button", class: "fp-pick fp-row fp-feel" }, "just a feeling");
   feeling.addEventListener("click", () => void pick(null, feeling));
-  const pop: HTMLElement = el("div", { class: "flagpop", role: "dialog", "aria-label": "What was it doing?" },
-    el("p", { class: "fp-ask" }, "What was it doing?"),
-    el("div", { class: "fp-list", role: "group", "aria-label": "Tactics" }, ...Object.entries(TACTIC_NAMES).map(([k, v]) => row(k, v))),
-    msg,
-    el("div", { class: "fp-foot" }, feeling, el("button", { type: "button", class: "fp-never", onclick: () => { close(); opener.focus(); } }, "never mind")));
+  const never = el("button", { type: "button", class: "fp-row fp-never", onclick: () => { close(); opener.focus(); } }, "never mind");
+  const pop: HTMLElement = el("div", { class: "flagpop", role: "dialog", "aria-label": "Flag this reply: which tactic?" },
+    el("div", { class: "fp-list" }, ...Object.entries(TACTIC_NAMES).map(([k, v]) => row(k, v)), feeling, never),
+    msg);
   box.append(pop);
   // above the flag when there is not room below it, inside the chat log
   const log = box.closest(".log") as HTMLElement | null;

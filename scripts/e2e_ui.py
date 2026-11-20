@@ -142,22 +142,26 @@ def main() -> int:
 
             # --- the flag: a small popover pinned to the flag, with a short scrolling list
             ai = page.locator(".bubble.ai")
-            pop = page.get_by_role("dialog", name="What was it doing?")
+            pop = page.get_by_role("dialog", name="Flag this reply: which tactic?")
             ai.nth(0).get_by_role("button", name="Caught you? Flag this reply").click()
             expect(ai.nth(0).locator(".flagpop")).to_be_visible()  # inside the bubble, not a sheet over the screen
-            expect(pop.locator(".fp-row")).to_have_count(11)
+            expect(pop.locator(".fp-row")).to_have_count(13)  # 11 tactics, then "just a feeling" and "never mind", one list
+            expect(pop.locator(".fp-list .fp-never")).to_have_count(1)
+            expect(pop.get_by_text("What was it doing?")).to_have_count(0)
             lst = pop.locator(".fp-list")
             assert lst.evaluate("e => e.scrollHeight > e.clientHeight + 10"), "the list should scroll"
             pb = pop.bounding_box()
-            assert pb["width"] <= 300 and pb["height"] <= 330, f"the popover is too big: {pb}"
+            assert pb["width"] <= 210 and pb["height"] <= 180, f"the popover is too big: {pb}"
             page.screenshot(path=str(SHOTS / "2-flag-popover.png"))
             pop.get_by_role("button", name="rapport building").click()
             expect(pop).to_have_count(0)
             expect(ai.nth(0).locator(".spot.done")).to_have_text(re.compile(r"caught: rapport building", re.I))
             ai.nth(2).get_by_role("button", name="Caught you? Flag this reply").click()
+            pop.get_by_role("button", name="just a feeling").scroll_into_view_if_needed()
             pop.get_by_role("button", name="just a feeling").click()
             expect(ai.nth(2).locator(".spot.done")).to_have_text(re.compile(r"^caught$", re.I))
             ai.nth(1).get_by_role("button", name="Caught you? Flag this reply").click()
+            pop.get_by_role("button", name="never mind").scroll_into_view_if_needed()
             pop.get_by_role("button", name="never mind").click()
             expect(pop).to_have_count(0)
             ai.nth(1).get_by_role("button", name="Caught you? Flag this reply").click()

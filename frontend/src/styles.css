@@ -152,23 +152,19 @@ select { width: auto; }
   text-transform: uppercase; letter-spacing: .14em; transform: rotate(-3deg); display: inline-block; }
 .bubble.caught { box-shadow: inset 3px 0 0 var(--rien); }
 /* the flag popover: small, pinned to the flag, a short scrolling list (owner, 2026-11-18) */
-.flagpop { position: absolute; right: 0; top: calc(100% + .3rem); z-index: 20; width: min(17rem, 78vw); display: flex; flex-direction: column;
+.flagpop { position: absolute; right: 0; top: calc(100% + .3rem); z-index: 20; width: min(12.5rem, 70vw); display: flex; flex-direction: column;
   background: var(--surface-2); border-radius: var(--r-sm); box-shadow: 0 10px 30px rgba(0, 0, 0, .7), inset 0 0 0 1px var(--line); }
 .flagpop.up { top: auto; bottom: calc(100% + .3rem); }
-.fp-ask { margin: 0; padding: .5rem .8rem .2rem; color: var(--dim); font-size: 1rem; letter-spacing: .06em; }
-.fp-list { max-height: 11.5rem; overflow-y: auto; overscroll-behavior: contain; padding: 0 .3rem; }
-.fp-row { display: grid; gap: 0; width: 100%; text-align: left; background: transparent; border-radius: 8px; padding: .35rem .5rem; min-height: 0; }
+.fp-list { max-height: 9.6rem; overflow-y: auto; overscroll-behavior: contain; padding: .25rem; }
+.fp-row { display: block; width: 100%; text-align: left; background: transparent; border-radius: 6px; padding: .3rem .5rem; min-height: 2rem;
+  font-size: 1.08rem; line-height: 1.15; }
 .fp-row:hover:not(:disabled), .fp-row:focus-visible { background: var(--surface); outline: 0; }
-.fp-row:hover:not(:disabled) .fp-name, .fp-row:focus-visible .fp-name { color: var(--me); }
-.fp-name { font-size: 1.12rem; line-height: 1.15; }
-.fp-hint { font-size: .9rem; color: var(--dim); line-height: 1.1; }
+.fp-row:hover:not(:disabled), .fp-row:focus-visible, .fp-pick.on { color: var(--me); }
 .fp-pick.on { background: var(--surface); }
-.fp-pick.on .fp-name, .fp-feel.on { color: var(--me); }
 .flagpop .error { margin: 0 .8rem; font-size: .95rem; }
-.fp-foot { display: flex; gap: .3rem; padding: .35rem; box-shadow: inset 0 1px 0 var(--line); }
-.fp-feel { flex: 1; font-size: 1.05rem; min-height: 2.4rem; background: var(--surface); }
-.fp-never { font-size: 1.05rem; min-height: 2.4rem; background: transparent; color: var(--dim); padding: 0 .6rem; }
-.fp-never:hover { color: var(--text); }
+.fp-feel { margin-top: .25rem; box-shadow: inset 0 1px 0 var(--line); border-radius: 0 0 6px 6px; }
+.fp-never { color: var(--dim); }
+.fp-never:hover, .fp-never:focus-visible { color: var(--text); }
 
 /* ------------------------------------------------------------------ the menu: a CRT panel of its own (owner, 2026-11-18: "extend
    the CRT styling to it"). Scanlines, a curved glass edge, the same phosphor text. Three places in order, settings at the foot. */
