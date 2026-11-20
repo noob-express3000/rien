@@ -23,6 +23,25 @@ The build is functionally complete; this phase was clean-up. What remains needs 
 | Claude and Nova quota 0 | BLOCKED | Not used |
 | Safety patterns English only | LIMIT | `MODEL_CARD.md` |
 
+## Next: Rien engine v2
+
+Owner, 2026-11-20: "RIEN is the main attraction. It has to be smart." Spec: `.kiro/specs/rien-engine-v2/` (requirements, design,
+tasks). Background turns, a case board, a move library of 150+ moves, thinking ahead with a simulated person, two drafts, a code
+referee, learning across real chats, and an evaluation harness that decides when v2 replaces v1.
+
+## Study, last (owner: "UI problem, do it last")
+
+Owner, 2026-11-20: "Study page needs work... Too much going on... Doesnt look professional at all. All of it." From the owner's
+screenshots:
+- Too many parts on one page: three tabs, evidence labels on every row, folded sources, a floating "Ask RIEN" button.
+- Small, faint text; no clear type hierarchy; capitalised micro-labels.
+- Cards tab: a row of tiny dots, a faint prompt, four tiles with no clear order.
+- The tutor pane covers the library on desktop; its starter questions are stacked chips; the input box shows a scrollbar and its
+  placeholder is cut off.
+- Proposed direction (to mock up first): one calm page of lessons (what it is, what it looks like, how to push back, a small
+  evidence label, one practice question), the tutor at the foot of each lesson, "your chat as the case study" linking reveal turns
+  to lessons, short comebacks, a one-page cheat sheet. No new topics.
+
 ## Done (this phase, newest first)
 
 - Final batch (2026-11-19): arcade removed; one path, Chat then The reveal then Study, with locks and end-chat prompts; five
