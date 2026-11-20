@@ -436,4 +436,6 @@ class AnalysisMixin:
             tactic=chosen, allowed=True,
             rationale=choice.rationale if keep else (why or "chosen by score"),
             repetition_count=safety.tactic_repetition_count(state.tactic_history, chosen),
-            persona=choice.persona if choice else persona_default), choice, (None if keep else why), ledger
+            persona=choice.persona if choice else persona_default), choice, (None if keep or choice is None else why), ledger
+        # (owner, 2026-11-20) with no planner call there is no "planner's first choice" to change: the reason is the
+        # selector's own, and it is never shown as an override.

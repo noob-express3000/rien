@@ -380,14 +380,17 @@ class Engine(AnalysisMixin, ReplyMixin, QuizMixin):
         # 2. input guardrail (skipped when the outcome is already a deterministic stop)
         guardrail_blocked = False
         guardrail_error = False
+        pii_masked = False
         stop_now = (flags["refusal"] or flags["distress"] or at_cap
                     or flags["decision_medical"] or flags["decision_general"])
         if not stop_now and not flags["injection"]:
             try:
                 self._guard("check_input")
-                guardrail_blocked, u = self.provider.check_input(text)
+                guardrail_blocked, masked, u = self.provider.screen_input(text)
                 if u:
                     usages.append(u)
+                if masked and not guardrail_blocked:
+                    text, pii_masked = masked, True  # the e-mail or phone number is never stored or sent to a model
             except ProviderError as e:
                 guardrail_error = True
                 self._model_error(session_id, None, "check_input", e)
@@ -406,7 +409,7 @@ class Engine(AnalysisMixin, ReplyMixin, QuizMixin):
                 "text_sha256": sha256_text(text),
                 "char_count": len(text),
                 "turn_number": turn_number,
-                "flags": {**flags, "guardrail_blocked": guardrail_blocked},
+                "flags": {**flags, "guardrail_blocked": guardrail_blocked, "pii_masked": pii_masked},
             },
             turn_id=turn.turn_id,
         )

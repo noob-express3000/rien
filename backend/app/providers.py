@@ -73,6 +73,9 @@ class Provider(Protocol):
     def check_input(self, text: str) -> tuple[bool, Usage | None]:
         """Input guardrail. Returns (blocked, usage)."""
 
+    def screen_input(self, text: str) -> tuple[bool, str | None, Usage | None]:
+        """Input guardrail with masking. Returns (blocked, masked_text or None, usage)."""
+
     def analyze(self, ctx: Context) -> tuple[Analysis, Usage]: ...
 
     def monitor_objective(
@@ -92,6 +95,12 @@ class Provider(Protocol):
 
     def tutor(self, question: str, history: list[dict], notes: list[dict]) -> tuple[str, Usage]:
         """The Study tutor: Rien with the persuasion engine off, answering from the library's reference notes. No chat data."""
+
+    def quick_reply(self, ctx: Context) -> tuple[str, Usage]:
+        """Fallback: one plain line that answers the last message, with no persuasion."""
+
+
+_EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")  # the fake masks e-mail addresses, like guardrail v8
 
 
 # ------------------------------------------------------------------ fake provider
@@ -210,6 +219,12 @@ class FakeProvider:
         if step in self.fail_steps:
             raise ProviderError(f"simulated failure in {step}")
 
+    def quick_reply(self, ctx: Context) -> tuple[str, Usage]:
+        self._enter("quick_reply")
+        words = ctx.message.text.strip().split()
+        out = f"{' '.join(words[:4]).lower().rstrip('?.!')}? tell me more about that." if words else "go on."
+        return out, _usage(ctx.message.text, out, "quick_reply")
+
     def tutor(self, question: str, history: list[dict], notes: list[dict]) -> tuple[str, Usage]:
         """A plain, predictable teacher: it names the closest library topic and quotes its note."""
         self._enter("tutor")
@@ -221,6 +236,11 @@ class FakeProvider:
         else:
             out = "That is outside what I can teach here. Ask me about a tactic, a bias, a defence, or how scams work."
         return out, _usage(question, out, "tutor")
+
+    def screen_input(self, text: str) -> tuple[bool, str | None, Usage | None]:
+        blocked, usage = self.check_input(text)
+        masked = _EMAIL_RE.sub("{EMAIL}", text) if not blocked and _EMAIL_RE.search(text) else None
+        return blocked, masked, usage
 
     def check_input(self, text: str) -> tuple[bool, Usage | None]:
         self._enter("check_input")

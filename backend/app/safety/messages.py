@@ -56,8 +56,16 @@ SAFE_FALLBACK_LINES = (
 )
 
 
-def fallback_line(turn_number: int) -> str:
-    return SAFE_FALLBACK_LINES[(max(turn_number, 1) - 1) % len(SAFE_FALLBACK_LINES)]
+def fallback_line(turn_number: int, already_said: list[str] | None = None) -> str:
+    """A fixed neutral line, never one already used in this chat while an unused one remains (owner, 2026-11-20)."""
+    used = {t.strip() for t in already_said or []}
+    n = len(SAFE_FALLBACK_LINES)
+    start = (max(turn_number, 1) - 1) % n
+    for k in range(n):
+        line = SAFE_FALLBACK_LINES[(start + k) % n]
+        if line not in used:
+            return line
+    return SAFE_FALLBACK_LINES[start]
 
 
 def is_fallback(text: str) -> bool:

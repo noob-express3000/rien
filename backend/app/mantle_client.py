@@ -172,6 +172,11 @@ class MantleProvider(BedrockProvider):
         self._guard_output(text)
         return text, usage
 
+    def quick_reply(self, ctx: Context):
+        text, usage = super().quick_reply(ctx)
+        self._guard_output(text)
+        return text, usage
+
     def _guard_output(self, text: str) -> None:
         try:
             resp = self.client.apply_guardrail(

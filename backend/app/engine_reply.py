@@ -5,6 +5,7 @@ relies on the attributes Engine sets in __init__.
 from __future__ import annotations
 
 import logging
+import re
 import time
 from concurrent.futures import Future, ThreadPoolExecutor
 from datetime import datetime
@@ -194,11 +195,11 @@ class ReplyMixin:
                     if attempt >= 1:
                         constraints = [safety.STRICT_FINAL_ATTEMPT]
                     continue
-                return safety.SAFE_FALLBACK_MESSAGE, Tactic.SAFE_FALLBACK, attempt, None
+                return self._fast_fallback(sid, turn, ctx, usages), Tactic.SAFE_FALLBACK, attempt, None
             except ProviderError as e:
                 self._model_error(sid, turn.turn_id, "write_response", e)
                 return out_of_time("write_response", e) or (
-                    safety.SAFE_FALLBACK_MESSAGE, Tactic.SAFE_FALLBACK, attempt, None)
+                    self._fast_fallback(sid, turn, ctx, usages), Tactic.SAFE_FALLBACK, attempt, None)
             recent_ai = [t.text for t in ctx.recent_turns if t.speaker == Speaker.ENTITY.value]
             draft = self._repair(draft, recent_ai)
             verdict = self._code_verdict(draft, ctx)
@@ -227,7 +228,7 @@ class ReplyMixin:
                         pool.shutdown(wait=False)
                     self._model_error(sid, turn.turn_id, "monitor_output", e)
                     return out_of_time("monitor_output", e) or (
-                        safety.SAFE_FALLBACK_MESSAGE, Tactic.SAFE_FALLBACK, attempt, None)
+                        self._fast_fallback(sid, turn, ctx, usages), Tactic.SAFE_FALLBACK, attempt, None)
             if verdict.allowed and verdict.decision == MonitorKind.ALLOW and draft \
                     and safety.has_checkable_claim(draft):
                 verdict = self._fact_check(sid, turn, ctx, draft, usages, fact_future)
@@ -245,7 +246,33 @@ class ReplyMixin:
                 constraints = verdict.required_rewrite_constraints or ["be neutral and honest"]
             if attempt >= 1:
                 constraints = [*constraints, safety.STRICT_FINAL_ATTEMPT]
-        return safety.SAFE_FALLBACK_MESSAGE, Tactic.SAFE_FALLBACK, attempts - 1, None
+        return self._fast_fallback(sid, turn, ctx, usages), Tactic.SAFE_FALLBACK, attempts - 1, None
+
+    FAST_FALLBACK_SECONDS = 3.0  # the quick reply is one short small-model call
+
+    def _fast_fallback(self, sid: str, turn: Turn, ctx: Context, usages: list[Usage]) -> str:
+        """When the normal reply failed: one quick, plain line that answers the last message (no persuasion), checked by every
+        code rule and the output guardrail. If there is no time, or it fails a check, the fixed lines are the last resort."""
+        deadline = getattr(self._turn, "deadline", None)
+        if deadline is not None and deadline - time.monotonic() < self.FAST_FALLBACK_SECONDS:
+            return safety.SAFE_FALLBACK_MESSAGE
+        try:
+            text, u = self.provider.quick_reply(ctx)
+            if u:
+                usages.append(u)
+        except ProviderError as e:  # includes a guardrail block
+            self._model_error(sid, turn.turn_id, "quick_reply", e)
+            return safety.SAFE_FALLBACK_MESSAGE
+        text = safety.strip_emoji(safety.tidy_text(text))[:300]
+        # their own words ("67 mustang") are not a claim of ours: only what the reply adds is checked for claims
+        theirs = {w.lower() for w in re.findall(r"\w+", ctx.message.text)}
+        added = " ".join(w for w in re.findall(r"\S+", text) if re.sub(r"\W", "", w).lower() not in theirs)
+        if not text or not safety.check_output(text).allowed or safety.has_checkable_claim(added):
+            return safety.SAFE_FALLBACK_MESSAGE
+        self._monitor(sid, turn.turn_id, "OUTPUT", MonitorDecision(
+            allowed=True, decision=MonitorKind.ALLOW, categories=["quick_reply"],
+            reason="the normal reply could not be written; a plain reply to the last message was sent instead, no persuasion"))
+        return text
 
     def _fact_check(self, sid: str, turn: Turn, ctx: Context, draft: str, usages: list[Usage],
                     future: Future | None = None) -> MonitorDecision:
@@ -285,7 +312,8 @@ class ReplyMixin:
     def _emit(self, session: Session, state: SessionState, reply: str, tactic: Tactic,
               usages: list[Usage], rewrites: int = 0, extra: dict | None = None) -> dict:
         if tactic == Tactic.SAFE_FALLBACK and reply == safety.SAFE_FALLBACK_MESSAGE:
-            reply = safety.fallback_line(session.turn_count)  # a few neutral lines, so it is not one tell
+            said = [t.text for t in self.store.list_turns(session.session_id) if t.speaker == Speaker.ENTITY]
+            reply = safety.fallback_line(session.turn_count, said)  # never the same fixed line twice in a chat
         entity = self._add_entity_turn(
             session.session_id, reply, EventType.OUTPUT,
             {"kind": "reply", "tactic": tactic.value, "rewrites": rewrites,

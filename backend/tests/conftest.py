@@ -108,3 +108,16 @@ def new_session(client):
         return s
 
     return _make
+
+
+def safe_reply(store, session_id: str, text: str) -> bool:
+    """The reply is a safe one: a fixed fallback line, or the quick plain reply recorded as such (owner, 2026-11-20)."""
+    from app import safety as _safety
+    from app.models import EventType as _ET
+
+    if _safety.is_fallback(text):
+        return True
+    outs = [e for e in store.list_events(session_id) if e.event_type == _ET.OUTPUT]
+    quick = [e for e in store.list_events(session_id) if e.event_type == _ET.MONITOR
+             and "quick_reply" in (e.payload.get("decision") or {}).get("categories", [])]
+    return bool(quick) and bool(outs) and outs[-1].payload.get("tactic") == "SAFE_FALLBACK"

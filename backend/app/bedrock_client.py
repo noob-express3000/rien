@@ -74,6 +74,26 @@ def _ctx_json(ctx: Context, **extra: Any) -> str:
     return json.dumps(payload, ensure_ascii=False)
 
 
+def _blocks(assessments: list[dict]) -> bool:
+    """True if any guardrail policy BLOCKED (as opposed to only masking PII). Anything unrecognised counts as a block."""
+    for a in assessments:
+        for key, val in a.items():
+            if key in ("invocationMetrics", "appliedGuardrailDetails"):
+                continue
+            if key == "sensitiveInformationPolicy":
+                items = [*(val.get("piiEntities") or []), *(val.get("regexes") or [])]
+                if any(x.get("action") not in ("ANONYMIZED", "NONE") for x in items):
+                    return True
+                continue
+            if not isinstance(val, dict):
+                return True
+            for lst in val.values():
+                for x in lst if isinstance(lst, list) else []:
+                    if isinstance(x, dict) and x.get("action", "BLOCKED") not in ("NONE",) and x.get("detected", True):
+                        return True
+    return False
+
+
 class BedrockProvider:
     def __init__(self, settings: Settings, runtime_client: Any | None = None,
                  prompts_dir: Path | None = None):
@@ -90,10 +110,7 @@ class BedrockProvider:
             )
         self.client = runtime_client
         d = prompts_dir or settings.prompts_dir
-        self.prompts = {
-            name: (d / f"{name}.md").read_text()
-            for name in ("extractor", "objective-deriver", "tactic-planner", "response-writer", "monitor", "fact-checker", "tutor")
-        }
+        self.prompts = {p.stem: p.read_text() for p in sorted(d.glob("*.md"))}  # every prompt contract in prompts/
 
     # ------------------------------------------------------------ plumbing
 
@@ -151,6 +168,13 @@ class BedrockProvider:
     # ------------------------------------------------------------ Provider API
 
     def check_input(self, text: str):
+        blocked, _masked, usage = self.screen_input(text)
+        return blocked, usage
+
+    def screen_input(self, text: str):
+        """Input guardrail. Returns (blocked, masked_text, usage). Guardrail v8 masks e-mail addresses and phone numbers in the
+        person's own message instead of blocking it (owner, 2026-11-20); only a policy that BLOCKS counts as blocked. When only
+        masking happened, masked_text is the message with the mask applied, else None."""
         started = time.monotonic()
         try:
             resp = self.client.apply_guardrail(
@@ -161,13 +185,20 @@ class BedrockProvider:
             )
         except Exception as e:  # noqa: BLE001
             raise ProviderError(f"apply_guardrail failed: {type(e).__name__}") from e
-        blocked = resp.get("action") == "GUARDRAIL_INTERVENED"
+        masked: str | None = None
+        blocked = False
+        if resp.get("action") == "GUARDRAIL_INTERVENED":
+            blocked = _blocks(resp.get("assessments") or [])
+            if not blocked:
+                outs = resp.get("outputs") or []
+                masked = "".join(o.get("text", "") for o in outs) or None
+                blocked = masked is None  # intervened with nothing to show: fail closed
         usage = Usage(
             model_id=f"guardrail:{self.s.guardrail_id}", region=self.s.bedrock_region,
             latency_ms=int((time.monotonic() - started) * 1000), price_known=False,
             purpose="input_guardrail",
         )
-        return blocked, usage
+        return blocked, masked, usage
 
     def analyze(self, ctx: Context):
         return self._structured(self.s.analysis_model_id or self.s.small_model_id, self.prompts["extractor"],
@@ -215,6 +246,19 @@ class BedrockProvider:
         text = text.strip()
         if not text:
             raise ProviderParseError("empty tutor reply")
+        return text, usage
+
+    def quick_reply(self, ctx: Context):
+        """The fallback when the normal reply could not be written: one plain line answering the last message, no persuasion
+        (owner, 2026-11-20: "Okay. What makes you say that?" twice). Small model, short, with the output guardrail."""
+        user = json.dumps({"message": ctx.message.text,
+                           "recent": [{"speaker": t.speaker, "text": t.text[:300]} for t in ctx.recent_turns[-4:]]},
+                          ensure_ascii=False)
+        text, usage, _ = self._converse(self.s.small_model_id, self.prompts["fallback"], user, "quick_reply", 120, 0.5,
+                                        guardrail=True)
+        text = text.strip()
+        if not text:
+            raise ProviderParseError("empty quick reply")
         return text, usage
 
     def monitor_output(self, ctx: Context, text: str):

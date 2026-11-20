@@ -673,7 +673,7 @@ def test_when_time_runs_out_a_draft_with_checkable_claims_is_still_canned(store)
     client = TestClient(create_app(make_settings(), store, p))
     s = Session(client)
     s.consent()
-    assert safety.is_fallback(s.say("hello there").json()["entity_text"])
+    assert "2019 study" not in s.say("hello there").json()["entity_text"]  # never sent unchecked
 
 
 def test_an_active_objective_adds_a_rotating_press_move_to_the_first_draft(store):
