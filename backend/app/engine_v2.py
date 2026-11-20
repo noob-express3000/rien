@@ -431,11 +431,20 @@ class EngineV2(Engine):
 
         return situation_key(phase, board.suspicion, board.warmth, has_goal)
 
+    @staticmethod
+    def _their_words(person_texts: list[str]) -> str:
+        """What the reply should pick up: their message if it says something, else their last message that did ('hmm' says nothing,
+        so the thread they were on is what is worth picking up)."""
+        for t in reversed(person_texts):
+            if len(t.split()) >= 4:
+                return t[:140]
+        return person_texts[-1][:140] if person_texts else ""
+
     def _plan_for_writer(self, move: Move, cand: planner.Candidate, board: Board, person_texts: list[str]) -> dict:
         recent_points = [p.claim for p in board.points[-3:]]
         recent_sources = sorted({s for p in board.points[-4:] for s in p.sources})
         return {"move": {"id": move.id, "does": move.does, "example": move.examples[0]}, "point": cand.point, "bridge": cand.bridge,
-                "uses": cand.uses,
+                "uses": cand.uses, "their_words": self._their_words(person_texts),
                 "limits": {"already_said": recent_points, "sources_already_cited": recent_sources,
                            "never_attribute": "anything they did not say; stick to board and their messages",
                            "plain_words": "no jargon they have not used"}}

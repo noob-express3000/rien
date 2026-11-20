@@ -119,10 +119,29 @@ def consent():
 
 
 def message():
-    code, d = call("POST", f"/v1/sessions/{state['id']}/messages", {"text": "honestly i think phone notifications are fine, they keep me in the loop"}, state["token"])
+    """One turn. A server running turns in the background answers 202 and the reply is fetched by polling; the original mode answers
+    with the reply at once. Both are checked."""
+    tid = "smoke" + str(int(time.time()))
+    code, d = call("POST", f"/v1/sessions/{state['id']}/messages",
+                   {"text": "honestly i think phone notifications are fine, they keep me in the loop", "client_turn_id": tid}, state["token"])
+    mode = "direct"
+    if code == 202:
+        mode = "background"
+        assert d.get("turn_id") == tid, f"202 without the turn id: {d}"
+        end = time.time() + 60
+        while time.time() < end:
+            time.sleep(1)
+            code, t = call("GET", f"/v1/sessions/{state['id']}/turns/{tid}", token=state["token"])
+            assert code == 200, f"turn poll gave {code} {str(t)[:200]}"
+            if t["status"] != "PENDING":
+                assert t["status"] == "DONE" and t.get("result"), f"turn ended {t['status']}: {str(t)[:200]}"
+                d, code = t["result"], 200
+                break
+        else:
+            raise AssertionError("the reply did not arrive within 60 s")
     assert code == 200 and d.get("entity_text"), f"message gave {code} {str(d)[:200]}"
     assert d.get("status") == "ACTIVE", f"status is {d.get('status')}"
-    return f"reply {len(d['entity_text'])} chars"
+    return f"{mode} reply, {len(d['entity_text'])} chars"
 
 
 def exit_():
