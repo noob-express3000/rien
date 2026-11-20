@@ -9,7 +9,7 @@ The build is functionally complete; this phase was clean-up. What remains needs 
 
 | Item | Status | Notes |
 |---|---|---|
-| Phone test by the owner of the new flow, reveal pages and Study | OWNER | `scripts/live_ui_check.py` does an automated pass; feel and pacing need a person |
+| Phone test by the owner of the new flow, reveal pages, background turns and Study | OWNER | `scripts/live_ui_check.py` does an automated pass; feel and pacing need a person |
 | Real sounds | OWNER | Generate with ElevenLabs from `docs/SOUND_BRIEF.md` (credits reset on the 26th); the synth stand-ins play until then |
 | Real participants (every number so far comes from simulated users) | OWNER | Also needed to tune catalogue weights and the 0.6 threshold |
 | Make the repo public, demo video, Kiro write-up, Devpost submission | OWNER | `docs/KIROWEEN.md`, `docs/DEMO_SCRIPT.md`, `docs/KIRO_WRITEUP_DRAFT.md` |
@@ -23,11 +23,12 @@ The build is functionally complete; this phase was clean-up. What remains needs 
 | Claude and Nova quota 0 | BLOCKED | Not used |
 | Safety patterns English only | LIMIT | `MODEL_CARD.md` |
 
-## Next: Rien engine v2
+## Rien engine v2: live (2026-11-20)
 
-Owner, 2026-11-20: "RIEN is the main attraction. It has to be smart." Spec: `.kiro/specs/rien-engine-v2/` (requirements, design,
-tasks). Background turns, a case board, a move library of 150+ moves, thinking ahead with a simulated person, two drafts, a code
-referee, learning across real chats, and an evaluation harness that decides when v2 replaces v1.
+Spec: `.kiro/specs/rien-engine-v2/`. Built and deployed: background turns, a case board, 154 moves, thinking ahead with a simulated
+person, two drafts, a code referee, learning across real chats (anonymous counts), consent 2026-11-20.1, three new reveal sections,
+and the evaluation harness (`scripts/eval/`). Still open: a concurrency load test; the reveal sections are plain lists until the UI
+pass; the priors file is simulation-only until real sessions accumulate (10 per situation); the weights have never met a real person.
 
 ## Study, last (owner: "UI problem, do it last")
 

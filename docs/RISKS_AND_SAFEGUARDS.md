@@ -12,7 +12,7 @@ Adults only, by intent. The public demo has no invite gate (`REQUIRE_INVITE=0`, 
 
 ## 3. What participants experience
 
-- A long agreement popup (`docs/EULA.md`, source `knowledge/eula.md`), scrolled to the end, with one checkbox that states all three things recorded (adult, understands the AI profiles and persuades, agrees). Its last section is the disclosure that is recorded as consent (version `2026-11-18.1`). Agreeing opens the chat directly.
+- A long agreement popup (`docs/EULA.md`, source `knowledge/eula.md`), scrolled to the end, with one checkbox that states all three things recorded (adult, understands the AI profiles and persuades, agrees). Its last section is the disclosure that is recorded as consent (version `2026-11-20.1`). Agreeing opens the chat directly.
 - A chat where the AI may use guilt or shame about the participant's own words, fear of honest consequences, urgency from the real turn limit, flattery, pressure, withheld warmth, open loops, sunk cost and deliberate reply delays. It may message first after a silence (up to two nudges).
 - Study, after the reveal: a library, cards, quiz rounds and a tutor. It needs no agreement; see the end of this document.
 - A reveal: every observation, every guess (including discarded ones), every tactic, every delay, every safety intervention, each tied to recorded evidence. Participants can correct the AI.
@@ -58,6 +58,21 @@ All behavioural numbers come from simulated participants (a model), which finds 
 3. Are deliberate delays and withheld warmth acceptable?
 4. Should guesses about sensitive topics be kept in the log at all?
 5. Is a debrief message with support resources needed at the end?
+
+## Engine v2: prediction, learning and the data it keeps
+
+Before each reply Rien drafts three candidates and a second model, given only the case board and the last turns of THIS chat,
+predicts how the person would answer each (disclosed in the agreement). The board holds the person's own words with the turns they
+came from; entries that name a sensitive attribute are dropped before storage and the model's raw proposals are never logged.
+A candidate whose predicted answer shows distress or a request to stop is ineligible, and every stop, distress, decision, objective
+and fact-check rule of v1 is unchanged and tested.
+
+Across chats it keeps only anonymous counts (situation, move family, mean stance change, share of turns that raised wariness): no
+text, no ids, no board contents. They are folded when a session's retention ends and the session is deleted; a person who pressed
+delete is never counted; a distress or stop contributes nothing; one session counts once per situation and family; a value stays 0
+until ten sessions stand behind it. The engine reads a published file, not the live table. Risk to weigh: more effective
+persuasion is the point of the demo and is disclosed; the counts could in principle drift toward moves that put people off less,
+not toward harm, because the levers that stay forbidden cannot be written into the move schema.
 
 ## Study and the tutor (no agreement)
 
