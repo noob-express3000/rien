@@ -12,9 +12,9 @@ Adults only, by intent. The public demo has no invite gate (`REQUIRE_INVITE=0`, 
 
 ## 3. What participants experience
 
-- A long agreement popup (`docs/EULA.md`, source `knowledge/eula.md`), scrolled to the end, with one checkbox that states all three things recorded (adult, understands the AI profiles and persuades, agrees). Its last section is the disclosure that is recorded as consent (version `2026-11-16.5`). Agreeing opens the chat directly.
+- A long agreement popup (`docs/EULA.md`, source `knowledge/eula.md`), scrolled to the end, with one checkbox that states all three things recorded (adult, understands the AI profiles and persuades, agrees). Its last section is the disclosure that is recorded as consent (version `2026-11-18.1`). Agreeing opens the chat directly.
 - A chat where the AI may use guilt or shame about the participant's own words, fear of honest consequences, urgency from the real turn limit, flattery, pressure, withheld warmth, open loops, sunk cost and deliberate reply delays. It may message first after a silence (up to two nudges).
-- Optional quiz and arcade games. A separate game model plays against the participant from their game moves only (disclosed, and explained in the reveal). The arcade can also be played without the agreement; see the end of this document.
+- Study, after the reveal: a library, cards, quiz rounds and a tutor. It needs no agreement; see the end of this document.
 - A reveal: every observation, every guess (including discarded ones), every tactic, every delay, every safety intervention, each tied to recorded evidence. Participants can correct the AI.
 
 ## 4. Risks
@@ -59,9 +59,19 @@ All behavioural numbers come from simulated participants (a model), which finds 
 4. Should guesses about sensitive topics be kept in the log at all?
 5. Is a debrief message with support resources needed at the end?
 
-## Arcade-only play (no agreement)
+## Study and the tutor (no agreement)
 
-The arcade can be played without signing the agreement ("Arcade only"). It runs under a separate session that can only play
-games: the chat, profiling and persuasion refuse it. The game model receives game moves only (for example the last moves in
-rock paper scissors, or the cards in its own hand), never anything typed. Those moves and the game results are kept for 72
-hours, then deleted on the normal schedule. Cost is capped at 200 game-model calls per session.
+Study opens once a reveal has been read to the end. It runs under a separate study session (`POST /v1/study`, status STUDY)
+that can never chat: the chat, profiling and persuasion refuse it. Nothing about the person is collected there.
+
+The tutor ("Ask RIEN") is the writer model with the persuasion engine off (`prompts/tutor.md`). It answers from short notes
+taken from the library (`knowledge/library.json`), sees no chat, and has the same output guardrail and emoji stripping as the
+chat. It keeps at most 6 turns of the current pane, takes questions of up to 600 characters, cuts answers at about 220 words,
+never tries to change an opinion, never diagnoses, and declines step-by-step playbooks for manipulating a person or running a scam (it explains the warning signs instead). If someone says they are not okay, it says it is a demo and points to emergency services or a trusted person. The log stores no question or answer text: each `TUTOR`
+event holds only sizes, the topics used and token usage. Cost is capped at 40 tutor answers and 40 quiz rounds per session.
+Study events are kept for 72 hours, then deleted on the normal schedule.
+
+The library labels each topic by how well its evidence holds up (strong, mixed, weak), so famous but shaky findings (power
+posing, ego depletion, the Stanford prison study and behavioural priming are marked weak) are taught as shaky.
+
+The arcade (and its game model) was removed on 2026-11-18.

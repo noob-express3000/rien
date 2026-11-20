@@ -1,7 +1,7 @@
 import "./styles.css";
 import { api, saved } from "./api";
 import { bootSequence, maybeIntro } from "./boot";
-import { chatView } from "./chat";
+import { chatSnapshot, chatView } from "./chat";
 import { consentView } from "./consent";
 import { ensureEula } from "./eula";
 import { el } from "./dom";
@@ -18,6 +18,8 @@ routes.resume = resume;
 async function resume(): Promise<void> {
   const s = saved.get();
   if (!s) { await ensureEula(); return consentView(); }
+  const known = chatSnapshot(s.id);  // back from the menu to a live chat: draw it at once, no round trip
+  if (known && known.status === "ACTIVE") { at("chat"); chatView(s, known.turns, known.count, known.status, known.spotted); return; }
   try {
     const cur = await api.session(s);
     if (ENDED.includes(cur.status)) { at("reveal"); return revealView(s); }

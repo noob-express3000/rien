@@ -125,8 +125,8 @@ def message(
 def exit_session(
     session: Session = Depends(auth_session), engine: Engine = Depends(get_engine)
 ) -> dict[str, Any]:
-    s = engine.exit(session.session_id)  # one request; never calls a model
-    return {"status": s.status.value, "debrief": engine.reveal(s.session_id)}
+    s, reveal = engine.exit_with_reveal(session.session_id)  # one request, one read of the record; never calls a model
+    return {"status": s.status.value, "debrief": reveal}
 
 
 @router.get("/v1/eula")

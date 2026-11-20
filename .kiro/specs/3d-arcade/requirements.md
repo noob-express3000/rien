@@ -1,3 +1,5 @@
+> **Superseded (2026-11-19).** The arcade was removed at the owner's request, so this spec no longer describes the code. It is kept as a record; see `DECISIONS.md` ("Final batch").
+
 # Requirements — 3D Arcade
 
 > **Superseded in part (2026-11-18):** the maze's shards, locked exit and the director's targeted wall shifts were replaced by the hunted maze. See `.kiro/specs/hunted-maze/`.

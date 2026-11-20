@@ -1,3 +1,5 @@
+> **Superseded (2026-11-19).** The arcade was removed at the owner's request, so this spec no longer describes the code. It is kept as a record; see `DECISIONS.md` ("Final batch").
+
 # The hunted maze: requirements
 
 Owner, 2026-11-18: "we replace the campaign with a high effort multilevel fps... Make it the only solace from the cheating. But all

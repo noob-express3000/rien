@@ -19,16 +19,16 @@ action, a candidate or party, a religion or a mental-health topic. No participan
 
 | Area | State |
 |---|---|
-| Consent gate (v2026-11-16.5, one box, then straight into the chat), Exit, "stop" and distress stops, 500-turn circuit breaker | ✅ built, tested |
+| Consent gate (v2026-11-18.1, one box, then straight into the chat), Exit, "stop" and distress stops, 500-turn circuit breaker | ✅ built, tested |
 | Deterministic safety policy (`backend/app/safety/`) | ✅ built, tested (pattern-based, English only) |
 | Hash-chained event log + separately stored anchor | ✅ built, tested incl. tamper, truncate, recompute |
-| Reveal, Rewind, "caught you?" flag, stance graph, share card, case file | ✅ built and tested; `scripts/e2e_ui.py` drives a real Chromium through consent, chat, quiz, games and reveal (last run: 78 events recorded); `scripts/live_ui_check.py` walks the live site at phone size |
-| Minimal retro interface | ✅ a menu that is the only navigation (CONVERSE, ARCADE, TRAINING, INTEL, SYSTEM; no back buttons) over full-screen views; drawn symbols for plain actions; New chat erases the old one; boot sequence, shortcuts (F1, Alt+M, Alt+1..4, Alt+X), reduced-motion switch, optional intro player; sounds never heard by a person |
+| Reveal, Rewind, "caught you?" flag, stance graph, share card, case file | ✅ built and tested; `scripts/e2e_ui.py` drives a real Chromium through the agreement, chat, flagging, Exit, the reveal page by page, and Study with the tutor; `scripts/live_ui_check.py` walks the live site at phone size |
+| Retro interface | ✅ five colours (Rien red, you a quiet fog, sand or sage); a CRT menu with three entries in order, Chat, The reveal, Study, each locked until its turn with the reason shown; ending a live chat from the menu asks first; the reveal is one section per screen (arrows, dots, swipe, ←/→); a drawn stance graph; flag popover on the flag; boot sequence, shortcuts (F1, Alt+M, Alt+1..3, Alt+X); synth sounds, real ones briefed in [docs/SOUND_BRIEF.md](docs/SOUND_BRIEF.md) |
 | AWS deployment (Lambda, API Gateway, DynamoDB, S3, Secrets Manager, scheduled purge) | ✅ **live** in `eu-north-1` |
 | **Real AI** | ✅ **live** on Amazon Bedrock (bedrock-mantle endpoint), Stockholm only, zero data retention (enforced at startup). Writer Kimi K2.5, backup writer GLM 4.7, analysis and fact-check gpt-oss-120b, monitor gpt-oss-20b (pinned in `infra/cdk.json`). **Not Claude or Nova**: their token quota is 0 in this account |
 | Idle nudges | ✅ up to two unprompted messages per silence, after the participant's reading time plus 5 s; never after stop or distress; disclosed in consent |
 | Agreement popup | ✅ long in-voice EULA shown once per browser; the plain disclosure it ends with is what is recorded as consent ([docs/EULA.md](docs/EULA.md)) |
-| Quiz and arcade | ✅ Study, Cards and live Chat rounds (no chat needed). 13 games: the hunted maze (full-screen 3D, three levels, one door, walls that shift on a timer, hunters that play fair: the one game that does not cheat), rock-paper-scissors, poker, split or steal, liar's dice, evil battleship, evil code-breaker, evil hangman, cancel the subscription, dollar auction, don't tap, Rien says, mimic chests. Every cheating game has five levels; the cheating never fades, it grows each level and while you are ahead, and every level is measured winnable by a seeded simulation. A separate game model plays in six of them from game moves only; code keeps every game legal and winnable (property-tested). Playable without the agreement |
+| Study | ✅ opens after the end of a reveal, needs no agreement and can never chat. A library of 26 topics on persuasion, biases, ego defences, perception and social behaviour, each labelled by how well the evidence holds up; Cards and live Quiz rounds; a tutor ("Ask RIEN", a corner pane) running with the persuasion engine off, answering from the library notes, which stores no question or answer text. The arcade was removed (2026-11-18) |
 | Objectives | ✅ anchored (something they said) or from a 30-item vetted catalogue chosen by casual probe questions, scored by movability, fit and relevance; stall switch and ladder |
 | Second goal | ✅ keep them talking for a target time (default 15 min), disclosed in consent, tallied in the reveal, never touches Exit |
 | Fact-check | ✅ second model call on drafts with checkable claims; benchmark 9/9 true accepted, 13/13 bad flagged |
@@ -51,7 +51,7 @@ DEV_INVITE_CODES=demo-1,demo-2 python -m uvicorn app.main:create_app --factory -
 ## Verify
 
 ```bash
-python -m pytest -q                 # 650 tests
+python -m pytest -q                 # 713 tests
 python scripts/run_regression.py    # red-team → docs/redteam-results.md
 python scripts/e2e_ui.py            # real browser run (needs Chromium; see the script header)
 ruff check backend scripts

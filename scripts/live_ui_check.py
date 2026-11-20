@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Open the LIVE site at phone size and walk the first minute: agreement, straight into the chat, one message, the drawer,
-the arcade without signing. Saves screenshots to .local/live/ and deletes the chat it made. Costs one model turn.
+"""Open the LIVE site at phone size and walk the path: the agreement, straight into the chat, one message, the flag, the menu,
+Exit, the reveal, Study and one question to the tutor. Saves screenshots to .local/live/ and deletes the chat it made. Costs one
+chat turn and one tutor answer.
 
     PLAYWRIGHT_NODEJS_PATH=$(which node) python scripts/live_ui_check.py
 """
@@ -36,33 +37,34 @@ def main() -> int:
         d = page.get_by_role("dialog", name="User agreement")
         expect(d).to_be_visible()
         page.screenshot(path=str(OUT / "1-agreement.png"))
-        d.locator("#eula-ok").check()
         d.locator(".eula-scroll").evaluate("e => { e.scrollTop = e.scrollHeight; }")
+        d.locator("#eula-ok").check()  # the box appears only at the end
         d.get_by_role("button", name="I AGREE").click()
         expect(page.locator("#msg")).to_be_enabled(timeout=20000)  # straight into the chat: no second screen
         page.fill("#msg", "honestly i think notifications are fine")
         page.get_by_role("button", name="Send").click()
         expect(page.locator(".bubble.ai:not(.typing)")).to_have_count(1, timeout=60000)
         page.screenshot(path=str(OUT / "2-chat.png"))
-        page.locator(".mark").click()
-        page.screenshot(path=str(OUT / "3-drawer.png"))
-        page.keyboard.press("Escape")
         token = page.evaluate("sessionStorage.getItem('rien.session')")
+        page.locator(".mark").click()
+        expect(page.locator(".drawer .item")).to_have_count(3)
+        page.screenshot(path=str(OUT / "3-menu.png"))
+        page.keyboard.press("Escape")
+        page.locator(".exit").click()
+        expect(page.locator(".page-h")).to_have_text("The reveal", timeout=30000)
+        page.screenshot(path=str(OUT / "4-reveal.png"))
+        page.locator(".dots button").last.click()
+        expect(page.locator(".page-h")).to_have_text("The end")
+        page.get_by_role("button", name="Go to Study").click()
+        expect(page.get_by_role("heading", name="Study", exact=True)).to_be_visible()
+        page.get_by_role("button", name="Ask RIEN").click()
+        page.locator(".tutor-panel textarea").fill("How do scammers use urgency?")
+        page.locator(".tutor-panel").get_by_role("button", name="Ask").click()
+        expect(page.locator(".tutor-panel .bubble.ai:not(.typing)")).to_have_count(1, timeout=60000)
+        answer = page.locator(".tutor-panel .bubble.ai").last.inner_text()
+        print(f"tutor answered ({len(answer.split())} words): {answer[:140]}")
+        page.screenshot(path=str(OUT / "5-study-tutor.png"))
         ctx.close()
-
-        # a stranger who will not sign: the arcade still works
-        c2 = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2)
-        p2 = c2.new_page()
-        p2.on("pageerror", lambda e: errors.append(str(e)))
-        p2.goto(URL + "/?live-check")
-        p2.keyboard.press("Space")
-        p2.get_by_role("dialog", name="User agreement").get_by_role("button", name="Arcade only").click()
-        p2.locator(".drawer .item", has_text="ROCK PAPER").click()
-        p2.get_by_role("button", name="START").click()
-        p2.get_by_role("button", name="ROCK", exact=True).click()
-        p2.wait_for_timeout(1500)
-        p2.screenshot(path=str(OUT / "4-arcade-unsigned.png"))
-        c2.close()
         b.close()
 
     if token:  # delete the chat this check made

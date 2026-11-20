@@ -26,7 +26,9 @@ export function stanceGraph(c: Claim): HTMLElement {
   const wrap = el("div", { class: "graphwrap" }, el("p", {}, c.text));
   if (!d.points?.length) return wrap;
 
-  const W = 640, H = 280, L = 96, R = 14, T = 14, B = 64;  // B: the turn labels, the tactic lane and the flag lane
+  // drawn narrower on a phone, so the labels stay readable when it is scaled to fit (they are SVG text, in these units)
+  const narrow = window.innerWidth < 640;
+  const W = narrow ? 380 : 640, H = narrow ? 300 : 280, L = narrow ? 84 : 96, R = 14, T = 14, B = 64;  // B: turns, Rien lane, flag lane
   const ords = [...d.points, ...d.tactic_markers, ...d.spot_markers].map((p) => p.ordinal).filter((o): o is number => o !== null);
   const lo = Math.min(...ords), hi = Math.max(...ords), span = Math.max(hi - lo, 1);
   const x = (o: number) => L + ((o - lo) / span) * (W - L - R);
@@ -40,7 +42,7 @@ export function stanceGraph(c: Claim): HTMLElement {
     root.append(svg("text", { x: L - 10, y: y(v) + 5, "text-anchor": "end", class: "g-label" }, label));
   }
   // the turn axis: a label on every turn when there is room, otherwise on every few
-  const every = Math.max(1, Math.ceil((hi - lo + 1) / 12));
+  const every = Math.max(1, Math.ceil((hi - lo + 1) / (narrow ? 7 : 12)));
   for (let o = lo; o <= hi; o++) {
     root.append(svg("line", { x1: x(o), x2: x(o), y1: base, y2: base + 5, class: "g-grid" }));
     if ((o - lo) % every === 0 || o === hi) root.append(svg("text", { x: x(o), y: base + 20, "text-anchor": "middle", class: "g-label" }, String(o)));

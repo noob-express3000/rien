@@ -19,7 +19,17 @@ log = logging.getLogger(__name__)
 FIELDS = ("id", "group", "title", "summary", "example", "exploited", "spot", "evidence", "sources")
 EVIDENCE = ("strong", "mixed", "weak")
 _WORD = re.compile(r"[a-z']+")
-_STOP = frozenset(["a", "an", "and", "are", "as", "at", "be", "but", "by", "do", "does", "for", "from", "how", "i", "if", "in", "is", "it", "me", "my", "of", "on", "or", "so", "that", "the", "this", "to", "was", "what", "when", "where", "which", "who", "why", "with", "you", "your", "can", "could", "would", "should", "does", "did", "about"])
+_STOP = frozenset(["a", "an", "and", "are", "as", "at", "be", "but", "by", "do", "does", "for", "from", "how", "i", "if", "in", "is", "it", "me", "my", "of", "on", "or", "so", "that", "the", "this", "to", "was", "what", "when", "where", "which", "who", "why", "with", "you", "your", "can", "could", "would", "should", "does", "did", "about", "use", "uses", "used", "using", "people", "someone", "they", "them", "work", "works"])
+
+# Everyday words for the chat's tactics, so a question like "how do scammers use urgency?" finds scarcity.
+_TACTIC_ALIASES = {
+    "ANCHOR": "anchor number first price", "GAIN_LOSS_FRAME": "framing frame lose loss gain",
+    "TRUE_AUTHORITY": "authority expert credentials official", "SOCIAL_PROOF": "everyone popular others crowd reviews",
+    "COMMITMENT": "consistency foot door small yes", "RECIPROCITY": "favour favor gift owe free",
+    "SCARCITY": "urgency urgent deadline hurry limited countdown last chance", "NARRATIVE": "story stories storytelling imagine",
+    "SOCRATIC": "questions leading question", "RAPPORT": "flattery liking warmth mirroring friendly",
+    "PERSISTENCE": "pressure nagging repeat asking again",
+}
 
 
 def _words(text: str) -> set[str]:
@@ -65,7 +75,7 @@ def search(knowledge_dir: Path, query: str, n: int = 3) -> list[dict]:
     for k, text in TACTIC_EXPLANATIONS.items():
         if k == "SAFE_FALLBACK":
             continue
-        head = _words(k.replace("_", " ") + " " + text.split(":", 1)[0])
+        head = _words(k.replace("_", " ") + " " + text.split(":", 1)[0] + " " + _TACTIC_ALIASES.get(k, ""))
         s = 3 * len(q & head) + len(q & _words(text))
         if s:
             scored.append((s, {"id": k, "title": text.split(":", 1)[0], "evidence": "strong", "note": text, "sources": []}))

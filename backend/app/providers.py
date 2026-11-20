@@ -216,7 +216,8 @@ class FakeProvider:
         if notes:
             n = notes[0]
             weak = " The evidence for this one is shaky." if n.get("evidence") in ("weak", "mixed") else ""
-            out = f"**{n['title']}.** {n['note'].split(' Example:')[0]}{weak}"
+            note = n["note"].split(" Example:")[0].removeprefix(f"{n['title']}:").strip()
+            out = f"**{n['title']}.** {note}{weak}"
         else:
             out = "That is outside what I can teach here. Ask me about a tactic, a bias, a defence, or how scams work."
         return out, _usage(question, out, "tutor")

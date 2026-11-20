@@ -12,8 +12,13 @@ import { sound } from "./sound";
 
 const FEATURE_KEYS = new Set(["spot_score", "stance_graph", "rewind"]);
 
+// A reveal does not change once a chat has ended, except for your own corrections (which refresh it), so coming back to it from
+// the menu draws from memory instead of asking the server again.
+let cached: { id: string; r: Reveal } | null = null;
+
 export async function revealView(s: Saved): Promise<void> {
   at("reveal");
+  if (cached?.id === s.id) { renderReveal(s, cached.r, false); return; }
   shell(el("p", { class: "status", role: "status" }, "Gathering the record…"));
   try { renderReveal(s, await api.reveal(s), false); }
   catch (e) { shell(el("p", { class: "error", role: "alert" }, errorText(e))); }
@@ -103,6 +108,7 @@ function pages(s: Saved, r: Reveal, refresh: () => void): Page[] {
 }
 
 export function renderReveal(s: Saved, r: Reveal, first: boolean): void {
+  cached = { id: s.id, r };
   setSession(s, r.session.status);
   at("reveal");
   sound.stopDrone();
@@ -110,7 +116,11 @@ export function renderReveal(s: Saved, r: Reveal, first: boolean): void {
   const note = el("p", { class: "error", role: "alert" });
   let list: Page[] = [];
   const refresh = async () => {
-    try { list = pages(s, await api.reveal(s), refresh); show(pageIndex, false); } catch (e) { note.textContent = errorText(e); }
+    try {
+      const fresh = await api.reveal(s);
+      cached = { id: s.id, r: fresh };
+      list = pages(s, fresh, refresh); show(pageIndex, false);
+    } catch (e) { note.textContent = errorText(e); }
   };
   list = pages(s, r, refresh);
 

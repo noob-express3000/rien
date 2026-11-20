@@ -111,7 +111,7 @@ class RienStack(Stack):
         fn = _lambda.Function(
             self, "Api", runtime=_lambda.Runtime.PYTHON_3_12, architecture=_lambda.Architecture.ARM_64,
             handler="app.main.handler", code=_lambda.Code.from_asset(str(bundle)),
-            memory_size=512, timeout=Duration.seconds(29), log_group=log_group,
+            memory_size=1024, timeout=Duration.seconds(29), log_group=log_group,
             environment={
                 "PROVIDER": provider, "STORAGE": "aws",
                 "BEDROCK_REGION": bedrock_region,

@@ -1,4 +1,4 @@
-# Roadmap (as of 2026-11-16)
+# Roadmap (as of 2026-11-19)
 
 Kiroween submission closes **2026-12-04, 2:00 PM PT** (Dec 5, 00:00 GMT+2). Status key: OWNER / LIMIT (documented,
 accepted) / BLOCKED / IDEA.
@@ -9,11 +9,10 @@ The build is functionally complete; this phase was clean-up. What remains needs 
 
 | Item | Status | Notes |
 |---|---|---|
-| Phone test by the owner of the new layout, the 3D games and the game model | OWNER | `scripts/live_ui_check.py` does an automated pass; feel and pacing need a person |
-| Sounds never heard by a person | OWNER | Listen once |
+| Phone test by the owner of the new flow, reveal pages and Study | OWNER | `scripts/live_ui_check.py` does an automated pass; feel and pacing need a person |
+| Real sounds | OWNER | Generate with ElevenLabs from `docs/SOUND_BRIEF.md` (credits reset on the 26th); the synth stand-ins play until then |
 | Real participants (every number so far comes from simulated users) | OWNER | Also needed to tune catalogue weights and the 0.6 threshold |
 | Make the repo public, demo video, Kiro write-up, Devpost submission | OWNER | `docs/KIROWEEN.md`, `docs/DEMO_SCRIPT.md`, `docs/KIRO_WRITEUP_DRAFT.md` |
-| Owner notes on the 13 games | OWNER | Play each on a phone; feel, difficulty and pacing need a person |
 | Desktop layout tuning | IDEA | Same layout as phones, inside the CRT bezel; works, not tuned |
 | Dr. Nefarious intro video | OWNER | Optional; brief in `docs/mockups/dr-nefarious-intro.md`; drop it at `frontend/public/intro.mp4` (under 3 MB) |
 | Alarm emails | OWNER | Redeploy with `-c budget_email=you@example.com` (`docs/RUNBOOK.md`) |
@@ -25,6 +24,11 @@ The build is functionally complete; this phase was clean-up. What remains needs 
 | Safety patterns English only | LIMIT | `MODEL_CARD.md` |
 
 ## Done (this phase, newest first)
+
+- Final batch (2026-11-19): arcade removed; one path, Chat then The reveal then Study, with locks and end-chat prompts; five
+  colours and a CRT menu; immersive agreement (no borders, controls appear at the end); flag popover; the reveal one section
+  per screen; a drawn stance graph; faster Exit (one event read, 1024 MB Lambda) and instant navigation; Study with a
+  library of 26 topics and a tutor; sound brief for ElevenLabs.
 
 - Two phosphors: green is you, amber is Rien, red is danger, on neutral graphite; themes ice and white; the menu rebuilt on one
   grid (one left edge, one row height, settings pinned at the bottom).
@@ -55,6 +59,6 @@ Earlier milestones are in `DECISIONS.md` and the git history.
 
 ## Constraints to remember
 
-- The game model never runs per frame: it is asked ahead and the plain code plays if its answer is late.
-- The games are unfair by design but always winnable: persistence (grit) must pay off.
+- The tutor and the library teach; they never feed the chat's persuasion engine.
+- At most five interface colours; nothing flashes more than 3 times a second.
 - Consent and the disclosure must match behaviour (`.kiro/steering/safety.md` rule 12). The chat keeps its consent.

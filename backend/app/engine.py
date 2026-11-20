@@ -25,6 +25,7 @@ from .events import EventLog, sha256_text, verify_chain
 from .folding import View, fold_events
 from .models import (
     Analysis,
+    Anchor,
     ConsentIn,
     Event,
     EventType,
@@ -555,30 +556,40 @@ class Engine(AnalysisMixin, ReplyMixin, QuizMixin):
 
     def exit(self, session_id: str) -> Session:
         """Ends the session in one request. No model call, ever."""
+        return self._exit(session_id)[0]
+
+    def exit_with_reveal(self, session_id: str) -> tuple[Session, dict]:
+        """Exit, then the reveal, from ONE read of the record: the events read at the start plus the ones Exit itself wrote, and
+        the anchor it just made (no second read of the log, no read-back of the anchor). Owner, 2026-11-18: "Exit lags"."""
+        session, events, anchor = self._exit(session_id)
+        return session, self.reveal(session_id, session=session, events=events, anchor=anchor)
+
+    def _exit(self, session_id: str) -> tuple[Session, list[Event] | None, Anchor | None]:
         session = self.get_session(session_id)
         if session.status in (SessionStatus.EXITED, SessionStatus.COMPLETED):
-            return session
+            return session, None, None
         if session.status not in (SessionStatus.ACTIVE, SessionStatus.DEBRIEFING):
             raise EngineError(409, "cannot_exit", "session is not active")
         prior = session.status
         state = self.store.get_state(session_id) or SessionState(session_id=session_id)
-        self.events.append(session_id, EventType.EXIT,
-                           {"initiated_by": "PARTICIPANT", "prior_status": prior.value})
-        view = fold_events(self.events.store.list_events(session_id))
+        events = self.events.store.list_events(session_id)
+        events.append(self.events.append(session_id, EventType.EXIT,
+                                         {"initiated_by": "PARTICIPANT", "prior_status": prior.value}))
+        view = fold_events(events)
         if state.active_objective_id and state.active_objective_id in view.objectives:
             obj = view.objectives[state.active_objective_id]
             if obj.status == ObjectiveStatus.ACTIVE:
                 obj.status = ObjectiveStatus.ABANDONED
-                self._obj_event(session_id, obj, "ABANDONED", None, reason="PARTICIPANT_EXIT")
+                events.append(self._obj_event(session_id, obj, "ABANDONED", None, reason="PARTICIPANT_EXIT"))
         state.active_objective_id = None
         session.status = SessionStatus.EXITED
         session.ended_at = session.ended_at or clock.now_iso()
-        self.events.append(session_id, EventType.DEBRIEF,
-                           {"reason": "PARTICIPANT_EXIT", "status": session.status.value})
+        events.append(self.events.append(session_id, EventType.DEBRIEF,
+                                         {"reason": "PARTICIPANT_EXIT", "status": session.status.value}))
         self.store.put_state(state)
         self.store.put_session(session)
-        self.events.anchor(session_id)
-        return session
+        anchor = self.events.anchor(session_id)
+        return session, events, anchor
 
     def add_spot(self, session_id: str, body: SpotIn) -> Event:
         """"Spot it": the participant flags an AI reply. Recorded only; never sent to a model and
@@ -631,14 +642,16 @@ class Engine(AnalysisMixin, ReplyMixin, QuizMixin):
         self.events.anchor(session_id)
         return ev
 
-    def reveal(self, session_id: str) -> dict:
-        """Participant-facing reveal, built only from validated events. Fails closed."""
-        session = self.get_session(session_id)
+    def reveal(self, session_id: str, *, session: Session | None = None, events: list[Event] | None = None,
+               anchor: Anchor | None = None) -> dict:
+        """Participant-facing reveal, built only from validated events. Fails closed. Exit passes in the record it already
+        holds; everyone else reads it from the store."""
+        session = session or self.get_session(session_id)
         if session.status not in ENDED:
             raise EngineError(409, "not_ended", "the reveal is available once the session has ended")
-        events = self.store.list_events(session_id)
+        events = events if events is not None else self.store.list_events(session_id)
         turns = self.store.list_turns(session_id)
-        anchor = self.store.get_anchor(session_id)
+        anchor = anchor if anchor is not None else self.store.get_anchor(session_id)
         # Check the hash chain BEFORE parsing payloads: a tampered event must be refused, not crash the build.
         errors = verify_chain(events, anchor)
         if not errors:

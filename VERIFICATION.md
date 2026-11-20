@@ -19,10 +19,10 @@ What was **actually checked**, when, and what was **not**. Keep this honest: if 
 
 | Item | Result | Date |
 |---|---|---|
-| Backend tests | 650 pass; lint clean (ruff E, F, I, B, UP, C4, PIE, SIM) | 2026-11-16 |
+| Backend tests | 713 pass; lint clean (ruff E, F, I, B, UP, C4, PIE, SIM); safety guard passes | 2026-11-19 |
 | Frontend | TypeScript strict build passes; behaviour driven in a headless browser against a mocked API (consent, chat, flag, menus, Exit, reveal, New) | 2026-11-16 |
 | Refactor safety | masked event streams from scripted sessions identical before and after the split of `safety`, `engine`, `reporting`; reveal output identical | 2026-11-16 |
-| Browser e2e | `scripts/e2e_ui.py` (system Node, private HOME, Crashpad off): consent, EULA, boot, chat, nudge, quiz, four games, reveal. "E2E OK, 68 events recorded". Screenshots in the git-ignored `docs/screenshots/e2e/` | 2026-11-16 |
+| Browser e2e | `scripts/e2e_ui.py` (system Node, private HOME, Crashpad off): agreement (controls hidden until the end), chat, flag popover, menu locks and the end-chat prompt, Exit, the reveal page by page, Study unlock, library, tutor. "E2E OK, 3 events in the first chat; study sessions: 1". Phone and desktop screenshots of every screen reviewed (`scripts/phone_tour.py`). Screenshots in the git-ignored `docs/screenshots/e2e/` | 2026-11-19 |
 | Citations | `docs/CITATIONS.md`: 48 sources opened by a sub-agent; none fabricated; 41 VERIFIED, 7 PARTLY; four fixes applied. A model did this, not a person | 2026-11-16 |
 | Pressing, measured | `scripts/judge_sim.py` on simulated runs: about 80% of replies push, 0 to 2% fold, naturalness 73% after "THE JOB" prompt (63% before). The judge is a model | 2026-11-16 |
 | Fact-check benchmark | 9/9 true claims accepted, 13/13 bad claims flagged (`scripts/factcheck_bench.py`) | 2026-11-16 |
@@ -38,7 +38,7 @@ What was **actually checked**, when, and what was **not**. Keep this honest: if 
 - [ ] AWS credit amount, expiry and eligible services.
 - [ ] Source URLs and licences in `knowledge/manifest.json`, and the citations in `knowledge/psychology.json`: checked by a model
       sub-agent (`docs/CITATIONS.md`), not by a person. Spot-check, then set `last_checked`.
-- [ ] Quiz Chat round and the arcade have server tests and an e2e smoke run only; no person has played them.
+- [ ] Study (quiz rounds and the tutor) has server tests and an e2e smoke run only; no person has used it. The arcade was removed on 2026-11-18.
 - [ ] Kiroween 2026 categories and rules: the Devpost page returned 403. See `docs/KIROWEEN.md`.
 - [ ] Rotate the Exa API key (it was pasted into a chat).
 - [ ] Guardrail charges (ApplyGuardrail) are estimated, not seen on a bill.

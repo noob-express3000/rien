@@ -33,3 +33,19 @@ def test_the_arcade_is_gone(client):
     assert client.post("/v1/arcade").status_code in (404, 405)
     sid, h = _study(client)
     assert client.get(f"/v1/sessions/{sid}/games/rps/params", headers=h).status_code == 404
+
+
+def test_exit_reads_the_record_once_and_its_reveal_is_the_same_as_a_fresh_one(new_session, store, monkeypatch):
+    """Owner, 2026-11-18: "Exit lags for longer conversations". Exit used to read the whole log twice and read back the
+    anchor it had just written. Now one read, and nothing is lost by it."""
+    s = new_session()
+    for i in range(6):
+        s.say(f"I think breaks are fine, mostly ({i})")
+    reads = {"events": 0, "anchor": 0}
+    real_list, real_anchor = store.list_events, store.get_anchor
+    monkeypatch.setattr(store, "list_events", lambda sid: reads.__setitem__("events", reads["events"] + 1) or real_list(sid))
+    monkeypatch.setattr(store, "get_anchor", lambda sid: reads.__setitem__("anchor", reads["anchor"] + 1) or real_anchor(sid))
+    r = s.exit()
+    assert r.status_code == 200
+    assert reads == {"events": 1, "anchor": 0}
+    assert r.json()["debrief"] == s.get("/reveal").json()
