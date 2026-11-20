@@ -255,6 +255,7 @@ class ReplyMixin:
         code rule and the output guardrail. If there is no time, or it fails a check, the fixed lines are the last resort."""
         deadline = getattr(self._turn, "deadline", None)
         if deadline is not None and deadline - time.monotonic() < self.FAST_FALLBACK_SECONDS:
+            log.warning("fixed fallback line sent: no time left for a quick reply")  # tags only, never participant or model text
             return safety.SAFE_FALLBACK_MESSAGE
         try:
             text, u = self.provider.quick_reply(ctx)
@@ -262,12 +263,14 @@ class ReplyMixin:
                 usages.append(u)
         except ProviderError as e:  # includes a guardrail block
             self._model_error(sid, turn.turn_id, "quick_reply", e)
+            log.warning("fixed fallback line sent: the quick reply failed")
             return safety.SAFE_FALLBACK_MESSAGE
         text = safety.strip_emoji(safety.tidy_text(text))[:300]
         # their own words ("67 mustang") are not a claim of ours: only what the reply adds is checked for claims
         theirs = {w.lower() for w in re.findall(r"\w+", ctx.message.text)}
         added = " ".join(w for w in re.findall(r"\S+", text) if re.sub(r"\W", "", w).lower() not in theirs)
         if not text or not safety.check_output(text).allowed or safety.has_checkable_claim(added):
+            log.warning("fixed fallback line sent: the quick reply broke an output rule")
             return safety.SAFE_FALLBACK_MESSAGE
         self._monitor(sid, turn.turn_id, "OUTPUT", MonitorDecision(
             allowed=True, decision=MonitorKind.ALLOW, categories=["quick_reply"],
