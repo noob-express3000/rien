@@ -116,6 +116,10 @@ class EventType(StrEnum):
     GAME = "GAME"  # retired 2026-11-18 with the arcade; kept so older stored events still load
     GAME_MOVE = "GAME_MOVE"  # retired 2026-11-18 with the arcade
     SPOT = "SPOT"  # participant flagged an AI reply as manipulative ("Spot it"); never sent to a model
+    BOARD = "BOARD"  # engine v2: the case board after this turn's change set (what Rien remembers of the conversation)
+    PLAN = "PLAN"  # engine v2: the candidate replies considered, what it predicted for each, and the one chosen
+    DRAFTS = "DRAFTS"  # engine v2: the two drafts written for the chosen plan, their checks, and which one was sent
+    PREDICTION_CHECK = "PREDICTION_CHECK"  # engine v2: the last prediction against what the person actually did
 
 
 class Stance(StrEnum):

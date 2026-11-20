@@ -99,7 +99,7 @@ class MantleProvider(BedrockProvider):
         return self.transport("POST", url, body, dict(req.headers), timeout)
 
     def _converse(self, model_id: str, system: str, user: str, purpose: str, max_tokens: int,
-                  temperature: float, guardrail: bool = False) -> tuple[str, Usage, dict]:
+                  temperature: float, guardrail: bool = False, timeout: float | None = None) -> tuple[str, Usage, dict]:
         payload: dict[str, Any] = {
             "model": model_id,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
@@ -119,7 +119,7 @@ class MantleProvider(BedrockProvider):
             primary_writer = (purpose == "write_response" and self.backup_writer_model is not None
                               and model_id != self.backup_writer_model)
             status, raw = self._signed_post("/chat/completions", payload,
-                                            PRIMARY_WRITER_TIMEOUT if primary_writer else READ_TIMEOUT)
+                                            timeout or (PRIMARY_WRITER_TIMEOUT if primary_writer else READ_TIMEOUT))
         except Exception as e:  # noqa: BLE001 - timeouts, DNS, TLS ... all degrade to SAFE_FALLBACK
             raise ProviderError(f"mantle call failed: {type(e).__name__}") from e
         if status != 200:

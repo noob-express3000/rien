@@ -67,7 +67,12 @@ def create_app(
 ) -> FastAPI:
     s = settings or Settings.from_env()
     app = FastAPI(title="rien", docs_url=None, redoc_url=None, openapi_url=None)
-    app.state.engine = Engine(s, store or build_store(s), provider or build_provider(s))
+    engine_cls = Engine
+    if s.engine == "v2":
+        from .engine_v2 import EngineV2
+
+        engine_cls = EngineV2
+    app.state.engine = engine_cls(s, store or build_store(s), provider or build_provider(s))
 
     if s.allowed_origins:
         app.add_middleware(

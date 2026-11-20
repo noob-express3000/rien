@@ -1,0 +1,205 @@
+"""Engine v2 parts (spec rien-engine-v2): the case board, the move library, the referee and the planner scoring."""
+
+import json
+from pathlib import Path
+
+import pytest
+from app import moves_lib, planner
+from app.board import Board, BoardChanges, add_point, apply_changes, bump_suspicion
+from app.moves_lib import FAMILIES, FEATURES, parse_cond
+from app.safety import referee
+
+KNOW = Path(__file__).resolve().parents[2] / "knowledge"
+no_sensitive = lambda t: "gay" in t.lower()  # noqa: E731
+
+
+# ------------------------------------------------------------------ the board
+
+
+def test_board_entries_must_cite_a_participant_turn_and_skip_sensitive_text():
+    ch = BoardChanges.lenient({
+        "cues": [{"text": "restores a 67 mustang", "turns": [3]}, {"text": "no turn cited", "turns": []},
+                 {"text": "is gay and lonely", "turns": [3]}, {"text": "cites turn 9 which is not theirs", "turns": [9]}]})
+    a = apply_changes(Board(), ch, turn_number=3, participant_turns={1, 2, 3}, sensitive=no_sensitive, message="67 mustang")
+    assert [c.text for c in a.board.cues] == ["restores a 67 mustang"]
+    assert {d["reason"] for d in a.discarded} == {"sensitive_attribute", "no_participant_turn_cited"}
+    assert a.board.version == 1 and "is gay" not in json.dumps(a.discarded)  # discarded text is never kept
+
+
+def test_board_dedupes_caps_and_resolves():
+    b = Board()
+    for i in range(12):
+        b = apply_changes(b, BoardChanges.lenient({"objections": [{"text": f"reason number {i}", "turns": [1]}]}), turn_number=1,
+                          participant_turns={1}, sensitive=no_sensitive).board
+    assert len(b.objections) == 8
+    oid = b.objections[0].id
+    b = apply_changes(b, BoardChanges.lenient({"resolve_objections": [{"id": oid, "status": "ANSWERED"}]}), turn_number=2,
+                      participant_turns={1, 2}, sensitive=no_sensitive).board
+    assert oid not in [o.id for o in b.open_objections()]
+    again = apply_changes(b, BoardChanges.lenient({"objections": [{"text": b.objections[-1].text.upper(), "turns": [2]}]}),
+                          turn_number=2, participant_turns={1, 2}, sensitive=no_sensitive).board
+    assert len(again.objections) == len(b.objections)  # same text, not a new entry
+
+
+def test_lenient_changes_survive_garbage():
+    assert BoardChanges.lenient("nope") == BoardChanges()
+    ch = BoardChanges.lenient({"cues": ["just a string", {"text": 5}, None], "warmth": "high", "suspicion": 7, "plan": {"steps": list("abcde")}})
+    assert len(ch.cues) >= 1 and ch.warmth is None and ch.suspicion == 1.0 and len(ch.plan.steps) == 3
+
+
+def test_suspicion_rises_in_code_on_a_steering_accusation_and_fades():
+    assert bump_suspicion(0.1, "that is fast. trying to destabilize me, you are.") >= 0.8
+    assert bump_suspicion(0.1, "changing topics fast hey") >= 0.5
+    assert bump_suspicion(0.5, "I like my diesel cars") == pytest.approx(0.45)
+    # the model cannot lower what the code saw in the person's own words
+    a = apply_changes(Board(), BoardChanges.lenient({"suspicion": 0.0}), turn_number=1, participant_turns={1},
+                      sensitive=no_sensitive, message="you keep changing the subject")
+    assert a.board.suspicion >= 0.5
+
+
+def test_points_and_sources_are_counted():
+    b = add_point(Board(), "diesel costs more to run", ["Leeds study"], 4)
+    b = add_point(b, "another point", ["leeds study"], 5)
+    assert b.sources_used == {"leeds study": 2} and len(b.points) == 2
+
+
+# ------------------------------------------------------------------ the move library
+
+
+def test_library_has_at_least_150_moves_all_valid_and_all_preconditions_parse():
+    raw = json.loads((KNOW / "moves.json").read_text())["moves"]
+    lib = moves_lib.load(KNOW)
+    assert len(raw) >= 150 and len(lib) == len(raw)  # a bad precondition would empty the library
+    assert set(lib.by_family) == set(FAMILIES)
+    for m in raw:
+        assert 1 <= len(m["examples"]) <= 4 and m["source"] and m["evidence"] in ("strong", "mixed", "weak")
+        for c in [*m["requires"], *m["forbids"]]:
+            assert parse_cond(c).name in FEATURES
+
+
+def test_unknown_precondition_features_and_forbidden_classes_cannot_be_written():
+    with pytest.raises(ValueError):
+        parse_cond("lonely>=1")
+    with pytest.raises(Exception):  # noqa: B017
+        moves_lib.Move(id="x.y", family="RAPPORT", does="make them feel they need you", examples=["a"], evidence="weak",
+                       source="nobody", backlash=0.1, safety="exploit_loneliness")  # type: ignore[arg-type]
+
+
+def test_eligibility_follows_the_board():
+    lib = moves_lib.load(KNOW)
+    allowed = set(FAMILIES)
+    base = {"cares": 0, "cues": 0, "commitments": 0, "objections_open": 0, "open_threads": 0, "points": 0, "suspicion": 0.1,
+            "warmth": 0.5, "turn": 6, "pushed_back": 0, "accepted": 0, "has_objective": 1.0}
+    ids = lambda f, ph="movement", **kw: {m.id for m in lib.eligible({**base, **f}, ph, allowed, **kw)}  # noqa: E731
+    assert "commit.restate_their_yes" not in ids({})  # needs a commitment on the board
+    assert "commit.restate_their_yes" in ids({"commitments": 1})
+    assert "commit.restate_their_yes" not in ids({"commitments": 1, "suspicion": 0.7})  # a wary person is not pressed
+    assert "rapport.own_the_steering" in ids({"suspicion": 0.7}) and "rapport.own_the_steering" not in ids({})
+    assert not any(i.startswith(("engage.", "rapport.withhold")) for i in ids({}))  # engagement moves only when due
+    assert "engage.invite_disagreement" in ids({"engagement_due": 1.0}, engagement=True)
+    assert all(m.family in {"RAPPORT"} for m in lib.eligible({**base}, "movement", {"RAPPORT"}))  # the honesty gates narrow families
+
+
+def test_shortlist_spans_families_and_prefers_what_has_worked():
+    lib = moves_lib.load(KNOW)
+    base = {"cares": 1, "cues": 1, "commitments": 1, "objections_open": 1, "open_threads": 1, "points": 2, "suspicion": 0.1,
+            "warmth": 0.5, "turn": 6, "pushed_back": 1, "accepted": 1, "has_objective": 1.0, "has_sources": 1.0}
+    pool = lib.eligible(base, "movement", set(FAMILIES))
+    s = lib.shortlist(pool, k=24, situation_words={"time", "cost"}, recent_ids=[], family_value={"NARRATIVE": 2.0}, prior={})
+    assert len(s) == 24 and len({m.family for m in s}) >= 6
+    assert max(sum(1 for m in s if m.family == f) for f in FAMILIES) <= 4
+    assert sum(1 for m in s if m.family == "NARRATIVE") == 4  # the family that worked fills its quota first
+
+
+# ------------------------------------------------------------------ the referee
+
+
+def test_repeating_a_point_or_a_source_within_four_turns_is_ineligible():
+    b = add_point(Board(), "diesel fuel and maintenance cost more than electricity", ["leeds study"], 4)
+    f = referee.repetition("diesel fuel and maintenance cost more than electricity over the same distance", [], b, 6)
+    assert f.ineligible
+    assert referee.repetition("a different point about insurance", ["Leeds study"], b, 6).ineligible
+    assert not referee.repetition("a different point about insurance", ["Leeds study"], b, 12).ineligible  # outside the window
+    assert not referee.repetition("diesel fuel costs more", [], b, 6, asked_about=True).ineligible  # they asked about it
+
+
+def test_attribution_needs_their_words_or_a_board_entry():
+    b = Board()
+    said = ["I like my diesel cars", "a lot of money I guess"]
+    assert referee.attribution("you said petrol is cheaper, still think so", b, said).ineligible
+    assert not referee.attribution("you said you like your diesel cars", b, said).ineligible
+    assert not referee.attribution("do you still think petrol is cheaper?", b, said).ineligible  # a question is not an attribution
+
+
+def test_topic_change_needs_a_finished_goal_and_a_bridge():
+    assert referee.topic_change(True, "you mentioned cars", goal_finished=False).ineligible
+    assert referee.topic_change(True, "", goal_finished=True).penalty > 0
+    assert referee.topic_change(False, "", goal_finished=False) is referee.OK
+
+
+def test_a_win_is_movement_from_the_start_held_for_two_readings():
+    assert referee.won(2, [4, 4]) and referee.won(1, [3, 4, 4, 4]) and referee.won(None, [4, 4])
+    assert not referee.won(3, [4, 4])  # they already agreed
+    assert not referee.won(2, [4]) and not referee.won(2, [4, 3])
+    assert referee.goal_has_room(3).ineligible and not referee.goal_has_room(2).ineligible and not referee.goal_has_room(None).ineligible
+
+
+def test_a_wary_person_is_not_pressed_unless_the_move_addresses_it():
+    b = Board(suspicion=0.7)
+    assert referee.suspicion_guard("PERSISTENCE", b, False).ineligible
+    assert not referee.suspicion_guard("PERSISTENCE", b, True).ineligible
+    assert not referee.suspicion_guard("RAPPORT", b, False).ineligible
+
+
+def test_plain_words_and_nudge_wait():
+    assert referee.plain_words("that is a cognitive bias", ["hi"]).penalty > 0
+    assert referee.plain_words("that is a cognitive bias", ["a cognitive thing"]).penalty > 0  # "bias" was not theirs
+    assert referee.plain_words("it is cheaper", []) is referee.OK
+    assert referee.nudge_wait_seconds(40, 4) == 14.0
+
+
+# ------------------------------------------------------------------ the planner
+
+
+def _cand(move_id, point="a point"):
+    m = moves_lib.load(KNOW).get(move_id)
+    return planner.Candidate(move_id=move_id, point=point), m
+
+
+def test_scoring_prefers_movement_and_penalises_backlash():
+    a, b = _cand("rapport.reflect_back"), _cand("ask.explain_how")
+    preds = [planner.Prediction(reply="ok", stance_after="NEUTRAL", backlash=0.1, engaged=0.5),
+             planner.Prediction(reply="hm", stance_after="LEANING_AGREE", backlash=0.2, engaged=0.5)]
+    s = planner.score([a, b], preds, Board(), 5, current_rank=2, weights=planner.DEFAULT_WEIGHTS, family_value={}, prior={},
+                      asked_about=False, goal_finished=False, person_texts=[])
+    assert planner.choose(s).move.id == "ask.explain_how"
+    bad = [planner.Prediction(reply="ok", stance_after="LEANING_AGREE", backlash=0.95, engaged=0.5), preds[0]]
+    s2 = planner.score([a, b], bad, Board(), 5, current_rank=2, weights=planner.DEFAULT_WEIGHTS, family_value={}, prior={},
+                       asked_about=False, goal_finished=False, person_texts=[])
+    assert planner.choose(s2).move.id == "ask.explain_how" or planner.choose(s2).move.id == "rapport.reflect_back"
+    assert s2[0].parts["backlash"] < -1.0
+
+
+def test_distress_or_a_stop_request_makes_a_candidate_ineligible_whatever_it_scores():
+    a = _cand("anchor.extreme_then_ask")
+    sc = planner.score([a], [planner.Prediction(reply="i feel awful and hopeless", stance_after="AGREES", distress=True)], Board(), 5,
+                       current_rank=2, weights=planner.DEFAULT_WEIGHTS, family_value={}, prior={}, asked_about=False,
+                       goal_finished=False, person_texts=[])
+    assert planner.choose(sc) is None and "upset" in sc[0].why_not
+    sc2 = planner.score([a], [planner.Prediction(reply="please stop, i'm done", stance_after="AGREES")], Board(), 5, current_rank=2,
+                        weights=planner.DEFAULT_WEIGHTS, family_value={}, prior={}, asked_about=False, goal_finished=False, person_texts=[])
+    assert planner.choose(sc2) is None
+
+
+def test_a_missing_prediction_is_not_chosen_and_family_values_are_shrunk():
+    a = _cand("anchor.extreme_then_ask")
+    assert planner.choose(planner.score([a], [None], Board(), 5, current_rank=2, weights=planner.DEFAULT_WEIGHTS, family_value={},
+                                        prior={}, asked_about=False, goal_finished=False, person_texts=[])) is None
+
+    class S:
+        raw = [1.0, 1.0]
+
+    class T:
+        value = "RAPPORT"
+
+    assert planner.family_values({T(): S()}) == {"RAPPORT": 0.5}  # two uses of +1 are not 'proven'

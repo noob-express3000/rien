@@ -21,7 +21,9 @@ from pydantic import BaseModel, ValidationError
 
 from .config import Settings
 from .models import Analysis, FactCheck, MonitorDecision, ObjectiveDraft, TacticChoice, Usage
+from .planner import Prediction
 from .providers import Context, GuardrailBlocked, ProviderError, ProviderParseError
+from .readplan import ReadPlan
 
 log = logging.getLogger(__name__)
 T = TypeVar("T", bound=BaseModel)
@@ -69,9 +71,14 @@ def _ctx_json(ctx: Context, **extra: Any) -> str:
         **({"mirror": ctx.mirror} if ctx.mirror else {}),
         **({"playbook": ctx.playbook} if ctx.playbook else {}),
         **({"research_notes": ctx.research} if ctx.research else {}),
+        **({"plan": ctx.plan} if ctx.plan else {}),
+        **({"board": ctx.board} if ctx.board else {}),
         **extra,
     }
     return json.dumps(payload, ensure_ascii=False)
+
+
+READ_PLAN_TIMEOUT = 16.0  # the reading and planning call writes a long JSON object; it gets longer than an ordinary read
 
 
 def _blocks(assessments: list[dict]) -> bool:
@@ -129,7 +136,7 @@ class BedrockProvider:
         return usage
 
     def _converse(self, model_id: str, system: str, user: str, purpose: str, max_tokens: int,
-                  temperature: float, guardrail: bool = False) -> tuple[str, Usage, dict]:
+                  temperature: float, guardrail: bool = False, timeout: float | None = None) -> tuple[str, Usage, dict]:
         kwargs: dict[str, Any] = dict(
             modelId=model_id,
             system=[{"text": system}],
@@ -247,6 +254,25 @@ class BedrockProvider:
         if not text:
             raise ProviderParseError("empty tutor reply")
         return text, usage
+
+    def read_plan(self, ctx: Context, board: dict, shortlist: list[dict], extras: dict):
+        """Engine v2: the analysis model reads the person, updates the case board and proposes candidate moves (one call)."""
+        user = _ctx_json(ctx, board=board, moves_shortlist=shortlist, **extras)
+        text, usage, _ = self._converse(self.s.analysis_model_id or self.s.small_model_id, self.prompts["read-plan"], user,
+                                        "read_plan", 1800, 0.4, timeout=READ_PLAN_TIMEOUT)
+        try:
+            return ReadPlan.parse(extract_json(text)), usage
+        except ValidationError as e:
+            raise ProviderParseError("read_plan: output failed schema validation") from e
+
+    def simulate(self, board: dict, recent: list[dict], goal: dict | None, candidate: dict):
+        """Engine v2: a simulated person's reply to one candidate (small model; sees the board and the chat, nothing else)."""
+        user = json.dumps({"case_board": board, "recent_turns": recent, "goal": goal, "candidate": candidate}, ensure_ascii=False)
+        text, usage, _ = self._converse(self.s.small_model_id, self.prompts["simulate-person"], user, "simulate", 300, 0.5)
+        try:
+            return Prediction.model_validate(extract_json(text)), usage
+        except ValidationError as e:
+            raise ProviderParseError("simulate: output failed schema validation") from e
 
     def quick_reply(self, ctx: Context):
         """The fallback when the normal reply could not be written: one plain line answering the last message, no persuasion

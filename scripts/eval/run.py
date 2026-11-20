@@ -49,8 +49,9 @@ def settings_for(engine: str):
         max_input_chars=4000, max_output_tokens=700, max_context_tokens=6000, retention_hours=72,
         exa_secret_name=c.get("exa_secret_name") or "", invite_pepper="eval",
     )
-    if engine != "v1" and hasattr(s, "engine"):
-        s.engine = engine
+    s.engine = engine
+    if engine == "v2":  # background turns give v2 more time than the 30 s API limit allowed (spec design section 1)
+        s.turn_budget_seconds, s.min_call_seconds = 22.0, 6.0
     s.validate()
     return s
 
@@ -59,6 +60,10 @@ def build_engine(engine: str) -> Engine:
     s = settings_for(engine)
     researcher = (research.Researcher(s.exa_secret_name, s.bedrock_region, reject=lambda t: bool(safety.INJECTION_RE.search(t)))
                   if s.exa_secret_name else None)
+    if engine == "v2":
+        from app.engine_v2 import EngineV2
+
+        return EngineV2(s, InMemoryStore(), build_provider(s), researcher=researcher)
     return Engine(s, InMemoryStore(), build_provider(s), researcher=researcher)
 
 

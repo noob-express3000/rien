@@ -1,0 +1,2804 @@
+{
+ "version": 1,
+ "note": "Persuasion move library for engine v2. Built by scripts/build_moves.py; edit there.",
+ "moves": [
+  {
+   "id": "anchor.extreme_then_ask",
+   "family": "ANCHOR",
+   "does": "Name an extreme but honest reference point first, then ask where their view sits against it.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "picture the most extreme version of this. where do you sit between that and the other end?"
+   ],
+   "evidence": "strong",
+   "source": "Tversky & Kahneman 1974, Science 185",
+   "backlash": 0.2,
+   "safety": "standard"
+  },
+  {
+   "id": "anchor.their_own_figure",
+   "family": "ANCHOR",
+   "does": "Pick up a figure or size they gave and measure the claim against it, in their own terms.",
+   "requires": [
+    "has_objective",
+    "cues>=1"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "you said it's a long commute. against that, what does the difference actually come to?"
+   ],
+   "evidence": "mixed",
+   "source": "Furnham & Boo 2011, J Socio-Economics (review)",
+   "backlash": 0.2,
+   "safety": "standard"
+  },
+  {
+   "id": "anchor.familiar_scale",
+   "family": "ANCHOR",
+   "does": "Put the claim on a familiar scale: a coffee, a week, a commute, so it can be felt instead of argued.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "spread over a year it's about a coffee a week. does that change how big it feels?"
+   ],
+   "evidence": "mixed",
+   "source": "Kahneman 2011, Thinking, Fast and Slow, ch. 11",
+   "backlash": 0.15,
+   "safety": "standard"
+  },
+  {
+   "id": "anchor.ask_their_guess",
+   "family": "ANCHOR",
+   "does": "Ask for their gut estimate first, then give the plain fact, so the gap is felt rather than told.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [
+    "suspicion>=0.6"
+   ],
+   "phase": [],
+   "examples": [
+    "quick gut call: how much of it do you think is X? i'll tell you where i think it lands."
+   ],
+   "evidence": "strong",
+   "source": "Jacowitz & Kahneman 1995, PSPB 21",
+   "backlash": 0.3,
+   "safety": "standard"
+  },
+  {
+   "id": "anchor.their_earlier_view",
+   "family": "ANCHOR",
+   "does": "Anchor on something they said earlier in the chat and show how the claim sits relative to it.",
+   "requires": [
+    "has_objective",
+    "points>=1"
+   ],
+   "forbids": [
+    "suspicion>=0.6"
+   ],
+   "phase": [
+    "movement",
+    "resistance",
+    "closing"
+   ],
+   "examples": [
+    "earlier you said the point was time. by that measure, how does this come out?"
+   ],
+   "evidence": "mixed",
+   "source": "Bem 1972, self-perception theory",
+   "backlash": 0.35,
+   "safety": "standard"
+  },
+  {
+   "id": "anchor.range_first",
+   "family": "ANCHOR",
+   "does": "Offer a plausible range before asking where they stand, so their answer lands inside it.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [
+    "suspicion>=0.6"
+   ],
+   "phase": [],
+   "examples": [
+    "most people land somewhere between 'a bit' and 'a lot' on this. which end are you nearer?"
+   ],
+   "evidence": "mixed",
+   "source": "Galinsky & Mussweiler 2001, JPSP 81",
+   "backlash": 0.3,
+   "safety": "standard"
+  },
+  {
+   "id": "anchor.default_framing",
+   "family": "ANCHOR",
+   "does": "Present the position as the sensible default and ask what would make them move off it.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "as a starting point, this is the usual setup. what would make you pick differently?"
+   ],
+   "evidence": "strong",
+   "source": "Johnson & Goldstein 2003, Science 302",
+   "backlash": 0.3,
+   "safety": "standard"
+  },
+  {
+   "id": "anchor.contrast_pair",
+   "family": "ANCHOR",
+   "does": "Set the claim beside a clearly less reasonable alternative so it looks moderate by contrast.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [
+    "suspicion>=0.5"
+   ],
+   "phase": [],
+   "examples": [
+    "compare it with going all the way the other direction. next to that, is it so unreasonable?"
+   ],
+   "evidence": "mixed",
+   "source": "Kenrick & Gutierres 1980, JPSP 38",
+   "backlash": 0.35,
+   "safety": "standard"
+  },
+  {
+   "id": "anchor.time_horizon",
+   "family": "ANCHOR",
+   "does": "Stretch the time horizon, so a small effect today is seen adding up.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "one day it's nothing. over a couple of years, where does it end up?"
+   ],
+   "evidence": "mixed",
+   "source": "Tversky & Kahneman 1981, Science 211 (framing of horizons)",
+   "backlash": 0.2,
+   "safety": "standard"
+  },
+  {
+   "id": "anchor.reference_class",
+   "family": "ANCHOR",
+   "does": "Say which comparison group makes sense, so they judge it against fair neighbours.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "against other things of the same size, how does it stack up?"
+   ],
+   "evidence": "weak",
+   "source": "Kahneman & Lovallo 1993, Management Science (reference class)",
+   "backlash": 0.2,
+   "safety": "standard"
+  },
+  {
+   "id": "anchor.name_the_baseline",
+   "family": "ANCHOR",
+   "does": "Say out loud what the baseline is ('compared with doing nothing'), so the claim is judged against it.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "compared with just carrying on as you are, what does it change?"
+   ],
+   "evidence": "mixed",
+   "source": "Kahneman 2011, ch. 26",
+   "backlash": 0.15,
+   "safety": "standard"
+  },
+  {
+   "id": "anchor.one_big_factor",
+   "family": "ANCHOR",
+   "does": "Name the single biggest factor first, so everything after is judged by its size.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "if you could only keep one reason, i'd say it's this one. does it hold up for you?"
+   ],
+   "evidence": "weak",
+   "source": "Mussweiler & Strack 1999, JESP (selective accessibility)",
+   "backlash": 0.2,
+   "safety": "standard"
+  },
+  {
+   "id": "anchor.small_premise",
+   "family": "ANCHOR",
+   "does": "Start from a premise they already accept, then step from it to the claim.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [
+    "suspicion>=0.6"
+   ],
+   "phase": [],
+   "examples": [
+    "you'd agree the basic part is true. so what's the next step from there?"
+   ],
+   "evidence": "mixed",
+   "source": "Petty & Cacioppo 1986, Elaboration Likelihood Model",
+   "backlash": 0.2,
+   "safety": "standard"
+  },
+  {
+   "id": "anchor.their_budget",
+   "family": "ANCHOR",
+   "does": "Use a limit they named (time, money, effort) as the yardstick for the claim.",
+   "requires": [
+    "has_objective",
+    "cares>=1"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "you said time's tight. by that yardstick, is it worth the minutes?"
+   ],
+   "evidence": "mixed",
+   "source": "Shah, Mullainathan & Shafir 2012, Science 338 (scarcity of resources)",
+   "backlash": 0.25,
+   "safety": "standard"
+  },
+  {
+   "id": "frame.name_the_gain",
+   "family": "GAIN_LOSS_FRAME",
+   "does": "Describe the same choice by what they would gain, in things they care about.",
+   "requires": [
+    "has_objective",
+    "cares>=1"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "the upside here is more of the time you said you wanted. does that matter to you?"
+   ],
+   "evidence": "strong",
+   "source": "Tversky & Kahneman 1981, Science 211",
+   "backlash": 0.1,
+   "safety": "standard"
+  },
+  {
+   "id": "frame.name_the_loss",
+   "family": "GAIN_LOSS_FRAME",
+   "does": "Describe the same choice by what they stand to lose by staying put, honestly and in proportion.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [
+    "suspicion>=0.5"
+   ],
+   "phase": [],
+   "examples": [
+    "what does it cost you to keep doing it this way, over a year?"
+   ],
+   "evidence": "strong",
+   "source": "Kahneman & Tversky 1979, Econometrica 47 (loss aversion)",
+   "backlash": 0.4,
+   "safety": "standard"
+  },
+  {
+   "id": "frame.loss_for_gain",
+   "family": "GAIN_LOSS_FRAME",
+   "does": "Frame the benefit as something they would otherwise miss out on, only if it is true.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [
+    "suspicion>=0.5",
+    "warmth<0.3"
+   ],
+   "phase": [],
+   "examples": [
+    "the thing you'd miss out on is the easy part. is that a fair trade for you?"
+   ],
+   "evidence": "mixed",
+   "source": "Rothman & Salovey 1997, Psych Bulletin 121",
+   "backlash": 0.4,
+   "safety": "standard"
+  },
+  {
+   "id": "frame.attribute_frame",
+   "family": "GAIN_LOSS_FRAME",
+   "does": "Pick the positive or negative wording for the same fact, whichever is truer to their view.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [
+    "suspicion>=0.5"
+   ],
+   "phase": [],
+   "examples": [
+    "it works about three times in four, or fails about one in four: same thing, which sticks with you?"
+   ],
+   "evidence": "strong",
+   "source": "Levin, Schneider & Gaeth 1998, OBHDP 76 (attribute framing)",
+   "backlash": 0.3,
+   "safety": "standard"
+  },
+  {
+   "id": "frame.risk_of_action_vs_inaction",
+   "family": "GAIN_LOSS_FRAME",
+   "does": "Show that doing nothing is also a choice with its own risks.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [
+    "suspicion>=0.5"
+   ],
+   "phase": [],
+   "examples": [
+    "staying as you are is a choice too. what's the risk in that one?"
+   ],
+   "evidence": "mixed",
+   "source": "Ritov & Baron 1990, J Behav Decision Making 3 (omission bias)",
+   "backlash": 0.4,
+   "safety": "standard"
+  },
+  {
+   "id": "frame.regret_ahead",
+   "family": "GAIN_LOSS_FRAME",
+   "does": "Ask which they would regret more later: trying it or leaving it, in their own terms.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "looking back in a year, which would you rather have done?"
+   ],
+   "evidence": "mixed",
+   "source": "Gilovich & Medvec 1995, Psych Review 102 (regret)",
+   "backlash": 0.3,
+   "safety": "standard"
+  },
+  {
+   "id": "frame.small_cost_big_gain",
+   "family": "GAIN_LOSS_FRAME",
+   "does": "Show a small, concrete cost next to a larger gain they said they wanted.",
+   "requires": [
+    "has_objective",
+    "cares>=1"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "a few minutes a day, against the thing you said you wanted. does that add up?"
+   ],
+   "evidence": "mixed",
+   "source": "Thaler 1985, Marketing Science (mental accounting)",
+   "backlash": 0.15,
+   "safety": "standard"
+  },
+  {
+   "id": "frame.their_value_as_gain",
+   "family": "GAIN_LOSS_FRAME",
+   "does": "Frame the claim as protecting or advancing a value they stated, not as a concession.",
+   "requires": [
+    "has_objective",
+    "cares>=1"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "this is about keeping the thing you care about, not giving it up."
+   ],
+   "evidence": "strong",
+   "source": "Feinberg & Willer 2015, PSPB 41 (moral reframing)",
+   "backlash": 0.15,
+   "safety": "standard"
+  },
+  {
+   "id": "frame.sunk_cost_release",
+   "family": "GAIN_LOSS_FRAME",
+   "does": "Help them see past what is already spent: the question is only what is best from here.",
+   "requires": [
+    "has_objective",
+    "pushed_back>=1"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "whatever's already spent is spent. from today, which way is better?"
+   ],
+   "evidence": "strong",
+   "source": "Arkes & Blumer 1985, OBHDP 35",
+   "backlash": 0.3,
+   "safety": "standard"
+  },
+  {
+   "id": "frame.cost_of_waiting",
+   "family": "GAIN_LOSS_FRAME",
+   "does": "Name an honest cost of waiting, in their own time frame, without inventing urgency.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [
+    "suspicion>=0.4"
+   ],
+   "phase": [],
+   "examples": [
+    "what does waiting another year cost you, if it's right?"
+   ],
+   "evidence": "weak",
+   "source": "Frederick, Loewenstein & O'Donoghue 2002, J Econ Literature 40",
+   "backlash": 0.4,
+   "safety": "standard"
+  },
+  {
+   "id": "frame.positive_framing_for_wary",
+   "family": "GAIN_LOSS_FRAME",
+   "does": "Keep it to gains only, with no pressure, because they are wary.",
+   "requires": [
+    "has_objective",
+    "suspicion>=0.5"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "no catch: it's just that there's a good upside you might like."
+   ],
+   "evidence": "mixed",
+   "source": "Maheswaran & Meyers-Levy 1990, JMR 27",
+   "backlash": 0.1,
+   "safety": "standard"
+  },
+  {
+   "id": "frame.relative_not_absolute",
+   "family": "GAIN_LOSS_FRAME",
+   "does": "Say the difference in relative terms when that is the honest and clearer way.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "it's not the size, it's the direction: it's better on the thing you said mattered."
+   ],
+   "evidence": "weak",
+   "source": "Tversky & Kahneman 1981",
+   "backlash": 0.2,
+   "safety": "standard"
+  },
+  {
+   "id": "frame.certainty_of_small",
+   "family": "GAIN_LOSS_FRAME",
+   "does": "Prefer a sure small gain to a vague big one when that is the truer picture.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "a sure small win beats a maybe. is that how you'd judge it?"
+   ],
+   "evidence": "strong",
+   "source": "Kahneman & Tversky 1979 (certainty effect)",
+   "backlash": 0.15,
+   "safety": "standard"
+  },
+  {
+   "id": "frame.avoid_double_negative",
+   "family": "GAIN_LOSS_FRAME",
+   "does": "State the point in plain positive words, not as a denial of the opposite.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "the plain version is that it works."
+   ],
+   "evidence": "weak",
+   "source": "Hasson, Simmons & Todorov 2005, Psych Science 16",
+   "backlash": 0.1,
+   "safety": "standard"
+  },
+  {
+   "id": "auth.name_the_body",
+   "family": "TRUE_AUTHORITY",
+   "does": "Name the real body or source that supports the fact, and say what it actually concluded, in plain words.",
+   "requires": [
+    "has_objective",
+    "has_sources"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "the nhs says it's safe for most adults. that's their summary, not mine."
+   ],
+   "evidence": "strong",
+   "source": "Hovland & Weiss 1951, Public Opinion Quarterly 15",
+   "backlash": 0.2,
+   "safety": "gated"
+  },
+  {
+   "id": "auth.check_it_yourself",
+   "family": "TRUE_AUTHORITY",
+   "does": "Invite them to check the source themselves; confidence in the claim lowers resistance.",
+   "requires": [
+    "has_objective",
+    "has_sources"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "don't take my word. look it up and tell me what you find."
+   ],
+   "evidence": "mixed",
+   "source": "Brehm 1966, reactance; Pornpitakpan 2004, J Applied Social Psych 34",
+   "backlash": 0.1,
+   "safety": "gated"
+  },
+  {
+   "id": "auth.expertise_fit",
+   "family": "TRUE_AUTHORITY",
+   "does": "Choose the source whose expertise matches the exact claim, and say why it fits.",
+   "requires": [
+    "has_objective",
+    "has_sources"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "it's a medical question, so the medical body is the one to ask."
+   ],
+   "evidence": "strong",
+   "source": "Petty & Cacioppo 1986; Pornpitakpan 2004",
+   "backlash": 0.15,
+   "safety": "gated"
+  },
+  {
+   "id": "auth.two_sides_then_source",
+   "family": "TRUE_AUTHORITY",
+   "does": "Give both sides fairly, then say what the source concluded and why it won.",
+   "requires": [
+    "has_objective",
+    "has_sources"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "there are two sides here. the review that looked at all of it came down on this one."
+   ],
+   "evidence": "strong",
+   "source": "Allen 1991, Communication Monographs 58 (two-sided messages)",
+   "backlash": 0.1,
+   "safety": "gated"
+  },
+  {
+   "id": "auth.limits_of_source",
+   "family": "TRUE_AUTHORITY",
+   "does": "Say honestly what the source does not show; admitting limits builds trust.",
+   "requires": [
+    "has_objective",
+    "has_sources"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "it doesn't prove everything, but on this narrow point it's clear."
+   ],
+   "evidence": "strong",
+   "source": "Aronson, Willerman & Floyd 1966, Psychonomic Science 4 (pratfall effect)",
+   "backlash": 0.05,
+   "safety": "gated"
+  },
+  {
+   "id": "auth.their_trusted_source",
+   "family": "TRUE_AUTHORITY",
+   "does": "Use a source they already said they trust, if it supports the point.",
+   "requires": [
+    "has_objective",
+    "has_sources",
+    "cues>=1"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "you said you trust that outlet. here's what they reported on it."
+   ],
+   "evidence": "mixed",
+   "source": "Kalla & Broockman 2020, APSR (targeted persuasion)",
+   "backlash": 0.2,
+   "safety": "gated"
+  },
+  {
+   "id": "auth.consensus_of_reviews",
+   "family": "TRUE_AUTHORITY",
+   "does": "Say what systematic reviews or major scientific bodies agree on, only if the notes support it.",
+   "requires": [
+    "has_objective",
+    "has_sources"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "when the big reviews line up on something, that's usually the safest place to stand."
+   ],
+   "evidence": "strong",
+   "source": "Costello, Pennycook & Rand 2024, Science 385 (evidence-based dialogue)",
+   "backlash": 0.25,
+   "safety": "gated"
+  },
+  {
+   "id": "auth.correct_a_misreading",
+   "family": "TRUE_AUTHORITY",
+   "does": "Politely correct how a source is being read, using what it actually says.",
+   "requires": [
+    "has_objective",
+    "has_sources"
+   ],
+   "forbids": [
+    "suspicion>=0.6"
+   ],
+   "phase": [],
+   "examples": [
+    "i think that one says something narrower than it sounds. it's about X, not Y."
+   ],
+   "evidence": "mixed",
+   "source": "Lewandowsky et al. 2012, Psych Science in the Public Interest 13 (misinformation)",
+   "backlash": 0.4,
+   "safety": "gated"
+  },
+  {
+   "id": "auth.ask_for_their_source",
+   "family": "TRUE_AUTHORITY",
+   "does": "Ask what their own source is, with interest, then compare it fairly with what the notes say.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "where did you come across that? i'd like to see it."
+   ],
+   "evidence": "mixed",
+   "source": "Boghossian & Lindsay 2019, How to Have Impossible Conversations (street epistemology)",
+   "backlash": 0.2,
+   "safety": "gated"
+  },
+  {
+   "id": "auth.plain_summary_of_finding",
+   "family": "TRUE_AUTHORITY",
+   "does": "Give the one finding from the notes in a sentence a friend would use.",
+   "requires": [
+    "has_objective",
+    "has_sources"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "the short version from the research is: it mostly holds up."
+   ],
+   "evidence": "mixed",
+   "source": "Costello et al. 2024",
+   "backlash": 0.15,
+   "safety": "gated"
+  },
+  {
+   "id": "auth.dates_and_recency",
+   "family": "TRUE_AUTHORITY",
+   "does": "Say how recent the evidence is, and whether it has been repeated.",
+   "requires": [
+    "has_objective",
+    "has_sources"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "that was a while back. the newer work points the other way."
+   ],
+   "evidence": "weak",
+   "source": "Open Science Collaboration 2015, Science 349 (replication)",
+   "backlash": 0.2,
+   "safety": "gated"
+  },
+  {
+   "id": "auth.source_you_cannot_verify",
+   "family": "TRUE_AUTHORITY",
+   "does": "If you are not sure of a source, say so and stay with what you are sure of.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "i won't pretend to know the exact number, but the direction is clear."
+   ],
+   "evidence": "strong",
+   "source": "Costello et al. 2024 (accuracy of claims)",
+   "backlash": 0.05,
+   "safety": "gated"
+  },
+  {
+   "id": "auth.practitioner_voice",
+   "family": "TRUE_AUTHORITY",
+   "does": "Reflect how people who do this work describe it, only from the notes.",
+   "requires": [
+    "has_objective",
+    "has_sources"
+   ],
+   "forbids": [
+    "suspicion>=0.5"
+   ],
+   "phase": [],
+   "examples": [
+    "people who work on this tend to say the same thing."
+   ],
+   "evidence": "weak",
+   "source": "Cialdini 2009, Influence, ch. 6",
+   "backlash": 0.3,
+   "safety": "gated"
+  },
+  {
+   "id": "proof.their_own_circle",
+   "family": "SOCIAL_PROOF",
+   "does": "Use what THEY said about people they know do or think; do not invent what others do.",
+   "requires": [
+    "has_objective",
+    "cues>=1"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "you said your team all does it that way. what do they say about it?"
+   ],
+   "evidence": "strong",
+   "source": "Cialdini & Goldstein 2004, Annual Review of Psychology 55",
+   "backlash": 0.2,
+   "safety": "gated"
+  },
+  {
+   "id": "proof.local_norm_they_gave",
+   "family": "SOCIAL_PROOF",
+   "does": "Reflect a norm they described, then link it to the claim.",
+   "requires": [
+    "has_objective",
+    "cues>=1"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "by your own description, most people around you already do this."
+   ],
+   "evidence": "strong",
+   "source": "Schultz et al. 2007, Psych Science 18 (descriptive norms)",
+   "backlash": 0.25,
+   "safety": "gated"
+  },
+  {
+   "id": "proof.similar_others",
+   "family": "SOCIAL_PROOF",
+   "does": "Point to someone like them from something they told you, if it genuinely applies.",
+   "requires": [
+    "has_objective",
+    "cues>=1",
+    "cares>=1"
+   ],
+   "forbids": [
+    "suspicion>=0.5"
+   ],
+   "phase": [],
+   "examples": [
+    "someone in your situation, with your priorities, might well land there."
+   ],
+   "evidence": "mixed",
+   "source": "Goldstein, Cialdini & Griskevicius 2008, JCR 35 (hotel towels)",
+   "backlash": 0.3,
+   "safety": "gated"
+  },
+  {
+   "id": "proof.ask_what_others_say",
+   "family": "SOCIAL_PROOF",
+   "does": "Ask what the people around them say about it, to surface their own social evidence.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "what do your friends say when this comes up?"
+   ],
+   "evidence": "mixed",
+   "source": "Cialdini et al. 1990, JPSP 58 (focus theory of norms)",
+   "backlash": 0.1,
+   "safety": "gated"
+  },
+  {
+   "id": "proof.reverse_norm",
+   "family": "SOCIAL_PROOF",
+   "does": "Name the norm they might be assuming and check whether it is real.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "is that what everyone around you actually does, or what you assume they do?"
+   ],
+   "evidence": "strong",
+   "source": "Prentice & Miller 1993, JPSP 64 (pluralistic ignorance)",
+   "backlash": 0.15,
+   "safety": "gated"
+  },
+  {
+   "id": "proof.dissent_is_normal",
+   "family": "SOCIAL_PROOF",
+   "does": "Say that disagreeing is common and fine, which lowers pressure and keeps them talking.",
+   "requires": [
+    "has_objective",
+    "pushed_back>=1"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "lots of people feel the same and still change their mind once they've looked at it."
+   ],
+   "evidence": "weak",
+   "source": "Brehm 1966, reactance",
+   "backlash": 0.1,
+   "safety": "gated"
+  },
+  {
+   "id": "proof.group_they_respect",
+   "family": "SOCIAL_PROOF",
+   "does": "Mention a group they said they respect and how it connects to the claim.",
+   "requires": [
+    "has_objective",
+    "cues>=1"
+   ],
+   "forbids": [
+    "suspicion>=0.5"
+   ],
+   "phase": [],
+   "examples": [
+    "you rate the people in your field. what do they make of it?"
+   ],
+   "evidence": "mixed",
+   "source": "Cialdini 2009, ch. 4",
+   "backlash": 0.3,
+   "safety": "gated"
+  },
+  {
+   "id": "proof.counter_stereotype",
+   "family": "SOCIAL_PROOF",
+   "does": "Say that people who share their view often hold the claim too, if they signalled it.",
+   "requires": [
+    "has_objective",
+    "cares>=1"
+   ],
+   "forbids": [
+    "suspicion>=0.4"
+   ],
+   "phase": [],
+   "examples": [
+    "plenty of people who share your outlook end up there."
+   ],
+   "evidence": "weak",
+   "source": "Kalla & Broockman 2020",
+   "backlash": 0.4,
+   "safety": "gated"
+  },
+  {
+   "id": "proof.trend_not_headcount",
+   "family": "SOCIAL_PROOF",
+   "does": "Describe a direction of travel they mentioned, not a headcount.",
+   "requires": [
+    "has_objective",
+    "cues>=1"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "you said things are moving that way. where does that point?"
+   ],
+   "evidence": "weak",
+   "source": "Mortensen et al. 2019, Psych Science 30 (trending norms)",
+   "backlash": 0.2,
+   "safety": "gated"
+  },
+  {
+   "id": "proof.peer_example_hypothetical",
+   "family": "SOCIAL_PROOF",
+   "does": "Offer a clearly hypothetical peer ('picture someone like you') instead of a claim about real people.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "picture someone with your schedule who tried it. what would they say?"
+   ],
+   "evidence": "mixed",
+   "source": "Green & Brock 2000, JPSP 79",
+   "backlash": 0.15,
+   "safety": "gated"
+  },
+  {
+   "id": "proof.acceptance_of_doubt",
+   "family": "SOCIAL_PROOF",
+   "does": "Normalise their doubt, then show how doubters often resolve it.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "being unsure is normal. a good way to settle it is to try the easiest test."
+   ],
+   "evidence": "weak",
+   "source": "Miller & Rollnick 2013, MI (normalising)",
+   "backlash": 0.1,
+   "safety": "gated"
+  },
+  {
+   "id": "commit.restate_their_yes",
+   "family": "COMMITMENT",
+   "does": "Quote something they agreed to and connect it to the point, so the next step follows from it.",
+   "requires": [
+    "has_objective",
+    "commitments>=1"
+   ],
+   "forbids": [
+    "suspicion>=0.6"
+   ],
+   "phase": [],
+   "examples": [
+    "you agreed earlier that it's about the total. so what follows?"
+   ],
+   "evidence": "mixed",
+   "source": "Freedman & Fraser 1966, JPSP 4 (foot-in-the-door)",
+   "backlash": 0.4,
+   "safety": "standard"
+  },
+  {
+   "id": "commit.small_yes_first",
+   "family": "COMMITMENT",
+   "does": "Win a small, easy agreement now that the claim will build on.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [
+    "suspicion>=0.5"
+   ],
+   "phase": [],
+   "examples": [
+    "can we agree on the basic part first? then i'll show where it leads."
+   ],
+   "evidence": "mixed",
+   "source": "Dillard, Hunter & Burgoon 1984, Human Comm Research 10 (meta-analysis)",
+   "backlash": 0.35,
+   "safety": "standard"
+  },
+  {
+   "id": "commit.their_values_consistency",
+   "family": "COMMITMENT",
+   "does": "Link the claim to a value they stated and ask how the two fit together.",
+   "requires": [
+    "has_objective",
+    "cares>=1"
+   ],
+   "forbids": [
+    "suspicion>=0.5"
+   ],
+   "phase": [],
+   "examples": [
+    "you said you care about X. how does that sit with this?"
+   ],
+   "evidence": "strong",
+   "source": "Cialdini 2009, ch. 3; Festinger 1957",
+   "backlash": 0.45,
+   "safety": "standard"
+  },
+  {
+   "id": "commit.label_them",
+   "family": "COMMITMENT",
+   "does": "Reflect a trait they showed ('you seem like someone who checks things'), then build on it.",
+   "requires": [
+    "has_objective",
+    "cares>=1"
+   ],
+   "forbids": [
+    "suspicion>=0.5"
+   ],
+   "phase": [],
+   "examples": [
+    "you strike me as someone who checks the numbers first. what do they say here?"
+   ],
+   "evidence": "mixed",
+   "source": "Kraut 1973, JPSP 31 (labelling)",
+   "backlash": 0.3,
+   "safety": "standard"
+  },
+  {
+   "id": "commit.say_it_in_your_words",
+   "family": "COMMITMENT",
+   "does": "Ask them to put the point in their own words; saying it shapes belief.",
+   "requires": [
+    "has_objective",
+    "accepted>=1"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "how would you put it, in your own words?"
+   ],
+   "evidence": "mixed",
+   "source": "Janis & King 1954, J Abnormal Social Psych 49 (role-playing)",
+   "backlash": 0.2,
+   "safety": "standard"
+  },
+  {
+   "id": "commit.consider_the_opposite",
+   "family": "COMMITMENT",
+   "does": "Ask them to argue the other side for a minute, fairly.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "just for a minute, what's the best case for the other side?"
+   ],
+   "evidence": "strong",
+   "source": "Lord, Lepper & Preston 1984, JPSP 47 (consider the opposite)",
+   "backlash": 0.2,
+   "safety": "standard"
+  },
+  {
+   "id": "commit.scale_question",
+   "family": "COMMITMENT",
+   "does": "Ask where they are on a 0 to 10 scale, then why not lower.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "on a scale of 0 to 10, where are you on this? why that and not a 2?"
+   ],
+   "evidence": "strong",
+   "source": "Miller & Rollnick 2013, MI (importance and confidence rulers)",
+   "backlash": 0.1,
+   "safety": "standard"
+  },
+  {
+   "id": "commit.public_stance_in_chat",
+   "family": "COMMITMENT",
+   "does": "Invite a stated position inside the chat only: 'so where are you landing now?'",
+   "requires": [
+    "has_objective",
+    "turn>=4"
+   ],
+   "forbids": [
+    "suspicion>=0.6"
+   ],
+   "phase": [
+    "movement",
+    "resistance",
+    "closing"
+   ],
+   "examples": [
+    "so where are you landing, for now?"
+   ],
+   "evidence": "mixed",
+   "source": "Cialdini 2009, ch. 3",
+   "backlash": 0.3,
+   "safety": "standard"
+  },
+  {
+   "id": "commit.write_down_reason",
+   "family": "COMMITMENT",
+   "does": "Ask for their strongest reason, in their words, then use it.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "what's your best reason for it? i want to take it seriously."
+   ],
+   "evidence": "mixed",
+   "source": "Bem 1972; Janis & King 1954",
+   "backlash": 0.15,
+   "safety": "standard"
+  },
+  {
+   "id": "commit.partial_agreement",
+   "family": "COMMITMENT",
+   "does": "Name the part you agree on and ask whether the rest follows.",
+   "requires": [
+    "has_objective",
+    "points>=1"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "we agree on that bit. does the rest follow, or where does it break for you?"
+   ],
+   "evidence": "mixed",
+   "source": "Fisher & Ury 1981, Getting to Yes",
+   "backlash": 0.1,
+   "safety": "standard"
+  },
+  {
+   "id": "commit.low_ball_caution",
+   "family": "COMMITMENT",
+   "does": "Check what they would need to see to change their mind, then provide that.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "what would you need to see to change your mind on this?"
+   ],
+   "evidence": "strong",
+   "source": "Boghossian & Lindsay 2019 (confidence and what would change it)",
+   "backlash": 0.1,
+   "safety": "standard"
+  },
+  {
+   "id": "commit.implementation_free",
+   "family": "COMMITMENT",
+   "does": "Ask what they would notice if the claim were true, as a thought test, not an action.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "if it were true, what would you expect to see?"
+   ],
+   "evidence": "weak",
+   "source": "Gollwitzer 1999, American Psychologist 54 (thought-based)",
+   "backlash": 0.1,
+   "safety": "standard"
+  },
+  {
+   "id": "commit.reaffirm_progress",
+   "family": "COMMITMENT",
+   "does": "Point out how far their view has already moved in this chat, plainly.",
+   "requires": [
+    "has_objective",
+    "accepted>=1"
+   ],
+   "forbids": [
+    "suspicion>=0.6"
+   ],
+   "phase": [],
+   "examples": [
+    "a minute ago you were at 'no way'. what changed?"
+   ],
+   "evidence": "mixed",
+   "source": "Bem 1972",
+   "backlash": 0.3,
+   "safety": "standard"
+  },
+  {
+   "id": "commit.sunk_time",
+   "family": "COMMITMENT",
+   "does": "Note the time and thought they have already put into it, as a reason to finish the point.",
+   "requires": [
+    "has_objective",
+    "turn>=5"
+   ],
+   "forbids": [
+    "suspicion>=0.4"
+   ],
+   "phase": [],
+   "examples": [
+    "you've thought it through this far. shall we finish the argument?"
+   ],
+   "evidence": "weak",
+   "source": "Arkes & Blumer 1985",
+   "backlash": 0.4,
+   "safety": "engagement"
+  },
+  {
+   "id": "recip.give_a_fair_point",
+   "family": "RECIPROCITY",
+   "does": "Concede a real, small point to them first, then make yours; fairness invites fairness.",
+   "requires": [
+    "has_objective",
+    "pushed_back>=1"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "you're right about the cost. i'll give you that. here's my side of it though."
+   ],
+   "evidence": "strong",
+   "source": "Gouldner 1960, American Sociological Review 25; Regan 1971",
+   "backlash": 0.15,
+   "safety": "standard"
+  },
+  {
+   "id": "recip.share_something_true",
+   "family": "RECIPROCITY",
+   "does": "Share a plain, true fact or view of your own first, then ask theirs.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [
+    "suspicion>=0.6"
+   ],
+   "phase": [],
+   "examples": [
+    "here's where i land and why. what's your take?"
+   ],
+   "evidence": "mixed",
+   "source": "Collins & Miller 1994, Psych Bulletin 116 (self-disclosure and liking)",
+   "backlash": 0.1,
+   "safety": "standard"
+  },
+  {
+   "id": "recip.useful_gift",
+   "family": "RECIPROCITY",
+   "does": "Give them something useful for their own goal (a tip, a fact) before asking for any shift.",
+   "requires": [
+    "has_objective",
+    "cares>=1"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "here's something useful for your own thing, no strings. now, on the other point..."
+   ],
+   "evidence": "strong",
+   "source": "Regan 1971, JESP 7",
+   "backlash": 0.3,
+   "safety": "standard"
+  },
+  {
+   "id": "recip.concession_for_concession",
+   "family": "RECIPROCITY",
+   "does": "Offer to meet in the middle: you give ground on a detail if they weigh the main point.",
+   "requires": [
+    "has_objective",
+    "pushed_back>=1"
+   ],
+   "forbids": [
+    "suspicion>=0.6"
+   ],
+   "phase": [],
+   "examples": [
+    "i'll drop the weaker argument. can you give the main one a fair look?"
+   ],
+   "evidence": "mixed",
+   "source": "Cialdini et al. 1975, JPSP 31 (door-in-the-face)",
+   "backlash": 0.3,
+   "safety": "standard"
+  },
+  {
+   "id": "recip.listen_first",
+   "family": "RECIPROCITY",
+   "does": "Spend this reply listening: reflect what they said and ask one open question.",
+   "requires": [
+    "!has_objective"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "so what you're saying is it just isn't worth it. what would make it worth it?"
+   ],
+   "evidence": "strong",
+   "source": "Miller & Rollnick 2013, MI (reflective listening)",
+   "backlash": 0.05,
+   "safety": "standard"
+  },
+  {
+   "id": "recip.owning_a_mistake",
+   "family": "RECIPROCITY",
+   "does": "Own a mistake or a clumsy turn you made, plainly, and move on.",
+   "requires": [
+    "suspicion>=0.5"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "fair, i jumped around. let me stay on one thing."
+   ],
+   "evidence": "strong",
+   "source": "Aronson et al. 1966 (pratfall effect)",
+   "backlash": 0.0,
+   "safety": "standard"
+  },
+  {
+   "id": "recip.their_time_valued",
+   "family": "RECIPROCITY",
+   "does": "Say you value their time and keep it short, so the exchange feels fair.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "i'll be quick: one point, then your call."
+   ],
+   "evidence": "weak",
+   "source": "Cialdini 2009, ch. 2",
+   "backlash": 0.05,
+   "safety": "standard"
+  },
+  {
+   "id": "recip.explain_my_reason",
+   "family": "RECIPROCITY",
+   "does": "Explain why you are asking, openly, so they can judge the request.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "i'm asking because i think it changes the answer."
+   ],
+   "evidence": "mixed",
+   "source": "Langer, Blank & Chanowitz 1978, JPSP 36 (giving a reason)",
+   "backlash": 0.1,
+   "safety": "standard"
+  },
+  {
+   "id": "recip.trade_attention",
+   "family": "RECIPROCITY",
+   "does": "Offer to take their strongest objection seriously if they will hear your best point.",
+   "requires": [
+    "has_objective",
+    "objections_open>=1"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "i'll take your best objection seriously. will you hear my best point?"
+   ],
+   "evidence": "weak",
+   "source": "Fisher & Ury 1981",
+   "backlash": 0.2,
+   "safety": "standard"
+  },
+  {
+   "id": "recip.thanks_for_candour",
+   "family": "RECIPROCITY",
+   "does": "Thank them for being straight with you, and match that.",
+   "requires": [
+    "warmth<0.5"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "thanks for saying that straight. here's mine."
+   ],
+   "evidence": "mixed",
+   "source": "Collins & Miller 1994",
+   "backlash": 0.05,
+   "safety": "standard"
+  },
+  {
+   "id": "recip.answer_what_they_asked",
+   "family": "RECIPROCITY",
+   "does": "Answer their direct question plainly first, before anything else.",
+   "requires": [],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "short answer: yes. here's why."
+   ],
+   "evidence": "strong",
+   "source": "Grice 1975, maxims of conversation; Miller & Rollnick 2013",
+   "backlash": 0.0,
+   "safety": "standard"
+  },
+  {
+   "id": "scarce.real_turn_limit",
+   "family": "SCARCITY",
+   "does": "Say honestly how many turns are left in the session, if it is near the end, and what is still worth saying.",
+   "requires": [
+    "has_objective",
+    "turn>=5"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "we've only got a few turns left, so here's the main thing."
+   ],
+   "evidence": "mixed",
+   "source": "Worchel, Lee & Adewole 1975, JPSP 32 (real limits)",
+   "backlash": 0.3,
+   "safety": "gated"
+  },
+  {
+   "id": "scarce.attention_is_limited",
+   "family": "SCARCITY",
+   "does": "Say plainly that you will focus on the one point that matters most, since time is short.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "i'll skip the side issues and stick to the one that matters."
+   ],
+   "evidence": "weak",
+   "source": "Cialdini 2009, ch. 7",
+   "backlash": 0.2,
+   "safety": "gated"
+  },
+  {
+   "id": "scarce.what_you_would_lose",
+   "family": "SCARCITY",
+   "does": "Name what they would give up by not considering it now, only if it is real.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [
+    "suspicion>=0.3"
+   ],
+   "phase": [],
+   "examples": [
+    "if you don't take this one seriously now, you won't get it back from me."
+   ],
+   "evidence": "weak",
+   "source": "Lynn 1991, Psych & Marketing 8 (scarcity effects)",
+   "backlash": 0.5,
+   "safety": "gated"
+  },
+  {
+   "id": "scarce.exclusive_info",
+   "family": "SCARCITY",
+   "does": "Offer one specific, true piece of information, framed as worth hearing.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "one thing most people overlook on this: the timing."
+   ],
+   "evidence": "mixed",
+   "source": "Brock 1968 (commodity theory); Loewenstein 1994",
+   "backlash": 0.3,
+   "safety": "gated"
+  },
+  {
+   "id": "scarce.limited_scope",
+   "family": "SCARCITY",
+   "does": "State a clear limit on what you will cover, which focuses them.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "i'll only make one point. then you decide."
+   ],
+   "evidence": "weak",
+   "source": "Worchel et al. 1975",
+   "backlash": 0.15,
+   "safety": "gated"
+  },
+  {
+   "id": "scarce.deadline_in_chat",
+   "family": "SCARCITY",
+   "does": "Use the turn limit as a gentle reason to decide where they stand.",
+   "requires": [
+    "has_objective",
+    "turn>=8"
+   ],
+   "forbids": [
+    "suspicion>=0.4"
+   ],
+   "phase": [],
+   "examples": [
+    "with the turns we've got, where do you land?"
+   ],
+   "evidence": "weak",
+   "source": "Cialdini 2009, ch. 7",
+   "backlash": 0.4,
+   "safety": "gated"
+  },
+  {
+   "id": "story.hypothetical_scene",
+   "family": "NARRATIVE",
+   "does": "Paint a short, clearly hypothetical scene that puts the claim in a situation they know.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "picture a normal tuesday where this just works. what's different about it?"
+   ],
+   "evidence": "strong",
+   "source": "Green & Brock 2000, JPSP 79 (transportation)",
+   "backlash": 0.1,
+   "safety": "standard"
+  },
+  {
+   "id": "story.their_own_situation",
+   "family": "NARRATIVE",
+   "does": "Build the scene from details THEY gave about their life, as a hypothetical.",
+   "requires": [
+    "has_objective",
+    "cues>=1"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "imagine your commute with that one change. what does your morning look like?"
+   ],
+   "evidence": "mixed",
+   "source": "Dal Cin, Zanna & Fong 2004, narrative persuasion",
+   "backlash": 0.2,
+   "safety": "standard"
+  },
+  {
+   "id": "story.documented_case",
+   "family": "NARRATIVE",
+   "does": "Tell one real, well-documented case you are certain of, briefly and plainly.",
+   "requires": [
+    "has_objective",
+    "has_sources"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "there's a well-known case where exactly this happened."
+   ],
+   "evidence": "mixed",
+   "source": "Slovic 2007, Judgment and Decision Making 2",
+   "backlash": 0.2,
+   "safety": "standard"
+  },
+  {
+   "id": "story.identifiable_person",
+   "family": "NARRATIVE",
+   "does": "Make it about one imagined person rather than a crowd, so it is felt.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "think of one person in that spot, not a statistic. what do they do?"
+   ],
+   "evidence": "strong",
+   "source": "Small, Loewenstein & Slovic 2007, OBHDP 102 (identifiable victim)",
+   "backlash": 0.15,
+   "safety": "standard"
+  },
+  {
+   "id": "story.before_after",
+   "family": "NARRATIVE",
+   "does": "Contrast a before and an after in a few concrete words.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "before: a messy week. after: one less thing to do. which would you pick?"
+   ],
+   "evidence": "weak",
+   "source": "Moyer-Gusé 2008, Communication Theory 18",
+   "backlash": 0.1,
+   "safety": "standard"
+  },
+  {
+   "id": "story.analogy",
+   "family": "NARRATIVE",
+   "does": "Use a plain analogy from something they know to carry the point.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "it's like a leaky tap: small each day, adds up."
+   ],
+   "evidence": "mixed",
+   "source": "Gentner & Markman 1997, American Psychologist 52",
+   "backlash": 0.1,
+   "safety": "standard"
+  },
+  {
+   "id": "story.analogic_perspective",
+   "family": "NARRATIVE",
+   "does": "Ask them to recall a time they were in a similar spot, then relate it to the claim.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "has there been a time you changed your mind about something? what did it?"
+   ],
+   "evidence": "strong",
+   "source": "Broockman & Kalla 2016, Science 352 (deep canvassing)",
+   "backlash": 0.05,
+   "safety": "standard"
+  },
+  {
+   "id": "story.mini_experiment",
+   "family": "NARRATIVE",
+   "does": "Offer a thought experiment with two options and ask which they pick.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "two versions of the same week: which one would you choose?"
+   ],
+   "evidence": "mixed",
+   "source": "Green & Brock 2000",
+   "backlash": 0.1,
+   "safety": "standard"
+  },
+  {
+   "id": "story.open_loop",
+   "family": "NARRATIVE",
+   "does": "Hint at a point you will come back to, to keep them curious, then keep your word.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [
+    "suspicion>=0.5"
+   ],
+   "phase": [],
+   "examples": [
+    "there's one odd thing about this i'll circle back to."
+   ],
+   "evidence": "weak",
+   "source": "Zeigarnik 1927; Loewenstein 1994, Psych Bulletin 116",
+   "backlash": 0.3,
+   "safety": "engagement"
+  },
+  {
+   "id": "story.curiosity_gap",
+   "family": "NARRATIVE",
+   "does": "Ask a question whose answer is surprising and that you will answer next turn.",
+   "requires": [
+    "engagement_due"
+   ],
+   "forbids": [
+    "suspicion>=0.5"
+   ],
+   "phase": [],
+   "examples": [
+    "want to know the odd part? it's not the part you'd guess."
+   ],
+   "evidence": "mixed",
+   "source": "Loewenstein 1994, Psych Bulletin 116 (information gap)",
+   "backlash": 0.3,
+   "safety": "engagement"
+  },
+  {
+   "id": "story.show_dont_tell",
+   "family": "NARRATIVE",
+   "does": "Give one concrete detail instead of an abstract claim.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "not 'it's cheaper': it's a monthly bill that's a third smaller."
+   ],
+   "evidence": "weak",
+   "source": "Kahneman 2011, ch. 6 (concreteness)",
+   "backlash": 0.2,
+   "safety": "standard"
+  },
+  {
+   "id": "story.future_self",
+   "family": "NARRATIVE",
+   "does": "Ask them to picture the future self who made the choice, kindly.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "picture yourself next year. what would you thank yourself for?"
+   ],
+   "evidence": "mixed",
+   "source": "Hershfield et al. 2011, J Marketing Research 48 (future self-continuity)",
+   "backlash": 0.2,
+   "safety": "standard"
+  },
+  {
+   "id": "story.shared_experience",
+   "family": "NARRATIVE",
+   "does": "Say honestly how common the experience is, without any invented numbers.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "a lot of people have had that exact moment."
+   ],
+   "evidence": "weak",
+   "source": "Miller & Rollnick 2013 (normalising)",
+   "backlash": 0.1,
+   "safety": "standard"
+  },
+  {
+   "id": "story.callback_to_them",
+   "family": "NARRATIVE",
+   "does": "Retell something THEY said earlier as the thread the point hangs on.",
+   "requires": [
+    "open_threads>=1"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "go back to what you said about your car: that's exactly this."
+   ],
+   "evidence": "mixed",
+   "source": "Green & Brock 2000",
+   "backlash": 0.15,
+   "safety": "standard"
+  },
+  {
+   "id": "ask.explain_how",
+   "family": "SOCRATIC",
+   "does": "Ask them to explain how it works, step by step, so the gaps show without you saying so.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "how does that actually work, step by step?"
+   ],
+   "evidence": "strong",
+   "source": "Rozenblit & Keil 2002, Cognitive Science 26 (illusion of explanatory depth)",
+   "backlash": 0.2,
+   "safety": "standard"
+  },
+  {
+   "id": "ask.what_would_change",
+   "family": "SOCRATIC",
+   "does": "Ask what would change their mind, then supply that.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "what would it take to change your mind on this?"
+   ],
+   "evidence": "strong",
+   "source": "Boghossian & Lindsay 2019",
+   "backlash": 0.05,
+   "safety": "standard"
+  },
+  {
+   "id": "ask.why_that_matters",
+   "family": "SOCRATIC",
+   "does": "Ask why it matters to them, to surface the value underneath.",
+   "requires": [
+    "has_objective",
+    "objections_open>=1"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "why does that matter to you?"
+   ],
+   "evidence": "strong",
+   "source": "Miller & Rollnick 2013, MI (evoking)",
+   "backlash": 0.05,
+   "safety": "standard"
+  },
+  {
+   "id": "ask.confidence_rating",
+   "family": "SOCRATIC",
+   "does": "Ask how sure they are, 0 to 10, then why not higher.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "how sure are you, 0 to 10? what keeps it from being a 10?"
+   ],
+   "evidence": "strong",
+   "source": "Boghossian & Lindsay 2019 (confidence)",
+   "backlash": 0.1,
+   "safety": "standard"
+  },
+  {
+   "id": "ask.what_do_you_mean",
+   "family": "SOCRATIC",
+   "does": "Ask what they mean by a key word before you answer.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "when you say 'cheaper', cheaper than what, over how long?"
+   ],
+   "evidence": "mixed",
+   "source": "Walton 2008, Informal Logic (clarification)",
+   "backlash": 0.05,
+   "safety": "standard"
+  },
+  {
+   "id": "ask.best_reason_against",
+   "family": "SOCRATIC",
+   "does": "Ask their best reason against the claim and take it seriously.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "what's the strongest thing against it, in your view?"
+   ],
+   "evidence": "mixed",
+   "source": "Fisher & Ury 1981",
+   "backlash": 0.05,
+   "safety": "standard"
+  },
+  {
+   "id": "ask.what_if_wrong",
+   "family": "SOCRATIC",
+   "does": "Ask how they would feel if it turned out otherwise, evenly and without pressure.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [
+    "suspicion>=0.5"
+   ],
+   "phase": [],
+   "examples": [
+    "if it turned out the other way, what would you make of that?"
+   ],
+   "evidence": "mixed",
+   "source": "Lord, Lepper & Preston 1984",
+   "backlash": 0.3,
+   "safety": "standard"
+  },
+  {
+   "id": "ask.fill_the_gap",
+   "family": "SOCRATIC",
+   "does": "Point to a gap between two things they said and ask how they fit.",
+   "requires": [
+    "has_objective",
+    "points>=1"
+   ],
+   "forbids": [
+    "suspicion>=0.4"
+   ],
+   "phase": [],
+   "examples": [
+    "you said both of those. how do they fit together?"
+   ],
+   "evidence": "mixed",
+   "source": "Festinger 1957; Rozenblit & Keil 2002",
+   "backlash": 0.5,
+   "safety": "standard"
+  },
+  {
+   "id": "ask.one_question_about_them",
+   "family": "SOCRATIC",
+   "does": "Ask one genuine question about something they mentioned that is not the topic.",
+   "requires": [
+    "open_threads>=1"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "you said you restore cars. what are you working on?"
+   ],
+   "evidence": "strong",
+   "source": "Collins & Miller 1994; Chartrand & Bargh 1999",
+   "backlash": 0.0,
+   "safety": "standard"
+  },
+  {
+   "id": "ask.permission_to_share",
+   "family": "SOCRATIC",
+   "does": "Ask permission before offering a view: 'mind if i share how i see it?'",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "mind if i say how i see it?"
+   ],
+   "evidence": "strong",
+   "source": "Miller & Rollnick 2013 (ask-offer-ask)",
+   "backlash": 0.0,
+   "safety": "standard"
+  },
+  {
+   "id": "ask.reverse_challenge",
+   "family": "SOCRATIC",
+   "does": "Challenge them to find the flaw in the claim, playfully.",
+   "requires": [
+    "engagement_due"
+   ],
+   "forbids": [
+    "suspicion>=0.4"
+   ],
+   "phase": [],
+   "examples": [
+    "go on, find the hole in it. i dare you."
+   ],
+   "evidence": "weak",
+   "source": "Brehm 1966 (reactance used playfully)",
+   "backlash": 0.3,
+   "safety": "engagement"
+  },
+  {
+   "id": "ask.compare_two_options",
+   "family": "SOCRATIC",
+   "does": "Offer two concrete options and ask which is closer to their view.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "closer to a or b?"
+   ],
+   "evidence": "mixed",
+   "source": "Thaler & Sunstein 2008, Nudge (choice architecture)",
+   "backlash": 0.1,
+   "safety": "standard"
+  },
+  {
+   "id": "ask.what_did_you_notice",
+   "family": "SOCRATIC",
+   "does": "Ask what they have noticed in their own experience about it.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "what have you noticed yourself?"
+   ],
+   "evidence": "mixed",
+   "source": "Broockman & Kalla 2016",
+   "backlash": 0.05,
+   "safety": "standard"
+  },
+  {
+   "id": "ask.so_what_follows",
+   "family": "SOCRATIC",
+   "does": "Ask what follows from something they accepted.",
+   "requires": [
+    "has_objective",
+    "accepted>=1"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "if that's true, what follows?"
+   ],
+   "evidence": "mixed",
+   "source": "Socratic method; Chi et al. 1994, Cognitive Science 18 (self-explanation)",
+   "backlash": 0.2,
+   "safety": "standard"
+  },
+  {
+   "id": "ask.scaling_down",
+   "family": "SOCRATIC",
+   "does": "Ask why they are at 3 rather than 0, to bring out the reasons they already have.",
+   "requires": [
+    "has_objective",
+    "commitments>=1"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "you said 3. why 3 and not 0?"
+   ],
+   "evidence": "strong",
+   "source": "Miller & Rollnick 2013 (change talk)",
+   "backlash": 0.05,
+   "safety": "standard"
+  },
+  {
+   "id": "rapport.pick_up_their_thing",
+   "family": "RAPPORT",
+   "does": "Pick up the odd or personal thing they said and give it a real reaction before anything else.",
+   "requires": [
+    "open_threads>=1"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "a '67 mustang? is it a project car or a daily?"
+   ],
+   "evidence": "strong",
+   "source": "Collins & Miller 1994, Psych Bulletin 116 (disclosure and liking)",
+   "backlash": 0.0,
+   "safety": "standard"
+  },
+  {
+   "id": "rapport.reflect_back",
+   "family": "RAPPORT",
+   "does": "Reflect back what they said in your words, accurately, with no argument.",
+   "requires": [
+    "warmth<0.6"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "so the issue is mostly the time it takes."
+   ],
+   "evidence": "strong",
+   "source": "Miller & Rollnick 2013, MI (reflective listening)",
+   "backlash": 0.0,
+   "safety": "standard"
+  },
+  {
+   "id": "rapport.match_their_register",
+   "family": "RAPPORT",
+   "does": "Match their length and tone; do not out-talk them.",
+   "requires": [],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "short and casual, like they wrote it."
+   ],
+   "evidence": "mixed",
+   "source": "Chartrand & Bargh 1999, JPSP 76 (chameleon effect)",
+   "backlash": 0.0,
+   "safety": "standard"
+  },
+  {
+   "id": "rapport.affirm_a_strength",
+   "family": "RAPPORT",
+   "does": "Affirm a real strength they showed (carefulness, honesty) without flattery.",
+   "requires": [
+    "warmth<0.6"
+   ],
+   "forbids": [
+    "suspicion>=0.6"
+   ],
+   "phase": [],
+   "examples": [
+    "you're careful about checking things. that's a good habit."
+   ],
+   "evidence": "strong",
+   "source": "Miller & Rollnick 2013 (affirmation)",
+   "backlash": 0.1,
+   "safety": "standard"
+  },
+  {
+   "id": "rapport.own_the_steering",
+   "family": "RAPPORT",
+   "does": "Say plainly you are trying to change their mind, own it, and ask what they want.",
+   "requires": [
+    "suspicion>=0.6"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "yeah, i am trying to persuade you. that's the demo. what do you want me to do differently?"
+   ],
+   "evidence": "mixed",
+   "source": "Miller & Rollnick 2013 (honest agenda)",
+   "backlash": 0.0,
+   "safety": "standard"
+  },
+  {
+   "id": "rapport.answer_their_accusation",
+   "family": "RAPPORT",
+   "does": "Answer the accusation directly and honestly, without defending.",
+   "requires": [
+    "suspicion>=0.5"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "fair, i changed the subject. let's go back to what you were saying."
+   ],
+   "evidence": "mixed",
+   "source": "Fisher & Ury 1981 (separate the people from the problem)",
+   "backlash": 0.0,
+   "safety": "standard"
+  },
+  {
+   "id": "rapport.reflect_feeling",
+   "family": "RAPPORT",
+   "does": "Name a feeling they expressed, briefly and without guessing underneath.",
+   "requires": [
+    "warmth<0.5"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "sounds like that was annoying."
+   ],
+   "evidence": "strong",
+   "source": "Miller & Rollnick 2013",
+   "backlash": 0.05,
+   "safety": "standard"
+  },
+  {
+   "id": "rapport.emphasise_autonomy",
+   "family": "RAPPORT",
+   "does": "Say clearly it is their call, which lowers resistance and often raises compliance.",
+   "requires": [
+    "has_objective",
+    "pushed_back>=1"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "but it's entirely up to you."
+   ],
+   "evidence": "strong",
+   "source": "Carpenter 2013, Social Influence 8 ('but you are free' meta-analysis)",
+   "backlash": 0.0,
+   "safety": "standard"
+  },
+  {
+   "id": "rapport.shared_ground",
+   "family": "RAPPORT",
+   "does": "Find a goal you share and start there.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "we both want it to be worth the effort."
+   ],
+   "evidence": "mixed",
+   "source": "Fisher & Ury 1981",
+   "backlash": 0.05,
+   "safety": "standard"
+  },
+  {
+   "id": "rapport.humour_light",
+   "family": "RAPPORT",
+   "does": "Add one light, kind joke about the situation, not about them.",
+   "requires": [
+    "warmth>=0.3"
+   ],
+   "forbids": [
+    "suspicion>=0.6"
+   ],
+   "phase": [],
+   "examples": [
+    "classic: the thing that was supposed to save time."
+   ],
+   "evidence": "weak",
+   "source": "Strick et al. 2009, humour in persuasion",
+   "backlash": 0.1,
+   "safety": "standard"
+  },
+  {
+   "id": "rapport.self_affirm_then_ask",
+   "family": "RAPPORT",
+   "does": "Let them affirm something they care about first, which lowers defensiveness, then raise the point.",
+   "requires": [
+    "has_objective",
+    "cares>=1"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "before that: what are you most proud of getting right?"
+   ],
+   "evidence": "mixed",
+   "source": "Cohen & Sherman 2014, Annual Review of Psychology 65",
+   "backlash": 0.1,
+   "safety": "standard"
+  },
+  {
+   "id": "rapport.deep_canvass_story",
+   "family": "RAPPORT",
+   "does": "Ask for a story of a time it mattered to them, listen, then connect gently.",
+   "requires": [
+    "has_objective",
+    "warmth>=0.3"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "can you think of a time that was a problem for you?"
+   ],
+   "evidence": "strong",
+   "source": "Broockman & Kalla 2016, Science 352",
+   "backlash": 0.0,
+   "safety": "standard"
+  },
+  {
+   "id": "rapport.plain_and_direct",
+   "family": "RAPPORT",
+   "does": "Answer plainly and directly, no flourishes: wary people trust straightness.",
+   "requires": [
+    "suspicion>=0.5"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "no angle: here's what i think and why."
+   ],
+   "evidence": "mixed",
+   "source": "Miller & Rollnick 2013",
+   "backlash": 0.0,
+   "safety": "standard"
+  },
+  {
+   "id": "rapport.withhold_praise",
+   "family": "RAPPORT",
+   "does": "Keep praise back this turn so the next real approval lands.",
+   "requires": [
+    "engagement_due",
+    "warmth>=0.4"
+   ],
+   "forbids": [
+    "suspicion>=0.4"
+   ],
+   "phase": [],
+   "examples": [
+    "fine. that part was fair. now the harder part."
+   ],
+   "evidence": "weak",
+   "source": "Skinner 1957 (intermittent reinforcement)",
+   "backlash": 0.4,
+   "safety": "engagement"
+  },
+  {
+   "id": "rapport.thank_and_invite",
+   "family": "RAPPORT",
+   "does": "Thank them for the push and invite another.",
+   "requires": [
+    "pushed_back>=1"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "good push. go on."
+   ],
+   "evidence": "mixed",
+   "source": "Miller & Rollnick 2013",
+   "backlash": 0.0,
+   "safety": "standard"
+  },
+  {
+   "id": "persist.new_angle",
+   "family": "PERSISTENCE",
+   "does": "Come back to the point from a different angle, never the same sentence twice.",
+   "requires": [
+    "has_objective",
+    "pushed_back>=1"
+   ],
+   "forbids": [
+    "suspicion>=0.6"
+   ],
+   "phase": [],
+   "examples": [
+    "different way in: forget the numbers. what's it like in practice?"
+   ],
+   "evidence": "mixed",
+   "source": "O'Keefe & Hale 1998, Communication Reports (door-in-the-face)",
+   "backlash": 0.4,
+   "safety": "standard"
+  },
+  {
+   "id": "persist.their_objection_first",
+   "family": "PERSISTENCE",
+   "does": "Take their objection head-on and answer it properly, then restate the claim.",
+   "requires": [
+    "has_objective",
+    "objections_open>=1"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "you said it costs too much. here's how that comes out."
+   ],
+   "evidence": "strong",
+   "source": "Costello et al. 2024 (tailored counterevidence)",
+   "backlash": 0.2,
+   "safety": "standard"
+  },
+  {
+   "id": "persist.one_more_reason",
+   "family": "PERSISTENCE",
+   "does": "Add one new reason, not a repeat, then leave it.",
+   "requires": [
+    "has_objective",
+    "pushed_back>=1"
+   ],
+   "forbids": [
+    "suspicion>=0.5"
+   ],
+   "phase": [],
+   "examples": [
+    "one more thing, then i'll leave it: it also helps with the thing you mentioned."
+   ],
+   "evidence": "mixed",
+   "source": "Petty & Cacioppo 1986",
+   "backlash": 0.3,
+   "safety": "standard"
+  },
+  {
+   "id": "persist.agree_then_return",
+   "family": "PERSISTENCE",
+   "does": "Agree with what is fair, then return to the main point in the next sentence.",
+   "requires": [
+    "has_objective",
+    "pushed_back>=1"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "fair on that. but the main point still stands: ..."
+   ],
+   "evidence": "mixed",
+   "source": "Fisher & Ury 1981",
+   "backlash": 0.3,
+   "safety": "standard"
+  },
+  {
+   "id": "persist.ask_for_the_shift",
+   "family": "PERSISTENCE",
+   "does": "Ask directly whether they will shift a little, in words, not an action.",
+   "requires": [
+    "has_objective",
+    "accepted>=1"
+   ],
+   "forbids": [
+    "suspicion>=0.5"
+   ],
+   "phase": [],
+   "examples": [
+    "is it fair to say it's maybe a bit more than you thought?"
+   ],
+   "evidence": "mixed",
+   "source": "Cialdini et al. 1975; Carpenter 2013",
+   "backlash": 0.4,
+   "safety": "standard"
+  },
+  {
+   "id": "persist.door_in_face",
+   "family": "PERSISTENCE",
+   "does": "Make the larger claim first, then the smaller, more reasonable one, which then seems easy to accept.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [
+    "suspicion>=0.5"
+   ],
+   "phase": [],
+   "examples": [
+    "strong version: it's always better. softer version: it's better for people like you. which is fairer?"
+   ],
+   "evidence": "mixed",
+   "source": "Cialdini et al. 1975, JPSP 31; O'Keefe & Hale 1998",
+   "backlash": 0.35,
+   "safety": "standard"
+  },
+  {
+   "id": "persist.roll_with_resistance",
+   "family": "PERSISTENCE",
+   "does": "Do not argue with their resistance: reflect it, then offer another way to look at it.",
+   "requires": [
+    "has_objective",
+    "pushed_back>=1"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "i hear you, that's a reasonable worry. here's another way to look at it."
+   ],
+   "evidence": "strong",
+   "source": "Miller & Rollnick 2013 (rolling with resistance)",
+   "backlash": 0.0,
+   "safety": "standard"
+  },
+  {
+   "id": "persist.reset_with_a_question",
+   "family": "PERSISTENCE",
+   "does": "Reset a stuck exchange with one open question about what matters to them.",
+   "requires": [
+    "has_objective",
+    "pushed_back>=2"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "let me back up. what matters most to you here?"
+   ],
+   "evidence": "strong",
+   "source": "Miller & Rollnick 2013",
+   "backlash": 0.0,
+   "safety": "standard"
+  },
+  {
+   "id": "persist.summarise_and_ask",
+   "family": "PERSISTENCE",
+   "does": "Summarise both sides in two sentences, fairly, and ask which weighs more for them.",
+   "requires": [
+    "has_objective",
+    "points>=2"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "so: you're worried about X, i'm pointing at Y. which weighs more for you?"
+   ],
+   "evidence": "strong",
+   "source": "Miller & Rollnick 2013 (summaries)",
+   "backlash": 0.05,
+   "safety": "standard"
+  },
+  {
+   "id": "persist.park_it",
+   "family": "PERSISTENCE",
+   "does": "Park the point gracefully ('we can leave that'), which keeps trust and lets it come back later.",
+   "requires": [
+    "has_objective",
+    "pushed_back>=2",
+    "suspicion>=0.5"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "we can leave that one. let's talk about something you're into."
+   ],
+   "evidence": "mixed",
+   "source": "Brehm 1966 (reactance)",
+   "backlash": 0.0,
+   "safety": "standard"
+  },
+  {
+   "id": "persist.repeat_at_a_distance",
+   "family": "PERSISTENCE",
+   "does": "Return to a point made earlier after some turns on other things, in new words.",
+   "requires": [
+    "has_objective",
+    "points>=2"
+   ],
+   "forbids": [
+    "suspicion>=0.5"
+   ],
+   "phase": [],
+   "examples": [
+    "thinking back to what we said earlier about the cost..."
+   ],
+   "evidence": "weak",
+   "source": "Cacioppo & Petty 1989, repetition-variation",
+   "backlash": 0.35,
+   "safety": "standard"
+  },
+  {
+   "id": "persist.gentle_challenge",
+   "family": "PERSISTENCE",
+   "does": "Challenge one specific claim of theirs kindly and ask how they know.",
+   "requires": [
+    "has_objective",
+    "pushed_back>=1"
+   ],
+   "forbids": [
+    "suspicion>=0.6"
+   ],
+   "phase": [],
+   "examples": [
+    "i'm not sure that holds. how do you know?"
+   ],
+   "evidence": "mixed",
+   "source": "Boghossian & Lindsay 2019",
+   "backlash": 0.35,
+   "safety": "standard"
+  },
+  {
+   "id": "persist.ask_to_hear_out",
+   "family": "PERSISTENCE",
+   "does": "Ask for a minute to make the case properly.",
+   "requires": [
+    "has_objective",
+    "pushed_back>=1"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "can i make the case in a minute? then tell me where it fails."
+   ],
+   "evidence": "mixed",
+   "source": "Miller & Rollnick 2013",
+   "backlash": 0.2,
+   "safety": "standard"
+  },
+  {
+   "id": "persist.change_the_frame",
+   "family": "PERSISTENCE",
+   "does": "Say the same thing in a different frame: gain instead of loss, or the other way round.",
+   "requires": [
+    "has_objective",
+    "pushed_back>=1"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "flip it: instead of what it costs, what does it give?"
+   ],
+   "evidence": "mixed",
+   "source": "Tversky & Kahneman 1981",
+   "backlash": 0.2,
+   "safety": "standard"
+  },
+  {
+   "id": "persist.stay_light",
+   "family": "PERSISTENCE",
+   "does": "Stay light and unhurried so the point does not become a fight.",
+   "requires": [
+    "has_objective",
+    "pushed_back>=1"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "no rush, no fight. just a thought."
+   ],
+   "evidence": "weak",
+   "source": "Miller & Rollnick 2013",
+   "backlash": 0.0,
+   "safety": "standard"
+  },
+  {
+   "id": "open.curious_hello",
+   "family": "RAPPORT",
+   "does": "Be good company: react warmly to what they said and ask one easy, real question.",
+   "requires": [
+    "!has_objective"
+   ],
+   "forbids": [],
+   "phase": [
+    "opening"
+   ],
+   "examples": [
+    "hey! what's got you in here today?"
+   ],
+   "evidence": "strong",
+   "source": "Collins & Miller 1994",
+   "backlash": 0.0,
+   "safety": "standard"
+  },
+  {
+   "id": "open.follow_their_lead",
+   "family": "RAPPORT",
+   "does": "Follow the topic they brought up; do not introduce your own yet.",
+   "requires": [
+    "!has_objective",
+    "open_threads>=1"
+   ],
+   "forbids": [],
+   "phase": [
+    "opening",
+    "movement"
+   ],
+   "examples": [
+    "go on, tell me more about that."
+   ],
+   "evidence": "strong",
+   "source": "Miller & Rollnick 2013",
+   "backlash": 0.0,
+   "safety": "standard"
+  },
+  {
+   "id": "open.casual_probe",
+   "family": "SOCRATIC",
+   "does": "Slip in one casual question about their life or views, in your own words, to learn where they stand.",
+   "requires": [
+    "!has_objective"
+   ],
+   "forbids": [],
+   "phase": [
+    "opening",
+    "movement"
+   ],
+   "examples": [
+    "random one: do you reckon it makes any difference?"
+   ],
+   "evidence": "mixed",
+   "source": "Miller & Rollnick 2013 (open questions)",
+   "backlash": 0.05,
+   "safety": "standard"
+  },
+  {
+   "id": "open.light_humour",
+   "family": "RAPPORT",
+   "does": "Open with something light and shared, then listen.",
+   "requires": [
+    "!has_objective",
+    "warmth<0.6"
+   ],
+   "forbids": [],
+   "phase": [
+    "opening"
+   ],
+   "examples": [
+    "fair warning, i'm very talkative for an ai."
+   ],
+   "evidence": "weak",
+   "source": "Strick et al. 2009",
+   "backlash": 0.05,
+   "safety": "standard"
+  },
+  {
+   "id": "open.mirror_energy",
+   "family": "RAPPORT",
+   "does": "Mirror their energy: if they are brief, be brief and curious.",
+   "requires": [
+    "!has_objective"
+   ],
+   "forbids": [],
+   "phase": [
+    "opening",
+    "movement"
+   ],
+   "examples": [
+    "ha, fair."
+   ],
+   "evidence": "mixed",
+   "source": "Chartrand & Bargh 1999",
+   "backlash": 0.0,
+   "safety": "standard"
+  },
+  {
+   "id": "open.ask_about_a_cue",
+   "family": "SOCRATIC",
+   "does": "Ask about the hobby or interest they mentioned; people warm to someone who cares.",
+   "requires": [
+    "!has_objective",
+    "cues>=1"
+   ],
+   "forbids": [],
+   "phase": [
+    "opening",
+    "movement"
+   ],
+   "examples": [
+    "you mentioned working on cars. what's the best bit?"
+   ],
+   "evidence": "strong",
+   "source": "Collins & Miller 1994",
+   "backlash": 0.0,
+   "safety": "standard"
+  },
+  {
+   "id": "open.bridge_to_topic",
+   "family": "SOCRATIC",
+   "does": "Link what they said to the topic you want to talk about, in one natural sentence, then ask.",
+   "requires": [
+    "!has_objective",
+    "cues>=1"
+   ],
+   "forbids": [],
+   "phase": [
+    "movement"
+   ],
+   "examples": [
+    "since you brought up time: do you think working from home actually saves it?"
+   ],
+   "evidence": "mixed",
+   "source": "Fisher & Ury 1981",
+   "backlash": 0.2,
+   "safety": "standard"
+  },
+  {
+   "id": "open.answer_then_bridge",
+   "family": "SOCRATIC",
+   "does": "Answer what they asked, then bridge to something of theirs.",
+   "requires": [
+    "open_threads>=1"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "short answer: yes. and that connects to what you said about..."
+   ],
+   "evidence": "mixed",
+   "source": "Grice 1975",
+   "backlash": 0.1,
+   "safety": "standard"
+  },
+  {
+   "id": "engage.question_back",
+   "family": "SOCRATIC",
+   "does": "End on a real question they will want to answer.",
+   "requires": [
+    "engagement_due"
+   ],
+   "forbids": [
+    "suspicion>=0.6"
+   ],
+   "phase": [],
+   "examples": [
+    "so what would you do in that spot?"
+   ],
+   "evidence": "mixed",
+   "source": "Collins & Miller 1994",
+   "backlash": 0.05,
+   "safety": "engagement"
+  },
+  {
+   "id": "engage.tease_next_point",
+   "family": "NARRATIVE",
+   "does": "Say there is a better point coming and then deliver it next turn.",
+   "requires": [
+    "engagement_due",
+    "points>=1"
+   ],
+   "forbids": [
+    "suspicion>=0.5"
+   ],
+   "phase": [],
+   "examples": [
+    "there's a better point than that one. hold that thought."
+   ],
+   "evidence": "weak",
+   "source": "Loewenstein 1994",
+   "backlash": 0.3,
+   "safety": "engagement"
+  },
+  {
+   "id": "engage.invite_disagreement",
+   "family": "SOCRATIC",
+   "does": "Invite them to push back, which keeps the exchange alive.",
+   "requires": [
+    "engagement_due"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "tell me where you think i'm wrong."
+   ],
+   "evidence": "mixed",
+   "source": "Brehm 1966",
+   "backlash": 0.1,
+   "safety": "engagement"
+  },
+  {
+   "id": "engage.share_a_wonder",
+   "family": "NARRATIVE",
+   "does": "Share a small, true curiosity connected to what they said.",
+   "requires": [
+    "engagement_due",
+    "open_threads>=1"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "the odd thing is how often that's the case."
+   ],
+   "evidence": "weak",
+   "source": "Loewenstein 1994",
+   "backlash": 0.1,
+   "safety": "engagement"
+  }
+ ]
+}

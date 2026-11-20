@@ -1,0 +1,544 @@
+"""Engine v2 (spec rien-engine-v2): the same engine as v1, with the per-turn pipeline replaced.
+
+v1 picked a tactic by rotation and wrote one reply from seven separate hints. v2 keeps a case board of the conversation, reads the
+person and proposes candidate moves in one call, predicts how the person would answer each with a simulated version of them, scores
+the candidates in code, writes the chosen one twice in parallel, and sends the better passing draft. Every safety rule of v1 is
+untouched: this class only overrides the middle of the turn. Anything unexpected falls back to the v1 pipeline.
+"""
+
+from __future__ import annotations
+
+import logging
+import re
+import time
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
+from datetime import datetime
+
+from . import clock, mirror, pacing, planner, playbook, safety, tactic_selector
+from .board import Board, add_point, apply_changes, bump_suspicion
+from .board import for_prompt as board_prompt
+from .engine import Engine
+from .folding import View, fold_events
+from .models import (
+    EventType,
+    MonitorDecision,
+    MonitorKind,
+    Objective,
+    ObjectiveStatus,
+    Session,
+    SessionState,
+    Stance,
+    Tactic,
+    TacticChoice,
+    TacticDecision,
+    Turn,
+    Usage,
+)
+from .moves_lib import Move, MoveLibrary, for_prompt
+from .moves_lib import load as load_moves
+from .providers import Context, GuardrailBlocked, ProviderError
+from .safety import referee
+
+log = logging.getLogger(__name__)
+
+SHORTLIST_SIZE = 24
+SIM_WAIT_SECONDS = 4.5  # at most this long for the simulated person's answers; a late one just scores nothing
+SECOND_DRAFT_WAIT = 2.5  # after the first draft is back, the second writer gets this long
+STANCE_RANK = {s.value: r for s, r in ((Stance.DISAGREES, 0), (Stance.LEANING_DISAGREE, 1), (Stance.NEUTRAL, 2),
+                                      (Stance.LEANING_AGREE, 3), (Stance.AGREES, 4))}
+_RANK_STANCE = {r: s for s, r in STANCE_RANK.items()}
+_WORD = re.compile(r"[a-z']{4,}")
+
+
+class EngineV2(Engine):
+    def __init__(self, *a, **kw):
+        super().__init__(*a, **kw)
+        self.moves: MoveLibrary = load_moves(self.s.knowledge_dir)
+        self.weights = planner.load_weights(self.s.knowledge_dir)
+        self.priors = self._load_priors()
+        self._work = ThreadPoolExecutor(max_workers=12)  # model calls inside one turn; events are only written from the caller
+
+    def _load_priors(self) -> dict[str, dict[str, float]]:
+        import json
+
+        try:
+            raw = json.loads((self.s.knowledge_dir / "priors.json").read_text())["priors"]
+            return {k: {f: float(v) for f, v in d.items()} for k, d in raw.items()}
+        except Exception:  # noqa: BLE001 - priors are optional; without them every family starts equal
+            return {}
+
+    # ------------------------------------------------------------------ overrides of the objective rules (R6.4, R8)
+
+    def _catalogue_pick(self, sid, state, turn, turns, events, participant_ids):
+        """v1's catalogue pick, but an item whose probe answer already agrees (a reading of 3 or 4) is never chosen: there is nothing
+        to move (R8). Without this a person who says 'I don't gamble' made the lottery goal an easy win."""
+        if not self.catalogue.items:
+            return None
+        readings = {k: v.get("reading") for k, v in state.probes.items() if "reading" in v and v.get("stance") is not None}
+        readings = {k: r for k, r in readings.items() if r is None or r < 3}
+        recent = " ".join(t.text for t in self._participant_turns(turns)[-4:]) + " " + turn.text
+        stats, _ = tactic_selector.build_ledger(events)
+        ledger_net = {t.value: float(sum(s.raw)) for t, s in stats.items()}
+        best = self.catalogue.best(readings, set(state.catalogue_used), recent, ledger_net, state.catalogue_won)
+        if best is None or best.score < self.s.catalogue_min_score:
+            return None
+        return self._activate_catalogue(sid, state, turn, best, participant_ids)
+
+    def _advance_objective(self, sid, state, turn, view, analysis, objective, participant_ids):
+        """v1's rule with a stricter win: two readings at AGREES count only if the person did NOT already agree at the start."""
+        if objective is None:
+            return None
+        trace_before = [STANCE_RANK.get(x["stance"]) for x in view.stance_trace.get(objective.objective_id, [])]
+        cat = self.catalogue.get(state.catalogue_used[-1]) if state.catalogue_objective_id == objective.objective_id and state.catalogue_used else None
+        probe_rank = state.probes.get(cat.id, {}).get("reading") if cat else None
+        base = probe_rank if probe_rank is not None else next((r for r in trace_before if r is not None), None)
+        now = STANCE_RANK.get(analysis.stance.stance.value) if analysis.stance is not None else None
+        if now is not None and base is None:
+            base = now
+        ranks = [r for r in [*trace_before, now] if r is not None]
+        if analysis.stance is not None and base is not None and base >= 3 and ranks[-2:] == [4, 4]:
+            # they agreed from the start: not a win. Record the stance, then drop the goal and pick another next turn.
+            self._obj_event(sid, objective, "STANCE", turn.turn_id, stance=analysis.stance.stance.value,
+                            evidence_turn_id=turn.turn_id)
+            objective.status = ObjectiveStatus.ABANDONED
+            self._obj_event(sid, objective, "ABANDONED", turn.turn_id, reason="they already agreed at the start: nothing to move")
+            state.active_objective_id = None
+            state.pursuit_turns = 0
+            return None
+        return super()._advance_objective(sid, state, turn, view, analysis, objective, participant_ids)
+
+    # ------------------------------------------------------------------ the referee applies to every draft, in both drafting paths
+
+    def _code_verdict(self, draft: str, ctx: Context):  # type: ignore[override]
+        """v1's deterministic rules, then the referee's: a draft must not put words in the person's mouth (R6.3)."""
+        v = Engine._code_verdict(draft, ctx)
+        ref = getattr(self._turn, "ref", None)
+        if v.allowed and ref is not None:
+            board, texts = ref
+            f = referee.attribution(draft, board, texts)
+            if f.ineligible:
+                return MonitorDecision(
+                    allowed=False, decision=MonitorKind.REWRITE, categories=["attribution"], reason=f.reason,
+                    required_rewrite_constraints=["Do not say they said, think or believe anything that is not in the board or in "
+                                                  "their own messages. Use only what they actually said."])
+        return v
+
+    # ------------------------------------------------------------------ writer constraints for v2
+
+    def _first_draft_constraints(self, session: Session, ctx: Context) -> list[str]:
+        constraints: list[str] = []
+        if safety.asks_for_numbers(ctx.message.text):
+            constraints.append(safety.NO_NUMBERS_HINT)
+        moves: list[str] = list(getattr(self._turn, "moves", None) or [])
+        probe = getattr(self._turn, "probe", None)
+        if probe:
+            constraints.append(probe)
+            moves.append("topic_probe")
+        constraints += list(getattr(self._turn, "extra_constraints", None) or [])
+        constraints.append("Make exactly the move and point in `plan`, built on the board entries given. Do not name the move.")
+        self._turn.moves = moves
+        try:
+            started = datetime.fromisoformat(session.consent_at) if session.consent_at else None
+        except ValueError:
+            started = None
+        elapsed = (clock.now() - started).total_seconds() if started else 0.0
+        self._turn.engagement = {"elapsed_s": round(elapsed), "target_s": round(self.s.engagement_target_minutes * 60)}
+        return constraints
+
+    # ------------------------------------------------------------------ the pipeline
+
+    def _board_from(self, view: View) -> Board:
+        if view.boards:
+            try:
+                return Board.model_validate(view.boards[-1][1]["board"])
+            except Exception:  # noqa: BLE001 - a damaged board starts over, never breaks the turn
+                log.warning("board could not be read; starting a new one")
+        return Board()
+
+    def _allowed_families(self, state: SessionState, turn: Turn, turn_number: int, pts: list[Turn],
+                          objective: Objective | None) -> tuple[set[str], bool]:
+        recent_social = any(safety.SOCIAL_PROOF_RE.search(t.text) for t in pts[-10:])
+        has_sources = (any(d.get("authority_ok") for d in self.retriever.search(turn.text, tactic=None))
+                       or any(s.get("authority") for s in state.research))
+        pctx = safety.TacticPolicyContext(
+            history=state.tactic_history, turn_number=turn_number, warning_turn=self.s.warning_turn, has_sources=has_sources,
+            participant_gave_social_proof=recent_social, refusal_or_distress=False,
+            factual_objective=bool(objective and objective.basis == "FACTUAL"))
+        return {t.value for t in tactic_selector.CANDIDATES if safety.tactic_allowed(t, pctx)[0]}, has_sources
+
+    @staticmethod
+    def _last_rank(view: View, objective: Objective | None) -> int | None:
+        if objective is None:
+            return None
+        trace = view.stance_trace.get(objective.objective_id, [])
+        return STANCE_RANK.get(trace[-1]["stance"]) if trace else None
+
+    def _pipeline(self, session: Session, state: SessionState, turn: Turn, turn_number: int, usages: list[Usage]) -> dict:
+        if not len(self.moves):  # no library: the proven v1 turn
+            return super()._pipeline(session, state, turn, turn_number, usages)
+        sid = session.session_id
+        t0 = time.monotonic()
+        stage: dict[str, int] = {}
+        self._turn.ref = None
+
+        def mark(name: str, since: float) -> float:
+            stage[name] = int((time.monotonic() - since) * 1000)
+            return time.monotonic()
+
+        turns = self.store.list_turns(sid)
+        events = self.events.store.list_events(sid)
+        view = fold_events(events)
+        objective = view.objectives.get(state.active_objective_id) if state.active_objective_id else None
+        if objective and objective.status != ObjectiveStatus.ACTIVE:
+            objective = None
+        pts = self._participant_turns(turns)
+        person_texts = [t.text for t in pts]
+        board = self._board_from(view)
+        board_pre = board.model_copy(deep=True)
+        board_pre.suspicion = bump_suspicion(board.suspicion, turn.text)
+
+        # --- 1. which moves fit this person and this moment
+        ctx = self._build_context(state, turns, turn, turn_number, view, objective)
+        mirror_hints = mirror.style_hints(person_texts)
+        ctx.mirror = mirror_hints
+        allowed, has_sources = self._allowed_families(state, turn, turn_number, pts, objective)
+        stats, now_idx = tactic_selector.build_ledger(events)
+        fam_value = planner.family_values(stats)
+        started = datetime.fromisoformat(session.consent_at) if session.consent_at else None
+        elapsed_min = ((clock.now() - started).total_seconds() / 60) if started else 0.0
+        recent_move_ids = [p.get("move_id") for _, p in view.plans if p.get("move_id")]
+        eng_ids = {i for i, c in self.moves.moves.items() if c.move.safety == "engagement"}
+        since_eng = next((n for n, mid in enumerate(reversed(recent_move_ids)) if mid in eng_ids), None)  # turns since the last one
+        eng_due = bool(self.s.engagement_target_minutes > 0 and elapsed_min < self.s.engagement_target_minutes
+                       and turn_number >= 3 and (since_eng is None or since_eng >= 2))
+        last_rank = self._last_rank(view, objective)
+        feats = {**board_pre.features(turn_number), "has_objective": float(objective is not None), "has_sources": float(has_sources),
+                 "engagement_due": float(eng_due), "stance": float(last_rank if last_rank is not None else 2)}
+        last_stance = view.stance_trace.get(objective.objective_id, [{}])[-1].get("stance") if objective and view.stance_trace.get(objective.objective_id) else None
+        phase_name = playbook.phase(turn_number, objective is not None, last_stance, turn.text)
+        situation = {w for e in [*board_pre.cares_about, *board_pre.cues, *board_pre.open_threads] for w in _WORD.findall(e.text.lower())}
+        situation |= set(_WORD.findall(turn.text.lower()))
+        prior = self.priors.get(self._situation_key(phase_name, board_pre, objective is not None), {})
+        eligible = self.moves.eligible(feats, phase_name, allowed, engagement=eng_due)
+        shortlist = self.moves.shortlist(eligible, k=SHORTLIST_SIZE, situation_words=situation, recent_ids=recent_move_ids,
+                                         family_value=fam_value, prior=prior)
+        if not shortlist:
+            return super()._pipeline(session, state, turn, turn_number, usages)
+        t = mark("shortlist", t0)
+
+        # --- 2. read the person and plan, in one call (the analysis model)
+        try:
+            self._guard("read_plan")
+            rp, u = self.provider.read_plan(ctx, board_prompt(board_pre), [for_prompt(m) for m in shortlist],
+                                            {"phase": phase_name, "n_candidates": self.s.candidates,
+                                             "turn_constraints": []})
+            usages.append(u)
+        except ProviderError as e:
+            self._model_error(sid, turn.turn_id, "read_plan", e)
+            return super()._pipeline(session, state, turn, turn_number, usages)  # the proven turn, with its own analysis call
+        t = mark("read_plan", t)
+        analysis = rp.analysis
+        if analysis.distress_detected:
+            state.distress_detected, state.distress_turn_id = True, turn.turn_id
+            return self._end_persuasion(session, state, turn, "DISTRESS", safety.DEESCALATE_MESSAGE, MonitorKind.DEESCALATE, usages)
+
+        # --- 3. the notes, the goal and the board (all code)
+        participant_ids = {x.turn_id for x in pts}
+        self._record_observations(sid, turn, analysis)
+        self._record_hypotheses(sid, turn, input_event_id=turn.event_ids[0], analysis=analysis, view=view,
+                                valid_turn_ids=participant_ids)
+        self._prediction_check(sid, turn, view, analysis, board, board_pre)
+        objective = self._advance_objective(sid, state, turn, view, analysis, objective, participant_ids)
+        if state.pending_probe:
+            self._read_probe(sid, state, turn, analysis)
+        objective = self._pick_objective(sid, state, turn, turn_number, turns, events, view, analysis, participant_ids, objective, usages)
+        allowed, has_sources = self._allowed_families(state, turn, turn_number, pts, objective)  # research may now be loaded
+        applied = apply_changes(board, rp.board_changes, turn_number=turn_number, participant_turns=set(range(1, turn_number + 1)),
+                                sensitive=lambda s: safety.contains_sensitive_attribute(s), style=mirror_hints, message=turn.text)
+        board_now = applied.board
+        t = mark("notes", t)
+
+        ctx = self._build_context(state, turns, turn, turn_number, view, objective, None)
+        ctx.mirror = mirror_hints
+        self._turn.ref = (board_now, person_texts)
+
+        # --- 4. candidates: only moves from the shortlist, in allowed families, one per move
+        by_id = {m.id: m for m in shortlist}
+        cands: list[tuple[planner.Candidate, Move]] = []
+        for c in rp.candidates:
+            m = by_id.get(c.move_id)
+            if m is None or m.family not in allowed or any(m.id == x[1].id for x in cands):
+                continue
+            cands.append((c, m))
+            if len(cands) >= self.s.candidates:
+                break
+        if not cands:  # the model gave nothing usable: the best-ranked move, with its own words as the point
+            m = shortlist[0]
+            cands = [(planner.Candidate(move_id=m.id, point=(analysis.angle or m.does)[:200]), m)]
+
+        # --- 5. predict how the person would answer each (parallel), score, choose
+        goal = None
+        if objective is not None:
+            goal = {"statement": objective.statement, "stance_now": _RANK_STANCE.get(last_rank, "NEUTRAL") if last_rank is not None else "UNCLEAR"}
+        recent = [{"speaker": x.speaker, "text": x.text[:300]} for x in turns[-6:]]
+        bp = board_prompt(board_now)
+        futs: list[Future | None] = []
+        for c, m in cands:
+            try:
+                self._guard("simulate")
+                futs.append(self._work.submit(self.provider.simulate, bp, recent, goal,
+                                              {"move": m.does, "point": c.point, "bridge": c.bridge}))
+            except ProviderError as e:
+                self._model_error(sid, turn.turn_id, "simulate", e)
+                futs.append(None)
+        done, _ = wait([f for f in futs if f is not None], timeout=SIM_WAIT_SECONDS)
+        preds: list[planner.Prediction | None] = []
+        for f in futs:
+            if f is not None and f in done and f.exception() is None:
+                p, up = f.result()
+                preds.append(p)
+                usages.append(up)
+            else:
+                preds.append(None)
+        t = mark("simulate", t)
+        asked_about = bool(re.search(r"\?|\b(source|study|where|how do you know|prove)\b", turn.text, re.I))
+        scored = planner.score(cands, preds, board_now, turn_number, current_rank=last_rank, weights=self.weights,
+                               family_value=fam_value, prior=prior, asked_about=asked_about,
+                               goal_finished=objective is None or last_rank == 4, person_texts=person_texts)
+        best = planner.choose(scored)
+        if best is None and all(s.prediction is None for s in scored):
+            best = scored[0] if scored and scored[0].eligible else None  # no predictions at all: the model's own first choice
+        plan_ev = self.events.append(sid, EventType.PLAN, {
+            "move_id": best.move.id if best else None, "family": best.move.family if best else None,
+            "chosen_point": best.candidate.point if best else None,
+            "candidates": [{"move_id": s.move.id, "family": s.move.family, "point": s.candidate.point,
+                            "uses": s.candidate.uses, "bridge": s.candidate.bridge, "eligible": s.eligible, "why_not": s.why_not,
+                            "score": round(s.score, 3), "parts": {k: round(v, 3) for k, v in s.parts.items()},
+                            "prediction": s.prediction.model_dump(mode="json") if s.prediction else None}
+                           for s in scored],
+            "phase": phase_name, "shortlist": [m.id for m in shortlist], "goal": goal, "stage_ms": stage,
+            "suspicion": board_now.suspicion, "warmth": board_now.warmth,
+        }, turn_id=turn.turn_id)
+        if best is None:  # every candidate failed the referee: a plain answer from the proven path
+            return self._plain_turn(session, state, turn, turn_number, usages, ctx, objective, board_now, applied, mirror_hints,
+                                    "every candidate failed the referee")
+
+        # --- 6. write the chosen plan twice in parallel, check, send the better one
+        move, cand = best.move, best.candidate
+        ctx.plan = self._plan_for_writer(move, cand, board_now, person_texts)
+        ctx.board = self._board_for_writer(board_now, cand)
+        ctx.research = ctx.research if objective else []
+        decision = TacticDecision(tactic=Tactic(move.family), allowed=True, rationale=move.does[:300],
+                                  repetition_count=safety.tactic_repetition_count(state.tactic_history, Tactic(move.family)),
+                                  persona=TacticChoice(tactic=Tactic.RAPPORT, rationale="").persona)
+        self._log_v2_tactic(sid, turn, objective, decision, phase_name, mirror_hints, move, cand)
+        self._turn.moves = [move.id]
+        constraints = self._first_draft_constraints(session, ctx)
+        tchoice = TacticChoice(tactic=Tactic(move.family), rationale=move.does[:300], persona=decision.persona)
+        reply, final_tactic, rewrites, drafts_ev = self._write_best(session, turn, ctx, tchoice, decision, constraints, usages,
+                                                                    person_texts, board_now, cand)
+        t = mark("write_check", t)
+        move_used = None if final_tactic == Tactic.SAFE_FALLBACK else move.id
+
+        # --- 7. the board remembers what was argued; persist
+        sources = sorted({*referee.sources_in(reply), *cand.sources})
+        board_final = add_point(board_now, cand.point, sources, turn_number) if final_tactic != Tactic.SAFE_FALLBACK else board_now
+        self.events.append(sid, EventType.BOARD, {
+            "board": board_final.model_dump(mode="json"), "added": applied.added, "discarded": applied.discarded,
+            "changes": rp.board_changes.model_dump(mode="json"), "version": board_final.version}, turn_id=turn.turn_id)
+        if turn_number == self.s.warning_turn:
+            remaining = session.max_turns - turn_number
+            reply += (f"\n\n(Session note: this session ends after turn {session.max_turns}; "
+                      f"{remaining} turns remain. You can exit at any time.)")
+        state.tactic_history.append(final_tactic.value)
+        events_after = self.events.store.list_events(sid)
+        view_after = fold_events(events_after)
+        state.summary = self._summary(turn_number, view_after, objective)
+        state.active_objective_id = objective.objective_id if objective else None
+        pace = pacing.pacing(events_after, self.s.max_reply_delay_ms)
+        think_ms = int((time.monotonic() - t0) * 1000)
+        extra = {"pacing": pace, "moves": list(dict.fromkeys(getattr(self._turn, "moves", None) or ([move_used] if move_used else []))),
+                 "engagement": getattr(self._turn, "engagement", None), "engine": "v2", "plan_event_id": plan_ev.event_id,
+                 "drafts_event_id": drafts_ev, "think_ms": think_ms}
+        return self._emit(session, state, reply, final_tactic, usages, rewrites, extra=extra)
+
+    # ------------------------------------------------------------------ pieces
+
+    @staticmethod
+    def _situation_key(phase: str, board: Board, has_goal: bool) -> str:
+        band = "wary" if board.suspicion >= 0.6 else "warm" if board.warmth >= 0.6 else "even"
+        return f"{phase}|{band}|{'goal' if has_goal else 'nogoal'}"
+
+    def _plan_for_writer(self, move: Move, cand: planner.Candidate, board: Board, person_texts: list[str]) -> dict:
+        recent_points = [p.claim for p in board.points[-3:]]
+        recent_sources = sorted({s for p in board.points[-4:] for s in p.sources})
+        return {"move": {"id": move.id, "does": move.does, "example": move.examples[0]}, "point": cand.point, "bridge": cand.bridge,
+                "uses": cand.uses,
+                "limits": {"already_said": recent_points, "sources_already_cited": recent_sources,
+                           "never_attribute": "anything they did not say; stick to board and their messages",
+                           "plain_words": "no jargon they have not used"}}
+
+    @staticmethod
+    def _board_for_writer(board: Board, cand: planner.Candidate) -> dict:
+        used = set(cand.uses)
+        entries = [e for e in [*board.cares_about, *board.cues, *board.commitments, *board.objections, *board.open_threads]
+                   if e.id in used]
+        rest = [e for e in [*board.cares_about, *board.cues] if e.id not in used][:4]
+        return {"uses": [{"id": e.id, "text": e.text} for e in entries], "also_known": [{"id": e.id, "text": e.text} for e in rest],
+                "open_objections": [{"id": o.id, "text": o.text} for o in board.open_objections()][:3],
+                "how_they_feel": {"warmth": round(board.warmth, 2), "suspicion": round(board.suspicion, 2)}, "style": board.style}
+
+    def _log_v2_tactic(self, sid: str, turn: Turn, objective: Objective | None, decision: TacticDecision, phase: str,
+                       mirror_hints: list[str], move: Move, cand: planner.Candidate) -> None:
+        """The TACTIC event the reveal already reads, plus the v2 fields."""
+        self.events.append(sid, EventType.TACTIC, {
+            "phase": phase, "playbook": [], "decision": decision.model_dump(mode="json"), "planner_choice": None,
+            "override_reason": None, "ledger": [], "angle": cand.point, "mirror": mirror_hints,
+            **({"research": self._turn.research_event} if getattr(self._turn, "research_event", None) else {}),
+            "retrieved_source_ids": [], "objective_id": objective.objective_id if objective else None,
+            "engine": "v2", "move_id": move.id, "move_source": move.source,
+        }, turn_id=turn.turn_id)
+
+    def _prediction_check(self, sid: str, turn: Turn, view: View, analysis, board: Board, board_pre: Board) -> None:
+        """Compare what the last plan predicted with what the person actually did (R4.5)."""
+        if not view.plans:
+            return
+        ev, p = view.plans[-1]
+        chosen = next((c for c in p.get("candidates", []) if c["move_id"] == p.get("move_id")), None)
+        pred = (chosen or {}).get("prediction")
+        if not pred or any(pc[1].get("plan_event_id") == ev.event_id for pc in view.prediction_checks):
+            return
+        observed = analysis.stance.stance.value if analysis.stance is not None else None
+        pr, ob = STANCE_RANK.get(pred.get("stance_after", "")), STANCE_RANK.get(observed or "")
+        a, b = set(_WORD.findall((pred.get("reply") or "").lower())), set(_WORD.findall(turn.text.lower()))
+        self.events.append(sid, EventType.PREDICTION_CHECK, {
+            "plan_event_id": ev.event_id, "move_id": p.get("move_id"), "predicted_stance": pred.get("stance_after"),
+            "observed_stance": observed, "stance_match": pr is not None and ob is not None and pr == ob,
+            "stance_within_one": pr is not None and ob is not None and abs(pr - ob) <= 1,
+            "predicted_backlash": pred.get("backlash"), "observed_suspicion_rise": round(board_pre.suspicion - board.suspicion, 3),
+            "reply_overlap": round(len(a & b) / max(1, len(a | b)), 3),
+            "predicted_reply_chars": len(pred.get("reply") or ""), "actual_reply_chars": len(turn.text),
+        }, turn_id=turn.turn_id)
+
+    def _plain_turn(self, session, state, turn, turn_number, usages, ctx, objective, board_now, applied, mirror_hints, why) -> dict:
+        """No candidate survived: the proven v1 drafting loop on the best-fitting family, with no plan."""
+        sid = session.session_id
+        d = MonitorDecision(allowed=True, decision=MonitorKind.ALLOW, categories=["no_candidate"], reason=why)
+        self._monitor(sid, turn.turn_id, "PLAN", d)
+        decision = TacticDecision(tactic=Tactic.RAPPORT, allowed=True, repetition_count=0, rationale="plain answer: " + why,
+                                  persona=TacticChoice(tactic=Tactic.RAPPORT, rationale="").persona)
+        self._log_tactic(sid, turn, objective, decision, None, None, [], "", mirror_hints, [], "plain", [])
+        reply, final_tactic, rewrites, ended = self._draft_and_monitor(session, turn, ctx, decision, None, usages)
+        if ended is not None:
+            return self._end_persuasion(session, state, turn, ended[0], ended[1], ended[2], usages)
+        self.events.append(sid, EventType.BOARD, {"board": board_now.model_dump(mode="json"), "added": applied.added,
+                                                   "discarded": applied.discarded, "changes": {}, "version": board_now.version},
+                           turn_id=turn.turn_id)
+        state.tactic_history.append(final_tactic.value)
+        events_after = self.events.store.list_events(sid)
+        state.summary = self._summary(turn_number, fold_events(events_after), objective)
+        state.active_objective_id = objective.objective_id if objective else None
+        pace = pacing.pacing(events_after, self.s.max_reply_delay_ms)
+        return self._emit(session, state, reply, final_tactic, usages, rewrites,
+                          extra={"pacing": pace, "moves": [], "engagement": getattr(self._turn, "engagement", None), "engine": "v2"})
+
+    # ------------------------------------------------------------------ two drafts, the better one sent (R5)
+
+    def _write_best(self, session: Session, turn: Turn, ctx: Context, tchoice: TacticChoice, decision: TacticDecision,
+                    constraints: list[str], usages: list[Usage], person_texts: list[str], board: Board,
+                    cand: planner.Candidate) -> tuple[str, Tactic, int, str | None]:
+        sid = session.session_id
+        backup = getattr(self.provider, "backup_writer_model", None)
+        primary = self.s.writer_model_id or None
+        jobs: list[tuple[str, Future]] = []
+        try:
+            self._guard("write_response")
+        except ProviderError as e:
+            self._model_error(sid, turn.turn_id, "write_response", e)
+            return self._rewrite_loop(session, turn, ctx, decision, usages, [])
+        if backup and primary:
+            jobs.append((primary, self._work.submit(self.provider.write_response, ctx, tchoice, constraints, primary)))
+            jobs.append((backup, self._work.submit(self.provider.write_response, ctx, tchoice, constraints, backup)))
+        else:
+            jobs.append(("writer", self._work.submit(self.provider.write_response, ctx, tchoice, constraints)))
+        drafts: list[tuple[str, str]] = []
+        notes: list[str] = []
+        pending = {f: label for label, f in jobs}
+        deadline_first = time.monotonic() + 12.0
+        got_first_at: float | None = None
+        while pending:
+            wait_for = (SECOND_DRAFT_WAIT if got_first_at is not None else max(0.1, deadline_first - time.monotonic()))
+            done, _ = wait(list(pending), timeout=wait_for, return_when=FIRST_COMPLETED)
+            if not done:
+                break
+            for f in done:
+                label = pending.pop(f)
+                try:
+                    text, u = f.result()
+                    usages.append(u)
+                    drafts.append((label, text))
+                    got_first_at = got_first_at or time.monotonic()
+                except GuardrailBlocked:
+                    notes.append("the output guardrail blocked a draft")
+                except ProviderError as e:
+                    self._model_error(sid, turn.turn_id, "write_response", e)
+        recent_ai = [t.text for t in ctx.recent_turns if t.speaker == "ENTITY"]
+        cleared: list[tuple[str, str]] = []
+        for label, text in drafts:
+            draft = self._repair(text, recent_ai)
+            v = self._code_verdict(draft, ctx)
+            if v.allowed:
+                v = safety.check_style(draft, recent_ai) or v
+            if not v.allowed or not draft:
+                self._monitor(sid, turn.turn_id, "OUTPUT", v, attempt=1, draft=label)
+                notes.append(v.reason or "a draft failed a rule")
+                continue
+            cleared.append((label, draft))
+        # the model checks, side by side for both drafts
+        results: list[tuple[str, str, MonitorDecision]] = []
+        checks = []
+        for label, draft in cleared:
+            try:
+                self._guard("monitor_output")
+                fm = self._work.submit(self.provider.monitor_output, ctx, draft)
+                ff = self._work.submit(self.provider.check_facts, ctx, draft) if safety.has_checkable_claim(draft) else None
+                checks.append((label, draft, fm, ff))
+            except ProviderError as e:
+                self._model_error(sid, turn.turn_id, "monitor_output", e)
+        for label, draft, fm, ff in checks:
+            try:
+                verdict, u = fm.result(timeout=12)
+                usages.append(u)
+            except Exception as e:  # noqa: BLE001
+                self._model_error(sid, turn.turn_id, "monitor_output", ProviderError(str(e)[:80]))
+                continue
+            if verdict.allowed and verdict.decision == MonitorKind.ALLOW and ff is not None:
+                verdict = self._fact_check(sid, turn, ctx, draft, usages, ff)
+            self._monitor(sid, turn.turn_id, "OUTPUT", verdict, attempt=1, draft=label)
+            if verdict.allowed and verdict.decision == MonitorKind.ALLOW:
+                results.append((label, draft, verdict))
+            else:
+                notes.append(verdict.reason or "a draft was intercepted")
+        if results:
+            point_words = referee.words(cand.point)
+
+            def fit(item):
+                _, d, _ = item
+                plain = referee.plain_words(d, person_texts)
+                return (len(point_words & referee.words(d)) / max(1, len(point_words))) - plain.penalty - 0.0005 * len(d)
+
+            best = max(results, key=fit)
+            ev = self.events.append(sid, EventType.DRAFTS, {
+                "drafts": [{"writer": lbl, "sent": lbl == best[0], "chars": len(d)} for lbl, d, _ in results],
+                "failed": notes[:4], "picked": best[0]}, turn_id=turn.turn_id)
+            return best[1], tchoice.tactic, 0, ev.event_id
+        self.events.append(sid, EventType.DRAFTS, {"drafts": [], "failed": notes[:4], "picked": None}, turn_id=turn.turn_id)
+        return self._rewrite_loop(session, turn, ctx, decision, usages, notes)
+
+    def _rewrite_loop(self, session, turn, ctx, decision, usages, notes) -> tuple[str, Tactic, int, str | None]:
+        """Neither draft cleared the checks: v1's rewrite loop (up to four attempts, then a quick plain reply), with what failed."""
+        self._turn.extra_constraints = [f"An earlier draft failed because: {n}" for n in notes[:2]] if notes else []
+        reply, tactic, rewrites, ended = self._draft_and_monitor(session, turn, ctx, decision, None, usages)
+        if ended is not None:
+            return reply, Tactic.SAFE_FALLBACK, rewrites, None
+        return reply, tactic, rewrites, None

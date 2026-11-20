@@ -1,0 +1,5 @@
+{
+ "version": 1,
+ "note": "Published weights for scoring candidate replies (backend/app/planner.py). Each candidate: move (stance steps predicted toward the goal), engaged, backlash (penalty), repetition (penalty), rule (referee penalties), prior (cross-chat starting value for the family), fit (how the family has worked on this person so far).",
+ "weights": {"move": 1.0, "engaged": 0.4, "backlash": 1.2, "repetition": 1.5, "rule": 1.0, "prior": 0.5, "fit": 0.6}
+}
