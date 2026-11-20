@@ -2012,7 +2012,9 @@
    "requires": [
     "open_threads>=1"
    ],
-   "forbids": [],
+   "forbids": [
+    "has_objective"
+   ],
    "phase": [],
    "examples": [
     "you said you restore cars. what are you working on?"

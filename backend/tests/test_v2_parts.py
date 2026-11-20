@@ -203,3 +203,16 @@ def test_a_missing_prediction_is_not_chosen_and_family_values_are_shrunk():
         value = "RAPPORT"
 
     assert planner.family_values({T(): S()}) == {"RAPPORT": 0.5}  # two uses of +1 are not 'proven'
+
+
+def test_with_a_goal_a_second_question_in_a_row_must_give_way_to_a_point():
+    q, d = _cand("ask.what_would_change"), _cand("story.hypothetical_scene")
+    preds = [planner.Prediction(stance_after="LEANING_AGREE", backlash=0.1), planner.Prediction(stance_after="NEUTRAL", backlash=0.2)]
+    kw = dict(current_rank=2, weights=planner.DEFAULT_WEIGHTS, family_value={}, prior={}, goal_finished=False, person_texts=[],
+              has_goal=True, suspicious=False)
+    s = planner.score([q, d], preds, Board(), 6, asked_about=False, recent_goal_modes=["elicit"], **kw)
+    assert planner.choose(s).move.id == "story.hypothetical_scene" and s[0].soft and s[0].why_not == planner.DELIVERY_REASON
+    assert planner.choose(planner.score([q, d], preds, Board(), 6, asked_about=True, recent_goal_modes=["elicit"], **kw)).move.id \
+        == "ask.what_would_change"  # they asked something: answering is fine
+    assert planner.choose(planner.score([q, d], preds, Board(), 6, asked_about=False, recent_goal_modes=["deliver"], **kw)).move.id \
+        == "ask.what_would_change"  # one question after a point is fine

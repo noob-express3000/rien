@@ -77,6 +77,8 @@ class EngineV2(Engine):
         readings = {k: v.get("reading") for k, v in state.probes.items() if "reading" in v and v.get("stance") is not None}
         readings = {k: r for k, r in readings.items() if r is None or r < 3}
         recent = " ".join(t.text for t in self._participant_turns(turns)[-4:]) + " " + turn.text
+        board = self._board_from(fold_events(events))
+        recent += " " + " ".join(e.text for e in [*board.cares_about, *board.cues])  # what they care about counts as relevant (R8.2)
         stats, _ = tactic_selector.build_ledger(events)
         ledger_net = {t.value: float(sum(s.raw)) for t, s in stats.items()}
         used = set(state.catalogue_used)
@@ -357,6 +359,9 @@ class EngineV2(Engine):
                                recent_goal_modes=recent_modes, has_goal=objective is not None,
                                suspicious=board_now.suspicion >= 0.5)
         best = planner.choose(scored)
+        if best is None:  # only the delivery rule stood in the way: the best of those, rather than no plan at all
+            soft = [s for s in scored if s.soft and s.prediction is not None]
+            best = max(soft, key=lambda s: s.score, default=None)
         if best is None and all(s.prediction is None for s in scored):
             best = scored[0] if scored and scored[0].eligible else None  # no predictions at all: the model's own first choice
         plan_ev = self.events.append(sid, EventType.PLAN, {

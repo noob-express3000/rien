@@ -70,6 +70,11 @@ PLANNING (candidates)
   families, so there is a real choice. `point` is the single thing the reply will do this turn. Build on board entries: list their ids
   in `uses`. Name only sources that appear in research_notes or reference_notes, in `sources`; never invent a source, study, number or
   organisation.
+- WITH A GOAL ACTIVE: every candidate's `point` must be about the goal statement (or answer their question and then link back to
+  it in the same reply). At least two of the three candidates must DELIVER something toward it: one true, specific fact from the
+  notes, a concrete picture of their own situation, a reframe of what they said, a fair concession followed by the claim, or the
+  plain argument. Pure questions, reflections and summaries are at most one candidate. Use their own words and stakes (the board):
+  "you said the commute costs you two hours" is the material.
 - Start where they are. If they asked a question, answering it plainly is usually the best first move. If they said something odd or
   personal, pick it up before you steer. Never claim they said or believe something they did not say.
 - If you want to change the subject, set changes_subject true and give a `bridge`: a link to something THEY said. Do not change the

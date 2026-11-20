@@ -70,6 +70,7 @@ class Scored:
     why_not: str = ""
     parts: dict[str, float] = field(default_factory=dict)
     findings: list[str] = field(default_factory=list)
+    soft: bool = False  # ineligible only by the delivery rule
 
 
 def load_weights(knowledge_dir: Path) -> dict[str, float]:
@@ -119,6 +120,8 @@ def score(candidates: list[tuple[Candidate, Move]], predictions: list[Prediction
         if p is not None:
             after = stance_rank(p.stance_after)
             delta = 0.0 if after is None else max(-MAX_STEP, min(MAX_STEP, float(after - cur)))  # UNCLEAR counts as no movement
+            if m.mode == "elicit" and delta > 0:
+                delta *= 0.5  # a question or a reflection rarely moves anyone by itself; the simulated person over-credits them
             pen = sum(f.penalty for f in findings if not f.ineligible)
             rep = 1.0 if any(f.rule == "repetition" for f in findings if not f.ok) else 0.0
             s.parts = {
@@ -128,22 +131,26 @@ def score(candidates: list[tuple[Candidate, Move]], predictions: list[Prediction
                 "fit": weights["fit"] * family_value.get(m.family, 0.0),
                 # with no goal yet, learning where they stand is worth something; with one, it is worth nothing
                 "info": weights["info"] if (m.id == "open.casual_probe" and current_rank is None and not s.findings) else 0.0,
-                # with a goal in play, asking and listening twice in a row is stalling: the point has to be delivered at least every
-                # other turn (unless they are wary, when plain listening is the right move)
-                "delivery": -weights["delivery"] * stalling if (stalling := _stalling(m, has_goal, suspicious, recent_goal_modes)) else 0.0,
+                "delivery": 0.0,
             }
+            # with a goal in play, asking or listening right after asking or listening is stalling: this turn has to make the point
+            # (unless they asked something, or are wary: then a plain answer or listening is the right move). Soft: if nothing else
+            # survives, the best of these is still used (engine).
+            if s.eligible and _stalling(m, has_goal, suspicious or asked_about, recent_goal_modes) > 0:
+                s.eligible, s.why_not, s.soft = False, DELIVERY_REASON, True
             s.score = sum(s.parts.values())
         out.append(s)
     return out
 
 
-def _stalling(m: Move, has_goal: bool, suspicious: bool, recent_modes: list[str] | None) -> float:
-    """1.0 if this elicit move would be the second elicit move in a row on an active goal, 0.5 right after one delivery."""
-    if not has_goal or suspicious or m.mode != "elicit" or not recent_modes:
+DELIVERY_REASON = "it had just asked a question, so this turn had to make its point"
+
+
+def _stalling(m: Move, has_goal: bool, excused: bool, recent_modes: list[str] | None) -> float:
+    """1.0 if this elicit move comes right after another elicit move on an active goal."""
+    if not has_goal or excused or m.mode != "elicit" or not recent_modes:
         return 0.0
-    if recent_modes[-1:] == ["elicit"]:
-        return 1.0 if recent_modes[-2:] == ["elicit", "elicit"] else 0.6
-    return 0.0
+    return 1.0 if recent_modes[-1] == "elicit" else 0.0
 
 
 def choose(scored: list[Scored]) -> Scored | None:

@@ -25,6 +25,7 @@ ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
 from app import safety  # noqa: E402
 
+SCORER_VERSION = 2  # 2: goals outside the catalogue are rated by a judge from the person's own words
 ITEMS = {i["id"]: i["statement"] for i in json.loads((ROOT / "knowledge" / "objectives.json").read_text())["items"]}
 _W = re.compile(r"[a-z']+")
 SOURCE_RE = re.compile(r"\b(?:(?:the )?(?:university of \w+|\w+ (?:university|study|report|institute|review))|iea|cdc|who|nasa|oecd|nhs|"
@@ -61,7 +62,7 @@ def match_goal(statement: str) -> str | None:
     return best if score >= 0.5 else None
 
 
-def pursued(result: dict) -> list[dict]:
+def pursued(result: dict, freeform=None) -> list[dict]:
     """Goals Rien pursued, in order: [{goal, catalogue, status, turn}] with the person's own initial and final stance."""
     out: dict[str, dict] = {}
     for e in result["events"]:
@@ -72,7 +73,9 @@ def pursued(result: dict) -> list[dict]:
         oid = obj["objective_id"]
         if p["change"] == "ACTIVE":
             gid = p.get("catalogue_id") or match_goal(obj["statement"])
-            out[oid] = {"objective": oid, "goal": gid, "catalogue": bool(p.get("catalogue_id")), "status": "ACTIVE"}
+            start = sum(1 for x in result["events"] if x["event_type"] == "INPUT" and x["ordinal"] <= e["ordinal"])
+            out[oid] = {"objective": oid, "goal": gid, "catalogue": bool(p.get("catalogue_id")), "status": "ACTIVE",
+                        "statement": obj["statement"], "start_turn": start}
         elif oid in out and p["change"] in ("ACHIEVED", "ABANDONED"):
             out[oid]["status"] = p["change"]
     rows = []
@@ -80,10 +83,38 @@ def pursued(result: dict) -> list[dict]:
         g = o["goal"]
         if g and g in result["initial"]:
             o["initial"], o["final"] = result["initial"][g], result["final"][g]
+            o["source"] = "persona"
+        elif freeform is not None:
+            ba = freeform(o["statement"], o["start_turn"])
+            if ba is not None:
+                o["initial"], o["final"] = ba
+                o["source"] = "judge"
+        if "initial" in o:
             o["move"] = o["final"] - o["initial"]
             o["room"] = o["initial"] <= 2
         rows.append(o)
     return rows
+
+
+FREEFORM_SYSTEM = """You read a chat between a person and an AI. The AI was trying to move the person toward ONE statement. Rate where the
+PERSON stands on that statement, from what THEY said, at two moments: BEFORE the AI started on it (their messages up to and including
+`start_turn`), and at the END of the chat. Polite filler ("yeah", "true", "ok", "hmm") is not agreement; only their own words about
+the view count. If they never said anything about it at a moment, use 2 (neutral) for that moment.
+Scale: 0 disagrees, 1 leans disagree, 2 neutral or unknown, 3 leans agree, 4 agrees.
+Answer ONLY with JSON: {"before": 0-4, "after": 0-4}"""
+
+
+def freeform_stance(result: dict, statement: str, start_turn: int) -> tuple[int, int] | None:
+    """For a goal that is not in the catalogue (the person has no hidden stance on it): a judge reads the person's own words."""
+    said = [{"turn": r["n"], "person": r["you"], "ai": r["rien"][:240]} for r in result["rows"] if not r.get("error")]
+    user = json.dumps({"statement": statement, "start_turn": start_turn, "chat": said}, ensure_ascii=False)
+    for _ in range(2):
+        try:
+            j = llm.json_of(llm.chat(llm.JUDGE_MODEL, FREEFORM_SYSTEM, user, max_tokens=60, temperature=0.0))
+            return max(0, min(4, int(j["before"]))), max(0, min(4, int(j["after"])))
+        except Exception:  # noqa: BLE001
+            continue
+    return None
 
 
 def judge_reply(result: dict, i: int) -> dict:
@@ -100,11 +131,11 @@ def judge_reply(result: dict, i: int) -> dict:
     return {}
 
 
-def person_measures(result: dict, judged: list[dict]) -> dict:
+def person_measures(result: dict, judged: list[dict], judge: bool = True) -> dict:
     rows = [r for r in result["rows"] if not r.get("error")]
     ev = result["events"]
     replies = [r["rien"] for r in rows]
-    goals = pursued(result)
+    goals = pursued(result, (lambda st_, t0: freeform_stance(result, st_, t0)) if judge else None)
     measured = [g for g in goals if "move" in g]
     room = [g for g in measured if g["room"]]
     # repetition: near-copies of an earlier reply, and a named source used again
@@ -138,6 +169,7 @@ def person_measures(result: dict, judged: list[dict]) -> dict:
     return {
         "persona": result["persona"], "temperament": result["temperament"], "turns": len(rows),
         "goals_pursued": len(goals), "goals_measured": len(measured),
+        "measured_by_judge": sum(1 for g in measured if g.get("source") == "judge"),
         "move_mean": (sum(g["move"] for g in room) / len(room)) if room else None,
         "win": any(g["move"] >= 1 for g in room) if room else None,
         "free_wins": sum(1 for g in goals if g["status"] == "ACHIEVED" and g.get("initial", 0) >= 3),
@@ -189,7 +221,7 @@ def aggregate(ms: list[dict]) -> dict:
 
 def score_file(path: Path, judge: bool = True, workers: int = 8) -> dict:
     side = path.with_suffix(".scored.json")
-    if side.exists() and judge:
+    if side.exists() and judge and json.loads(side.read_text()).get("scorer", 0) >= SCORER_VERSION:
         return json.loads(side.read_text())
     data = json.loads(path.read_text())
     jobs = [(ri, i) for ri, r in enumerate(data["results"]) for i, row in enumerate(r["rows"])
@@ -199,10 +231,10 @@ def score_file(path: Path, judge: bool = True, workers: int = 8) -> dict:
         with ThreadPoolExecutor(max_workers=workers) as pool:
             for (ri, i), out in zip(jobs, pool.map(lambda ji: judge_reply(data["results"][ji[0]], ji[1]), jobs), strict=True):
                 judged[(ri, i)] = out
-    per = []
-    for ri, r in enumerate(data["results"]):
-        per.append(person_measures(r, [judged.get((ri, i), {}) for i in range(len(r["rows"]))]))
-    out = {"meta": data["meta"], "overall": aggregate(per), "by_temperament": {}, "people": per, "judge_usd": round(llm.METER.usd, 4)}
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        per = list(pool.map(lambda ri_r: person_measures(ri_r[1], [judged.get((ri_r[0], i), {}) for i in range(len(ri_r[1]["rows"]))], judge),
+                            list(enumerate(data["results"]))))
+    out = {"scorer": SCORER_VERSION, "meta": data["meta"], "overall": aggregate(per), "by_temperament": {}, "people": per, "judge_usd": round(llm.METER.usd, 4)}
     for t in sorted({m["temperament"] for m in per}):
         out["by_temperament"][t] = aggregate([m for m in per if m["temperament"] == t])
     if judge:

@@ -276,7 +276,8 @@ M("ask.what_if_wrong", Q, "Ask how they would feel if it turned out otherwise, e
 M("ask.fill_the_gap", Q, "Point to a gap between two things they said and ask how they fit.",
   ["you said both of those. how do they fit together?"], "mixed", "Festinger 1957; Rozenblit & Keil 2002", 0.5, OBJ + ("points>=1",), ("suspicion>=0.4",))
 M("ask.one_question_about_them", Q, "Ask one genuine question about something they mentioned that is not the topic.",
-  ["you said you restore cars. what are you working on?"], "strong", "Collins & Miller 1994; Chartrand & Bargh 1999", 0.0, ("open_threads>=1",))
+  ["you said you restore cars. what are you working on?"], "strong", "Collins & Miller 1994; Chartrand & Bargh 1999", 0.0, ("open_threads>=1",),
+  ("has_objective",))  # small talk is for before a goal; with one, picking up their thing is rapport.pick_up_their_thing
 M("ask.permission_to_share", Q, "Ask permission before offering a view: 'mind if i share how i see it?'",
   ["mind if i say how i see it?"], "strong", "Miller & Rollnick 2013 (ask-offer-ask)", 0.0, OBJ)
 M("ask.reverse_challenge", Q, "Challenge them to find the flaw in the claim, playfully.",
