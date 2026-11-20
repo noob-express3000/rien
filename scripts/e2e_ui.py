@@ -282,7 +282,7 @@ def main() -> int:
             notes = page.locator(".rewind .note")
             expect(notes.first).to_be_hidden()
             page.get_by_role("button", name="Play", exact=True).click()
-            expect(notes.first).to_be_visible()
+            expect(notes.first).to_be_visible(timeout=15000)  # played at reading speed
             page.get_by_role("button", name="Pause", exact=True).click()
             page.get_by_role("button", name="Skip to end").click()
             expect(page.locator(".rewind .line.flag").first).to_contain_text("You flagged this")
