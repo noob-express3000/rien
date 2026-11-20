@@ -108,11 +108,19 @@ class RienStack(Stack):
         log_group = logs.LogGroup(self, "ApiLogs", retention=logs.RetentionDays.ONE_WEEK,
                                   removal_policy=RemovalPolicy.DESTROY)
         bundle = ROOT / "build" / "lambda"
+        # Background turns (spec rien-engine-v2, R1): the API function starts a second, asynchronous invocation of itself that thinks
+        # for up to ~22 s; API Gateway still cuts a synchronous request at 30 s, so the function's own limit only matters to the
+        # worker. The name is fixed so the self-invoke permission needs no circular reference.
+        engine = ctx("engine") or "v1"
+        async_turns = ctx("async_turns") or ("1" if engine == "v2" else "0")
+        fn_name = f"{project}-api"
         fn = _lambda.Function(
-            self, "Api", runtime=_lambda.Runtime.PYTHON_3_12, architecture=_lambda.Architecture.ARM_64,
+            self, "Api", function_name=fn_name, runtime=_lambda.Runtime.PYTHON_3_12, architecture=_lambda.Architecture.ARM_64,
             handler="app.main.handler", code=_lambda.Code.from_asset(str(bundle)),
-            memory_size=1024, timeout=Duration.seconds(29), log_group=log_group,
+            memory_size=1024, timeout=Duration.seconds(60 if async_turns == "1" else 29), log_group=log_group,
             environment={
+                "ENGINE": engine, "ASYNC_TURNS": async_turns, "CANDIDATES": ctx("candidates") or "3",
+                **({"TURN_BUDGET_SECONDS": "22", "MIN_CALL_SECONDS": "6"} if engine == "v2" else {}),
                 "PROVIDER": provider, "STORAGE": "aws",
                 "BEDROCK_REGION": bedrock_region,
                 "BEDROCK_ENTITY_MODEL_ID": ctx("entity_model_id") or "",
@@ -133,6 +141,10 @@ class RienStack(Stack):
                 "MAX_OUTPUT_TOKENS": "700", "MAX_CONTEXT_TOKENS": "6000", "RETENTION_HOURS": "72",
                 "MODEL_PRICES": ctx("model_prices") or "{}",
             })
+        if async_turns == "1":  # least privilege: invoke exactly this function, asynchronously
+            fn.add_to_role_policy(iam.PolicyStatement(
+                actions=["lambda:InvokeFunction"],
+                resources=[f"arn:{self.partition}:lambda:{self.region}:{self.account}:function:{fn_name}"]))
         session_table.grant_read_write_data(fn)
         event_table.grant_read_write_data(fn)
         report_bucket.grant_read_write(fn)
