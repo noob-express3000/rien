@@ -331,38 +331,44 @@ def main() -> int:
             # --- Study: the library, cards, quiz and the tutor
             go("Study")
             expect(page.get_by_role("heading", name="Study", exact=True)).to_be_visible()
-            tabs = page.get_by_role("tab")
-            assert [x.strip() for x in tabs.all_inner_texts()] == ["Library", "Cards", "Quiz"]
+            assert [x.strip() for x in page.get_by_role("tab").all_inner_texts()] == ["Lessons", "Practice"]
             for g in ("Persuasion tactics", "Cognitive biases", "Ego defences and the self", "Perception, attention and memory",
                       "Social behaviour"):
-                expect(page.locator(".lib-h", has_text=g)).to_be_visible()
-            dep = page.locator("details.lib", has=page.locator("h3", has_text="Ego depletion"))
-            dep.locator("summary").first.click()
-            expect(dep.locator(".ev")).to_have_text("weak or disputed")
-            expect(dep).to_contain_text("How to notice it")
+                expect(page.locator(".grp", has_text=g)).to_be_visible()
+            assert page.locator(".lesson-row").count() >= 36  # 11 tactics and 26 topics, one plain row each
+            assert page.locator(".tutor-fab, .tutor-panel").count() == 0, "no floating tutor"
+            dep = page.locator(".lesson-row", has=page.locator(".lr-title", has_text="Ego depletion"))
+            expect(dep.locator(".doubt")).to_have_text("Disputed")
             page.screenshot(path=str(SHOTS / "5-study-library.png"))
-            page.get_by_role("button", name="Ask RIEN").click()
-            tutor = page.locator(".tutor-panel")
-            expect(tutor).to_be_visible()
-            tutor.locator("textarea").fill("What is the sunk cost fallacy?")
-            tutor.get_by_role("button", name="Ask").click()
-            expect(tutor.locator(".bubble.ai").last).to_contain_text("Sunk cost")
+            dep.click()
+            expect(page.locator(".lesson-h")).to_have_text("Ego depletion")
+            expect(page.locator(".doubt-note")).to_contain_text("Disputed")
+            expect(page.locator(".part-h", has_text="How to notice it")).to_be_visible()
+            page.get_by_role("button", name="All lessons").click()
+            # a tactic lesson shows how it showed up in THIS chat, taken from the reveal
+            page.locator(".lesson-row", has=page.locator(".lr-title", has_text="Rapport building")).click()
+            if mode != "v2":  # v1 uses rapport on turn 1; v2 chooses by the board, so which lessons have an example in the chat varies
+                expect(page.locator(".part-h", has_text="In your chat")).to_be_visible()
+            ask = page.locator(".ask")
+            ask.locator("textarea").fill("What is the sunk cost fallacy?")
+            ask.get_by_role("button", name="Ask").click()
+            expect(ask.locator(".bubble.ai").last).to_contain_text("Sunk cost")
             page.screenshot(path=str(SHOTS / "5-study-tutor.png"))
-            page.get_by_role("tab", name="Cards").click()
-            expect(page.locator(".tutor-panel .bubble.ai")).to_have_count(1)  # the tutor keeps its conversation across tabs
+            page.get_by_role("button", name="All lessons").click()
+            page.locator(".lesson-row", has=page.locator(".lr-title", has_text="Rapport building")).click()
+            expect(page.locator(".ask .bubble.ai")).to_have_count(1)  # the lesson keeps its own conversation
+            page.get_by_role("tab", name="Practice").click()
             page.locator(".answers button").first.click()
-            page.get_by_role("button", name="fair persuasion").click()
+            page.get_by_role("button", name="Fair persuasion").click()
             expect(page.get_by_role("button", name="Next")).to_be_visible()
-            page.get_by_role("tab", name="Quiz").click()
+            page.get_by_role("tab", name="Practice").click()
+            page.get_by_role("button", name="Or try one RIEN writes just for you").click()
             page.locator(".answers button").first.click()
             expect(page.get_by_role("button", name="Another")).to_be_visible()
             assert page.evaluate("sessionStorage.getItem('rien.study')"), "Study runs under its own session"
             page.set_viewport_size({"width": 390, "height": 844})
-            page.get_by_role("tab", name="Library").click()
-            if not page.locator(".tutor.open").count():
-                page.get_by_role("button", name="Ask RIEN").click()
-            tb = page.locator(".tutor-panel").bounding_box()
-            assert tb["x"] >= 0 and tb["x"] + tb["width"] <= 391, f"the tutor leaves the screen on a phone: {tb}"
+            page.get_by_role("tab", name="Lessons").click()
+            assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"), "Study scrolls sideways on a phone"
             page.screenshot(path=str(SHOTS / "7-phone-study.png"))
             page.set_viewport_size({"width": 1280, "height": 800})
 

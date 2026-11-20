@@ -24,6 +24,19 @@ export async function revealView(s: Saved): Promise<void> {
   catch (e) { shell(el("p", { class: "error", role: "alert" }, errorText(e))); }
 }
 
+/** How a tactic showed up in the chat just revealed: the turns where the AI used it and what it said, for the Study lessons. */
+export function chatExamples(tactic: string): { turn: number; quote: string }[] {
+  const r = cached?.r;
+  if (!r) return [];
+  const tl = r.sections.find((x) => x.key === "timeline")?.claims ?? [];
+  const out: { turn: number; quote: string }[] = [];
+  for (const c of tl) {
+    const m = c.text.match(/^Turn (\d+) — the AI replied \(tactic: ([A-Z_]+)\): “([\s\S]*)”$/);
+    if (m && m[2] === tactic) out.push({ turn: Number(m[1]), quote: m[3].length > 140 ? `${m[3].slice(0, 139)}…` : m[3] });
+  }
+  return out.slice(0, 2);
+}
+
 function section(r: Reveal, key: string): Section | undefined { return r.sections.find((x) => x.key === key); }
 
 function scorePanel(sec: Section): HTMLElement {

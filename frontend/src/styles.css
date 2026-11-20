@@ -94,9 +94,9 @@ select { width: auto; }
 .glass { position: absolute; inset: 0; pointer-events: none; z-index: 30; border-radius: inherit;
   background: radial-gradient(ellipse 120% 110% at 50% 50%, transparent 62%, rgba(0, 0, 0, .55) 100%),
               linear-gradient(115deg, rgba(255, 255, 255, .035), transparent 28%); }
-.pane, .canvas-body, .log, .menu-scroll, .eula-scroll, .page-body, .tutor-log, .fp-list { scrollbar-width: none; }
+.pane, .canvas-body, .log, .menu-scroll, .eula-scroll, .page-body, .fp-list { scrollbar-width: none; }
 .pane::-webkit-scrollbar, .canvas-body::-webkit-scrollbar, .log::-webkit-scrollbar, .menu-scroll::-webkit-scrollbar,
-.eula-scroll::-webkit-scrollbar, .page-body::-webkit-scrollbar, .tutor-log::-webkit-scrollbar, .fp-list::-webkit-scrollbar { display: none; }
+.eula-scroll::-webkit-scrollbar, .page-body::-webkit-scrollbar, .fp-list::-webkit-scrollbar { display: none; }
 .canvas { display: flex; flex-direction: column; min-width: 0; min-height: 0; position: relative; overflow: hidden; }
 .canvas-body { flex: 1; min-height: 0; overflow-y: auto; padding: .6rem clamp(.8rem, 3vw, 1.6rem) 1rem; width: min(100%, 52rem);
   margin-inline: auto; }
@@ -168,7 +168,7 @@ select { width: auto; }
 
 /* ------------------------------------------------------------------ the menu: a CRT panel of its own (owner, 2026-11-18: "extend
    the CRT styling to it"). Scanlines, a curved glass edge, the same phosphor text. Three places in order, settings at the foot. */
-.drawer { position: fixed; inset: 0; z-index: 110; background: rgba(0, 0, 0, .6); }
+.drawer { position: absolute; inset: 0; z-index: 20; background: rgba(0, 0, 0, .6); border-radius: inherit; overflow: hidden; }  /* under .glass (30) */
 .drawer-panel { --pad: 16px; --icon: 22px; --gap: 14px; position: relative; overflow: hidden; width: min(20rem, 86vw); height: 100%;
   display: flex; flex-direction: column; background: var(--bg); border-radius: 0 28px 28px 0;
   box-shadow: inset 0 0 0 2px var(--line), inset 0 0 70px #000, 10px 0 40px rgba(0, 0, 0, .8);
@@ -304,57 +304,73 @@ kbd { font: inherit; font-family: ui-monospace, "DejaVu Sans Mono", monospace; f
 .legend .l-rien { background: var(--rien); width: .2rem; height: .9rem; }
 .legend .l-flag { width: 0; height: 0; border-left: .35rem solid transparent; border-right: .35rem solid transparent; border-bottom: .6rem solid var(--me); }
 
-/* ------------------------------------------------------------------ Study: tabs, the library, cards, quiz, the tutor */
-.canvas-body.study-body { padding-bottom: 6rem; }
-.tabs { display: flex; gap: .3rem; margin: 0 0 1rem; box-shadow: inset 0 -1px 0 var(--line); }
-.tab { background: transparent; border-radius: 0; padding: .4rem .9rem; color: var(--dim); font-size: 1.3rem; }
-.tab[aria-selected="true"] { color: var(--me); box-shadow: inset 0 -3px 0 var(--me); }
-.tab:hover:not(:disabled) { background: transparent; color: var(--text); }
-.lib-group { margin: 1.2rem 0 .6rem; }
-.lib-h { color: var(--dim); font-size: 1.05rem; letter-spacing: .2em; text-transform: uppercase; margin-bottom: .3rem; }
-.fold { box-shadow: inset 0 1px 0 var(--line); }
-.fold > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: .6rem; padding: .35rem 0; min-height: 3rem; }
-.fold > summary::-webkit-details-marker { display: none; }
-.fold > summary h3 { flex: 1; font-size: 1.3rem; }
-.fold > summary::after { content: ""; width: .55rem; height: .55rem; margin: 0 .4rem .3rem 0; border-right: 2px solid var(--dim);
-  border-bottom: 2px solid var(--dim); transform: rotate(45deg); transition: transform .18s ease; }
-.fold[open] > summary::after { transform: rotate(-135deg); margin-bottom: -.1rem; }
-.fold-body { padding: 0 0 .9rem; }
-.ev { font-size: .9rem; color: var(--dim); letter-spacing: .04em; white-space: nowrap; }
-.ev-weak { color: var(--rien); }
-.lib-part { margin-top: .5rem; }
-.lib-part .k { margin: 0; letter-spacing: .06em; }
-.lib-part p { margin: .1rem 0; }
-.sources { margin-top: .5rem; }
-.sources > summary { cursor: pointer; color: var(--dim); font-size: 1rem; letter-spacing: .1em; }
-.sources ul { font-size: 1rem; color: var(--dim); margin: .3rem 0 0 1.1rem; padding: 0; }
-.answers { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin: .7rem 0; }
-.answers .k { grid-column: 1 / -1; margin: 0; }
-.chip.answer { border-radius: var(--r-sm); min-height: 3.2rem; padding: .4rem .6rem; font-size: 1.2rem; text-align: center; }
+/* ------------------------------------------------------------------ Study (owner, 2026-11-20: "too much going on... not professional")
+   One calm column. Two places (Lessons, Practice) as a segmented control; a lesson list of plain rows; a lesson page; practice.
+   Bigger body text, sentence-case headings, one accent, hairlines instead of boxes, nothing floating over the page. */
+.study-col { max-width: 40rem; margin-inline: auto; width: 100%; }
+.study-col .view-h { font-size: 2rem; margin: .6rem 0 .9rem; }
+.seg { display: inline-flex; padding: .2rem; gap: .2rem; border-radius: 999px; background: var(--surface); margin-bottom: 1.4rem; width: auto; }
+.seg-b { background: transparent; border-radius: 999px; padding: .35rem 1.3rem; font-size: 1.25rem; color: var(--dim); min-height: 0; }
+.seg-b:hover:not(:disabled) { background: transparent; color: var(--text); }
+.seg-b[aria-selected="true"] { background: var(--bg); color: var(--text); box-shadow: inset 0 0 0 1px var(--line); }
+.study-stage { display: grid; gap: 0; }
+.study-stage p { font-size: 1.3rem; line-height: 1.5; margin: .2rem 0 .8rem; }
+.lead { color: var(--dim); font-size: 1.35rem !important; margin-bottom: 1.2rem !important; }
+.grp { font-size: 1.15rem; color: var(--dim); font-weight: normal; margin: 1.8rem 0 .3rem; letter-spacing: .02em; }
+.lessons { display: block; }
+.lesson-row { display: flex; align-items: center; gap: .9rem; width: 100%; text-align: left; background: transparent; border-radius: 0;
+  padding: .85rem .2rem; min-height: 0; box-shadow: inset 0 -1px 0 var(--line); }
+.lesson-row:hover:not(:disabled), .lesson-row:focus-visible { background: var(--surface); }
+.lr-text { flex: 1; display: grid; gap: .15rem; min-width: 0; }
+.lr-title { font-size: 1.5rem; color: var(--text); line-height: 1.15; }
+.lr-sum { font-size: 1.1rem; color: var(--dim); line-height: 1.3; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical; }
+.lesson-row .icon { color: var(--dim); flex: none; }
+.doubt { font-size: 1rem; padding: .05rem .6rem; border-radius: 999px; color: var(--dim); box-shadow: inset 0 0 0 1px var(--line); flex: none; }
+.doubt-weak { color: var(--rien); box-shadow: inset 0 0 0 1px var(--rien-line); }
+.back { display: inline-flex; align-items: center; gap: .4rem; background: transparent; padding: .2rem .1rem; margin: 0 0 .6rem -.1rem; color: var(--dim);
+  font-size: 1.15rem; min-height: 0; }
+.back:hover:not(:disabled) { background: transparent; color: var(--text); }
+.lesson-h { font-size: 2.1rem; line-height: 1.1; margin: .2rem 0 .5rem; }
+.doubt-note { color: var(--dim); font-size: 1.1rem !important; margin: 0 0 .6rem !important; }
+.doubt-note.doubt-weak { color: var(--rien); }
+.lesson-sum { font-size: 1.45rem !important; line-height: 1.45; color: var(--text); margin-bottom: 1.2rem !important; }
+.part { margin: 1.3rem 0 0; padding-top: .9rem; box-shadow: inset 0 1px 0 var(--line); }
+.part-h { font-size: 1.15rem; color: var(--dim); font-weight: normal; margin: 0 0 .15rem; letter-spacing: .02em; }
+.part.yours { box-shadow: inset 3px 0 0 var(--rien); padding-left: .9rem; }
+.quote { color: var(--text); }
+.q-turn { color: var(--rien); margin-right: .3rem; }
+.sources { margin: 1.1rem 0 .4rem; }
+.sources > summary { cursor: pointer; color: var(--dim); font-size: 1.1rem; }
+.sources ul { font-size: 1.05rem; color: var(--dim); margin: .4rem 0 0 1.1rem; padding: 0; }
+/* ask: the question box at the foot of a lesson (and of the list) */
+.ask { margin: 2rem 0 1rem; padding-top: 1.1rem; box-shadow: inset 0 1px 0 var(--line); }
+.ask-h { font-size: 1.5rem; color: var(--text); margin: 0 0 .1rem; }
+.ask .ask-sub { color: var(--dim); font-size: 1.05rem; margin: 0 0 .8rem; }
+.ask-log { display: grid; gap: .5rem; }
+.ask-log .bubble { max-width: 94%; }
+.ask-log .bubble p { font-size: 1.25rem; margin: 0; }
+.ask-start { display: flex; flex-wrap: wrap; gap: .5rem; margin: .4rem 0 .7rem; }
+.ask-start .chip { font-size: 1.1rem; padding: .35rem .9rem; text-align: left; line-height: 1.25; }
+.ask-form { margin-top: .6rem; }
+.ask-form textarea { font-size: 1.25rem; min-height: 2.9rem; }
+.ask-form .send { width: 2.9rem; height: 2.9rem; min-height: 2.9rem; }
+.ask-err { margin: .2rem 0 0 !important; font-size: 1.05rem !important; }
+/* practice */
+.progress { height: .3rem; border-radius: 999px; background: var(--surface); overflow: hidden; margin: .2rem 0 .5rem; }
+.progress i { display: block; height: 100%; background: var(--me); transition: width .25s ease; }
+.step { color: var(--dim); font-size: 1.1rem !important; margin: 0 0 .8rem !important; }
+.ask-q { color: var(--dim); font-size: 1.15rem !important; margin: 1rem 0 .3rem !important; }
+.card-text { font-size: 1.5rem; line-height: 1.4; margin: .2rem 0 .6rem; padding: .4rem 1rem; }
+.answers { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin: .5rem 0 .6rem; }
+.answers .ask-q { grid-column: 1 / -1; margin: .6rem 0 0 !important; }
+.chip.answer { border-radius: var(--r-sm); min-height: 3.4rem; padding: .5rem .7rem; font-size: 1.25rem; text-align: center; background: var(--surface); }
 .chip.answer.on { background: var(--me); color: var(--bg); }
-.card-q .dots { justify-content: flex-start; margin-bottom: .6rem; }
-/* the tutor: folded to a button in the corner; opens into a pane (a full-width sheet on a phone) */
-.tutor { position: absolute; right: clamp(.6rem, 2vw, 1.4rem); bottom: calc(.8rem + env(safe-area-inset-bottom)); z-index: 15;
-  display: flex; flex-direction: column; align-items: flex-end; }
-.tutor-fab { display: inline-flex; align-items: center; gap: .5rem; border-radius: 999px; padding: .5rem 1.1rem .5rem .9rem;
-  background: var(--rien-bg); color: var(--text); box-shadow: inset 0 0 0 1px var(--rien-line), 0 8px 24px rgba(0, 0, 0, .6); }
-.tutor-fab .icon { color: var(--rien); }
-.tutor-panel { display: none; width: min(23rem, calc(100vw - 2rem)); height: min(30rem, 70vh); flex-direction: column; background: var(--bg);
-  border-radius: var(--r); box-shadow: inset 0 0 0 2px var(--line), 0 20px 50px #000; padding: .5rem .7rem .7rem; }
-.tutor.open .tutor-panel { display: flex; }
-.tutor.open .tutor-fab { display: none; }
-.tutor-head { display: flex; align-items: center; justify-content: space-between; }
-.tutor-head h3 { color: var(--rien); letter-spacing: .1em; }
-.tutor-sub { margin: 0 0 .3rem; font-size: .95rem; }
-.tutor-log { flex: 1; min-height: 0; overflow-y: auto; }
-.tutor-log .bubble { max-width: 92%; margin: .45rem 0; }
-.tutor-log .bubble p { font-size: 1.15rem; }
-.tutor-start { display: flex; flex-direction: column; gap: .4rem; align-items: flex-start; }
-.tutor-start .chip { text-align: left; font-size: 1rem; line-height: 1.2; padding: .35rem .8rem; border-radius: var(--r-sm); }
-.tutor-form { margin-top: .4rem; }
-.tutor-form textarea { font-size: 1.15rem; min-height: 2.75rem; }
-.tutor-form .send { width: 2.75rem; height: 2.75rem; min-height: 2.75rem; }
-.tutor-err { margin: .2rem 0 0; font-size: 1rem; }
+.verdict { margin-top: .8rem; display: grid; gap: .3rem; justify-items: start; }
+.verdict .good { color: var(--text); box-shadow: inset 3px 0 0 var(--me); padding-left: .8rem; }
+.verdict .miss { color: var(--text); box-shadow: inset 3px 0 0 var(--rien); padding-left: .8rem; }
+.linkish { background: transparent; color: var(--dim); text-decoration: underline; text-underline-offset: .2em; padding: .3rem 0; min-height: 0; font-size: 1.15rem; margin-top: 1.4rem; }
+.linkish:hover:not(:disabled) { background: transparent; color: var(--text); }
 
 /* ------------------------------------------------------------------ motion: only for people who have not asked to reduce it.
    Nothing flashes faster than 3 times a second: Rien's bubble breathes slowly, the caret blinks at about 1 Hz, the reveal and the
@@ -364,7 +380,7 @@ kbd { font: inherit; font-family: ui-monospace, "DejaVu Sans Mono", monospace; f
   .reveal-in { animation: corrupt .9s ease-out 1; }
   .caret::after { animation: blink 1.1s steps(1, end) infinite; }
   .spot.done { animation: stamp .22s ease-out 1; }
-  .flagpop, .eula-end.in, .tutor.open .tutor-panel { animation: rise .2s ease-out 1; }
+  .flagpop, .eula-end.in { animation: rise .2s ease-out 1; }
 }
 @keyframes breathe { 0%, 100% { box-shadow: 0 0 10px color-mix(in srgb, var(--rien) 8%, transparent); }
   50% { box-shadow: 0 0 22px color-mix(in srgb, var(--rien) 22%, transparent); } }
@@ -386,10 +402,10 @@ kbd { font: inherit; font-family: ui-monospace, "DejaVu Sans Mono", monospace; f
   .bubble.ai { max-width: calc(88% + var(--guard) * 8%); }
   .bubble p, .composer textarea { font-size: 1.2rem; }
   .bubble.ai p { font-size: calc(1.2rem + var(--guard) * .15rem); }
-  .tutor { right: .5rem; left: .5rem; align-items: stretch; }
-  .tutor-fab { align-self: flex-end; }
-  .tutor-panel { width: 100%; height: min(32rem, 72dvh); }
   .answers { grid-template-columns: 1fr; }
+  .study-col .view-h { font-size: 1.8rem; }
+  .lesson-h { font-size: 1.9rem; }
+  .lr-title { font-size: 1.4rem; }
 }
 @media (max-height: 480px) {
   .canvas .bar { min-height: 2.6rem; padding-block: .1rem; }

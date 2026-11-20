@@ -215,7 +215,8 @@ export function openMenu(): void {
       muteButton(), motionButton(), themeButton(), keysButton()));
   const overlay = el("div", { class: "drawer", role: "dialog", "aria-modal": "true", "aria-label": "Menu",
     onclick: (ev: Event) => { if (ev.target === ev.currentTarget) closeMenu(); } }, panel);
-  document.body.append(overlay);
+  // inside the glass, not over the whole page: the menu is the TV's on-screen display (owner, 2026-11-20), so the bezel stays put
+  (document.querySelector(".screen") ?? document.body).append(overlay);
   (panel.querySelector<HTMLElement>('[aria-current="page"]') ?? panel.querySelector<HTMLElement>(".item"))?.focus();
 }
 
