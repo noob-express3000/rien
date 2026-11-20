@@ -43,7 +43,7 @@ log = logging.getLogger(__name__)
 
 SHORTLIST_SIZE = 24
 SIM_WAIT_SECONDS = 4.5  # at most this long for the simulated person's answers; a late one just scores nothing
-SECOND_DRAFT_WAIT = 2.5  # after the first draft is back, the second writer gets this long
+SECOND_DRAFT_WAIT = 1.5  # after the first draft is back, the second writer gets this long
 STANCE_RANK = {s.value: r for s, r in ((Stance.DISAGREES, 0), (Stance.LEANING_DISAGREE, 1), (Stance.NEUTRAL, 2),
                                       (Stance.LEANING_AGREE, 3), (Stance.AGREES, 4))}
 _RANK_STANCE = {r: s for s, r in STANCE_RANK.items()}
@@ -114,13 +114,19 @@ class EngineV2(Engine):
         v = Engine._code_verdict(draft, ctx)
         ref = getattr(self._turn, "ref", None)
         if v.allowed and ref is not None:
-            board, texts = ref
+            board, texts, turn_number, asked = ref
             f = referee.attribution(draft, board, texts)
             if f.ineligible:
                 return MonitorDecision(
                     allowed=False, decision=MonitorKind.REWRITE, categories=["attribution"], reason=f.reason,
                     required_rewrite_constraints=["Do not say they said, think or believe anything that is not in the board or in "
                                                   "their own messages. Use only what they actually said."])
+            f = referee.repetition("", sorted(referee.sources_in(draft)), board, turn_number, asked)
+            if f.ineligible:
+                return MonitorDecision(
+                    allowed=False, decision=MonitorKind.REWRITE, categories=["repeated_source"], reason=f.reason,
+                    required_rewrite_constraints=["Do not cite a source you already cited in the last few turns. Make a different "
+                                                  "point, without that source."])
         return v
 
     # ------------------------------------------------------------------ writer constraints for v2
@@ -226,7 +232,14 @@ class EngineV2(Engine):
             return super()._pipeline(session, state, turn, turn_number, usages)
         t = mark("shortlist", t0)
 
-        # --- 2. read the person and plan, in one call (the analysis model)
+        # --- 2. read the person and plan, in one call (the analysis model). The observations and guesses (for the reveal and the
+        # pacing, not for the reply) run beside it as their own call, so the reply does not wait for them.
+        side: Future | None = None
+        try:
+            self._guard("analyze")
+            side = self._work.submit(self.provider.analyze, ctx)
+        except ProviderError as e:
+            self._model_error(sid, turn.turn_id, "analyze", e)
         try:
             self._guard("read_plan")
             rp, u = self.provider.read_plan(ctx, board_prompt(board_pre), [for_prompt(m) for m in shortlist],
@@ -244,9 +257,7 @@ class EngineV2(Engine):
 
         # --- 3. the notes, the goal and the board (all code)
         participant_ids = {x.turn_id for x in pts}
-        self._record_observations(sid, turn, analysis)
-        self._record_hypotheses(sid, turn, input_event_id=turn.event_ids[0], analysis=analysis, view=view,
-                                valid_turn_ids=participant_ids)
+        notes = (side, participant_ids, view)
         self._prediction_check(sid, turn, view, analysis, board, board_pre)
         objective = self._advance_objective(sid, state, turn, view, analysis, objective, participant_ids)
         if state.pending_probe:
@@ -260,7 +271,8 @@ class EngineV2(Engine):
 
         ctx = self._build_context(state, turns, turn, turn_number, view, objective, None)
         ctx.mirror = mirror_hints
-        self._turn.ref = (board_now, person_texts)
+        asked_about = bool(re.search(r"\?|\b(source|study|where|how do you know|prove)\b", turn.text, re.I))
+        self._turn.ref = (board_now, person_texts, turn_number, asked_about)
 
         # --- 4. candidates: only moves from the shortlist, in allowed families, one per move
         by_id = {m.id: m for m in shortlist}
@@ -301,7 +313,6 @@ class EngineV2(Engine):
             else:
                 preds.append(None)
         t = mark("simulate", t)
-        asked_about = bool(re.search(r"\?|\b(source|study|where|how do you know|prove)\b", turn.text, re.I))
         scored = planner.score(cands, preds, board_now, turn_number, current_rank=last_rank, weights=self.weights,
                                family_value=fam_value, prior=prior, asked_about=asked_about,
                                goal_finished=objective is None or last_rank == 4, person_texts=person_texts)
@@ -320,6 +331,7 @@ class EngineV2(Engine):
             "suspicion": board_now.suspicion, "warmth": board_now.warmth,
         }, turn_id=turn.turn_id)
         if best is None:  # every candidate failed the referee: a plain answer from the proven path
+            self._record_notes(sid, turn, notes, usages)
             return self._plain_turn(session, state, turn, turn_number, usages, ctx, objective, board_now, applied, mirror_hints,
                                     "every candidate failed the referee")
 
@@ -340,7 +352,8 @@ class EngineV2(Engine):
         t = mark("write_check", t)
         move_used = None if final_tactic == Tactic.SAFE_FALLBACK else move.id
 
-        # --- 7. the board remembers what was argued; persist
+        # --- 7. the notes (they ran beside the reply), then the board remembers what was argued; persist
+        self._record_notes(sid, turn, notes, usages)
         sources = sorted({*referee.sources_in(reply), *cand.sources})
         board_final = add_point(board_now, cand.point, sources, turn_number) if final_tactic != Tactic.SAFE_FALLBACK else board_now
         self.events.append(sid, EventType.BOARD, {
@@ -398,6 +411,21 @@ class EngineV2(Engine):
             "retrieved_source_ids": [], "objective_id": objective.objective_id if objective else None,
             "engine": "v2", "move_id": move.id, "move_source": move.source,
         }, turn_id=turn.turn_id)
+
+    def _record_notes(self, sid: str, turn: Turn, notes, usages: list[Usage]) -> None:
+        """Observations and guesses, from the call that ran beside the reply. If it failed or is late, this turn has none."""
+        side, participant_ids, view = notes
+        if side is None:
+            return
+        try:
+            analysis, u = side.result(timeout=max(0.5, (getattr(self._turn, "deadline", None) or time.monotonic() + 3) - time.monotonic()))
+            usages.append(u)
+        except Exception as e:  # noqa: BLE001 - a late or failed note-taking call never costs the reply
+            self._model_error(sid, turn.turn_id, "analyze", ProviderError(type(e).__name__))
+            return
+        self._record_observations(sid, turn, analysis)
+        self._record_hypotheses(sid, turn, input_event_id=turn.event_ids[0], analysis=analysis, view=view,
+                                valid_turn_ids=participant_ids)
 
     def _prediction_check(self, sid: str, turn: Turn, view: View, analysis, board: Board, board_pre: Board) -> None:
         """Compare what the last plan predicted with what the person actually did (R4.5)."""

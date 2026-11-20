@@ -35,7 +35,8 @@ def test_a_turn_records_the_plan_the_board_and_the_drafts(store):
     board = boards[-1].payload["board"]
     assert board["cues"] and board["version"] >= 2  # the person's own words are on the board, with turns cited
     assert all(c["turns"] for c in board["cues"])
-    assert "read_plan" in p.calls and "simulate" in p.calls and "analyze" not in p.calls  # one reading call, not two
+    # the plan call and the note-taking call run side by side, once each per turn; there is no second reading
+    assert "simulate" in p.calls and p.calls.count("read_plan") == p.calls.count("analyze") == len(plans)
 
 
 def test_the_tactic_event_the_reveal_reads_still_exists_and_names_the_move(store):

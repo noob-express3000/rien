@@ -27,6 +27,10 @@ class ReadPlan(BaseModel):
     def parse(cls, data: Any) -> ReadPlan:
         if not isinstance(data, dict):
             return cls()
+        data = dict(data)
+        st = data.get("stance")
+        if isinstance(st, dict) and "stance" not in st and isinstance(st.get("value"), str):
+            data["stance"] = {**st, "stance": st["value"]}  # the model sometimes names the inner key "value"
         analysis = Analysis.model_validate({k: data[k] for k in _ANALYSIS_KEYS if k in data})
         cands: list[Candidate] = []
         for c in data.get("candidates") or []:
