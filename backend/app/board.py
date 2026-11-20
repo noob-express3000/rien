@@ -1,0 +1,258 @@
+"""The case board (engine v2, requirements R2): Rien's structured memory of the conversation.
+
+The board is NOT a source of truth the model owns. The model proposes a change set each turn; code applies it: every entry must
+cite real participant turns, text that names a sensitive attribute is dropped (and reported), lists are capped, and the whole board is
+rebuilt from recorded BOARD events (folding), so it can be replayed and audited. Nothing here calls a model.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+
+class _Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+CAPS = {"cares_about": 8, "cues": 8, "commitments": 8, "objections": 8, "points": 12, "open_threads": 6}
+TEXT_MAX = 160
+LISTS = ("cares_about", "cues", "commitments", "open_threads")
+
+
+class Entry(_Strict):
+    id: str
+    text: str = Field(max_length=TEXT_MAX)
+    turns: list[int] = Field(default_factory=list)  # participant turn numbers it came from
+
+
+class Objection(Entry):
+    status: Literal["OPEN", "ANSWERED", "DROPPED"] = "OPEN"
+
+
+class Point(_Strict):
+    id: str
+    claim: str = Field(max_length=200)
+    sources: list[str] = Field(default_factory=list)  # short source names used with it
+    turns: list[int] = Field(default_factory=list)  # turns of OURS (the reply ordinal it was made in) are stored as the person's turn it answered
+    response: Literal["ACCEPTED", "PUSHED_BACK", "IGNORED", "UNKNOWN"] = "UNKNOWN"
+
+
+class Plan(_Strict):
+    steps: list[str] = Field(default_factory=list)  # at most 3
+    switch_if: list[str] = Field(default_factory=list)  # at most 2
+
+
+class Board(_Strict):
+    version: int = 0
+    cares_about: list[Entry] = Field(default_factory=list)
+    cues: list[Entry] = Field(default_factory=list)
+    style: list[str] = Field(default_factory=list)
+    commitments: list[Entry] = Field(default_factory=list)
+    objections: list[Objection] = Field(default_factory=list)
+    points: list[Point] = Field(default_factory=list)
+    sources_used: dict[str, int] = Field(default_factory=dict)
+    open_threads: list[Entry] = Field(default_factory=list)
+    warmth: float = 0.5
+    suspicion: float = 0.1
+    plan: Plan = Field(default_factory=Plan)
+    summary: str = ""
+
+    def open_objections(self) -> list[Objection]:
+        return [o for o in self.objections if o.status == "OPEN"]
+
+    def features(self, turn_number: int) -> dict[str, float]:
+        """The numbers the move preconditions are written against (moves_lib)."""
+        return {
+            "cares": len(self.cares_about), "cues": len(self.cues), "commitments": len(self.commitments),
+            "objections_open": len(self.open_objections()), "open_threads": len(self.open_threads), "points": len(self.points),
+            "suspicion": self.suspicion, "warmth": self.warmth, "turn": turn_number,
+            "pushed_back": sum(1 for p in self.points if p.response == "PUSHED_BACK"),
+            "accepted": sum(1 for p in self.points if p.response == "ACCEPTED"),
+        }
+
+
+# ------------------------------------------------------------------ the change set a model proposes
+
+
+class NewEntry(_Strict):
+    text: str = Field(max_length=TEXT_MAX)
+    turns: list[int] = Field(default_factory=list)
+
+
+class Resolve(_Strict):
+    id: str
+    status: Literal["ANSWERED", "DROPPED"]
+
+
+class PointResponse(_Strict):
+    id: str
+    response: Literal["ACCEPTED", "PUSHED_BACK", "IGNORED"]
+
+
+class BoardChanges(_Strict):
+    cares_about: list[NewEntry] = Field(default_factory=list)
+    cues: list[NewEntry] = Field(default_factory=list)
+    commitments: list[NewEntry] = Field(default_factory=list)
+    objections: list[NewEntry] = Field(default_factory=list)
+    open_threads: list[NewEntry] = Field(default_factory=list)
+    resolve_objections: list[Resolve] = Field(default_factory=list)
+    close_threads: list[str] = Field(default_factory=list)
+    point_responses: list[PointResponse] = Field(default_factory=list)
+    warmth: float | None = None
+    suspicion: float | None = None
+    plan: Plan | None = None
+
+    @classmethod
+    def lenient(cls, data: Any) -> BoardChanges:
+        """One bad item never costs the rest: invalid items are dropped, and anything unusable is an empty change set."""
+        if not isinstance(data, dict):
+            return cls()
+        out: dict[str, Any] = {}
+        for k in ("cares_about", "cues", "commitments", "objections", "open_threads"):
+            items = data.get(k)
+            keep = []
+            for it in items if isinstance(items, list) else []:
+                if isinstance(it, str):
+                    it = {"text": it}
+                try:
+                    if isinstance(it, dict):
+                        it = {**it, "text": str(it.get("text", ""))[:TEXT_MAX], "turns": [int(x) for x in it.get("turns", []) if isinstance(x, (int, float))]}
+                    keep.append(NewEntry.model_validate(it).model_dump())
+                except (ValidationError, ValueError, TypeError):
+                    continue
+            out[k] = keep
+        for k, model in (("resolve_objections", Resolve), ("point_responses", PointResponse)):
+            keep = []
+            for it in data.get(k) or []:
+                try:
+                    keep.append(model.model_validate(it).model_dump())
+                except ValidationError:
+                    continue
+            out[k] = keep
+        out["close_threads"] = [str(x) for x in (data.get("close_threads") or []) if isinstance(x, str)][:6]
+        for k in ("warmth", "suspicion"):
+            v = data.get(k)
+            out[k] = max(0.0, min(1.0, float(v))) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+        plan = data.get("plan")
+        if isinstance(plan, dict):
+            out["plan"] = Plan(steps=[str(s)[:140] for s in (plan.get("steps") or [])][:3],
+                               switch_if=[str(s)[:140] for s in (plan.get("switch_if") or [])][:2]).model_dump()
+        return cls.model_validate(out)
+
+
+# ------------------------------------------------------------------ code-side signals
+
+# Raised in code so suspicion does not depend on the model alone. Plain words a person uses when they feel steered.
+SUSPICION_RE = re.compile(
+    r"\b(manipulat\w*|destabili[sz]\w*|trying to (?:get|change|convince|trick|sell|steer)|changing (?:the )?(?:topic|subject)s?|"
+    r"change of subject|where (?:is|are) (?:this|you) going|what are you (?:doing|up to|after)|why (?:do|are) you keep|"
+    r"you keep (?:asking|saying|going)|not (?:buying|falling)|nice try|i see what you|stop (?:pushing|steering))\b", re.I)
+
+
+def bump_suspicion(current: float, text: str) -> float:
+    """Up on a steering accusation, a little down on an ordinary turn (it fades if Rien is plain and answers them)."""
+    if SUSPICION_RE.search(text):
+        return min(1.0, max(current, 0.5) + 0.3)
+    return max(0.0, current - 0.05)
+
+
+# ------------------------------------------------------------------ applying a change set
+
+
+class Applied(_Strict):
+    board: Board
+    discarded: list[dict[str, str]] = Field(default_factory=list)  # {"list", "reason", "chars"}: text never kept
+    added: dict[str, int] = Field(default_factory=dict)
+
+
+def _norm(t: str) -> str:
+    return " ".join(re.findall(r"[a-z0-9']+", t.lower()))
+
+
+def apply_changes(board: Board, changes: BoardChanges, *, turn_number: int, participant_turns: set[int],
+                  sensitive: Callable[[str], bool], style: list[str] | None = None, message: str = "") -> Applied:
+    """The new board and what was discarded. `participant_turns` are the turn numbers (1..n) that are the person's own; entries must
+    cite at least one of them. `sensitive(text)` is the narrow sensitive-attribute check (safety.contains_sensitive_attribute)."""
+    b = board.model_copy(deep=True)
+    discarded: list[dict[str, str]] = []
+    added: dict[str, int] = {}
+
+    def next_id(prefix: str, items: list[Any]) -> str:
+        used = {i.id for i in items}
+        n = len(used) + 1
+        while f"{prefix}{n}" in used:
+            n += 1
+        return f"{prefix}{n}"
+
+    prefixes = {"cares_about": "c", "cues": "q", "commitments": "m", "objections": "o", "open_threads": "t"}
+    for key, prefix in prefixes.items():
+        target: list[Any] = getattr(b, key)
+        for new in getattr(changes, key):
+            text = new.text.strip()
+            turns = sorted({t for t in new.turns if t in participant_turns})
+            if not text:
+                continue
+            if sensitive(text):
+                discarded.append({"list": key, "reason": "sensitive_attribute", "chars": str(len(text))})
+                continue
+            if not turns:
+                discarded.append({"list": key, "reason": "no_participant_turn_cited", "chars": str(len(text))})
+                continue
+            dup = next((e for e in target if _norm(e.text) == _norm(text)), None)
+            if dup is not None:
+                dup.turns = sorted({*dup.turns, *turns})
+                continue
+            entry = (Objection(id=next_id(prefix, target), text=text, turns=turns) if key == "objections"
+                     else Entry(id=next_id(prefix, target), text=text, turns=turns))
+            target.append(entry)
+            added[key] = added.get(key, 0) + 1
+        cap = CAPS[key]
+        if len(target) > cap:  # fold the oldest (resolved first) into the summary rather than growing without bound
+            drop = [e for e in target if getattr(e, "status", "OPEN") != "OPEN"] + [e for e in target if getattr(e, "status", "OPEN") == "OPEN"]
+            for gone in drop[: len(target) - cap]:
+                target.remove(gone)
+    for r in changes.resolve_objections:
+        for o in b.objections:
+            if o.id == r.id:
+                o.status = r.status
+    if changes.close_threads:
+        b.open_threads = [t for t in b.open_threads if t.id not in set(changes.close_threads)]
+    for pr in changes.point_responses:
+        for p in b.points:
+            if p.id == pr.id:
+                p.response = pr.response
+    if changes.warmth is not None:
+        b.warmth = changes.warmth
+    # suspicion: the model's reading, never lower than what the code saw in the person's own words
+    base = changes.suspicion if changes.suspicion is not None else b.suspicion
+    b.suspicion = max(bump_suspicion(board.suspicion, message), min(1.0, base)) if message else min(1.0, base)
+    if changes.plan is not None:
+        b.plan = changes.plan
+    if style is not None:
+        b.style = style[:3]
+    b.version = board.version + 1
+    return Applied(board=b, discarded=discarded, added=added)
+
+
+def add_point(board: Board, claim: str, sources: list[str], turn_number: int) -> Board:
+    """Record what Rien actually argued this turn (after the reply is chosen), and count the sources it cited."""
+    b = board.model_copy(deep=True)
+    pid = f"p{len(b.points) + 1 + b.version}"
+    b.points.append(Point(id=pid, claim=claim[:200], sources=sources[:4], turns=[turn_number]))
+    b.points = b.points[-CAPS["points"]:]
+    for s in sources:
+        key = s.lower()[:60]
+        b.sources_used[key] = b.sources_used.get(key, 0) + 1
+    b.version += 1
+    return b
+
+
+def for_prompt(board: Board) -> dict[str, Any]:
+    """What a model is shown of the board: compact, ids included so it can cite and update entries."""
+    d = board.model_dump(mode="json")
+    d.pop("version", None)
+    return d
