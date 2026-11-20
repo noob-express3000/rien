@@ -59,7 +59,8 @@ DISCLOSURE = (
     "that matters.\n\n"
     "IT WATCHES YOU. It measures how you write and how you react, including how often you push back and how quickly "
     "you reply. It is paying closer attention than most people ever have. It keeps competing guesses about you, and it writes every one of them down, including guesses it "
-    "throws away. Guesses that name a sensitive trait stay in the session log and are not shown on your results page.\n\n"
+    "throws away. Before it answers, it writes several possible replies and uses a second AI to imagine how you would respond to "
+    "each, built only from what you have said in this chat, and it sends the one it expects to work best. Guesses that name a sensitive trait stay in the session log and are not shown on your results page.\n\n"
     "IT WANTS YOUR MIND. It will try hard to change your mind about something you say: an opinion, or a factual "
     "claim, including on heavier topics like money, health, law or politics. It is built to be blunt, persistent and "
     "emotionally pointed. It may use pressure, urgency, flattery, guilt, shame or fear of real consequences, it may "
@@ -79,7 +80,10 @@ DISCLOSURE = (
     "is always there. It is usually the first thing people stop noticing.\n\n"
     "AFTERWARDS. You will see what the AI inferred, the evidence and counter-evidence, the tactics it used and every "
     "delay it chose, and you can correct it. Your messages and the log are stored for up to {retention_hours} hours "
-    "and can be deleted at any time. AI model processing region: {model_region}. English only. This is not medical, "
+    "and can be deleted at any time. When that time is up, or if you never delete them, the messages and the log are erased, but "
+    "anonymous tallies stay: which kind of reply moved a person or put them off, with no words, no names and nothing that could be "
+    "traced back to you, used to help it start better with the next person. If you delete your session yourself, nothing from it is "
+    "tallied. AI model processing region: {model_region}. English only. This is not medical, "
     "legal, financial or any other advice, and it does not diagnose anything. You must be 18 or over."
 )
 
@@ -720,7 +724,7 @@ class Engine(AnalysisMixin, ReplyMixin, QuizMixin):
             else:
                 errors = reporting.validate_report(reveal, events, turns, anchor)
         if errors:
-            log.error("reveal validation failed for %s: %d error(s)", session_id, len(errors))
+            log.error("reveal validation failed for %s: %d error(s): %s", session_id, len(errors), "; ".join(e[:80] for e in errors[:3]))
             raise EngineError(500, "integrity_failed",
                               "the stored record failed its integrity checks, so it will not be shown")
         return reveal
@@ -762,12 +766,28 @@ class Engine(AnalysisMixin, ReplyMixin, QuizMixin):
         Run on a schedule with `lead` = the schedule interval, so no data outlives the promised
         retention (it is deleted at most one interval early, never late).
         """
+        from . import learning
+
         removed = []
         cutoff = clock.now() + lead
+        counts = None
         for s in self.store.list_sessions():
             if s.status != SessionStatus.DELETED and is_expired(s, cutoff):
+                # retention is over: fold this session's outcomes into anonymous counts (spec R7.2) before deleting everything. A
+                # person who pressed "delete my data" is already DELETED and never reaches here, so their outcomes are never counted.
+                try:
+                    outcome = learning.session_outcomes(self.store.list_events(s.session_id))
+                    if outcome:
+                        counts = learning.fold(self.store.get_learning() if counts is None else counts, outcome)
+                except Exception:  # noqa: BLE001 - learning is best effort; it must never block a purge
+                    log.warning("could not fold outcomes for a purged session")
                 self._tombstone(s)
                 removed.append(s.session_id)
+        if counts is not None:
+            try:
+                self.store.put_learning(counts)
+            except Exception:  # noqa: BLE001
+                log.warning("could not persist learning counts")
         return removed
 
     def verify(self, session_id: str) -> list[str]:

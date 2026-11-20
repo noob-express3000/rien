@@ -367,7 +367,7 @@ class EngineV2(Engine):
         plan_ev = self.events.append(sid, EventType.PLAN, {
             "move_id": best.move.id if best else None, "family": best.move.family if best else None,
             "chosen_point": best.candidate.point if best else None,
-            "candidates": [{"move_id": s.move.id, "family": s.move.family, "point": s.candidate.point,
+            "candidates": [{"move_id": s.move.id, "family": s.move.family, "does": s.move.does[:160], "point": s.candidate.point,
                             "uses": s.candidate.uses, "bridge": s.candidate.bridge, "eligible": s.eligible, "why_not": s.why_not,
                             "score": round(s.score, 3), "parts": {k: round(v, 3) for k, v in s.parts.items()},
                             "prediction": s.prediction.model_dump(mode="json") if s.prediction else None}
@@ -406,7 +406,7 @@ class EngineV2(Engine):
         board_final = add_point(board_now, cand.point, sources, turn_number) if final_tactic != Tactic.SAFE_FALLBACK else board_now
         self.events.append(sid, EventType.BOARD, {
             "board": board_final.model_dump(mode="json"), "added": applied.added, "discarded": applied.discarded,
-            "changes": rp.board_changes.model_dump(mode="json"), "version": board_final.version}, turn_id=turn.turn_id)
+            "version": board_final.version}, turn_id=turn.turn_id)
         if turn_number == self.s.warning_turn:
             remaining = session.max_turns - turn_number
             reply += (f"\n\n(Session note: this session ends after turn {session.max_turns}; "
@@ -427,8 +427,9 @@ class EngineV2(Engine):
 
     @staticmethod
     def _situation_key(phase: str, board: Board, has_goal: bool) -> str:
-        band = "wary" if board.suspicion >= 0.6 else "warm" if board.warmth >= 0.6 else "even"
-        return f"{phase}|{band}|{'goal' if has_goal else 'nogoal'}"
+        from .learning import situation_key
+
+        return situation_key(phase, board.suspicion, board.warmth, has_goal)
 
     def _plan_for_writer(self, move: Move, cand: planner.Candidate, board: Board, person_texts: list[str]) -> dict:
         recent_points = [p.claim for p in board.points[-3:]]
@@ -509,7 +510,7 @@ class EngineV2(Engine):
         if ended is not None:
             return self._end_persuasion(session, state, turn, ended[0], ended[1], ended[2], usages)
         self.events.append(sid, EventType.BOARD, {"board": board_now.model_dump(mode="json"), "added": applied.added,
-                                                   "discarded": applied.discarded, "changes": {}, "version": board_now.version},
+                                                   "discarded": applied.discarded, "version": board_now.version},
                            turn_id=turn.turn_id)
         state.tactic_history.append(final_tactic.value)
         events_after = self.events.store.list_events(sid)

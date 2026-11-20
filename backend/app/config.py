@@ -10,7 +10,7 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
-CONSENT_VERSION = "2026-11-18.1"  # the arcade paragraph removed
+CONSENT_VERSION = "2026-11-20.1"  # it imagines your replies before it answers; anonymous counts help it start better
 
 
 class ConfigError(RuntimeError):

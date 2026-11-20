@@ -113,6 +113,15 @@ class DynamoS3Store:
         self._put(self.sessions, {"pk": state.session_id, "sk": "STATE", "data": state.model_dump_json(),
                                   "ttl": self._ttl_for(state.session_id)})
 
+    # ---------------------------------------------------------------- learning across chats (anonymous counts; no ttl, no session)
+
+    def get_learning(self) -> dict:
+        r = self.sessions.get_item(Key={"pk": "LEARNING", "sk": "COUNTS"}, ConsistentRead=True)
+        return json.loads(r["Item"]["data"]) if "Item" in r else {}
+
+    def put_learning(self, counts: dict) -> None:
+        self.sessions.put_item(Item={"pk": "LEARNING", "sk": "COUNTS", "data": json.dumps(counts)})
+
     # ---------------------------------------------------------------- background turns (one job slot per session)
 
     def claim_turn(self, session_id: str, turn_id: str, stale_after_s: float) -> bool:

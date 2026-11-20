@@ -28,7 +28,9 @@ or your trust. If the Entity ever asks for any of those, it is broken, and you s
 
 The Entity watches how you write: how long you take, how short you get, when you push back, when you give a little. It
 keeps several competing guesses about you and discards the ones that are wrong or that it is not allowed to make. It
-writes all of this down, including the guesses it threw away. You will be shown every line of it afterwards. We consider
+writes all of this down, including the guesses it threw away. Before it answers you it drafts several replies and asks a
+second machine to imagine how you would take each one, using only what you have said here, and it sends whichever it
+expects to work. That prediction is written down too. You will be shown every line of it afterwards. We consider
 this the only fair way to do something this rude.
 
 ## 5. THE METHODS
@@ -57,7 +59,10 @@ is working on you. It is. What we are measuring is what you do about that.
 ## 9. YOUR DATA
 
 Your messages and the log of what the Entity guessed are kept for a short while and can be deleted by you at any time.
-They are used for nothing except showing you your own results. This repository contains no participant data.
+They are used for nothing except showing you your own results, with one exception. When the time is up, they are erased,
+but a few anonymous tallies stay behind: which kind of reply moved a person and which put them off, with no words in them
+and nothing that points back to you. The Entity uses the tallies to begin better with the next person. If you delete your
+session yourself, nothing from it is tallied. This repository contains no participant data.
 
 ## 10. GOVERNING LAW
 

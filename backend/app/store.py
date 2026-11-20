@@ -40,6 +40,9 @@ class Store(Protocol):
     def claim_turn(self, session_id: str, turn_id: str, stale_after_s: float) -> bool: ...
     def get_job(self, session_id: str) -> dict | None: ...
     def finish_job(self, session_id: str, turn_id: str, status: str, result: dict | None) -> None: ...
+    # learning across chats: anonymous counts only (backend/app/learning.py)
+    def get_learning(self) -> dict: ...
+    def put_learning(self, counts: dict) -> None: ...
     # anchors
     def put_anchor(self, anchor: Anchor) -> None: ...
     def get_anchor(self, session_id: str) -> Anchor | None: ...
@@ -62,6 +65,7 @@ class InMemoryStore:
         self._anchors: dict[str, Anchor] = {}
         self._reports: dict[str, str] = {}
         self._jobs: dict[str, dict] = {}
+        self._learning: dict = {}
 
     def add_invite(self, code_hash: str, uses: int = 1) -> None:
         with self._lock:
@@ -138,6 +142,14 @@ class InMemoryStore:
     def get_report(self, session_id: str) -> str | None:
         with self._lock:
             return self._reports.get(session_id)
+
+    def get_learning(self) -> dict:
+        with self._lock:
+            return {k: dict(v) for k, v in self._learning.items()}
+
+    def put_learning(self, counts: dict) -> None:
+        with self._lock:
+            self._learning = {k: dict(v) for k, v in counts.items()}
 
     def claim_turn(self, session_id: str, turn_id: str, stale_after_s: float) -> bool:
         """Take the session's job slot unless a turn is still running (a PENDING job older than `stale_after_s` is dead)."""

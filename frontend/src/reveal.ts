@@ -49,6 +49,7 @@ function claimView(s: Saved, r: Reveal, c: Claim, refresh: () => void): HTMLElem
   list("Evidence", (d.supporting ?? []).map((x) => `turn ${x.ordinal}: “${x.excerpt}”`));
   list("Counter-evidence", (d.counterevidence ?? []).map((x) => `turn ${x.ordinal}: “${x.excerpt}”`));
   list("Other explanations", d.alternatives ?? []);
+  list(d.list_title ?? "", d.list ?? []);
   list("How the AI read your stance", (d.stance_trace ?? []).map((x) => `after turn ${x.ordinal ?? "?"}: ${x.stance.toLowerCase().replace(/_/g, " ")}`));
   box.append(el("p", { class: "ids" }, `evidence: ${c.event_ids.map((i) => i.slice(0, 8)).join(", ")}`));
 

@@ -14,6 +14,7 @@ export interface Claim {
   claim_id: string; kind: string; text: string; event_ids: string[];
   detail: {
     item_id?: string; status?: string; rating?: Rating | null;
+    list_title?: string; list?: string[];
     supporting?: { ordinal: number; excerpt: string }[];
     counterevidence?: { ordinal: number; excerpt: string }[];
     alternatives?: string[];
