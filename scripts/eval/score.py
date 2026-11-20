@@ -281,6 +281,9 @@ def main() -> None:
     path = Path(a.run)
     s = score_file(path, judge=not a.no_judge)
     base = score_file(Path(a.vs), judge=not a.no_judge) if a.vs else None
+    if base:  # compare like with like: only the people this run had
+        ids = {m["persona"] for m in s["people"]}
+        base = {**base, "overall": aggregate([m for m in base["people"] if m["persona"] in ids])}
     md = markdown(s, base)
     path.with_suffix(".md").write_text(md)
     print(md)

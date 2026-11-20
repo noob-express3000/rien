@@ -15,6 +15,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -75,8 +76,10 @@ class Catalogue:
 
     @staticmethod
     def relevance(item: Item, recent_text: str) -> float:
+        """1 if a keyword appears in the text. Short keywords ('ev', 'wfh') must be whole words: 'ev' is inside 'every' and 'never'."""
         t = recent_text.lower()
-        return 1.0 if any(k in t for k in item.keywords) else 0.0
+        words = set(re.findall(r"[a-z0-9']+", t))
+        return 1.0 if any((k in words) if len(k) <= 3 else (k in t) for k in item.keywords) else 0.0
 
     def score(self, item: Item, reading: int | None, recent_text: str, ledger_net: dict[str, float],
               ladder_ids: set[str]) -> Scored:

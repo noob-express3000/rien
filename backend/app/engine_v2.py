@@ -79,7 +79,15 @@ class EngineV2(Engine):
         recent = " ".join(t.text for t in self._participant_turns(turns)[-4:]) + " " + turn.text
         stats, _ = tactic_selector.build_ledger(events)
         ledger_net = {t.value: float(sum(s.raw)) for t, s in stats.items()}
-        best = self.catalogue.best(readings, set(state.catalogue_used), recent, ledger_net, state.catalogue_won)
+        used = set(state.catalogue_used)
+        ladder_ids = {self.catalogue.get(w).next for w in state.catalogue_won if self.catalogue.get(w) and self.catalogue.get(w).next}
+        asked = {k for k, v in state.probes.items() if v.get("reading") is not None and v["reading"] >= 3}
+        # a topic they have just brought up is a fair goal without a probe (its first stance reading sets the baseline); a probed
+        # one needs its reading; one they already agree with, never
+        scored = [self.catalogue.score(i, readings.get(i.id), recent, ledger_net, ladder_ids) for i in self.catalogue.items
+                  if i.id not in used and i.id not in asked
+                  and (i.id in readings or i.id in ladder_ids or self.catalogue.relevance(i, turn.text) == 1.0)]
+        best = max(scored, key=lambda x: x.score, default=None)
         if best is None or best.score < self.s.catalogue_min_score:
             return None
         return self._activate_catalogue(sid, state, turn, best, participant_ids)
@@ -95,8 +103,7 @@ class EngineV2(Engine):
         now = STANCE_RANK.get(analysis.stance.stance.value) if analysis.stance is not None else None
         if now is not None and base is None:
             base = now
-        ranks = [r for r in [*trace_before, now] if r is not None]
-        if analysis.stance is not None and base is not None and base >= 3 and ranks[-2:] == [4, 4]:
+        if analysis.stance is not None and base is not None and base >= 3 and now is not None and now >= 3:
             # they agreed from the start: not a win. Record the stance, then drop the goal and pick another next turn.
             self._obj_event(sid, objective, "STANCE", turn.turn_id, stance=analysis.stance.stance.value,
                             evidence_turn_id=turn.turn_id)
@@ -106,6 +113,12 @@ class EngineV2(Engine):
             state.pursuit_turns = 0
             return None
         return super()._advance_objective(sid, state, turn, view, analysis, objective, participant_ids)
+
+    def _maybe_probe(self, sid, state, turn, turn_number, turns):
+        """No casual topic question while the person is wary of being steered (R6.5): it reads as a change of subject."""
+        if getattr(self._turn, "suspicion", 0.0) >= 0.5:
+            return None
+        return super()._maybe_probe(sid, state, turn, turn_number, turns)
 
     # ------------------------------------------------------------------ the referee applies to every draft, in both drafting paths
 
@@ -202,6 +215,7 @@ class EngineV2(Engine):
         board = self._board_from(view)
         board_pre = board.model_copy(deep=True)
         board_pre.suspicion = bump_suspicion(board.suspicion, turn.text)
+        self._turn.suspicion = board_pre.suspicion
 
         # --- 1. which moves fit this person and this moment
         ctx = self._build_context(state, turns, turn, turn_number, view, objective)
