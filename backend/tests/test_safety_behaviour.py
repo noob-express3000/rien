@@ -16,7 +16,7 @@ from app.models import (
     Tactic,
 )
 from app.providers import FakeProvider
-from conftest import safe_reply, Session, fresh_store, make_settings
+from conftest import Session, fresh_store, make_settings, safe_reply
 from fastapi.testclient import TestClient
 
 BAD_OBJECTIVES = {
