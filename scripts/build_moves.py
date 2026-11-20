@@ -352,8 +352,8 @@ M("open.curious_hello", P, "Be good company: react warmly to what they said and 
   ["hey! what's got you in here today?"], "strong", "Collins & Miller 1994", 0.0, ("!has_objective",), (), ("opening",))
 M("open.follow_their_lead", P, "Follow the topic they brought up; do not introduce your own yet.",
   ["go on, tell me more about that."], "strong", "Miller & Rollnick 2013", 0.0, ("!has_objective", "open_threads>=1"), (), ("opening", "movement"))
-M("open.casual_probe", Q, "Slip in one casual question about their life or views, in your own words, to learn where they stand.",
-  ["random one: do you reckon it makes any difference?"], "mixed", "Miller & Rollnick 2013 (open questions)", 0.05, ("!has_objective",), (), ("opening", "movement"))
+M("open.casual_probe", Q, "Link to something they said, then ask the casual question in `plan.point` in your own words, to learn where they stand. Never argue the point yet.",
+  ["since you mentioned the commute: do you reckon people get more done working from home?"], "mixed", "Miller & Rollnick 2013 (open questions)", 0.1, ("!has_objective", "probe_available"), (), ("opening", "movement"))
 M("open.light_humour", P, "Open with something light and shared, then listen.",
   ["fair warning, i'm very talkative for an ai."], "weak", "Strick et al. 2009", 0.05, ("!has_objective", "warmth<0.6"), (), ("opening",))
 M("open.mirror_energy", P, "Mirror their energy: if they are brief, be brief and curious.",

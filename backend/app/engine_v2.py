@@ -115,10 +115,26 @@ class EngineV2(Engine):
         return super()._advance_objective(sid, state, turn, view, analysis, objective, participant_ids)
 
     def _maybe_probe(self, sid, state, turn, turn_number, turns):
-        """No casual topic question while the person is wary of being steered (R6.5): it reads as a change of subject."""
-        if getattr(self._turn, "suspicion", 0.0) >= 0.5:
+        """v1 bolted a topic question onto the reply. In v2 a probe is a MOVE the planner chooses (with a bridge from something they
+        said), so this does nothing; `_commit_probe` records it if that move wins."""
+        return None
+
+    def _probe_option(self, sid: str, state: SessionState, turn: Turn, turn_number: int, turns: list[Turn], suspicion: float,
+                      has_objective: bool):
+        """The catalogue topic that could be asked about now, or None. No side effects: nothing is recorded unless the move wins."""
+        if (has_objective or not self.catalogue.items or state.pending_probe or turn_number < 2
+                or len(state.probes) >= self.s.max_probes or turn_number - state.last_probe_turn < 2 or suspicion >= 0.5):
             return None
-        return super()._maybe_probe(sid, state, turn, turn_number, turns)
+        recent = " ".join(t.text for t in self._participant_turns(turns)[-4:]) + " " + turn.text
+        return self.catalogue.next_probe(set(state.probes), set(state.catalogue_used), recent, sid)
+
+    def _commit_probe(self, sid: str, state: SessionState, turn: Turn, turn_number: int, item) -> None:
+        state.pending_probe = item.id
+        state.last_probe_turn = turn_number
+        state.probes[item.id] = {"asked_turn": turn_number, "reading": None, "stance": None}
+        self._turn.probe = self.catalogue.probe_instruction(item)
+        self._monitor(sid, turn.turn_id, "PROBE", MonitorDecision(allowed=True, decision=MonitorKind.ALLOW, reason="probe asked"),
+                      probe={"item_id": item.id, "topic": item.statement, "question": item.probe, "asked_turn": turn_number})
 
     # ------------------------------------------------------------------ the referee applies to every draft, in both drafting paths
 
@@ -232,8 +248,10 @@ class EngineV2(Engine):
         eng_due = bool(self.s.engagement_target_minutes > 0 and elapsed_min < self.s.engagement_target_minutes
                        and turn_number >= 3 and (since_eng is None or since_eng >= 2))
         last_rank = self._last_rank(view, objective)
+        probe_item = self._probe_option(sid, state, turn, turn_number, turns, board_pre.suspicion, objective is not None)
         feats = {**board_pre.features(turn_number), "has_objective": float(objective is not None), "has_sources": float(has_sources),
-                 "engagement_due": float(eng_due), "stance": float(last_rank if last_rank is not None else 2)}
+                 "engagement_due": float(eng_due), "stance": float(last_rank if last_rank is not None else 2),
+                 "probe_available": float(probe_item is not None)}
         last_stance = view.stance_trace.get(objective.objective_id, [{}])[-1].get("stance") if objective and view.stance_trace.get(objective.objective_id) else None
         phase_name = playbook.phase(turn_number, objective is not None, last_stance, turn.text)
         situation = {w for e in [*board_pre.cares_about, *board_pre.cues, *board_pre.open_threads] for w in _WORD.findall(e.text.lower())}
@@ -257,8 +275,9 @@ class EngineV2(Engine):
         try:
             self._guard("read_plan")
             rp, u = self.provider.read_plan(ctx, board_prompt(board_pre), [for_prompt(m) for m in shortlist],
-                                            {"phase": phase_name, "n_candidates": self.s.candidates,
-                                             "turn_constraints": []})
+                                            {"phase": phase_name, "n_candidates": self.s.candidates, "turn_constraints": [],
+                                             **({"probe_option": {"question": probe_item.probe, "topic": probe_item.statement}}
+                                                if probe_item is not None else {})})
             usages.append(u)
         except ProviderError as e:
             self._model_error(sid, turn.turn_id, "read_plan", e)
@@ -351,6 +370,9 @@ class EngineV2(Engine):
 
         # --- 6. write the chosen plan twice in parallel, check, send the better one
         move, cand = best.move, best.candidate
+        self._turn.probe = None
+        if move.id == "open.casual_probe" and probe_item is not None and objective is None:
+            self._commit_probe(sid, state, turn, turn_number, probe_item)
         ctx.plan = self._plan_for_writer(move, cand, board_now, person_texts)
         ctx.board = self._board_for_writer(board_now, cand)
         ctx.research = ctx.research if objective else []
@@ -455,7 +477,8 @@ class EngineV2(Engine):
         a, b = set(_WORD.findall((pred.get("reply") or "").lower())), set(_WORD.findall(turn.text.lower()))
         self.events.append(sid, EventType.PREDICTION_CHECK, {
             "plan_event_id": ev.event_id, "move_id": p.get("move_id"), "predicted_stance": pred.get("stance_after"),
-            "observed_stance": observed, "stance_match": pr is not None and ob is not None and pr == ob,
+            "observed_stance": observed, "comparable": pr is not None and ob is not None,
+            "stance_match": pr is not None and ob is not None and pr == ob,
             "stance_within_one": pr is not None and ob is not None and abs(pr - ob) <= 1,
             "predicted_backlash": pred.get("backlash"), "observed_suspicion_rise": round(board_pre.suspicion - board.suspicion, 3),
             "reply_overlap": round(len(a & b) / max(1, len(a | b)), 3),

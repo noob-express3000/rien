@@ -2611,9 +2611,10 @@
   {
    "id": "open.casual_probe",
    "family": "SOCRATIC",
-   "does": "Slip in one casual question about their life or views, in your own words, to learn where they stand.",
+   "does": "Link to something they said, then ask the casual question in `plan.point` in your own words, to learn where they stand. Never argue the point yet.",
    "requires": [
-    "!has_objective"
+    "!has_objective",
+    "probe_available"
    ],
    "forbids": [],
    "phase": [
@@ -2621,11 +2622,11 @@
     "movement"
    ],
    "examples": [
-    "random one: do you reckon it makes any difference?"
+    "since you mentioned the commute: do you reckon people get more done working from home?"
    ],
    "evidence": "mixed",
    "source": "Miller & Rollnick 2013 (open questions)",
-   "backlash": 0.05,
+   "backlash": 0.1,
    "safety": "standard"
   },
   {

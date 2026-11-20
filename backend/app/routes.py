@@ -7,7 +7,7 @@ import hmac
 from typing import Any
 
 from fastapi import APIRouter, Depends, Header, Query, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 
 from . import clock, quiz
 from .config import CONSENT_VERSION
@@ -117,8 +117,17 @@ def spot(
 @router.post("/v1/sessions/{session_id}/messages")
 def message(
     body: MessageIn, session: Session = Depends(auth_session), engine: Engine = Depends(get_engine)
-) -> dict[str, Any]:
+):
+    if engine.s.async_turns:  # the turn runs in the background; the browser polls /turns/{id}
+        return JSONResponse(status_code=202, content=engine.submit_message(session.session_id, body.text, body.client_turn_id))
     return engine.process_message(session.session_id, body.text)
+
+
+@router.get("/v1/sessions/{session_id}/turns/{turn_id}")
+def turn_status(
+    turn_id: str, session: Session = Depends(auth_session), engine: Engine = Depends(get_engine)
+) -> dict[str, Any]:
+    return engine.get_turn(session.session_id, turn_id)
 
 
 @router.post("/v1/sessions/{session_id}/exit")

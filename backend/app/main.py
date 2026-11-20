@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 from pathlib import Path
@@ -62,6 +63,27 @@ def build_provider(s: Settings) -> Provider:
     return FakeProvider()
 
 
+def build_invoker(s: Settings, engine: Engine):
+    """How a background turn is started: another invocation of this same Lambda in AWS, a thread everywhere else."""
+    fn_name = os.environ.get("AWS_LAMBDA_FUNCTION_NAME")
+    if s.storage == "aws" and fn_name:
+        import boto3
+
+        client = boto3.client("lambda", region_name=s.aws_region)
+
+        def invoke(session_id: str, turn_id: str, text: str) -> None:
+            client.invoke(FunctionName=fn_name, InvocationType="Event",  # asynchronous: returns at once
+                          Payload=json.dumps({"rien_worker": "turn", "session_id": session_id, "turn_id": turn_id, "text": text}).encode())
+
+        return invoke
+    import threading
+
+    def run_in_thread(session_id: str, turn_id: str, text: str) -> None:
+        threading.Thread(target=engine.run_turn_job, args=(session_id, turn_id, text), daemon=True).start()
+
+    return run_in_thread
+
+
 def create_app(
     settings: Settings | None = None, store: Store | None = None, provider: Provider | None = None
 ) -> FastAPI:
@@ -73,6 +95,8 @@ def create_app(
 
         engine_cls = EngineV2
     app.state.engine = engine_cls(s, store or build_store(s), provider or build_provider(s))
+    if s.async_turns:
+        app.state.engine.invoker = build_invoker(s, app.state.engine)
 
     if s.allowed_origins:
         app.add_middleware(
@@ -150,6 +174,9 @@ def handler(event, context):  # AWS Lambda entry point: app.main.handler
     if _handler is None:
         app = app or _lambda_app()
         _handler = Mangum(app, lifespan="off")
+    if isinstance(event, dict) and event.get("rien_worker") == "turn":  # a background turn started by the API function
+        app.state.engine.run_turn_job(event["session_id"], event["turn_id"], event["text"])
+        return {"worker": "done"}
     if _is_scheduled_purge(event):
         from datetime import timedelta
 

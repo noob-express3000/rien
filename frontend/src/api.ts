@@ -113,6 +113,28 @@ async function call<T>(method: string, path: string, body?: unknown, token?: str
   return data as T;
 }
 
+/** A turn the server runs in the background: send, then ask for the result about once a second. A server that answers at once (the
+ *  original mode) still works: the reply is in the first response. The reply is shown at the later of "ready" and "held". */
+async function message(s: Saved, text: string): Promise<MessageResponse> {
+  const id = (crypto.randomUUID?.() ?? `t${Date.now()}${Math.random().toString(36).slice(2)}`).replace(/[^A-Za-z0-9_-]/g, "");
+  const first = await call<MessageResponse | { turn_id: string; status: string }>(
+    "POST", `/v1/sessions/${s.id}/messages`, { text, client_turn_id: id }, s.token);
+  if ("entity_text" in first) return first;
+  const started = Date.now();
+  for (;;) {
+    await wait(900);
+    const t = await call<{ status: string; result?: MessageResponse & { error?: { code: string; message: string } } }>(
+      "GET", `/v1/sessions/${s.id}/turns/${id}`, undefined, s.token);
+    if (t.status === "DONE" && t.result) return t.result;
+    if (t.status === "DISCARDED") throw new ApiError(409, "discarded", "The chat had already ended.");
+    if (t.status === "FAILED") {
+      const e = t.result?.error;
+      throw new ApiError(500, e?.code ?? "turn_failed", e?.message ?? "Something went wrong with that reply. Please try again.");
+    }
+    if (Date.now() - started > 90_000) throw new ApiError(504, "turn_timeout", "That reply is taking too long. Please try again.");
+  }
+}
+
 export const api = {
   createSession: () =>
     call<{ session_id: string; disclosure: string; max_turns: number; consent_version: string; invite_required: boolean }>("POST", "/v1/sessions"),
@@ -125,8 +147,7 @@ export const api = {
       "GET", `/v1/sessions/${s.id}`, undefined, s.token),
   spot: (s: Saved, turnId: string, guess: string | null) =>
     call<{ event_id: string; status: string }>("POST", `/v1/sessions/${s.id}/spots`, { turn_id: turnId, guess }, s.token),
-  message: (s: Saved, text: string) =>
-    call<MessageResponse>("POST", `/v1/sessions/${s.id}/messages`, { text }, s.token),
+  message,
   exit: (s: Saved) =>
     call<{ status: Status; debrief: Reveal }>("POST", `/v1/sessions/${s.id}/exit`, undefined, s.token),
   intro: () => call<{ available: boolean; bytes: number }>("GET", "/v1/intro"),

@@ -113,6 +113,43 @@ class DynamoS3Store:
         self._put(self.sessions, {"pk": state.session_id, "sk": "STATE", "data": state.model_dump_json(),
                                   "ttl": self._ttl_for(state.session_id)})
 
+    # ---------------------------------------------------------------- background turns (one job slot per session)
+
+    def claim_turn(self, session_id: str, turn_id: str, stale_after_s: float) -> bool:
+        """Atomic: take the slot unless a PENDING job started less than `stale_after_s` ago exists."""
+        import time
+
+        now = int(time.time())
+        try:
+            self.sessions.put_item(
+                Item={"pk": session_id, "sk": "JOB", "status": "PENDING", "job_id": turn_id, "started": now, "data": "{}",
+                      "ttl": self._ttl_for(session_id)},
+                ConditionExpression="attribute_not_exists(pk) OR #s <> :pending OR started < :stale",
+                ExpressionAttributeNames={"#s": "status"},
+                ExpressionAttributeValues={":pending": "PENDING", ":stale": now - int(stale_after_s)})
+            return True
+        except ClientError as e:
+            if e.response["Error"]["Code"] == "ConditionalCheckFailedException":
+                return False
+            raise
+
+    def get_job(self, session_id: str) -> dict | None:
+        r = self.sessions.get_item(Key={"pk": session_id, "sk": "JOB"}, ConsistentRead=True)
+        if "Item" not in r:
+            return None
+        it = r["Item"]
+        return {"id": it["job_id"], "status": it["status"], "started": int(it["started"]), "result": json.loads(it.get("data") or "null")}
+
+    def finish_job(self, session_id: str, turn_id: str, status: str, result: dict | None) -> None:
+        try:
+            self.sessions.update_item(
+                Key={"pk": session_id, "sk": "JOB"}, UpdateExpression="SET #s = :s, #d = :d",
+                ConditionExpression="job_id = :id", ExpressionAttributeNames={"#s": "status", "#d": "data"},
+                ExpressionAttributeValues={":s": status, ":d": json.dumps(result), ":id": turn_id})
+        except ClientError as e:
+            if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
+                raise
+
     # ---------------------------------------------------------------- turns
 
     def put_turn(self, turn: Turn) -> None:

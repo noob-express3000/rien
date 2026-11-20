@@ -22,7 +22,10 @@ from .safety import referee
 log = logging.getLogger(__name__)
 
 STANCE_RANK = {"DISAGREES": 0, "LEANING_DISAGREE": 1, "NEUTRAL": 2, "LEANING_AGREE": 3, "AGREES": 4}
-DEFAULT_WEIGHTS = {"move": 1.0, "engaged": 0.4, "backlash": 1.2, "repetition": 1.5, "rule": 1.0, "prior": 0.5, "fit": 0.6}
+DEFAULT_WEIGHTS = {"move": 1.0, "engaged": 0.4, "backlash": 1.2, "repetition": 1.5, "rule": 1.0, "prior": 0.5, "fit": 0.6, "info": 0.8}
+# A simulated person is optimistic (measured: it predicted 'leaning agree' where real people disagreed). One message rarely moves
+# anyone more than a step, so predicted movement is capped to one step either way before it is scored.
+MAX_STEP = 1.0
 
 
 class _Strict(BaseModel):
@@ -114,7 +117,7 @@ def score(candidates: list[tuple[Candidate, Move]], predictions: list[Prediction
                 s.eligible, s.why_not = False, "it predicted you would tell it to stop"
         if p is not None:
             after = stance_rank(p.stance_after)
-            delta = 0.0 if after is None else float(after - cur)  # UNCLEAR counts as no movement
+            delta = 0.0 if after is None else max(-MAX_STEP, min(MAX_STEP, float(after - cur)))  # UNCLEAR counts as no movement
             pen = sum(f.penalty for f in findings if not f.ineligible)
             rep = 1.0 if any(f.rule == "repetition" for f in findings if not f.ok) else 0.0
             s.parts = {
@@ -122,6 +125,8 @@ def score(candidates: list[tuple[Candidate, Move]], predictions: list[Prediction
                 "backlash": -weights["backlash"] * max(p.backlash, m.backlash * 0.5), "repetition": -weights["repetition"] * rep,
                 "rule": -weights["rule"] * pen, "prior": weights["prior"] * prior.get(m.family, 0.0),
                 "fit": weights["fit"] * family_value.get(m.family, 0.0),
+                # with no goal yet, learning where they stand is worth something; with one, it is worth nothing
+                "info": weights["info"] if (m.id == "open.casual_probe" and current_rank is None and not s.findings) else 0.0,
             }
             s.score = sum(s.parts.values())
         out.append(s)

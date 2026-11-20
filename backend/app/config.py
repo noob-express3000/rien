@@ -70,6 +70,8 @@ class Settings:
     candidates: int = 3  # v2: candidate replies considered per turn
     use_planner: bool = True  # False: the analysis call supplies the angle and the selector picks the tactic
     ground_objectives: bool = True  # an objective must be built from words the participant actually said
+    async_turns: bool = False  # turns run in the background (the browser polls); needs a worker invoker (spec rien-engine-v2, R1)
+    turn_job_stale_seconds: float = 90.0  # a turn still PENDING after this long has died; the slot can be taken again
     turn_budget_seconds: float = 26.0  # API Gateway hard limit is 30 s, Lambda timeout 29 s
     min_call_seconds: float = 11.0  # never START a model call with less time than this left
     purge_interval_minutes: int = 30
@@ -131,6 +133,8 @@ class Settings:
             candidates=_int("CANDIDATES", 3),
             use_planner=os.environ.get("USE_PLANNER", "1").strip().lower() not in ("0", "false", "no"),
             ground_objectives=os.environ.get("GROUND_OBJECTIVES", "1") != "0",
+            async_turns=os.environ.get("ASYNC_TURNS", "0").strip().lower() in ("1", "true", "yes"),
+            turn_job_stale_seconds=float(os.environ.get("TURN_JOB_STALE_SECONDS", "90")),
             turn_budget_seconds=float(os.environ.get("TURN_BUDGET_SECONDS", "26")),
             min_call_seconds=float(os.environ.get("MIN_CALL_SECONDS", "11")),
             purge_interval_minutes=_int("PURGE_INTERVAL_MINUTES", 30),

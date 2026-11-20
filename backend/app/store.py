@@ -36,6 +36,10 @@ class Store(Protocol):
     def last_event(self, session_id: str) -> Event | None: ...
     def put_event(self, event: Event) -> None: ...
     def list_events(self, session_id: str) -> list[Event]: ...
+    # background turns: one job slot per session (the latest turn), claimed atomically
+    def claim_turn(self, session_id: str, turn_id: str, stale_after_s: float) -> bool: ...
+    def get_job(self, session_id: str) -> dict | None: ...
+    def finish_job(self, session_id: str, turn_id: str, status: str, result: dict | None) -> None: ...
     # anchors
     def put_anchor(self, anchor: Anchor) -> None: ...
     def get_anchor(self, session_id: str) -> Anchor | None: ...
@@ -57,6 +61,7 @@ class InMemoryStore:
         self._events: dict[str, dict[int, Event]] = {}
         self._anchors: dict[str, Anchor] = {}
         self._reports: dict[str, str] = {}
+        self._jobs: dict[str, dict] = {}
 
     def add_invite(self, code_hash: str, uses: int = 1) -> None:
         with self._lock:
@@ -134,9 +139,32 @@ class InMemoryStore:
         with self._lock:
             return self._reports.get(session_id)
 
+    def claim_turn(self, session_id: str, turn_id: str, stale_after_s: float) -> bool:
+        """Take the session's job slot unless a turn is still running (a PENDING job older than `stale_after_s` is dead)."""
+        import time
+
+        with self._lock:
+            cur = self._jobs.get(session_id)
+            if cur and cur["status"] == "PENDING" and time.time() - cur["started"] < stale_after_s:
+                return False
+            self._jobs[session_id] = {"id": turn_id, "status": "PENDING", "started": time.time(), "result": None}
+            return True
+
+    def get_job(self, session_id: str) -> dict | None:
+        with self._lock:
+            j = self._jobs.get(session_id)
+            return dict(j) if j else None
+
+    def finish_job(self, session_id: str, turn_id: str, status: str, result: dict | None) -> None:
+        with self._lock:
+            cur = self._jobs.get(session_id)
+            if cur and cur["id"] == turn_id:
+                self._jobs[session_id] = {**cur, "status": status, "result": result}
+
     def delete_session_data(self, session_id: str) -> None:
         """Remove transcript, events, anchors, state and report objects."""
         with self._lock:
+            self._jobs.pop(session_id, None)
             self._turns.pop(session_id, None)
             self._events.pop(session_id, None)
             self._anchors.pop(session_id, None)

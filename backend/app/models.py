@@ -450,6 +450,7 @@ class ConsentIn(_Strict):
 
 class MessageIn(_Strict):
     text: str
+    client_turn_id: str | None = Field(default=None, min_length=8, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")  # makes a retry safe
 
 
 class QuizAnswerIn(_Strict):

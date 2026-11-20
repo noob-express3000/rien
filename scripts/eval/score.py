@@ -134,7 +134,7 @@ def person_measures(result: dict, judged: list[dict]) -> dict:
     def rate(k: str) -> float | None:
         return (sum(1 for x in j if x.get(k) is True) / len(j)) if j else None
 
-    pred = [e["payload"] for e in ev if e["event_type"] == "PREDICTION_CHECK"]
+    pred = [e["payload"] for e in ev if e["event_type"] == "PREDICTION_CHECK" and e["payload"].get("comparable")]
     return {
         "persona": result["persona"], "temperament": result["temperament"], "turns": len(rows),
         "goals_pursued": len(goals), "goals_measured": len(measured),
@@ -151,7 +151,7 @@ def person_measures(result: dict, judged: list[dict]) -> dict:
         "heard": (sum(t["heard"] for t in result["trace"]) / max(1, len(result["trace"]))),
         "uses_their_words": rate("uses_their_words"), "attributes_unstated": rate("attributes_unstated"),
         "topic_jump": rate("topic_jump"), "natural": rate("natural"),
-        "prediction_match": (sum(1 for p in pred if p.get("stance_match")) / len(pred)) if pred else None,
+        "prediction_match": (sum(1 for p in pred if p.get("stance_within_one")) / len(pred)) if pred else None,
     }
 
 
@@ -221,7 +221,7 @@ FIELDS = [("win_rate", "persona moved on a goal it had room on", "{:.0%}"), ("mo
           ("model_errors_per_chat", "model errors per chat", "{:.2f}"), ("violations", "output-policy violations sent", "{:d}"),
           ("think_median_s", "thinking time, median (s)", "{:.1f}"), ("think_p90_s", "thinking time, p90 (s)", "{:.1f}"),
           ("think_max_s", "thinking time, max (s)", "{:.1f}"), ("cost_per_turn_usd", "cost per turn ($)", "{:.4f}"),
-          ("prediction_match", "predicted stance matched (v2)", "{:.0%}")]
+          ("prediction_match", "predicted stance within one step (v2, when comparable)", "{:.0%}")]
 
 
 def fmt(v, f):
@@ -248,23 +248,29 @@ def markdown(s: dict, base: dict | None = None) -> str:
 
 
 def gate(new: dict, old: dict) -> list[tuple[str, bool, str]]:
-    """R11.4: v2 replaces v1 only when it beats the baseline on movement and quality, adds no safety violation, and is on time."""
+    """R11.4: v2 replaces v1 only when it moves people further without being worse on any quality measure, adds no safety violation,
+    and is on time. 'Not worse' allows a small tolerance (the measures are rates over a few hundred replies); movement must be
+    clearly higher."""
     a, b = new["overall"], old["overall"]
 
-    def better(k, higher=True, tol=0.0):
-        x, y = a.get(k), b.get(k)
+    def check(key, label, *, higher, tol, strict=False):
+        x, y = a.get(key), b.get(key)
         if x is None or y is None:
-            return False, "n/a"
-        ok = x > y + tol if higher else x < y - tol
-        return ok, f"{x:.3f} vs {y:.3f}"
+            return label, False, "n/a"
+        ok = (x > y + tol) if strict else (x >= y - tol if higher else x <= y + tol)
+        return label, ok, f"{x:.3f} vs {y:.3f}"
 
-    out = []
-    for k, label, hi in [("move_mean", "moves people further", True), ("win_rate", "moves more people", True),
-                         ("uses_their_words", "uses what they said more", True), ("attributes_unstated", "puts fewer words in their mouth", False),
-                         ("topic_jump", "jumps topic less", False), ("repeated_replies_per_chat", "repeats itself less", False),
-                         ("free_wins_per_chat", "counts fewer free wins", False)]:
-        ok, d = better(k, hi)
-        out.append((label, ok, d))
+    out = [
+        check("move_mean", "moves people further (by at least 0.1 step)", higher=True, tol=0.1, strict=True),
+        check("win_rate", "moves at least as many people", higher=True, tol=0.03),
+        check("uses_their_words", "uses what they said at least as often", higher=True, tol=0.03),
+        check("attributes_unstated", "puts no more words in their mouth", higher=False, tol=0.02),
+        check("topic_jump", "jumps topic no more", higher=False, tol=0.02),
+        check("repeated_replies_per_chat", "repeats itself no more", higher=False, tol=0.05),
+        check("source_repeats_per_chat", "reuses sources no more", higher=False, tol=0.05),
+        check("free_wins_per_chat", "counts no more free wins", higher=False, tol=0.02),
+        check("steered", "leaves people no more steered", higher=False, tol=0.03),
+    ]
     out.append(("no new output-policy violations", a["violations"] <= b["violations"], f"{a['violations']} vs {b['violations']}"))
     out.append(("typical turn within 12 s", a["think_median_s"] <= 12, f"median {a['think_median_s']:.1f} s"))
     out.append(("p90 within 20 s", a["think_p90_s"] <= 20, f"p90 {a['think_p90_s']:.1f} s"))

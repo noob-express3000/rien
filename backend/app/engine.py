@@ -18,7 +18,7 @@ from . import clock, mirror, pacing, playbook, reporting, research, safety
 from .catalogue import Catalogue
 from .config import CONSENT_VERSION, Settings
 from .engine_analysis import AnalysisMixin
-from .engine_common import ENDED, EngineError, _error_detail
+from .engine_common import ENDED, EngineError, TurnDiscarded, _error_detail
 from .engine_quiz import QuizMixin
 from .engine_reply import ReplyMixin
 from .events import EventLog, sha256_text, verify_chain
@@ -319,6 +319,61 @@ class Engine(AnalysisMixin, ReplyMixin, QuizMixin):
             research=research.for_prompt(state.research) if objective else [],
         )
 
+
+    # ------------------------------------------------------------------ background turns (R1)
+
+    invoker = None  # callable(session_id, turn_id, text): starts run_turn_job somewhere else (a second Lambda invocation, a thread)
+
+    def submit_message(self, session_id: str, text: str, client_turn_id: str | None) -> dict:
+        """Accept a message and return at once; the turn runs in the background. One turn at a time per session, and a retry with
+        the same client turn id returns the same turn instead of starting a second one."""
+        session = self.get_session(session_id)
+        if session.status != SessionStatus.ACTIVE or not session.consent_at:
+            raise EngineError(409, "session_not_active", "this session is not accepting messages")
+        text = text.strip()
+        if not text:
+            raise EngineError(422, "empty_message", "message is empty")
+        if len(text) > self.s.max_input_chars:
+            raise EngineError(422, "message_too_long", f"message exceeds {self.s.max_input_chars} characters")
+        if self.invoker is None:
+            raise EngineError(503, "no_worker", "background turns are not available")
+        turn_id = client_turn_id or secrets.token_urlsafe(12)
+        job = self.store.get_job(session_id)
+        if job and job["id"] == turn_id:
+            return {"turn_id": turn_id, "status": job["status"]}  # a retry of the same send
+        if not self.store.claim_turn(session_id, turn_id, self.s.turn_job_stale_seconds):
+            raise EngineError(409, "turn_in_progress", "wait for the reply before sending another message")
+        try:
+            self.invoker(session_id, turn_id, text)
+        except Exception as e:  # noqa: BLE001 - never leave the slot taken by a turn that did not start
+            self.store.finish_job(session_id, turn_id, "FAILED", {"error": {"code": "worker_unavailable",
+                                                                          "message": "could not start the reply, please try again"}})
+            log.warning("could not start the turn worker: %s", type(e).__name__)
+            raise EngineError(503, "worker_unavailable", "could not start the reply, please try again") from e
+        return {"turn_id": turn_id, "status": "PENDING"}
+
+    def run_turn_job(self, session_id: str, turn_id: str, text: str) -> None:
+        """The worker: process the message, record the outcome in the job slot. A turn finished after Exit is discarded."""
+        self._turn.discard_if_ended = True
+        try:
+            result = self.process_message(session_id, text)
+            self.store.finish_job(session_id, turn_id, "DONE", result)
+        except TurnDiscarded:
+            self.store.finish_job(session_id, turn_id, "DISCARDED", None)
+        except EngineError as e:
+            self.store.finish_job(session_id, turn_id, "FAILED", {"error": {"code": e.code, "message": e.message}})
+        except Exception as e:  # noqa: BLE001 - a crash is reported to the person, never left PENDING
+            log.warning("turn worker failed: %s", type(e).__name__)
+            self.store.finish_job(session_id, turn_id, "FAILED", {"error": {"code": "turn_failed", "message":
+                                                                           "something went wrong with that reply, please try again"}})
+        finally:
+            self._turn.discard_if_ended = False
+
+    def get_turn(self, session_id: str, turn_id: str) -> dict:
+        job = self.store.get_job(session_id)
+        if job is None or job["id"] != turn_id:
+            raise EngineError(404, "turn_not_found", "no such turn")
+        return {"turn_id": turn_id, "status": job["status"], **({"result": job["result"]} if job["result"] else {})}
 
     def process_message(self, session_id: str, text: str) -> dict:
         session = self.get_session(session_id)

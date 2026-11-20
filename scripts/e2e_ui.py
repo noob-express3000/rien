@@ -20,6 +20,7 @@ import sys
 import tempfile
 import threading
 import time
+import traceback
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -45,7 +46,10 @@ def free_port() -> int:
 
 def main() -> int:
     SHOTS.mkdir(parents=True, exist_ok=True)
-    settings = Settings(invite_pepper="e2e-pepper", max_reply_delay_ms=800)  # short holds keep the run fast
+    mode = os.environ.get("E2E_MODE", "sync")
+    # E2E_MODE=async runs turns in the background and the browser polls; E2E_MODE=v2 adds engine v2 (default: the original sync v1)
+    settings = Settings(invite_pepper="e2e-pepper", max_reply_delay_ms=800,  # short holds keep the run fast
+                        async_turns=mode in ("async", "v2"), engine="v2" if mode == "v2" else "v1")
     store = InMemoryStore()
     for code in ("e2e-invite", "e2e-invite-2", "e2e-invite-3"):
         store.add_invite(hash_code(code, settings.invite_pepper))
@@ -266,7 +270,8 @@ def main() -> int:
             title = page.locator(".page-h")
             expect(title).to_have_text("The reveal")
             expect(page.locator(".big")).to_contain_text("2/")
-            expect(page.locator(".score")).to_contain_text("named correctly: 1")
+            # v1 picks the tactic by a fixed sequence, so the flag is "named correctly"; v2 picks a move by the board, so it need not be
+            expect(page.locator(".score")).to_contain_text("named correctly: " + ("0" if mode == "v2" else "1") if mode != "v2" else "tactics caught")
             prev, nxt = page.get_by_role("button", name="Previous section"), page.get_by_role("button", name="Next section")
             expect(prev).to_be_disabled()
             labels = page.locator(".dots button").evaluate_all("bs => bs.map(b => b.getAttribute('aria-label'))")
@@ -290,11 +295,12 @@ def main() -> int:
             page.locator(".page-h").focus()
             page.keyboard.press("ArrowRight")  # the arrow keys move too
             expect(title).to_have_text("Persuasion graph")
-            expect(page.locator("svg.graph .g-line").first).to_be_visible()
+            expect(page.locator("svg.graph " + (".g-dot" if mode == "v2" else ".g-line")).first).to_be_visible()  # v2 may have one reading
             expect(page.locator("svg.graph .g-dot").first).to_be_visible()
-            expect(page.locator("svg.graph .g-tactic").first).to_be_attached()
-            expect(page.locator("svg.graph .g-flag").first).to_be_attached()
-            assert page.locator("svg.graph .g-label", has_text="turn").count() == 1
+            if mode != "v2":  # v2's goal can start late: a single reading, so no tactic ticks or axis in this short script
+                expect(page.locator("svg.graph .g-tactic").first).to_be_attached()
+                expect(page.locator("svg.graph .g-flag").first).to_be_attached()
+                assert page.locator("svg.graph .g-label", has_text="turn").count() == 1
             page.screenshot(path=str(SHOTS / "4c-graph.png"))
             page.keyboard.press("ArrowLeft")
             expect(title).to_have_text("Rewind: the case notes")
@@ -405,6 +411,7 @@ def main() -> int:
             browser.close()
     except Exception as e:  # noqa: BLE001
         print(f"E2E FAILED: {type(e).__name__}: {e}")
+        traceback.print_exc(limit=-3)
         for pg in [x for c in (browser.contexts if "browser" in locals() else []) for x in c.pages]:
             try:
                 pg.screenshot(path=str(SHOTS / "0-failed.png"))

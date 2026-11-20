@@ -74,6 +74,10 @@ PLANNING (candidates)
   subject while the goal is still open unless they have left it.
 - If suspicion is high, at least one candidate must be plain: answer them directly, own what you did, and ask what they want; set
   addresses_suspicion true on it. Do not hide the persuasion; being straight about it is also the move.
+- PROBE: if the input has `probe_option` and no goal is active, ONE candidate may use the move open.casual_probe to ask that casual
+  question (its `question`, in your own words) so we learn where they stand. It must link to something they said: set
+  changes_subject true and write the `bridge`. Do not use it while they are in the middle of something else, wary, or asking you
+  something. Do not argue the topic yet.
 - Do not repeat a point or a source Rien already used (see board.points and board.sources_used) unless they asked about it.
 - Prefer giving them something (a true fact, a concrete picture, a fair concession) over only asking. Use ordinary honest conversation
   moves. You may use the sharper levers the participant agreed to (honest fear of real consequences, guilt about contradicting their own

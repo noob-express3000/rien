@@ -17,6 +17,10 @@ def _error_detail(err: Exception) -> str:
     return "unexpected error"
 
 
+class TurnDiscarded(Exception):
+    """A background turn finished after the person pressed Exit: its reply is never shown or recorded."""
+
+
 class EngineError(Exception):
     def __init__(self, status_code: int, code: str, message: str):
         super().__init__(message)

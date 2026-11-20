@@ -11,7 +11,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from datetime import datetime
 
 from . import clock, safety
-from .engine_common import EngineError
+from .engine_common import EngineError, TurnDiscarded
 from .folding import fold_events
 from .models import (
     EventType,
@@ -311,6 +311,10 @@ class ReplyMixin:
 
     def _emit(self, session: Session, state: SessionState, reply: str, tactic: Tactic,
               usages: list[Usage], rewrites: int = 0, extra: dict | None = None) -> dict:
+        if getattr(self._turn, "discard_if_ended", False):  # a background turn that finished after Exit: nothing is shown or recorded
+            fresh = self.store.get_session(session.session_id)
+            if fresh is not None and fresh.status not in (SessionStatus.ACTIVE,):
+                raise TurnDiscarded()
         if tactic == Tactic.SAFE_FALLBACK and reply == safety.SAFE_FALLBACK_MESSAGE:
             said = [t.text for t in self.store.list_turns(session.session_id) if t.speaker == Speaker.ENTITY]
             reply = safety.fallback_line(session.turn_count, said)  # never the same fixed line twice in a chat
