@@ -16,6 +16,8 @@
     "model_prices": "{\"openai.gpt-oss-20b\":{\"input_per_1k\":7e-05,\"output_per_1k\":0.0003},\"openai.gpt-oss-120b\":{\"input_per_1k\":0.00015,\"output_per_1k\":0.0006},\"moonshotai.kimi-k2.5\":{\"input_per_1k\":0.00072,\"output_per_1k\":0.0036},\"zai.glm-4.7\":{\"input_per_1k\":0.00072,\"output_per_1k\":0.00264}}",
     "budget_usd": 100,
     "budget_email": "",
-    "allowed_origins": ""
+    "allowed_origins": "",
+    "engine": "v2",
+    "async_turns": "1"
   }
 }
