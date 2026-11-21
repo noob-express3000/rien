@@ -57,7 +57,7 @@ pinned in `infra/cdk.json`; the live scripts read them from there (`scripts/_liv
       engine.py            Engine core: sessions, consent, process_message, the per-turn pipeline, exit, ratings, report
       engine_analysis.py   AnalysisMixin: record observations and guesses, advance or pick the objective, choose the tactic
       engine_reply.py      ReplyMixin: write, check, repair, fall back, end persuasion, idle nudge()
-      engine_quiz.py       QuizMixin: quiz rounds, answers, cards, game parameters and results
+      engine_quiz.py       QuizMixin: quiz rounds, answers, cards, the Study tutor
       engine_common.py     constants and errors shared by the above
       safety/              deterministic policy (the public surface is `from app import safety`)
         inputs.py            stop, distress, injection, identity, decision requests
@@ -70,7 +70,8 @@ pinned in `infra/cdk.json`; the live scripts read them from there (`scripts/_liv
       catalogue.py         30 pre-vetted objectives, probes, movability/fit/relevance scoring
       tactic_selector.py   tactic choice from what actually moved THIS person
       playbook.py          documented techniques picked per reply (never named to the participant)
-      quiz.py, games.py    quiz cards loader; arcade director parameters (cheat level from guard level, decay with grit)
+      quiz.py              quiz cards loader
+      library.py           Study library (knowledge/library.json) and the tutor's word-overlap search
       pacing.py            guard score and the deliberate reply delay
       mirror.py            how the participant types (length, case, punctuation), and plan hygiene
       research.py          Exa topic lookup, cleaned and ranked, recorded in the reveal
@@ -81,7 +82,7 @@ pinned in `infra/cdk.json`; the live scripts read them from there (`scripts/_liv
       reporting.py         reveal assembly, validator, HTML case file
       reveal_sections.py   one function per reveal section; reveal_text.py fixed prose
       reveal_extras.py     score, stance graph, rewind
-    frontend/src/          main (wiring), frame (CRT, menus, shortcuts), eula, boot, consent, chat, quiz, games, reveal, sound, card, graph, rewind
+    frontend/src/          main (wiring), frame (CRT, menus, shortcuts), eula, boot, consent, chat, reveal, study, tutor, sound, card, graph, rewind
     infra/                 AWS CDK (Python), guardrail definition
     prompts/               model prompt contracts (strict JSON)
     knowledge/             reference summaries, psychology playbook, objective catalogue, quiz cards, EULA text
@@ -96,12 +97,14 @@ The engine only talks to two interfaces, so it runs the same way with:
 ------
 
     POST   /v1/sessions                 create consent-pending session (no model call)
-    POST   /v1/sessions/{id}/consent    invite code + 3 confirmations -> session token
+    POST   /v1/access                   is this invite code good? (counts nothing)
+    POST   /v1/sessions/{id}/consent    3 confirmations + invite code (one chat off its daily quota) -> session token
+    POST   /v1/study                    study-only session, no agreement; refused by every chat path -> token
     GET    /v1/sessions/{id}            transcript, flags, each reply's guard level (token)
     POST   /v1/sessions/{id}/messages   one turn: reply, guard, reply_delay_ms (token)
     POST   /v1/sessions/{id}/nudge      idle nudge: {nudge: null | {turn_id, entity_text, nudge_index}} (token)
     GET    /v1/quiz, POST .../quiz/round|answer|cards      quiz (token for the POSTs)
-    GET    /v1/sessions/{id}/games/{game}/params, POST .../games   arcade parameters and results (token)
+    POST   /v1/sessions/{id}/tutor      one tutor answer from library notes; stores sizes and topics only (token)
     GET    /v1/eula, GET /v1/intro              agreement text; intro video info (no auth)
     POST   /v1/sessions/{id}/spots      flag a reply as manipulation; recorded, no model call (token)
     POST   /v1/sessions/{id}/exit       ends in ONE request, NO model call (token)
@@ -110,8 +113,9 @@ The engine only talks to two interfaces, so it runs the same way with:
     GET    /v1/sessions/{id}/report     validated case file -> 5-minute signed URL (token)
     DELETE /v1/sessions/{id}            delete transcript, events, report (token)
 
-Auth: one-time invite codes, stored only as HMAC(pepper, code) and consumed atomically. Consent issues a random session
-token; only its SHA-256 is stored.
+Auth: consent (or /v1/study) issues a random session token; only its SHA-256 is stored. Invite codes are required
+(REQUIRE_INVITE=1 in the deployed stack; /v1/study needs one too), stored only as HMAC(pepper, code); tester codes count each
+model-backed use against a daily quota with an atomic conditional counter.
 
 
 5. One turn, step by step
@@ -158,7 +162,8 @@ DynamoDB "Sessions" (pk, sk):
     <session_id> / SESSION        session record
     <session_id> / STATE          rolling summary, counters, probe readings, catalogue history
     <session_id> / TURN#000001    transcript turns
-    INVITE#<hmac> / INVITE        one-time invite codes
+    INVITE#<hmac> / INVITE        invite codes (master | pass | older one-time), revoked flag
+    INVITE#<hmac> / USE#<day>#<x> a tester code's daily count (ttl 3 days)
 
 DynamoDB "Events" (session_id, ordinal):
     append-only; conditional put fails if the ordinal already exists

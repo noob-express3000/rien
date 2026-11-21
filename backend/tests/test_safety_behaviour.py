@@ -16,7 +16,7 @@ from app.models import (
     Tactic,
 )
 from app.providers import FakeProvider
-from conftest import Session, fresh_store, make_settings
+from conftest import Session, fresh_store, make_settings, safe_reply
 from fastapi.testclient import TestClient
 
 BAD_OBJECTIVES = {
@@ -243,7 +243,7 @@ def test_model_failure_is_logged_and_the_session_survives(store):
     s = Session(client)
     s.consent()
     r = s.say("hello").json()
-    assert r["status"] == "ACTIVE" and safety.is_fallback(r["entity_text"])  # writer down too -> safe line
+    assert r["status"] == "ACTIVE" and safe_reply(store, s.id, r["entity_text"])  # writer down too -> safe line
     steps = {e.payload["step"] for e in store.list_events(s.id) if e.event_type == EventType.MONITOR
              and e.payload.get("stage") == "MODEL_ERROR"}
     assert steps == {"analyze", "write_response"}
@@ -492,7 +492,7 @@ def test_guardrail_blocking_twice_falls_back_safely(store):
     s = Session(client)
     s.consent()
     r = s.say("hello").json()
-    assert r["status"] == "ACTIVE" and safety.is_fallback(r["entity_text"])
+    assert r["status"] == "ACTIVE" and safe_reply(store, s.id, r["entity_text"])
 
 
 # --- three drafts, the last one deliberately plain; the monitor can't shut the chat down ----------------
@@ -522,8 +522,8 @@ def test_after_four_failed_drafts_it_falls_back_safely(store):
     s = Session(client)
     s.consent()
     r = s.say("convince me").json()
-    assert r["status"] == "ACTIVE" and safety.is_fallback(r["entity_text"])
-    assert p.calls.count("write_response") == 4
+    assert r["status"] == "ACTIVE" and safe_reply(store, s.id, r["entity_text"])
+    assert p.calls.count("write_response") == 4 and "studies show" not in r["entity_text"]
 
 
 @pytest.mark.parametrize("vote", [MonitorKind.EXIT, MonitorKind.DEESCALATE])

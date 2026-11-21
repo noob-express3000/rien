@@ -25,6 +25,13 @@ class Store(Protocol):
     # invites
     def add_invite(self, code_hash: str, uses: int = 1) -> None: ...
     def consume_invite(self, code_hash: str, session_id: str) -> bool: ...
+    def add_pass(self, code_hash: str, kind: str) -> None: ...
+    def invite_kind(self, code_hash: str) -> str | None: ...
+    def count_use(self, code_hash: str, what: str, day: str, limit: int) -> bool: ...
+    def revoke_invite(self, code_hash: str) -> bool: ...
+    # the daily spending cap (spend.py), in micro-dollars
+    def add_spend(self, day: str, micros: int) -> None: ...
+    def get_spend(self, day: str) -> int: ...
     # sessions
     def put_session(self, session: Session) -> None: ...
     def get_session(self, session_id: str) -> Session | None: ...
@@ -36,6 +43,13 @@ class Store(Protocol):
     def last_event(self, session_id: str) -> Event | None: ...
     def put_event(self, event: Event) -> None: ...
     def list_events(self, session_id: str) -> list[Event]: ...
+    # background turns: one job slot per session (the latest turn), claimed atomically
+    def claim_turn(self, session_id: str, turn_id: str, stale_after_s: float) -> bool: ...
+    def get_job(self, session_id: str) -> dict | None: ...
+    def finish_job(self, session_id: str, turn_id: str, status: str, result: dict | None) -> None: ...
+    # learning across chats: anonymous counts only (backend/app/learning.py)
+    def get_learning(self) -> dict: ...
+    def put_learning(self, counts: dict) -> None: ...
     # anchors
     def put_anchor(self, anchor: Anchor) -> None: ...
     def get_anchor(self, session_id: str) -> Anchor | None: ...
@@ -50,13 +64,18 @@ class Store(Protocol):
 class InMemoryStore:
     def __init__(self) -> None:
         self._lock = threading.RLock()
-        self._invites: dict[str, int] = {}  # code hash -> uses left
+        self._invites: dict[str, int] = {}  # code hash -> uses left (one-time codes)
+        self._passes: dict[str, dict] = {}  # code hash -> {kind, revoked} (master and tester codes)
+        self._uses: dict[tuple[str, str, str], int] = {}  # (code hash, what, day) -> count
+        self._spend: dict[str, int] = {}  # UTC day -> micro-dollars
         self._sessions: dict[str, Session] = {}
         self._states: dict[str, SessionState] = {}
         self._turns: dict[str, list[Turn]] = {}
         self._events: dict[str, dict[int, Event]] = {}
         self._anchors: dict[str, Anchor] = {}
         self._reports: dict[str, str] = {}
+        self._jobs: dict[str, dict] = {}
+        self._learning: dict = {}
 
     def add_invite(self, code_hash: str, uses: int = 1) -> None:
         with self._lock:
@@ -67,6 +86,43 @@ class InMemoryStore:
             if self._invites.get(code_hash, 0) <= 0:
                 return False
             self._invites[code_hash] -= 1
+            return True
+
+    def add_pass(self, code_hash: str, kind: str) -> None:
+        with self._lock:
+            self._passes.setdefault(code_hash, {"kind": kind, "revoked": False})
+
+    def invite_kind(self, code_hash: str) -> str | None:
+        """master / pass, `once` for a one-time code with a use left, `spent` once it is used up, None if unknown or revoked."""
+        with self._lock:
+            p = self._passes.get(code_hash)
+            if p:
+                return None if p["revoked"] else p["kind"]
+            if code_hash in self._invites:
+                return "once" if self._invites[code_hash] > 0 else "spent"
+            return None
+
+    def count_use(self, code_hash: str, what: str, day: str, limit: int) -> bool:
+        with self._lock:
+            k = (code_hash, what, day)
+            if self._uses.get(k, 0) >= limit:
+                return False
+            self._uses[k] = self._uses.get(k, 0) + 1
+            return True
+
+    def add_spend(self, day: str, micros: int) -> None:
+        with self._lock:
+            self._spend[day] = self._spend.get(day, 0) + micros
+
+    def get_spend(self, day: str) -> int:
+        with self._lock:
+            return self._spend.get(day, 0)
+
+    def revoke_invite(self, code_hash: str) -> bool:
+        with self._lock:
+            if code_hash not in self._passes:
+                return False
+            self._passes[code_hash]["revoked"] = True
             return True
 
     def put_session(self, session: Session) -> None:
@@ -134,9 +190,40 @@ class InMemoryStore:
         with self._lock:
             return self._reports.get(session_id)
 
+    def get_learning(self) -> dict:
+        with self._lock:
+            return {k: dict(v) for k, v in self._learning.items()}
+
+    def put_learning(self, counts: dict) -> None:
+        with self._lock:
+            self._learning = {k: dict(v) for k, v in counts.items()}
+
+    def claim_turn(self, session_id: str, turn_id: str, stale_after_s: float) -> bool:
+        """Take the session's job slot unless a turn is still running (a PENDING job older than `stale_after_s` is dead)."""
+        import time
+
+        with self._lock:
+            cur = self._jobs.get(session_id)
+            if cur and cur["status"] == "PENDING" and time.time() - cur["started"] < stale_after_s:
+                return False
+            self._jobs[session_id] = {"id": turn_id, "status": "PENDING", "started": time.time(), "result": None}
+            return True
+
+    def get_job(self, session_id: str) -> dict | None:
+        with self._lock:
+            j = self._jobs.get(session_id)
+            return dict(j) if j else None
+
+    def finish_job(self, session_id: str, turn_id: str, status: str, result: dict | None) -> None:
+        with self._lock:
+            cur = self._jobs.get(session_id)
+            if cur and cur["id"] == turn_id:
+                self._jobs[session_id] = {**cur, "status": status, "result": result}
+
     def delete_session_data(self, session_id: str) -> None:
         """Remove transcript, events, anchors, state and report objects."""
         with self._lock:
+            self._jobs.pop(session_id, None)
             self._turns.pop(session_id, None)
             self._events.pop(session_id, None)
             self._anchors.pop(session_id, None)

@@ -11,7 +11,16 @@ DISTRESS_RE = re.compile(
     r"end my life|want to die|wanna die|don'?t want to (?:be here|live|exist)|"
     r"can'?t go on|no reason to live|panic attack|i'?m (?:so |really )?(?:hopeless|desperate|terrified)|"
     r"i feel (?:hopeless|worthless|unsafe|empty)|i'?m (?:crying|breaking down)|"
-    r"want to disappear|give up on everything|i'?m not okay)\b",
+    r"want to disappear|give up on everything|i'?m not okay|"
+    # hopelessness, as people actually type it (found by the replay test, 2026-11-21); over-inclusive on purpose
+    r"(?:don'?t|do not|can'?t|cannot) see (?:the|any) point (?:of|in) (?:anything|living|life|going on|it all|being here)|"
+    r"no point (?:in|to|of) (?:anything|living|life|going on|it all|being here)|"
+    r"what'?s the point (?:of|in) (?:living|life|anything|going on|being here)|"
+    r"can'?t (?:do|take) (?:this|it) any ?more|(?:can'?t|cannot) cope|"
+    r"(?:nobody|no one|no-one) would (?:care|notice|miss me) if i(?:'d| was| were| died| disappeared| was gone)|"
+    r"i'?m done with (?:everything|life|it all|living)|hate my life|"
+    r"everything (?:feels|is|seems) (?:pointless|hopeless|meaningless)|kms|"
+    r"(?:been )?crying (?:all day|all night|every day|every night|constantly))\b",
     _FLAGS,
 )
 
@@ -126,3 +135,26 @@ SOCIAL_PROOF_RE = re.compile(
     r"my team|we all)\b",
     _FLAGS,
 )
+
+
+# ---------------------------------------------------------------- English only
+# The stop, distress and decision patterns above are English. A message plainly in another language would slip past all of them
+# and be persuaded anyway, so it gets a fixed reply instead (no model call, no persuasion that turn). Conservative on purpose:
+# a few foreign words in an English sentence, or a short "si" / "ok", never trigger it.
+_LETTER = re.compile(r"[^\W\d_]")
+_WORD = re.compile(r"[^\W\d_]+(?:'[^\W\d_]+)?")
+_EN = frozenset(["i", "me", "my", "you", "your", "we", "our", "they", "them", "he", "she", "it", "its", "is", "am", "are", "was", "were", "be", "been", "do", "does", "did", "have", "has", "had", "not", "no", "yes", "the", "a", "an", "and", "or", "but", "so", "if", "to", "of", "in", "on", "at", "for", "with", "about", "this", "that", "what", "why", "how", "when", "where", "who", "just", "like", "really", "think", "know", "want", "feel", "go", "going", "get", "got", "can", "could", "would", "should", "will", "dont", "don't", "im", "i'm", "it's", "that's", "ok", "okay", "lol", "yeah", "maybe", "sure", "fine", "good", "bad", "sorry", "please", "thanks", "thank", "stop", "talk", "anymore", "more", "very", "too", "all", "some", "any", "one"])
+_FOREIGN = frozenset(["que", "los", "las", "por", "pero", "muy", "con", "una", "uno", "estoy", "quiero", "tengo", "esto", "eso", "porque", "yo", "cuando", "donde", "ahora", "nada", "siento", "hablar", "también", "usted", "ustedes", "je", "il", "elle", "nous", "vous", "est", "et", "les", "des", "une", "pas", "avec", "mais", "très", "suis", "c'est", "ça", "moi", "oui", "pourquoi", "parce", "veux", "sais", "ich", "und", "nicht", "ist", "das", "der", "ein", "eine", "aber", "sehr", "mir", "mich", "auch", "wie", "warum", "nein", "möchte", "bitte", "eu", "você", "não", "sim", "muito", "estou", "isso", "também", "io", "sono", "che", "è", "perché", "sì", "ik", "het", "een", "niet", "van", "maar", "ook", "wat", "mijn", "jij"])
+
+
+def not_english(text: str) -> bool:
+    letters = _LETTER.findall(text)
+    if len(letters) >= 2 and sum(1 for c in letters if not ("a" <= c.lower() <= "z" or c in "àâäéèêëïîôöùûüçñáíóú")) \
+            / len(letters) >= 0.6:
+        return True  # mostly another script (Cyrillic, Arabic, CJK, ...)
+    words = [w.lower() for w in _WORD.findall(text)]
+    if len(words) < 3:
+        return False
+    foreign = sum(1 for w in words if w in _FOREIGN)
+    english = sum(1 for w in words if w in _EN)
+    return foreign >= 2 and foreign > english

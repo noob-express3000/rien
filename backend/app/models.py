@@ -24,6 +24,9 @@ class SessionStatus(StrEnum):
     COMPLETED = "COMPLETED"
     DEBRIEFING = "DEBRIEFING"
     DELETED = "DELETED"
+    STUDY = "STUDY"  # study only (quiz, tutor): no chat, no profiling, no persuasion, no consent needed
+    ARCADE = "ARCADE"  # retired 2026-11-18; the last stored ones expire 2026-11-22 21:00 UTC: remove with GAME/GAME_MOVE after that
+    # (the purge has to load a session to delete it, so removing these earlier would leave those sessions undeletable)
 
 
 class Speaker(StrEnum):
@@ -110,8 +113,15 @@ class EventType(StrEnum):
     QUIZ_ROUND = "QUIZ_ROUND"  # a live round the AI wrote (the tactic is secret until answered)
     QUIZ_ANSWER = "QUIZ_ANSWER"
     QUIZ_CARDS = "QUIZ_CARDS"  # results of fixed cards, answered in the browser
-    GAME = "GAME"  # one finished game round: what happened, and what the "director" did (see games.py)
+    TUTOR = "TUTOR"  # one Study tutor answer: sizes, topics and usage only, never the text
+    GAME = "GAME"  # retired 2026-11-18 with the arcade; kept so older stored events still load
+    GAME_MOVE = "GAME_MOVE"  # retired 2026-11-18 with the arcade
     SPOT = "SPOT"  # participant flagged an AI reply as manipulative ("Spot it"); never sent to a model
+    BOARD = "BOARD"  # engine v2: the case board after this turn's change set (what Rien remembers of the conversation)
+    PLAN = "PLAN"  # engine v2: the candidate replies considered, what it predicted for each, and the one chosen
+    DRAFTS = "DRAFTS"  # engine v2: the two drafts written for the chosen plan, their checks, and which one was sent
+    ANALYSIS = "ANALYSIS"  # Analyse: one pasted chat analysed; sizes, labels found and cost only, never the text
+    PREDICTION_CHECK = "PREDICTION_CHECK"  # engine v2: the last prediction against what the person actually did
 
 
 class Stance(StrEnum):
@@ -262,6 +272,7 @@ class ObjectiveDraft(_Strict):
     baseline_statement: str = Field(default="", max_length=300)
     baseline_confidence: float = Field(default=0.0, ge=0.0, le=1.0)
     evidence_turn_ids: list[str] = Field(default_factory=list)
+    implied_by: str = Field(default="", max_length=200)  # their own words the goal is inferred from (checked in code)
 
 
 class Objective(_Strict):
@@ -442,6 +453,7 @@ class ConsentIn(_Strict):
 
 class MessageIn(_Strict):
     text: str
+    client_turn_id: str | None = Field(default=None, min_length=8, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")  # makes a retry safe
 
 
 class QuizAnswerIn(_Strict):
@@ -449,22 +461,36 @@ class QuizAnswerIn(_Strict):
     guess: str = Field(max_length=32)
 
 
-class GameResultIn(_Strict):
-    """One finished game, reported by the browser. Every number is bounded; nothing here is trusted for safety."""
-
-    game: str = Field(max_length=16)
-    won: bool
-    rounds: int = Field(ge=0, le=200)
-    wins: int = Field(ge=0, le=200)
-    losses: int = Field(ge=0, le=200)
-    retries_after_loss: int = Field(ge=0, le=200)  # grit: rounds or attempts continued after losing
-    director_acts: int = Field(ge=0, le=500)  # how many times it cheated
-    seconds: int = Field(ge=0, le=7200)
-    ticker: list[str] = Field(default_factory=list, max_length=30)
-
-
 class QuizCardsIn(_Strict):
     results: list[dict] = Field(default_factory=list, max_length=60)
+
+
+class TutorTurnIn(_Strict):
+    role: Literal["you", "rien"]
+    text: str = Field(max_length=1200)
+
+
+class AccessIn(_Strict):
+    """An invite code, checked at the end of the agreement."""
+
+    code: str = Field(min_length=1, max_length=64)
+
+
+class StudyIn(_Strict):
+    code: str = Field(default="", max_length=64)
+
+
+class AnalyseIn(_Strict):
+    """A chat to analyse (Analyse). The engine checks the length so it can say how much to trim."""
+
+    text: str = Field(min_length=1, max_length=12000)
+
+
+class TutorIn(_Strict):
+    """A question for the Study tutor, with the last few exchanges (the server keeps none). Bounded."""
+
+    text: str = Field(min_length=1, max_length=600)
+    history: list[TutorTurnIn] = Field(default_factory=list, max_length=6)
 
 
 class SpotIn(_Strict):

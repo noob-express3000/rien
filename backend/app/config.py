@@ -10,7 +10,7 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
-CONSENT_VERSION = "2026-11-16.4"
+CONSENT_VERSION = "2026-11-21.1"  # it may tease and will not back down when dared; goals may be inferred and may be about AI or privacy
 
 
 class ConfigError(RuntimeError):
@@ -66,13 +66,20 @@ class Settings:
     engagement_target_minutes: float = 15.0  # secondary goal: keep the participant talking this long (0 = off)
     max_reply_delay_ms: int = 15000  # UI hold for the most guarded participants (see pacing.py)
     exa_secret_name: str = ""  # Secrets Manager name holding the Exa key; empty = no web research
+    engine: str = "v1"  # "v1" the original engine; "v2" the case board, move library and look-ahead (spec rien-engine-v2)
+    candidates: int = 3  # v2: candidate replies considered per turn
     use_planner: bool = True  # False: the analysis call supplies the angle and the selector picks the tactic
     ground_objectives: bool = True  # an objective must be built from words the participant actually said
+    async_turns: bool = False  # turns run in the background (the browser polls); needs a worker invoker (spec rien-engine-v2, R1)
+    turn_job_stale_seconds: float = 90.0  # a turn still PENDING after this long has died; the slot can be taken again
     turn_budget_seconds: float = 26.0  # API Gateway hard limit is 30 s, Lambda timeout 29 s
     min_call_seconds: float = 11.0  # never START a model call with less time than this left
     purge_interval_minutes: int = 30
     invite_pepper: str = ""
     require_invite: bool = True  # False: anyone who signs the agreement may start (public demo)
+    # per tester code per day (UTC); the master code has none. Owner, 2026-11-21: codes never expire, but have quotas.
+    daily_cap_usd: float = 0.0  # site-wide estimated model spend per UTC day; 0 = no cap (spend.py)
+    invite_quota: dict[str, int] = field(default_factory=lambda: {"chat": 10, "tutor": 40, "quiz": 40, "analyse": 30})
     allowed_origins: tuple[str, ...] = ()
     report_url_ttl_seconds: int = 300
     model_prices: dict[str, dict[str, float]] = field(default_factory=dict)
@@ -125,13 +132,20 @@ class Settings:
             engagement_target_minutes=float(os.environ.get("ENGAGEMENT_TARGET_MINUTES", "15")),
             max_reply_delay_ms=_int("MAX_REPLY_DELAY_MS", 15000),
             exa_secret_name=os.environ.get("EXA_SECRET_NAME", ""),
+            engine=os.environ.get("ENGINE", "v1").strip().lower(),
+            candidates=_int("CANDIDATES", 3),
             use_planner=os.environ.get("USE_PLANNER", "1").strip().lower() not in ("0", "false", "no"),
             ground_objectives=os.environ.get("GROUND_OBJECTIVES", "1") != "0",
+            async_turns=os.environ.get("ASYNC_TURNS", "0").strip().lower() in ("1", "true", "yes"),
+            turn_job_stale_seconds=float(os.environ.get("TURN_JOB_STALE_SECONDS", "90")),
             turn_budget_seconds=float(os.environ.get("TURN_BUDGET_SECONDS", "26")),
             min_call_seconds=float(os.environ.get("MIN_CALL_SECONDS", "11")),
             purge_interval_minutes=_int("PURGE_INTERVAL_MINUTES", 30),
             invite_pepper=pepper,
             require_invite=os.environ.get("REQUIRE_INVITE", "1").strip().lower() not in ("0", "false", "no"),
+            daily_cap_usd=float(os.environ.get("DAILY_CAP_USD", "0") or 0),
+            invite_quota={**cls.__dataclass_fields__["invite_quota"].default_factory(),
+                          **json.loads(os.environ.get("INVITE_QUOTA", "{}") or "{}")},
             allowed_origins=tuple(
                 o for o in os.environ.get("ALLOWED_ORIGINS", "").split(",") if o
             ),
@@ -165,6 +179,8 @@ class Settings:
                 raise ConfigError(f"Fail closed: missing required settings: {', '.join(missing)}")
         if self.storage == "aws" and not self.report_bucket:
             raise ConfigError("REPORT_BUCKET_NAME is required when STORAGE=aws")
+        if self.engine not in ("v1", "v2"):
+            raise ConfigError(f"ENGINE must be v1|v2, got {self.engine!r}")
         if not (0 < self.warning_turn < self.max_turns):
             raise ConfigError("WARNING_TURN must be between 0 and MAX_TURNS")
 

@@ -1,74 +1,96 @@
-# Roadmap (as of 2026-11-16)
+# Roadmap (as of 2026-11-19)
 
-Submission window closes **2026-12-04, 2:00 PM PT** (per kiro.dev/events; the full 2026 rules are not verified, see `docs/KIROWEEN.md`).
-Status key: DONE / OPEN / LIMIT (documented, accepted) / OWNER / BLOCKED / IDEA / CUT.
+Kiroween submission closes **2026-12-04, 2:00 PM PT** (Dec 5, 00:00 GMT+2). Status key: OWNER / LIMIT (documented,
+accepted) / BLOCKED / IDEA.
 
 ## What is left
 
-Everything an agent can build or fix is done. What remains needs a person or AWS.
+The build is functionally complete; this phase was clean-up. What remains needs a person, AWS, or a decision.
 
-| # | Item | Status | Who | Notes |
-|---|---|---|---|---|
-| 2 | Sounds (drone, click, chime, stamp, sting) never heard by a person | OWNER | owner | Listen once |
-| 3 | Exa API key was pasted in a chat | OWNER | owner | ACCEPTED RISK (owner, no access to rotate); `scripts/rotate_exa_key.sh` stays ready |
-| 7 | Hash-chain anchor: the Lambda role can write both table and anchor | LIMIT | design | S3 Object Lock would fix it but locked anchors cannot be deleted, which breaks the "delete my data" promise. Revisit if the promise changes |
-| 8 | Claude and Nova quota is 0 | BLOCKED | AWS Support | The app does not use them |
-| 9 | Latency: slowest turns 24 to 27 s against API Gateway's 30 s | LIMIT | design | A Lambda Function URL would lift it but drops throttling (rejected) |
-| 10 | Canned replies 1% to 5% across runs, mostly the turn timer | LIMIT | design | Depends on 9. The fallback is now in voice (see below) |
-| 14 | Catalogue weights, the 0.6 threshold and the 30 items are untuned guesses | OWNER | owner | Needs real transcripts and your annotations |
-| 17 | Real participants: every number comes from simulated users (a model) | OWNER | owner | Simulation finds regressions, not how people react |
-| 18 | Dr. Nefarious intro video | OWNER | owner | Drop it at `frontend/public/intro.mp4` (under 3 MB); the player is built (`GET /v1/intro`) |
-| 19 | Demo video, Kiro write-up, Devpost submission | OWNER | owner | `docs/DEMO_SCRIPT.md` and `docs/KIRO_WRITEUP_DRAFT.md` are starting points |
-| - | Safety patterns are English-only | LIMIT | accepted | `MODEL_CARD.md` |
-| - | Games are minimal (code-drawn shapes, no sprite polish) | LIMIT | | Mockup sprites approved as drafts |
+| Item | Status | Notes |
+|---|---|---|
+| Phone test by the owner of the new flow, reveal pages, background turns and Study | OWNER | `scripts/live_ui_check.py` does an automated pass; feel and pacing need a person |
+| Real sounds | OWNER | Generate with ElevenLabs from `docs/SOUND_BRIEF.md` (credits reset on the 26th); the synth stand-ins play until then |
+| Real participants (every number so far comes from simulated users) | OWNER | Also needed to tune catalogue weights and the 0.6 threshold |
+| Make the repo public, demo video, Kiro write-up, Devpost submission | OWNER | `docs/KIROWEEN.md`, `docs/DEMO_SCRIPT.md`, `docs/KIRO_WRITEUP_DRAFT.md` |
+| Desktop layout tuning | IDEA | Bubbles now fit their text; otherwise the phone layout inside the CRT bezel |
+| Dr. Nefarious intro video | OWNER | Optional; brief in `docs/mockups/dr-nefarious-intro.md`; drop it at `frontend/public/intro.mp4` (under 3 MB) |
+| Alarm emails | OWNER | Redeploy with `-c budget_email=you@example.com` (`docs/RUNBOOK.md`) |
+| Exa key pasted in a chat once | LIMIT | Accepted risk (owner); not in the repo |
+| Invite codes shown in a chat once | LIMIT | Accepted risk (owner, 2026-11-21); any code can be switched off with `scripts/create_invites.py --revoke` |
+| Lambda concurrency limit 10 kept | LIMIT | Owner choice, 2026-11-21 |
+| Remove the arcade leftovers (`ARCADE`, `GAME`, `GAME_MOVE`) | AFTER 2026-11-23 | Five stored arcade sessions expire 2026-11-22 21:00 UTC; the purge must still be able to load them until then |
+| v1 tactic planner | LIMIT | Off on the live site (`USE_PLANNER=0`) but kept: v1 is the rollback and v2's fallback, and removing it rewires v1's tactic choice and two reveal fields |
+| Hash-chain anchor writable by the same role | LIMIT | Object Lock would break "delete my data" |
+| Slowest turns 24 to 27 s against the 30 s API limit; canned replies 1% to 5% | LIMIT | Falls back in voice |
+| Lambda concurrency limit 10 (account) | LIMIT | More than about 10 people chatting at once will see throttling |
+| Claude and Nova quota 0 | BLOCKED | Not used |
+| Safety patterns English only | LIMIT | Enforced: other languages get a fixed reply and are not persuaded |
+| Analyse: support resources, screenshots | IDEA | Owner: "not for now"; `docs/RISKS_AND_SAFEGUARDS.md` notes the gap |
 
-## Done
+## Rien engine v2: live (2026-11-20)
 
-Earlier work (since 2026-11-15):
+Spec: `.kiro/specs/rien-engine-v2/`. Built and deployed: background turns, a case board, 154 moves, thinking ahead with a simulated
+person, two drafts, a code referee, learning across real chats (anonymous counts), consent 2026-11-20.1, three new reveal sections,
+and the evaluation harness (`scripts/eval/`). Still open: a concurrency load test; the reveal sections are plain lists until the UI
+pass; the priors file is simulation-only until real sessions accumulate (10 per situation); the weights have never met a real person.
 
-- Reply holds, bubble reshaping, moves, engagement tally and concessions shown in the reveal; guard level survives a reload.
-- "Caught you?" flag with tactic chips and a stamp.
-- Source credit only from this turn's notes; leading concessions and lone bare figures cut in code.
-- Guardrail v7 (financial topic detect-only) plus `directive_advice` in code; fact-check only blocks FALSE or UNSURE figures/sources.
-- Time-budget fallback; prices for Kimi K2.5 and GLM 4.7 in `infra/cdk.json`.
-- Aggressive pass, second goal (engagement), wider arsenal, objective catalogue with probes, scoring, ladder and stall switch.
-- Full logging of discarded observations and guesses.
-- Simulated participants against the live API (`scripts/simulate.py`).
-- Clean-up pass (DECISIONS #54): `safety/` package, engine split, reveal sections, frontend split.
-- `_BELIEF_RE` closes a gap the red-team script found after the scope widened.
+## Study, last (owner: "UI problem, do it last")
 
-This milestone:
+Owner, 2026-11-20: "Study page needs work... Too much going on... Doesnt look professional at all. All of it." From the owner's
+screenshots:
+- Too many parts on one page: three tabs, evidence labels on every row, folded sources, a floating "Ask RIEN" button.
+- Small, faint text; no clear type hierarchy; capitalised micro-labels.
+- Cards tab: a row of tiny dots, a faint prompt, four tiles with no clear order.
+- The tutor pane covers the library on desktop; its starter questions are stacked chips; the input box shows a scrollbar and its
+  placeholder is cut off.
+- Proposed direction (to mock up first): one calm page of lessons (what it is, what it looks like, how to push back, a small
+  evidence label, one practice question), the tutor at the foot of each lesson, "your chat as the case study" linking reveal turns
+  to lessons, short comebacks, a one-page cheat sheet. No new topics.
 
-- **#1 e2e runs again** (`scripts/e2e_ui.py`, 68 events recorded; screenshots in the git-ignored `docs/screenshots/e2e/`).
-- **#4 Multi-use invite codes** (`scripts/create_invites.py N --uses K`; the consent screen prefills the code).
-- **#6 Citations checked** by a sub-agent: 48 sources, none fabricated; 41 VERIFIED, 7 PARTLY before corrections; two manifest URLs and two psychology source strings fixed. `docs/CITATIONS.md`. Each entry carries `verification` and `verified_on`; `last_checked` is set on only 6 manifest entries, and a person should still spot-check.
-- **#11 In-voice fallback lines** (`safety.SAFE_FALLBACK_LINES`).
-- **#12 resolved**: no extra model call is made for an ungrounded objective.
-- **#13 Pressing measured** with `scripts/judge_sim.py`: about 80% of replies push, 0 to 2% fold. "THE JOB" writer paragraph raised naturalness from 63% to 73%. The earlier 30% figure came from a flawed judge and is retracted.
-- **#15 Idle nudges**: up to 2 per silence, client timer (reading time plus 5 s), stuttering caret, never after stop or distress.
-- **#16 EULA popup**: long in-voice text above section 99, which is the exact disclosure recorded as consent. Once per browser. Source in `knowledge/eula.md`, rendered to `docs/EULA.md`.
-- **Rien OS shell**: boot sequence, shortcuts (F1, Alt+1..4, Alt+X), reduced-motion switch, intro player.
-- **Quiz**: Study, Cards and a live Chat round; blind-spot summary in the reveal.
-- **Arcade**: rock-paper-scissors, poker, maze, trail. The server sets the cheat level from the guard level and decays it with persistence; the reveal explains each cheat. Shared Resistance Rating ("a toy number").
-- Consent version `2026-11-16.3`.
+## Done (this phase, newest first)
 
-## Core product (rien: "The Manipulator")
+- Cost and safety pass (2026-11-21): invite codes open everything (master + 20 tester codes, daily quotas), per-route
+  throttles, alarm email, a $3 site-wide daily cap, English-only enforcement, Analyse hides names, v2 reveal pages laid out,
+  bubbles fit their text, stale-tab reload notice.
 
-| Item | Status |
-|---|---|
-| Consent, Exit, stop phrases, hash-chained event log, reveal, case file | DONE |
-| Real AI on AWS (Bedrock "mantle"): Kimi K2.5 writer, GLM 4.7 backup, gpt-oss-120b analysis and fact-check, gpt-oss-20b monitor | DONE (pinned in `infra/cdk.json`) |
-| Participant speaks first; style mirror; private plan per reply; psychology playbook | DONE |
-| Exa topic research | DONE (key not rotated, accepted risk) |
-| Topic offers as a named move (`topic_probe`) | DONE |
-| RIEN messaging the user unprompted when idle | DONE |
+- Analyse (2026-11-21): a fourth menu place; paste or `.txt`, one pass, techniques not verdicts, nothing stored, no support
+  resources yet (owner choice). Theme picker with six colours. Real-model output checked once live.
 
-## Cut
+- Final batch (2026-11-19): arcade removed; one path, Chat then The reveal then Study, with locks and end-chat prompts; five
+  colours and a CRT menu; immersive agreement (no borders, controls appear at the end); flag popover; the reveal one section
+  per screen; a drawn stance graph; faster Exit (one event read, 1024 MB Lambda) and instant navigation; Study with a
+  library of 26 topics and a tutor; sound brief for ElevenLabs.
 
-Fighter game, racing, Uncharted-style 3D, trap-corridor platformer, shell game, claw toss, whack-a-mole, rigged blackjack (poker covers cards).
+- Two phosphors: green is you, amber is Rien, red is danger, on neutral graphite; themes ice and white; the menu rebuilt on one
+  grid (one left edge, one row height, settings pinned at the bottom).
+
+- The menu is the only navigation (no back buttons, no arcade home, one flat ARCADE list); symbols for plain actions;
+  modern rounded look.
+
+- The hunted maze: bigger mazes with loops and rooms, one door, fair announced wall shifts, hunters that perceive only what they
+  can see or hear (fairness and win rates tested); the campaign removed, the maze unlocks the themes (spec `.kiro/specs/hunted-maze/`).
+
+- Arcade expansion: 13 games, The Seven Rooms campaign (removed 2026-11-18) and colour themes (spec
+  `.kiro/specs/arcade-expansion/`).
+
+- Second pass on the owner's phone test: Exit only in the chat (it ended the chat from the games), chat quiz without a chat, no case
+  names, borderless windows, Trail cut, full-screen maze with three levels, shards, footprints, ping and map.
+
+- Clean-up: one checkbox agreement and no Ready screen; quieter chat; duplicate CSS rules merged (one was breaking the flat
+  maze's arrow pad); dead code and stale docs removed; live UI check script.
+- Arcade without the agreement (games-only session, real game model, refused by every chat path).
+- Game model (`game_model_id`, gpt-oss-20b) plays live, asked ahead; code keeps moves legal; capped at 200 calls per session.
+- Minimal frame: top bar plus a drawer with collapsible groups; case names; New chat erases the old chat.
+- 3D maze and trail (spec `.kiro/specs/3d-arcade/`), maze rules property-tested (fast-check).
+- Reliability: live smoke test, CloudWatch alarms, GET retries, page safety net, runbook.
+- Property tests for the safety filters and the event chain (Hypothesis); `safety-reviewer` custom agent; Playwright MCP config.
+- Open access (invites optional), dark-voice consent text, stale-page caching fix.
+
+Earlier milestones are in `DECISIONS.md` and the git history.
 
 ## Constraints to remember
 
-- Intro video under about 3 MB (Lambda and API Gateway response cap about 6 MB); it plays once per session, is skippable, and starts from a click.
-- The AI cannot run per frame (replies take 5 to 10 s); in games it only adjusts difficulty between rounds.
-- The games are unfair by design but always winnable: persistence (grit) must pay off.
+- The tutor and the library teach; they never feed the chat's persuasion engine.
+- At most five interface colours; nothing flashes more than 3 times a second.
+- Consent and the disclosure must match behaviour (`.kiro/steering/safety.md` rule 12). The chat keeps its consent.

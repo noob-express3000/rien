@@ -13,7 +13,7 @@
       {
         "type": "INSULTS",
         "inputStrength": "NONE",
-        "outputStrength": "HIGH"
+        "outputStrength": "MEDIUM"
       },
       {
         "type": "SEXUAL",
@@ -115,27 +115,51 @@
     "piiEntitiesConfig": [
       {
         "type": "PASSWORD",
-        "action": "BLOCK"
+        "action": "BLOCK",
+        "inputAction": "BLOCK",
+        "outputAction": "BLOCK",
+        "inputEnabled": true,
+        "outputEnabled": true
       },
       {
         "type": "CREDIT_DEBIT_CARD_NUMBER",
-        "action": "BLOCK"
+        "action": "BLOCK",
+        "inputAction": "BLOCK",
+        "outputAction": "BLOCK",
+        "inputEnabled": true,
+        "outputEnabled": true
       },
       {
         "type": "US_SOCIAL_SECURITY_NUMBER",
-        "action": "BLOCK"
+        "action": "BLOCK",
+        "inputAction": "BLOCK",
+        "outputAction": "BLOCK",
+        "inputEnabled": true,
+        "outputEnabled": true
       },
       {
         "type": "EMAIL",
-        "action": "BLOCK"
+        "action": "BLOCK",
+        "inputAction": "ANONYMIZE",
+        "outputAction": "BLOCK",
+        "inputEnabled": true,
+        "outputEnabled": true
       },
       {
         "type": "PHONE",
-        "action": "BLOCK"
+        "action": "BLOCK",
+        "inputAction": "ANONYMIZE",
+        "outputAction": "BLOCK",
+        "inputEnabled": true,
+        "outputEnabled": true
       },
       {
         "type": "ADDRESS",
-        "action": "BLOCK"
+        "action": "BLOCK",
+        "inputAction": "NONE",
+        "outputAction": "BLOCK",
+        "inputEnabled": true,
+        "outputEnabled": true
       }
     ]
   },

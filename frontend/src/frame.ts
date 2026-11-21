@@ -1,7 +1,12 @@
-// The permanent CRT frame: options pane, secondary options pane and the canvas every view draws into.
-import { api, ApiError, saved, type Saved, type Status } from "./api";
+// The permanent frame: a full-screen canvas under one quiet top bar (the menu button, the view's own label, and Exit in the
+// chat). The menu is the only navigation. It is one path, in order (owner, 2026-11-18): Chat, then The reveal, then Study.
+// The reveal opens once a chat has ended; Study opens once you have been through a reveal. Opening either during a live chat
+// asks first, because it ends the chat.
+import { ApiError, api, saved, type Saved, type Status } from "./api";
 import { clear, el } from "./dom";
+import { icon, type IconName } from "./icon";
 import { sound } from "./sound";
+import { DEFAULT_THEME, THEMES, type Theme } from "./themes";
 
 const root = document.getElementById("app") as HTMLElement;
 export const ENDED: Status[] = ["DEBRIEFING", "EXITED", "COMPLETED"];
@@ -9,11 +14,11 @@ export const ENDED: Status[] = ["DEBRIEFING", "EXITED", "COMPLETED"];
 /** Set by main.ts, so the frame's menus can open views without importing them (no import cycle). */
 export const routes: {
   consent: () => Promise<void>;
-  reveal: (s: Saved, anchor?: string) => Promise<void>;
-  quiz: (mode: "study" | "cards" | "chat") => Promise<void>;
+  reveal: (s: Saved) => Promise<void>;
+  study: () => Promise<void>;
+  analyse: () => Promise<void>;
   resume: () => Promise<void>;
-  game: (game: "rps" | "poker" | "maze" | "trail") => Promise<void>;
-} = { consent: async () => {}, reveal: async () => {}, quiz: async () => {}, resume: async () => {}, game: async () => {} };
+} = { consent: async () => {}, reveal: async () => {}, study: async () => {}, analyse: async () => {}, resume: async () => {} };
 
 // Browsers only allow audio after a gesture; any click (e.g. after a reload) unlocks it.
 document.addEventListener("pointerdown", () => sound.unlock(), { once: false, passive: true });
@@ -23,120 +28,195 @@ document.addEventListener("click", (ev) => {
   if (b && !(b as HTMLButtonElement).disabled) sound.click();
 }, true);
 
-// CRT frame (permanent): a program rail (a tab bar on phones) and the canvas. A program's own options live in a picker on
-// the canvas, and the small settings live behind one menu button, so the screen holds only what you need right now.
+export type Place = "chat" | "reveal" | "study" | "analyse";
 
-type Menu = "CHAT" | "ARCADE" | "QUIZ" | "INTEL";
-interface Item { label: string; note: string; run?: () => void }
+const ui: { s: Saved | null; status: Status | null; here: Place; exit: ((then?: () => void) => Promise<void>) | null } =
+  { s: null, status: null, here: "chat", exit: null };
 
-const ui: { s: Saved | null; status: Status | null; menu: Menu; exit: (() => void) | null } =
-  { s: null, status: null, menu: "CHAT", exit: null };
-
-const optsPane = el("nav", { class: "pane opts", "aria-label": "Programs" });
 const canvas = el("section", { class: "pane canvas" });
 
-const GAMES = [["rps", "RPS", "Beat it to the line."], ["poker", "POKER", "One draw. Keep what you trust."],
-  ["maze", "MAZE", "Find the way out."], ["trail", "TRAIL", "Keep your feet."]] as const;
+/** Views say where they are, so the menu can mark it. */
+export function at(here: Place): void { ui.here = here; }
 
-function programItems(m: Exclude<Menu, "CHAT">): Item[] {
-  const s = ui.s;
-  const ended = !!ui.status && ENDED.includes(ui.status);
-  switch (m) {
-    case "ARCADE": return GAMES.map(([g, label, note]) => ({ label, note, run: () => void routes.game(g) }));
-    case "QUIZ": return [
-      { label: "CHAT", note: "Rien writes one. Name the tactic.", run: () => void routes.quiz("chat") },
-      { label: "CARDS", note: "Name it. Call it fair or foul.", run: () => void routes.quiz("cards") },
-      { label: "STUDY", note: "How each technique works, and where it comes from.", run: () => void routes.quiz("study") }];
-    case "INTEL": {
-      const go = (anchor: string) => (s && ended ? () => void routes.reveal(s, anchor) : undefined);
-      const note = (n: string) => (s && ended ? n : "Opens when the chat is over.");
-      return [{ label: "LOGS", note: note("Everything it wrote down."), run: go("logs") },
-        { label: "DEBRIEF", note: note("What it did to you."), run: go("") },
-        { label: "REPLAY", note: note("The chat again, with its notes."), run: go("rewind") },
-        { label: "MEASURE", note: note("Where you moved, and when."), run: go("graph") }];
-    }
-  }
+/** The chat registers itself (and its Exit) here; `exit(then)` ends it and runs `then` instead of opening the reveal. */
+export function setSession(s: Saved | null, status: Status | null, exit: ((then?: () => void) => Promise<void>) | null = null): void {
+  ui.s = s; ui.status = status; ui.exit = exit;
 }
 
-/** A program's home: its options as big, readable cards. Replaces the old second button pane. */
-export function openHome(m: Exclude<Menu, "CHAT">): void {
-  ui.menu = m; renderMenus();
-  shellWith({ left: el("span", { class: "title" }, m) },
-    el("div", { class: "picker" }, ...programItems(m).map((it) => {
-      const b = el("button", { type: "button", class: "pick", disabled: !it.run },
-        el("span", { class: "pick-t" }, it.label), el("span", { class: "pick-n" }, it.note));
-      if (it.run) b.addEventListener("click", it.run);
-      return b;
-    })));
-}
+// ------------------------------------------------------------------ Study opens after a reveal
 
-function selectMenu(m: Menu): void {
-  if (m === "CHAT") {
-    ui.menu = m; renderMenus();
-    if (!document.querySelector(".canvas .log")) void routes.resume();  // back from a program: restore the chat
-  } else openHome(m);
-}
+const STUDY_KEY = "rien.study-open";
+const studyOpen = (): boolean => localStorage.getItem(STUDY_KEY) === "1";
+/** Called when someone reaches the end of a reveal. Remembered in this browser. */
+export function unlockStudy(): void { localStorage.setItem(STUDY_KEY, "1"); }
 
-function renderMenus(): void {
-  clear(optsPane);
-  (["CHAT", "ARCADE", "QUIZ", "INTEL"] as Menu[]).forEach((m) => {
-    const b = el("button", { type: "button", class: `opt${ui.menu === m ? " on" : ""}`, "aria-pressed": String(ui.menu === m) }, m);
-    b.addEventListener("click", () => selectMenu(m));
-    optsPane.append(b);
+const live = () => !!ui.s && ui.status === "ACTIVE" && !!ui.exit;
+const ended = () => !!ui.s && !!ui.status && ENDED.includes(ui.status);
+
+/** A small in-voice question with two answers. Resolves true for yes. Esc or a tap outside is no. */
+export function ask(question: string, yes: string, no = "Stay"): Promise<boolean> {
+  return new Promise((resolve) => {
+    const done = (v: boolean) => { overlay.remove(); document.removeEventListener("keydown", onKey, true); resolve(v); };
+    const onKey = (ev: KeyboardEvent) => { if (ev.key === "Escape") { ev.stopPropagation(); done(false); } };
+    const yesB = el("button", { class: "primary", type: "button", onclick: () => done(true) }, yes);
+    const noB = el("button", { class: "ghost", type: "button", onclick: () => done(false) }, no);
+    const overlay = el("div", { class: "overlay ask", role: "alertdialog", "aria-modal": "true", "aria-labelledby": "ask-q",
+      onclick: (ev: Event) => { if (ev.target === ev.currentTarget) done(false); } },
+      el("div", { class: "ask-box" }, el("p", { id: "ask-q" }, question), el("div", { class: "row" }, noB, yesB)));
+    document.body.append(overlay);
+    document.addEventListener("keydown", onKey, true);
+    noB.focus();
   });
 }
 
-export function setSession(s: Saved | null, status: Status | null, exit: (() => void) | null = null): void {
-  ui.s = s; ui.status = status; ui.exit = exit;
-  renderMenus();
+// ------------------------------------------------------------------ the three places
+
+async function goChat(): Promise<void> {
+  if (live()) { at("chat"); if (!document.querySelector(".canvas .log")) await routes.resume(); return; }
+  if (ended()) {
+    if (await ask("Start a new chat? The last one, its reveal and everything recorded about it will be erased.", "Start again")) await newChat();
+    return;
+  }
+  at("chat");
+  await routes.resume();  // no chat yet, or one this tab has not loaded: the agreement, the chat, or its reveal
 }
+
+async function goReveal(): Promise<void> {
+  if (live()) {
+    if (await ask("See the reveal? This ends the chat. It cannot be resumed.", "End it")) await ui.exit?.();
+    return;
+  }
+  const s = ui.s ?? saved.get();
+  if (!s) return;
+  at("reveal");
+  if (ended()) await routes.reveal(s); else await routes.resume();  // a chat this tab has not loaded: resume knows where it is
+}
+
+async function goStudy(): Promise<void> {
+  if (!studyOpen()) return;
+  if (live()) {
+    if (await ask("Go to Study? This ends the chat. It cannot be resumed.", "End it")) await ui.exit?.(() => { at("study"); void routes.study(); });
+    return;
+  }
+  at("study");
+  await routes.study();
+}
+
+/** Analyse is open from the start: it needs no chat. Leaving a live chat for it ends the chat, like the other places. */
+async function goAnalyse(): Promise<void> {
+  if (live()) {
+    if (await ask("Go to Analyse? This ends the chat. It cannot be resumed.", "End it")) await ui.exit?.(() => { at("analyse"); void routes.analyse(); });
+    return;
+  }
+  at("analyse");
+  await routes.analyse();
+}
+
+interface Item { key: Place; label: string; icon: IconName; locked: string | null; go: () => Promise<void> }
+function items(): Item[] {
+  const any = !!(ui.s ?? saved.get());
+  return [
+    { key: "chat", label: "Chat", icon: "chat", locked: null, go: goChat },
+    { key: "reveal", label: "The reveal", icon: "intel", locked: any ? null : "Opens when a chat ends.", go: goReveal },
+    { key: "study", label: "Study", icon: "training", locked: studyOpen() ? null : "Opens after your first reveal.", go: goStudy },
+    { key: "analyse", label: "Analyse", icon: "analyse", locked: null, go: goAnalyse },
+  ];
+}
+
+// ------------------------------------------------------------------ the frame
 
 function mountFrame(): void {
   if (root.querySelector(".crt")) return;
   installShortcuts();
   clear(root);
   root.append(el("div", { class: "crt" },
-    el("div", { class: "screen" }, el("div", { class: "side" }, optsPane), canvas,
-      el("div", { class: "glass", "aria-hidden": "true" }))));
-  renderMenus();
+    el("div", { class: "screen" }, canvas, el("div", { class: "glass", "aria-hidden": "true" }))));
 }
 
-function muteButton(): HTMLButtonElement {
-  const b = el("button", { class: "mute menu-item", type: "button", "aria-pressed": String(sound.muted()) });
-  const label = () => { b.textContent = sound.muted() ? "SOUND OFF" : "SOUND ON"; b.setAttribute("aria-pressed", String(sound.muted())); };
-  b.addEventListener("click", () => { sound.unlock(); sound.setMuted(!sound.muted()); label(); });
-  label();
+/** A settings toggle: a symbol and a short caption that says the current state. */
+function toggle(cls: string, name: string, state: () => [IconName, string], flip: () => void): HTMLButtonElement {
+  const b = el("button", { class: `sys ${cls}`.trim(), type: "button", "aria-label": name });
+  const draw = () => { const [ic, cap] = state(); b.replaceChildren(icon(ic), el("span", { class: "sys-cap" }, cap)); };
+  b.addEventListener("click", () => { flip(); draw(); });
+  draw();
   return b;
 }
+
+const muteButton = () => toggle("mute", "Sound", () => (sound.muted() ? ["mute", "SOUND OFF"] : ["sound", "SOUND ON"]),
+  () => { sound.unlock(); sound.setMuted(!sound.muted()); });
 
 // Motion switch: a person can turn the CRT motion off without touching their system setting. Remembered in this browser.
 const MOTION_KEY = "rien.reduce-motion";
 if (localStorage.getItem(MOTION_KEY) === "1") document.documentElement.classList.add("reduce-motion");
-function motionButton(): HTMLButtonElement {
-  const b = el("button", { class: "mute menu-item", type: "button" });
-  const label = () => {
-    const off = document.documentElement.classList.contains("reduce-motion");
-    b.textContent = off ? "MOTION OFF" : "MOTION ON"; b.setAttribute("aria-pressed", String(off));
-  };
-  b.addEventListener("click", () => {
-    const off = document.documentElement.classList.toggle("reduce-motion");
-    localStorage.setItem(MOTION_KEY, off ? "1" : "0"); label();
-  });
-  label();
-  return b;
-}
+const motionButton = () => toggle("mute", "Motion",
+  () => (document.documentElement.classList.contains("reduce-motion") ? ["still", "MOTION OFF"] : ["motion", "MOTION ON"]),
+  () => { const off = document.documentElement.classList.toggle("reduce-motion"); localStorage.setItem(MOTION_KEY, off ? "1" : "0"); });
 
-// Keyboard: F1 help, Alt+1..4 switch the program menu, Alt+X Exit (the button is always there too), Esc closes help.
-const MENUS: Menu[] = ["CHAT", "ARCADE", "QUIZ", "INTEL"];
+// Colour themes change YOUR colour and the room's tint only; Rien's colour never changes (owner, 2026-11-18). Remembered in
+// this browser. Every theme's pairs are contrast-tested (backend/tests/test_theme.py).
+const THEME_KEY = "rien.theme";
+const currentTheme = (): Theme => {
+  const id = localStorage.getItem(THEME_KEY);
+  return THEMES.find((t) => t.id === id) ?? DEFAULT_THEME;
+};
+// Set through the style object, not a stylesheet rule, so a new theme is one line of data (themes.ts) and the strict content
+// security policy (no inline styles in markup) is untouched: the CSSOM is allowed. The default is the value in styles.css.
+const applyTheme = (t: Theme) => {
+  const root = document.documentElement.style;
+  if (t.id === DEFAULT_THEME.id) root.removeProperty("--me"); else root.setProperty("--me", t.me);
+};
+applyTheme(currentTheme());
+
+/** The theme picker: a small popover over the theme button, like the flag (owner, 2026-11-21). One row per theme, your colour as a dot. */
+function themeButton(): HTMLElement {
+  const wrap = el("div", { class: "sys-wrap" });
+  const btn = el("button", { class: "sys theme", type: "button", "aria-label": "Colour theme", "aria-haspopup": "dialog", "aria-expanded": "false" });
+  const draw = () => btn.replaceChildren(icon("theme"), el("span", { class: "sys-cap" }, currentTheme().name.toUpperCase()));
+  let pop: HTMLElement | null = null;
+  const close = () => {
+    pop?.remove(); pop = null;
+    btn.setAttribute("aria-expanded", "false");
+    document.removeEventListener("keydown", onKey, true);
+    document.removeEventListener("pointerdown", onOutside, true);
+  };
+  const onKey = (ev: KeyboardEvent) => { if (ev.key === "Escape") { ev.stopPropagation(); close(); btn.focus(); } };
+  const onOutside = (ev: Event) => { if (pop && !pop.contains(ev.target as Node) && !btn.contains(ev.target as Node)) close(); };
+  const open = () => {
+    const now = currentTheme();
+    pop = el("div", { class: "flagpop up themepop", role: "dialog", "aria-label": "Colour theme" },
+      el("div", { class: "fp-list" }, ...THEMES.map((t) => {
+        const row = el("button", { type: "button", class: `fp-row theme-row${t.id === now.id ? " on" : ""}`, "aria-pressed": String(t.id === now.id) },
+          el("i", { class: "swatch", "aria-hidden": "true" }), t.name);
+        (row.querySelector(".swatch") as HTMLElement).style.setProperty("background", t.me);  // the dot is the colour itself
+        row.addEventListener("click", () => { localStorage.setItem(THEME_KEY, t.id); applyTheme(t); draw(); close(); btn.focus(); });
+        return row;
+      })));
+    wrap.append(pop);
+    btn.setAttribute("aria-expanded", "true");
+    document.addEventListener("keydown", onKey, true);
+    document.addEventListener("pointerdown", onOutside, true);
+    pop.querySelector<HTMLElement>(".on")?.focus({ preventScroll: true });
+  };
+  btn.addEventListener("click", () => (pop ? close() : open()));
+  draw();
+  wrap.append(btn);
+  return wrap;
+}
+const keysButton = () => toggle("", "Keys and help", () => ["keys", "KEYS"], toggleHelp);
+
+// Keyboard: F1 help, Alt+M the menu, Alt+1..3 the three places, Alt+X Exit, Esc closes.
 function toggleHelp(): void {
   const open = document.querySelector(".help-overlay");
   if (open) { open.remove(); return; }
-  const rows = [["F1", "this help"], ["Alt+1 .. Alt+4", "CHAT, ARCADE, QUIZ, INTEL"], ["Alt+X", "Exit"], ["Esc", "close this"],
-    ["Enter / Shift+Enter", "send / new line"]];
-  document.body.append(el("div", { class: "overlay help-overlay", role: "dialog", "aria-label": "Keyboard help",
+  const rows: [string, string][] = [["Alt+M", "open or close the menu"], ["Alt+1", "Chat"], ["Alt+2", "The reveal"], ["Alt+3", "Study"], ["Alt+4", "Analyse"],
+    ["Alt+X", "Exit the chat"], ["Enter", "send"], ["Shift+Enter", "new line"], ["Left, Right", "move through the reveal"],
+    ["Esc", "close whatever is open"], ["F1", "this list"]];
+  const close = el("button", { class: "ghost", type: "button", onclick: toggleHelp }, "Close");
+  document.body.append(el("div", { class: "overlay help-overlay", role: "dialog", "aria-modal": "true", "aria-labelledby": "keys-h",
     onclick: (ev: Event) => { if (ev.target === ev.currentTarget) (ev.currentTarget as HTMLElement).remove(); } },
-    el("div", { class: "eula" }, el("h2", {}, "Keys"), ...rows.map(([k, v]) => el("p", {}, el("b", {}, k), `  ${v}`)),
-      el("button", { class: "ghost", type: "button", onclick: toggleHelp }, "Close"))));
+    el("div", { class: "keys-box" }, el("h2", { id: "keys-h" }, "Keys"),
+      el("dl", { class: "keys" }, ...rows.flatMap(([k, v]) => [el("dt", {}, el("kbd", {}, k)), el("dd", {}, v)])), close)));
+  close.focus();
 }
 let shortcutsOn = false;
 function installShortcuts(): void {
@@ -144,45 +224,60 @@ function installShortcuts(): void {
   shortcutsOn = true;
   window.addEventListener("keydown", (ev) => {
     if (ev.key === "F1") { ev.preventDefault(); toggleHelp(); return; }
-    if (ev.key === "Escape") { document.querySelector(".help-overlay")?.remove(); return; }
+    if (ev.key === "Escape") { document.querySelector(".help-overlay")?.remove(); closeMenu(); return; }
     if (!ev.altKey) return;
-    const n = Number(ev.key);
-    if (n >= 1 && n <= 4) { ev.preventDefault(); selectMenu(MENUS[n - 1]); }
+    const go = { "1": goChat, "2": goReveal, "3": goStudy, "4": goAnalyse }[ev.key];
+    if (go) { ev.preventDefault(); closeMenu(); void go(); }
+    else if (ev.key.toLowerCase() === "m") { ev.preventDefault(); if (document.querySelector(".drawer")) closeMenu(); else openMenu(); }
     else if (ev.key.toLowerCase() === "x") { ev.preventDefault(); document.querySelector<HTMLButtonElement>(".exit")?.click(); }
   });
 }
 
-/** One small button holds the settings and the rarely used chat actions; Exit stays out on the bar, always. */
-function menuButton(): HTMLElement {
-  const wrap = el("div", { class: "menu" });
-  const btn = el("button", { class: "menu-btn", type: "button", "aria-haspopup": "true", "aria-expanded": "false", "aria-label": "Menu" }, "MENU");
-  const pop = el("div", { class: "menu-pop", role: "menu", hidden: true });
-  const away = (ev: Event) => { if (!wrap.contains(ev.target as Node)) close(); };
-  const close = () => { pop.hidden = true; btn.setAttribute("aria-expanded", "false"); document.removeEventListener("pointerdown", away, true); };
-  const item = (label: string, run: () => void, cls = "") => {
-    const b = el("button", { class: `menu-item ${cls}`.trim(), type: "button", role: "menuitem" }, label);
-    b.addEventListener("click", () => { close(); run(); });
+// ------------------------------------------------------------------ the menu: three places in order, settings at the foot
+
+function closeMenu(): void { document.querySelector(".drawer")?.remove(); }
+
+function openMenu(): void {
+  closeMenu();
+  const why = el("p", { class: "menu-why", "aria-live": "polite" });
+  // every row is the same grid: [icon column][name][end]; a locked row still answers a tap, with the reason, instead of doing nothing
+  const row = (it: Item, n: number) => {
+    const b = el("button", { type: "button", class: `item${it.locked ? " locked" : ""}`, "aria-disabled": it.locked ? "true" : null,
+      "aria-current": ui.here === it.key ? "page" : null },
+      el("span", { class: "slot" }, icon(it.icon)),
+      el("span", { class: "item-t" }, it.label),
+      el("span", { class: "end" }, it.locked ? icon("lock") : el("span", { class: "item-n", "aria-hidden": "true" }, String(n + 1))));
+    b.addEventListener("click", () => {
+      if (it.locked) { why.textContent = it.locked; return; }
+      closeMenu();
+      void it.go();
+    });
     return b;
   };
-  btn.addEventListener("click", () => {
-    if (!pop.hidden) { close(); return; }
-    clear(pop);
-    pop.append(muteButton(), motionButton(), el("hr", {}), item("New chat", () => void newChat()));
-    if (ui.s) pop.append(item("Delete my data", () => void deleteData(), "danger"));
-    pop.append(item("Keys and help", toggleHelp));
-    pop.hidden = false; btn.setAttribute("aria-expanded", "true");
-    document.addEventListener("pointerdown", away, true);
-  });
-  wrap.append(btn, pop);
-  return wrap;
+  const panel: HTMLElement = el("nav", { class: "drawer-panel", "aria-label": "Menu" },
+    el("div", { class: "drawer-head" }, el("span", { class: "wordmark" }, "RIEN"),
+      el("button", { type: "button", class: "iconbtn close", "aria-label": "Close the menu", onclick: closeMenu }, icon("close"))),
+    el("div", { class: "menu-scroll" }, el("div", { class: "items" }, ...items().map(row)), why),
+    el("div", { class: "menu-foot", role: "group", "aria-label": "Settings" },
+      muteButton(), motionButton(), themeButton(), keysButton()));
+  const overlay = el("div", { class: "drawer", role: "dialog", "aria-modal": "true", "aria-label": "Menu",
+    onclick: (ev: Event) => { if (ev.target === ev.currentTarget) closeMenu(); } }, panel);
+  // inside the glass, not over the whole page: the menu is the TV's on-screen display (owner, 2026-11-20), so the bezel stays put
+  (document.querySelector(".screen") ?? document.body).append(overlay);
+  (panel.querySelector<HTMLElement>('[aria-current="page"]') ?? panel.querySelector<HTMLElement>(".item"))?.focus();
 }
 
-/** Replace the canvas. `left` and `right` go in the canvas header next to the sound toggle and clock. */
+/** Replace the canvas. `left` sits next to the menu button (a view's own label), `right` on the right (the chat's Exit). */
 export function shellWith(head: { left?: Node | null; right?: Node | null }, ...children: (Node | null)[]): HTMLElement {
   mountFrame();
   const body = el("div", { class: "canvas-body" }, ...children);
+  canvas.className = "pane canvas";
   clear(canvas);
-  canvas.append(el("header", { class: "bar" }, head.left ?? el("span", {}), el("span", { class: "bar-r" }, head.right ?? null, menuButton())), body);
+  // Exit belongs to the chat (the chat passes it in as `right`): persuasion only happens in the chat, so that is where Exit lives.
+  canvas.append(el("header", { class: "bar" },
+    el("button", { type: "button", class: "mark iconbtn", "aria-label": "Menu", "aria-haspopup": "dialog", onclick: () => openMenu() }, icon("menu")),
+    el("span", { class: "bar-mid" }, head.left ?? null),
+    el("span", { class: "bar-r" }, head.right ?? null)), body);
   body.scrollTop = 0;
   return body;
 }
@@ -195,26 +290,24 @@ export function errorText(e: unknown): string {
 
 export const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
-// ------------------------------------------------------------------ chat menu actions
+// ------------------------------------------------------------------ a new chat
 
+/** A new chat replaces the old one: the old session and everything recorded about it are erased first. This is also how you
+ *  delete your data (the agreement promises you can, at any time). If the erase fails, nothing else happens. The caller asks. */
 async function newChat(): Promise<void> {
-  const s = ui.s;
-  if (s && ui.status && !ENDED.includes(ui.status)) {
-    if (!confirm("End this chat and start a new one?")) return;
-    try { await api.exit(s); } catch { /* the session may already be gone; start fresh anyway */ }
+  const s = ui.s ?? saved.get();
+  if (s) {
+    try { await api.remove(s); }
+    catch (e) {
+      if (!(e instanceof ApiError && (e.status === 404 || e.status === 410))) {  // already gone is fine
+        await ask(`Could not erase the last chat: ${errorText(e)} Nothing was changed.`, "OK", "Close");
+        return;
+      }
+    }
   }
   saved.clear();
   sound.stopDrone();
-  ui.menu = "CHAT";
-  void routes.consent();
-}
-
-async function deleteData(): Promise<void> {
-  const s = ui.s;
-  if (!s || !confirm("Delete this session and everything stored about it?")) return;
-  try { await api.remove(s); } catch (e) { alert(errorText(e)); return; }
-  saved.clear();
-  sound.stopDrone();
   setSession(null, null);
-  shell(el("p", { class: "status" }, "Deleted. Nothing about that session is kept."));
+  at("chat");
+  await routes.consent();
 }

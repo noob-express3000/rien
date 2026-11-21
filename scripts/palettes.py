@@ -29,7 +29,59 @@ PALETTES: dict[str, dict[str, str]] = {
         "accent": "#b6ff00", "accent_strong": "#9be000", "button": "#b6ff00", "button_text": "#0a0d05",
         "glow": "#8cff00", "exit_bg": "#000000", "exit_text": "#ffffff", "warn": "#ff3b3b",
     },
+    # Owner's pick, 2026-11-18: neutral graphite surfaces; green is you (and what you can press), amber is Rien, red is danger.
+    "D · Two phosphors": {
+        "bg": "#08090a",
+        "panel": "#0e1011",
+        "line": "#23282b",
+        "text": "#e8ebe6",
+        "dim": "#98a19b",
+        "accent": "#b6ff00",
+        "accent_strong": "#9be000",
+        "button": "#b6ff00",
+        "button_text": "#0a0d05",
+        "glow": "#8cff00",
+        "exit_bg": "#000000",
+        "exit_text": "#ffffff",
+        "warn": "#ff3b3b",
+        "surface": "#121517",
+        "surface_2": "#181c1f",
+        "surface_3": "#1f2427",
+        "void": "#050607",
+        "me_bg": "#0f1c0c",
+        "me_text": "#e4f6d8",
+        "rien": "#ffb340",
+        "rien_text": "#ffe9c4",
+        "rien_bg": "#1a1408",
+    },
 }
+# The owner's rule (2026-11-18): at most five interface colours. Rien is dark and aggressive and never changes; you are neutral,
+# friendly and unassuming, and the themes change only your colour. Everything else is a tint of these (MIXES).
+PALETTES["E · Five"] = {"bg": "#0c0c0d", "text": "#ebe7e0", "dim": "#9a9893", "me": "#a9bccb", "rien": "#ef4a50"}
+# The themes live in frontend/src/themes.ts (one line each); test_theme.py reads them from there and checks every one.
+# the tints the stylesheet derives (name: (colour, percent mixed into bg)); test_theme.py checks text on each
+MIXES = {"surface": ("text", 5), "surface_2": ("text", 9), "me_bg": ("me", 18), "rien_bg": ("rien", 16)}
+PAIRS_E = [
+    ("text", "bg", 4.5, "body text"), ("dim", "bg", 4.5, "secondary text"), ("me", "bg", 4.5, "your colour as text"),
+    ("bg", "me", 4.5, "primary button text"), ("rien", "bg", 4.5, "Rien's colour as text, and warnings"),
+    ("text", "surface_2", 4.5, "text on raised surfaces"), ("dim", "surface_2", 4.5, "secondary text on raised surfaces"),
+    ("text", "me_bg", 4.5, "your bubbles"), ("dim", "me_bg", 4.5, "secondary text in your bubbles"),
+    ("text", "rien_bg", 4.5, "Rien's bubbles"), ("rien", "rien_bg", 4.5, "Rien's emphasis in its bubbles"),
+    ("me", "surface_2", 4.5, "your colour on raised surfaces"),
+]
+
+
+def mix(a: str, b: str, pct: float) -> str:
+    """`pct` percent of colour `a` mixed into colour `b`, the way CSS color-mix(in srgb, a pct%, b) does."""
+    a, b = a.lstrip("#"), b.lstrip("#")
+    return "#" + "".join(f"{round(int(a[i:i + 2], 16) * pct / 100 + int(b[i:i + 2], 16) * (1 - pct / 100)):02x}" for i in (0, 2, 4))
+
+
+def with_mixes(p: dict[str, str]) -> dict[str, str]:
+    return {**p, **{k: mix(p[c], p["bg"], pct) for k, (c, pct) in MIXES.items()}}
+
+
+CURRENT = "E · Five"  # the palette frontend/src/styles.css ships; backend/tests/test_theme.py checks it token by token
 
 # (foreground, background, minimum ratio, what it is)
 PAIRS = [
@@ -38,6 +90,13 @@ PAIRS = [
     ("accent", "panel", 4.5, "accent text in panels"), ("accent_strong", "bg", 3.0, "large display text"),
     ("button_text", "button", 4.5, "primary button"), ("exit_text", "exit_bg", 4.5, "Exit button"),
     ("warn", "panel", 4.5, "warnings"),
+]
+# pairs only the two-phosphor palette has (checked when the palette defines them)
+PAIRS_D = [
+    ("text", "surface", 4.5, "text on surfaces"), ("dim", "surface", 4.5, "secondary text on surfaces"),
+    ("me_text", "me_bg", 4.5, "your bubbles"), ("rien_text", "rien_bg", 4.5, "Rien's bubbles"),
+    ("rien", "rien_bg", 4.5, "Rien's emphasis in its bubbles"), ("rien", "panel", 4.5, "Rien's lines and score"),
+    ("accent", "surface", 4.5, "accent on surfaces"),
 ]
 
 

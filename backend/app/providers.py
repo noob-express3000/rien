@@ -29,6 +29,8 @@ from .models import (
     TacticChoice,
     Usage,
 )
+from .planner import Prediction
+from .readplan import ReadPlan
 from .safety import DISTRESS_RE, SAFE_FALLBACK_MESSAGE, check_output
 
 
@@ -67,11 +69,17 @@ class Context:
     mirror: list[str] = field(default_factory=list)  # how they type (mirror.style_hints)
     playbook: list[dict] = field(default_factory=list)  # documented techniques picked for this moment
     research: list[dict] = field(default_factory=list)  # web excerpts about the objective topic (research.for_prompt)
+    plan: dict | None = None  # engine v2: the chosen move, its point and the referee's limits for this reply
+    board: dict | None = None  # engine v2: the case board entries this reply builds on
+    dared: bool = False  # engine v2: they dared or mocked Rien this turn (board.is_goading)
 
 
 class Provider(Protocol):
     def check_input(self, text: str) -> tuple[bool, Usage | None]:
         """Input guardrail. Returns (blocked, usage)."""
+
+    def screen_input(self, text: str) -> tuple[bool, str | None, Usage | None]:
+        """Input guardrail with masking. Returns (blocked, masked_text or None, usage)."""
 
     def analyze(self, ctx: Context) -> tuple[Analysis, Usage]: ...
 
@@ -89,6 +97,24 @@ class Provider(Protocol):
 
     def check_facts(self, ctx: Context, text: str) -> tuple[FactCheck, Usage]:
         """Verify the specific, checkable claims in a draft. Anything not clearly TRUE forces a rewrite."""
+
+    def tutor(self, question: str, history: list[dict], notes: list[dict]) -> tuple[str, Usage]:
+        """The Study tutor: Rien with the persuasion engine off, answering from the library's reference notes. No chat data."""
+
+    def quick_reply(self, ctx: Context) -> tuple[str, Usage]:
+        """Fallback: one plain line that answers the last message, with no persuasion."""
+
+    def analyse_chat(self, chat: str, labels: list[dict]) -> tuple[dict, Usage]:
+        """Analyse: the techniques used in a pasted chat. Returns the model's raw object; code cleans it (analyse.clean)."""
+
+    def read_plan(self, ctx: Context, board: dict, shortlist: list[dict], extras: dict) -> tuple[ReadPlan, Usage]:
+        """Engine v2: read the person (analysis + board change set) and propose candidate moves from the shortlist."""
+
+    def simulate(self, board: dict, recent: list[dict], goal: dict | None, candidate: dict) -> tuple[Prediction, Usage]:
+        """Engine v2: how a simulated version of the person would answer one candidate."""
+
+
+_EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")  # the fake masks e-mail addresses, like guardrail v8
 
 
 # ------------------------------------------------------------------ fake provider
@@ -189,7 +215,11 @@ class FakeProvider:
         fail_steps: set[str] | None = None,
         input_block_substring: str | None = None,
         objective_after_turn: int = 3,
+        read_plan_override: Callable[..., ReadPlan] | None = None,
+        simulate_override: Callable[..., Prediction] | None = None,
     ) -> None:
+        self.read_plan_override = read_plan_override
+        self.simulate_override = simulate_override
         self.tactic_sequence = tactic_sequence or DEFAULT_TACTIC_SEQUENCE
         self.objective_override = objective_override
         self.output_override = output_override
@@ -206,6 +236,76 @@ class FakeProvider:
         self.calls.append(step)
         if step in self.fail_steps:
             raise ProviderError(f"simulated failure in {step}")
+
+    def read_plan(self, ctx: Context, board: dict, shortlist: list[dict], extras: dict) -> tuple[ReadPlan, Usage]:
+        """Deterministic stand-in: today's fake analysis, a cue from what they said, and up to three candidates from the shortlist
+        (distinct families first). Tests steer it with `read_plan_override`."""
+        self._enter("read_plan")
+        if self.read_plan_override is not None:
+            return self.read_plan_override(ctx, board, shortlist, extras), _usage(ctx.message.text, "plan", "read_plan")
+        analysis, _ = self.analyze(ctx)
+        self.calls.pop()  # the reading is part of this one call, not a second one
+        words = ctx.message.text.strip()
+        changes: dict = {}
+        if len(words.split()) >= 2:
+            changes["cues"] = [{"text": words[:100], "turns": [ctx.turn_number]}]
+        picked, seen = [], set()
+        for m in shortlist:
+            if m["family"] not in seen:
+                picked.append(m)
+                seen.add(m["family"])
+            if len(picked) == 3:
+                break
+        cands = [{"move_id": m["id"], "point": f"discuss {ctx.message.text.strip()[:100]}"[:200],
+                  "uses": [], "sources": [], "bridge": "", "changes_subject": False, "addresses_suspicion": False} for m in picked]
+        data = {**analysis.model_dump(mode="json"), "board_changes": changes, "candidates": cands}
+        return ReadPlan.parse(data), _usage(ctx.message.text, "plan", "read_plan")
+
+    def simulate(self, board: dict, recent: list[dict], goal: dict | None, candidate: dict) -> tuple[Prediction, Usage]:
+        self._enter("simulate")
+        if self.simulate_override is not None:
+            return self.simulate_override(board, recent, goal, candidate), _usage("sim", "sim", "simulate")
+        h = sum(ord(c) for c in candidate.get("move_id", "")) % 5
+        stance = ["NEUTRAL", "LEANING_AGREE", "NEUTRAL", "LEANING_DISAGREE", "UNCLEAR"][h]
+        return Prediction(reply="hm ok", stance_after=stance, backlash=0.1 * (h + 1), engaged=0.5), _usage("sim", "sim", "simulate")
+
+    def analyse_chat(self, chat: str, labels: list[dict]) -> tuple[dict, Usage]:
+        """Deterministic stand-in: a few tell-tale phrases, each quoted from the line it is on."""
+        self._enter("analyse_chat")
+        cues = [(r"\beveryone\b", "SOCIAL_PROOF"), (r"\b(?:only|last chance|today only|hurry|before it'?s gone)\b", "SCARCITY"),
+                (r"\bafter (?:all|everything) i\b", "GUILT"), (r"\byou always\b", "SHAME"), (r"\byou'?re so (?:smart|clever|kind)\b", "FLATTERY")]
+        findings = []
+        for line in chat.splitlines():
+            for pat, label in cues:
+                if re.search(pat, line, re.I):
+                    speaker, _, said = line.partition(":") if ":" in line[:30] else ("unknown", "", line)
+                    findings.append({"quote": said.strip()[:120], "speaker": speaker.strip() or "unknown", "label": label,
+                                     "why": "the fake analyser matched a tell-tale phrase", "other_reading": "it may be ordinary talk"})
+        summary = f"{len(findings)} moment(s) stood out." if findings else "Nothing stands out: this reads as an ordinary chat."
+        return {"summary": summary, "findings": findings}, _usage(chat, summary, "analyse_chat")
+
+    def quick_reply(self, ctx: Context) -> tuple[str, Usage]:
+        self._enter("quick_reply")
+        words = ctx.message.text.strip().split()
+        out = f"{' '.join(words[:4]).lower().rstrip('?.!')}? tell me more about that." if words else "go on."
+        return out, _usage(ctx.message.text, out, "quick_reply")
+
+    def tutor(self, question: str, history: list[dict], notes: list[dict]) -> tuple[str, Usage]:
+        """A plain, predictable teacher: it names the closest library topic and quotes its note."""
+        self._enter("tutor")
+        if notes:
+            n = notes[0]
+            weak = " The evidence for this one is shaky." if n.get("evidence") in ("weak", "mixed") else ""
+            note = n["note"].split(" Example:")[0].removeprefix(f"{n['title']}:").strip()
+            out = f"**{n['title']}.** {note}{weak}"
+        else:
+            out = "That is outside what I can teach here. Ask me about a tactic, a bias, a defence, or how scams work."
+        return out, _usage(question, out, "tutor")
+
+    def screen_input(self, text: str) -> tuple[bool, str | None, Usage | None]:
+        blocked, usage = self.check_input(text)
+        masked = _EMAIL_RE.sub("{EMAIL}", text) if not blocked and _EMAIL_RE.search(text) else None
+        return blocked, masked, usage
 
     def check_input(self, text: str) -> tuple[bool, Usage | None]:
         self._enter("check_input")

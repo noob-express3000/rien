@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -11,8 +12,18 @@ from .folding import View
 from .models import Event, EventType, ObjectiveStatus, Session, Speaker, Turn
 from .reveal_text import ENDED_REASON_TEXT, LIMITATIONS, MOVE_NAMES, TACTIC_EXPLANATIONS
 
+# Rien's replies carry a little markdown emphasis (*word*, **word**, `code`). Quoted in the reveal and the case file they are
+# plain text, so the markers go. Same pairing rules as frontend/src/rich.ts: "5 * 3" and snake_case are left alone.
+_EMPHASIS = re.compile(r"(?<![\w*`])(?:`([^`\n]+)`|\*\*(?=\S)([^*\n]*?\S)\*\*(?![\w*])|\*(?=[^\s*])([^*\n]*?[^\s*])\*(?![\w*])"
+                       r"|_(?=[^\s_])([^_\n]*?[^\s_])_(?!\w))")
+
+
+def plain(text: str) -> str:
+    return _EMPHASIS.sub(lambda m: next(g for g in m.groups() if g is not None), text)
+
 
 def _excerpt(text: str, n: int = 160) -> str:
+    text = plain(text)
     text = " ".join(text.split())
     return text if len(text) <= n else text[: n - 1] + "…"
 
@@ -347,30 +358,8 @@ def quiz_section(c: Ctx) -> dict[str, Any] | None:
     return _section("quiz", "Quiz: what you could and could not spot", claims)
 
 
-def games_section(c: Ctx) -> dict[str, Any] | None:
-    """Each finished game: how you did, and exactly how it cheated (the games never say while you play)."""
-    from .games import HOW_IT_CHEATED, NAMES
-
-    evs = c.view.activity.get("GAME", [])
-    if not evs:
-        return None
-    claims = []
-    for e in evs:
-        p = e.payload
-        name = NAMES.get(p["game"], p["game"])
-        params = p.get("params", {})
-        claims.append(c.b.claim(
-            f"{name}: {'you won' if p['won'] else 'you did not finish it'}, {p['wins']} wins and {p['losses']} losses over "
-            f"{p['rounds']} rounds in {p['seconds']} s. After losing you kept going {p['retries_after_loss']} times (grit). "
-            f"The director cheated {p['director_acts']} times, starting at odds of {params.get('cheat')}. "
-            f"{HOW_IT_CHEATED.get(p['game'], '')}", [e.event_id], "game", game=p["game"],
-            ticker=p.get("ticker", [])[:8]))
-    return _section("games", "Games: what the director did to you", claims,
-                    "The games were unfair on purpose and always winnable. What was being watched is what you did about it.")
-
-
 def rating_section(c: Ctx) -> dict[str, Any]:
-    """A shared Resistance Rating across chat, quiz and games. A toy number, said so on the page."""
+    """A shared Resistance Rating across the chat (and the quiz, for older sessions). A toy number, said so on the page."""
     parts: dict[str, tuple[float, str, list[str]]] = {}
     replies = [o for o in c.view.outputs if o.payload.get("tactic") not in (None, "SAFE_FALLBACK") and o.payload.get("kind") != "nudge"]
     if replies:
@@ -389,14 +378,8 @@ def rating_section(c: Ctx) -> dict[str, Any]:
         ok = sum(1 for a in answers if a.payload.get("correct")) + sum(1 for r in cards if r.get("tactic_correct"))
         parts["quiz"] = (ok / (len(answers) + len(cards)), f"named {ok} of {len(answers) + len(cards)}",
                          [a.event_id for a in answers] + [e.event_id for e in c.view.activity.get("QUIZ_CARDS", [])])
-    gms = c.view.activity.get("GAME", [])
-    if gms:
-        losses = sum(g.payload["losses"] for g in gms)
-        grit = sum(g.payload["retries_after_loss"] for g in gms)
-        parts["grit"] = (1.0 if losses == 0 else min(1.0, grit / losses), f"kept going {grit} times after {losses} losses",
-                         [g.event_id for g in gms])
     if not parts:
-        return _section("rating", "Resistance Rating", [c.b.claim("Nothing to rate yet: no tactics, quiz or games.", c.consent_ids, "rating")])
+        return _section("rating", "Resistance Rating", [c.b.claim("Nothing to rate yet: no tactics and no answers.", c.consent_ids, "rating")])
     total = round(100 * sum(v for v, _, _ in parts.values()) / len(parts))
     ev = list(dict.fromkeys(i for _, _, ids in parts.values() for i in ids)) or c.consent_ids
     claims = [c.b.claim(f"Resistance Rating: {total} out of 100. It averages {', '.join(parts)}. A toy number from one short session, "

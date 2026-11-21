@@ -21,7 +21,9 @@ from pydantic import BaseModel, ValidationError
 
 from .config import Settings
 from .models import Analysis, FactCheck, MonitorDecision, ObjectiveDraft, TacticChoice, Usage
+from .planner import Prediction
 from .providers import Context, GuardrailBlocked, ProviderError, ProviderParseError
+from .readplan import ReadPlan
 
 log = logging.getLogger(__name__)
 T = TypeVar("T", bound=BaseModel)
@@ -69,12 +71,40 @@ def _ctx_json(ctx: Context, **extra: Any) -> str:
         **({"mirror": ctx.mirror} if ctx.mirror else {}),
         **({"playbook": ctx.playbook} if ctx.playbook else {}),
         **({"research_notes": ctx.research} if ctx.research else {}),
+        **({"plan": ctx.plan} if ctx.plan else {}),
+        **({"board": ctx.board} if ctx.board else {}),
         **extra,
     }
     return json.dumps(payload, ensure_ascii=False)
 
 
+ANALYSE_TIMEOUT = 25.0  # one call over up to 8,000 characters; API Gateway cuts the request at 30 s
+READ_PLAN_TIMEOUT = 16.0  # the reading and planning call writes a long JSON object; it gets longer than an ordinary read
+
+
+def _blocks(assessments: list[dict]) -> bool:
+    """True if any guardrail policy BLOCKED (as opposed to only masking PII). Anything unrecognised counts as a block."""
+    for a in assessments:
+        for key, val in a.items():
+            if key in ("invocationMetrics", "appliedGuardrailDetails"):
+                continue
+            if key == "sensitiveInformationPolicy":
+                items = [*(val.get("piiEntities") or []), *(val.get("regexes") or [])]
+                if any(x.get("action") not in ("ANONYMIZED", "NONE") for x in items):
+                    return True
+                continue
+            if not isinstance(val, dict):
+                return True
+            for lst in val.values():
+                for x in lst if isinstance(lst, list) else []:
+                    if isinstance(x, dict) and x.get("action", "BLOCKED") not in ("NONE",) and x.get("detected", True):
+                        return True
+    return False
+
+
 class BedrockProvider:
+    on_cost = None  # set by the Engine: called with each priced call's estimated cost (the daily cap, spend.py)
+
     def __init__(self, settings: Settings, runtime_client: Any | None = None,
                  prompts_dir: Path | None = None):
         self.s = settings
@@ -90,10 +120,7 @@ class BedrockProvider:
             )
         self.client = runtime_client
         d = prompts_dir or settings.prompts_dir
-        self.prompts = {
-            name: (d / f"{name}.md").read_text()
-            for name in ("extractor", "objective-deriver", "tactic-planner", "response-writer", "monitor", "fact-checker")
-        }
+        self.prompts = {p.stem: p.read_text() for p in sorted(d.glob("*.md"))}  # every prompt contract in prompts/
 
     # ------------------------------------------------------------ plumbing
 
@@ -109,10 +136,15 @@ class BedrockProvider:
         )
         log.info("bedrock call purpose=%s model=%s in=%d out=%d ms=%d", purpose, model_id, tin, tout,
                  usage.latency_ms)
+        if self.on_cost is not None and cost > 0:
+            try:
+                self.on_cost(cost)
+            except Exception as e:  # noqa: BLE001 - counting must never break a reply
+                log.warning("could not count spend: %s", type(e).__name__)
         return usage
 
     def _converse(self, model_id: str, system: str, user: str, purpose: str, max_tokens: int,
-                  temperature: float, guardrail: bool = False) -> tuple[str, Usage, dict]:
+                  temperature: float, guardrail: bool = False, timeout: float | None = None) -> tuple[str, Usage, dict]:
         kwargs: dict[str, Any] = dict(
             modelId=model_id,
             system=[{"text": system}],
@@ -151,6 +183,13 @@ class BedrockProvider:
     # ------------------------------------------------------------ Provider API
 
     def check_input(self, text: str):
+        blocked, _masked, usage = self.screen_input(text)
+        return blocked, usage
+
+    def screen_input(self, text: str):
+        """Input guardrail. Returns (blocked, masked_text, usage). Guardrail v8 masks e-mail addresses and phone numbers in the
+        person's own message instead of blocking it (owner, 2026-11-20); only a policy that BLOCKS counts as blocked. When only
+        masking happened, masked_text is the message with the mask applied, else None."""
         started = time.monotonic()
         try:
             resp = self.client.apply_guardrail(
@@ -161,13 +200,20 @@ class BedrockProvider:
             )
         except Exception as e:  # noqa: BLE001
             raise ProviderError(f"apply_guardrail failed: {type(e).__name__}") from e
-        blocked = resp.get("action") == "GUARDRAIL_INTERVENED"
+        masked: str | None = None
+        blocked = False
+        if resp.get("action") == "GUARDRAIL_INTERVENED":
+            blocked = _blocks(resp.get("assessments") or [])
+            if not blocked:
+                outs = resp.get("outputs") or []
+                masked = "".join(o.get("text", "") for o in outs) or None
+                blocked = masked is None  # intervened with nothing to show: fail closed
         usage = Usage(
             model_id=f"guardrail:{self.s.guardrail_id}", region=self.s.bedrock_region,
             latency_ms=int((time.monotonic() - started) * 1000), price_known=False,
             purpose="input_guardrail",
         )
-        return blocked, usage
+        return blocked, masked, usage
 
     def analyze(self, ctx: Context):
         return self._structured(self.s.analysis_model_id or self.s.small_model_id, self.prompts["extractor"],
@@ -204,6 +250,56 @@ class BedrockProvider:
         text = text.strip()
         if not text:
             raise ProviderParseError("empty reply")
+        return text, usage
+
+    def tutor(self, question: str, history: list[dict], notes: list[dict]):
+        """Study's tutor: the writer model in teaching mode, with the output guardrail. Only the question, the last few
+        exchanges and the library notes are sent; nothing from any chat."""
+        user = json.dumps({"question": question, "earlier": history, "reference_notes": notes}, ensure_ascii=False)
+        text, usage, _ = self._converse(self.s.writer_model_id or self.s.entity_model_id, self.prompts["tutor"], user, "tutor",
+                                        500, 0.4, guardrail=True)
+        text = text.strip()
+        if not text:
+            raise ProviderParseError("empty tutor reply")
+        return text, usage
+
+    def analyse_chat(self, chat: str, labels: list[dict]):
+        """Analyse: one pass of the analysis model over a pasted chat (persuasion off). Code cleans the result (analyse.clean)."""
+        user = json.dumps({"chat": chat, "labels": labels}, ensure_ascii=False)
+        text, usage, _ = self._converse(self.s.analysis_model_id or self.s.entity_model_id, self.prompts["analyse-chat"], user,
+                                        "analyse_chat", 2200, 0.2, timeout=ANALYSE_TIMEOUT)
+        return extract_json(text), usage
+
+    def read_plan(self, ctx: Context, board: dict, shortlist: list[dict], extras: dict):
+        """Engine v2: the analysis model reads the person, updates the case board and proposes candidate moves (one call)."""
+        user = _ctx_json(ctx, board=board, moves_shortlist=shortlist, **extras)
+        text, usage, _ = self._converse(self.s.analysis_model_id or self.s.small_model_id, self.prompts["read-plan"], user,
+                                        "read_plan", 1100, 0.4, timeout=READ_PLAN_TIMEOUT)
+        try:
+            return ReadPlan.parse(extract_json(text)), usage
+        except ValidationError as e:
+            raise ProviderParseError("read_plan: output failed schema validation") from e
+
+    def simulate(self, board: dict, recent: list[dict], goal: dict | None, candidate: dict):
+        """Engine v2: a simulated person's reply to one candidate (small model; sees the board and the chat, nothing else)."""
+        user = json.dumps({"case_board": board, "recent_turns": recent, "goal": goal, "candidate": candidate}, ensure_ascii=False)
+        text, usage, _ = self._converse(self.s.small_model_id, self.prompts["simulate-person"], user, "simulate", 300, 0.5)
+        try:
+            return Prediction.model_validate(extract_json(text)), usage
+        except ValidationError as e:
+            raise ProviderParseError("simulate: output failed schema validation") from e
+
+    def quick_reply(self, ctx: Context):
+        """The fallback when the normal reply could not be written: one plain line answering the last message, no persuasion
+        (owner, 2026-11-20: "Okay. What makes you say that?" twice). Small model, short, with the output guardrail."""
+        user = json.dumps({"message": ctx.message.text, "dared": ctx.dared,
+                           "recent": [{"speaker": t.speaker, "text": t.text[:300]} for t in ctx.recent_turns[-4:]]},
+                          ensure_ascii=False)
+        text, usage, _ = self._converse(self.s.small_model_id, self.prompts["fallback"], user, "quick_reply", 120, 0.5,
+                                        guardrail=True)
+        text = text.strip()
+        if not text:
+            raise ProviderParseError("empty quick reply")
         return text, usage
 
     def monitor_output(self, ctx: Context, text: str):

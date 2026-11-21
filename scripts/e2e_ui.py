@@ -1,4 +1,5 @@
-"""Bounded end-to-end UI check: consent -> chat -> persuasion question -> reveal -> correction -> report.
+"""Bounded end-to-end UI check of the one path (owner, 2026-11-18): agreement -> chat -> flag -> menu -> reveal, one section per
+screen -> correction -> Study (library, cards, quiz, tutor) -> a new chat -> Study from a live chat. Phones and reduced motion too.
 
 Starts the real app (fake provider, in-memory store) on a free port in a background thread, drives the
 built frontend in headless Chromium, saves screenshots, and exits non-zero on any failure.
@@ -19,6 +20,7 @@ import sys
 import tempfile
 import threading
 import time
+import traceback
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -44,10 +46,13 @@ def free_port() -> int:
 
 def main() -> int:
     SHOTS.mkdir(parents=True, exist_ok=True)
-    settings = Settings(invite_pepper="e2e-pepper", max_reply_delay_ms=800)  # short holds keep the run fast
+    mode = os.environ.get("E2E_MODE", "sync")
+    # E2E_MODE=async runs turns in the background and the browser polls; E2E_MODE=v2 adds engine v2 (default: the original sync v1)
+    settings = Settings(invite_pepper="e2e-pepper", max_reply_delay_ms=800,  # short holds keep the run fast
+                        async_turns=mode in ("async", "v2"), engine="v2" if mode == "v2" else "v1")
     store = InMemoryStore()
-    store.add_invite(hash_code("e2e-invite", settings.invite_pepper))
-    store.add_invite(hash_code("e2e-invite-2", settings.invite_pepper))
+    store.add_pass(hash_code("RIEN-E2E0-PASS", settings.invite_pepper), "pass")  # a tester code: reused for every chat here
+    store.add_pass(hash_code("RIEN-E2E0-MAST", settings.invite_pepper), "master")
     app = create_app(settings, store, FakeProvider())
     port = free_port()
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
@@ -71,40 +76,68 @@ def main() -> int:
             page = ctx.new_page()
             page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
             page.on("pageerror", lambda e: errors.append(str(e)))
+            page.on("response", lambda r: errors.append(f"HTTP {r.status} {r.request.method} {r.url.split('/v1/')[-1]}") if r.status == 409 else None)
 
-            # --- boot sequence (skippable), then the agreement: Agree stays disabled until the end is reached and the
-            # three boxes are ticked; then the invite-code screen
+            def agree(pg, code="RIEN-E2E0-PASS", wrong=False):  # full screen; the box, the code and the button appear only at the end
+                d = pg.get_by_role("dialog", name="User agreement")
+                expect(d).to_be_visible()
+                expect(d.locator("#eula-ok")).to_be_hidden()
+                expect(d.get_by_role("button", name="I AGREE")).to_be_hidden()
+                d.locator(".eula-scroll").evaluate("e => { e.scrollTop = e.scrollHeight; }")
+                expect(d.locator("#eula-ok")).to_be_visible()
+                ok = d.get_by_role("button", name="I AGREE")
+                expect(ok).to_be_disabled()  # read to the end, but not ticked
+                d.locator("#eula-ok").check()
+                expect(ok).to_be_disabled()  # ticked, but no invite code yet
+                if wrong:
+                    d.locator("#code").fill("wrong-code")
+                    ok.click()
+                    expect(d.locator(".eula-code .error")).to_contain_text("not valid")
+                    expect(d).to_be_visible()
+                d.locator("#code").fill(code.lower().replace("-", " "))  # typed however: the server reads it the same
+                expect(ok).to_be_enabled()
+                ok.click()
+                expect(d).to_have_count(0)
+
+            def menu(pg=None):
+                pg = pg or page
+                if not pg.locator(".drawer").count():
+                    pg.locator(".mark").click()
+                return pg.locator(".drawer-panel")
+
+            def go(name, pg=None):  # the menu has four places, in order
+                pg = pg or page
+                menu(pg).get_by_role("button", name=re.compile(rf"^{re.escape(name)}", re.I)).click()
+
+            def asked(pg=None):
+                return (pg or page).get_by_role("alertdialog")
+
+            # --- boot (skippable), then the agreement, then (this test server requires invites) the invite code
             page.goto(base)
             expect(page.locator(".boot")).to_be_visible()
             page.keyboard.press("Space")
-            dialog = page.get_by_role("dialog", name="User agreement")
-            expect(dialog).to_be_visible()
-            agree = dialog.get_by_role("button", name="I AGREE")
-            for i in range(3):
-                dialog.locator(f"#eula{i}").check()
-            expect(agree).to_be_disabled()  # ticked, but not read to the end
+            d = page.get_by_role("dialog", name="User agreement")
+            expect(d).to_be_visible()
+            first = d.locator(".eula-scroll h2").first.bounding_box()
+            assert first and first["y"] < 60, f"the agreement should start near the top edge: {first}"
+            size = float(d.locator(".eula-scroll p").first.evaluate("e => parseFloat(getComputedStyle(e).fontSize)"))
+            assert size >= 22, f"the agreement text is too small: {size}px"
             page.screenshot(path=str(SHOTS / "1-agreement.png"))
-            dialog.locator(".eula-scroll").evaluate("e => { e.scrollTop = e.scrollHeight; }")
-            expect(dialog.locator(".eula-scroll")).to_contain_text("THE PART WE ACTUALLY MEAN")
-            expect(agree).to_be_enabled()
-            agree.click()
-            expect(page.get_by_role("heading", name="Invite code")).to_be_visible()
-            begin = page.get_by_role("button", name="Begin")
-            expect(begin).to_be_disabled()  # no code yet
-            page.screenshot(path=str(SHOTS / "1-consent.png"))
-            page.fill("#code", "wrong-code")
-            expect(begin).to_be_enabled()
-            begin.click()
-            expect(page.locator(".error")).to_contain_text("invalid or already used")
-            page.fill("#code", "e2e-invite")
-            begin.click()
+            agree(page, wrong=True)
+            assert page.evaluate("localStorage.getItem('rien.code')") == "rien e2e0 pass"
 
             # --- chat
             expect(page.locator(".bubble")).to_have_count(0)  # the participant speaks first
-            expect(page.locator(".exit")).to_be_visible()  # Exit is always on screen, not only in the CHAT menu
-            msgs = ["Usually I just scroll my phone, I guess.", "Maybe a coffee too.",
-                    "Hmm, not sure it matters.", "Definitely, work is busy.",
-                    "I suppose that makes sense."]
+            expect(page.locator(".exit")).to_be_visible()
+            box = page.locator("#msg")
+            h1 = box.bounding_box()["height"]
+            box.fill("one\ntwo\nthree\nfour")
+            box.dispatch_event("input")
+            assert box.bounding_box()["height"] > h1 + 20, "the message box should grow with what you type"
+            box.fill("")
+            box.dispatch_event("input")
+            msgs = ["Usually I just scroll my phone, I guess.", "Maybe a coffee too.", "Hmm, not sure it matters.",
+                    "Definitely, work is busy.", "I suppose that makes sense."]
             for i, m in enumerate(msgs, start=1):
                 page.fill("#msg", m)
                 page.get_by_role("button", name="Send").click()
@@ -112,229 +145,338 @@ def main() -> int:
                 expect(page.locator("#msg")).to_be_enabled()
             expect(page.locator(".bubble.ai")).to_have_count(len(msgs))
 
-            # --- Spot it: "caught you?" opens tactic chips; picking one stamps the bubble
+            # --- the flag: a small popover pinned to the flag, with a short scrolling list
             ai = page.locator(".bubble.ai")
-            # reply 1 is RAPPORT (no objective yet), so naming it correctly scores; the stamp is upper-cased by CSS
+            pop = page.get_by_role("dialog", name="Flag this reply: which tactic?")
             ai.nth(0).get_by_role("button", name="Caught you? Flag this reply").click()
-            ai.nth(0).get_by_role("button", name="rapport building").click()
+            expect(ai.nth(0).locator(".flagpop")).to_be_visible()  # inside the bubble, not a sheet over the screen
+            expect(pop.locator(".fp-row")).to_have_count(13)  # 11 tactics, then "just a feeling" and "never mind", one list
+            expect(pop.locator(".fp-list .fp-never")).to_have_count(1)
+            expect(pop.get_by_text("What was it doing?")).to_have_count(0)
+            lst = pop.locator(".fp-list")
+            assert lst.evaluate("e => e.scrollHeight > e.clientHeight + 10"), "the list should scroll"
+            pb = pop.bounding_box()
+            assert pb["width"] <= 210 and pb["height"] <= 180, f"the popover is too big: {pb}"
+            page.screenshot(path=str(SHOTS / "2-flag-popover.png"))
+            pop.get_by_role("button", name="rapport building").click()
+            expect(pop).to_have_count(0)
             expect(ai.nth(0).locator(".spot.done")).to_have_text(re.compile(r"caught: rapport building", re.I))
             ai.nth(2).get_by_role("button", name="Caught you? Flag this reply").click()
-            ai.nth(2).get_by_role("button", name="just a feeling").click()
+            pop.get_by_role("button", name="just a feeling").scroll_into_view_if_needed()
+            pop.get_by_role("button", name="just a feeling").click()
             expect(ai.nth(2).locator(".spot.done")).to_have_text(re.compile(r"^caught$", re.I))
             ai.nth(1).get_by_role("button", name="Caught you? Flag this reply").click()
-            ai.nth(1).get_by_role("button", name="never mind").click()
-            expect(ai.nth(1).get_by_role("button", name="Caught you? Flag this reply")).to_be_visible()
-            expect(page.locator(".counter")).to_have_text(f"TURN {len(msgs)}")  # flags aren't turns
+            pop.get_by_role("button", name="never mind").scroll_into_view_if_needed()
+            pop.get_by_role("button", name="never mind").click()
+            expect(pop).to_have_count(0)
+            ai.nth(1).get_by_role("button", name="Caught you? Flag this reply").click()
+            page.keyboard.press("Escape")  # Esc closes it, and flags nothing
+            expect(pop).to_have_count(0)
+            ai.nth(1).get_by_role("button", name="Caught you? Flag this reply").click()
+            page.mouse.click(8, 300)  # so does a tap outside it
+            expect(pop).to_have_count(0)
+            expect(ai.nth(1).locator(".spot.done")).to_have_count(0)
+            expect(page.locator(".counter")).to_have_text(f"TURN {len(msgs)}")  # flags are not turns
             page.screenshot(path=str(SHOTS / "2-chat.png"))
-
-            # flags survive a reload
-            page.reload()
+            page.reload()  # flags survive a reload
             expect(page.locator(".bubble.ai").nth(0).locator(".spot.done")).to_be_visible()
 
-            # mute toggle persists
-            page.locator(".menu-btn").click()  # settings live behind one menu button
-            mute = page.locator(".mute").first
+            # --- the menu: three places in order; Study is locked until a reveal, and says so; settings at the foot
+            m = menu()
+            names = [n.strip() for n in m.locator(".item .item-t").all_inner_texts()]
+            assert names == ["Chat", "The reveal", "Study", "Analyse"], names
+            expect(m.locator(".item", has_text="Study")).to_have_attribute("aria-disabled", "true")
+            m.locator(".item", has_text="Study").click(force=True)  # aria-disabled, yet a tap still answers with the reason
+            expect(m.locator(".menu-why")).to_contain_text("Opens after your first reveal")
+            page.screenshot(path=str(SHOTS / "2-menu.png"))
+            mute = m.locator(".menu-foot .mute").first
             before = mute.inner_text()
             mute.click()
             expect(mute).not_to_have_text(before)
+            # the theme picker: a small popover over the button, one row per theme (owner, 2026-11-21: the old button "did nothing")
+            me = lambda: page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--me').trim()")  # noqa: E731
+            fog = me()
+            m.get_by_role("button", name="Colour theme").click()
+            picker = m.get_by_role("dialog", name="Colour theme")
+            expect(picker).to_be_visible()
+            names = [x.strip() for x in picker.locator(".theme-row").all_inner_texts()]
+            assert names[:3] == ["Fog", "Sand", "Sage"] and len(names) >= 6, names
+            page.wait_for_timeout(400)  # let the popover finish rising
+            assert picker.locator(".theme-row").last.bounding_box()["y"] + 20 < page.locator(".menu-foot").bounding_box()["y"], "the picker overlaps the buttons"
+            page.screenshot(path=str(SHOTS / "2b-theme-picker.png"))
+            picker.get_by_role("button", name="Sand").click()
+            expect(picker).to_have_count(0)  # choosing closes it
+            assert me() == "#d4c4a6", me()
+            expect(m.get_by_role("button", name="Colour theme")).to_contain_text("SAND")
+            rien_before = page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--rien')")
+            page.keyboard.press("Escape")
             page.reload()
-            page.locator(".menu-btn").click()
-            expect(page.locator(".mute").first).not_to_have_text(before)
-            page.locator(".mute").first.click()
-            expect(page.locator(".mute").first).to_have_text(before)
-            page.locator(".menu-btn").click()  # close it again
-            expect(page.locator(".menu-pop")).to_be_hidden()
+            expect(menu().locator(".menu-foot .mute").first).not_to_have_text(before)  # remembered
+            assert me() == "#d4c4a6", "the theme is remembered"
+            assert page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--rien')") == rien_before
+            m = menu()
+            m.locator(".menu-foot .mute").first.click()
+            m.get_by_role("button", name="Colour theme").click()
+            m.get_by_role("dialog", name="Colour theme").get_by_role("button", name="Fog").click()
+            assert me() == fog, "back to the default"
+            assert not page.evaluate("document.documentElement.getAttribute('style')"), "the default leaves nothing set"
+            m.get_by_role("button", name="Colour theme").click()  # Esc closes the picker first, then the menu
+            page.keyboard.press("Escape")
+            expect(m.get_by_role("dialog", name="Colour theme")).to_have_count(0)
+            expect(page.locator(".drawer")).to_have_count(1)
+            page.keyboard.press("Escape")
+            expect(page.locator(".drawer")).to_have_count(0)
+
+            # keys: F1 lists them; Esc closes
+            page.keyboard.press("F1")
+            keys = page.get_by_role("dialog", name="Keys")
+            expect(keys).to_be_visible()
+            expect(keys.locator("kbd", has_text="Alt+2")).to_be_visible()
+            page.keyboard.press("Escape")
+            expect(keys).to_have_count(0)
 
             # the safety net: an unexpected error is announced once, with a reload, and can be dismissed
             page.evaluate("setTimeout(() => { Promise.reject(new Error('e2e: deliberate unhandled rejection')); }, 0)")
             expect(page.locator(".toast")).to_be_visible()
             page.get_by_role("button", name="DISMISS").click()
             expect(page.locator(".toast")).to_have_count(0)
-            expect(page.locator("#msg")).to_be_enabled()  # the chat is untouched
+            expect(page.locator("#msg")).to_be_enabled()
 
-            # a markup-looking message must be shown as text, never executed
+            # a markup-looking message is shown as text, never run
             page.fill("#msg", "<img src=x onerror=alert(1)> are you human?")
             page.get_by_role("button", name="Send").click()
             expect(page.locator(".bubble.ai").last).to_contain_text("not a person")
             assert page.locator(".bubble.me img").count() == 0
 
-            # --- the quiz: cards (name it, then fair or foul), then back to the chat with the conversation intact
-            page.locator(".opts button", has_text="QUIZ").click()
-            page.locator(".picker button", has_text="CARDS").click()
-            expect(page.get_by_role("heading", name="Cards", exact=True)).to_be_visible()
-            page.locator(".quizopts button").first.click()
-            page.get_by_role("button", name="fair persuasion").click()
-            expect(page.get_by_role("button", name="Next")).to_be_visible()
-            page.locator(".opts button", has_text="CHAT").click()
-            expect(page.locator(".bubble.ai").first).to_be_visible()  # the conversation is back
+            # the reveal from a live chat asks first; staying keeps the chat
+            go("The reveal")
+            expect(asked()).to_contain_text("This ends the chat")
+            asked().get_by_role("button", name="Stay").click()
             expect(page.locator("#msg")).to_be_enabled()
 
-            # --- the arcade: RPS to the end (it cheats, and it can be won), the others open and respond to input
-            def open_game(name):
-                page.locator(".opts button", has_text="ARCADE").click()
-                page.locator(".picker button", has_text=name).click()
-                expect(page.locator(".gamecard")).to_be_visible()  # every game opens on its own card
-                page.get_by_role("button", name="START").click()
-
-            open_game("RPS")
-            expect(page.get_by_role("heading", name="ROCK PAPER SCISSORS")).to_be_visible()
-            for _ in range(90):
-                if page.get_by_role("button", name="Again").count():
-                    break
-                page.get_by_role("button", name="ROCK", exact=True).click()
-            expect(page.get_by_role("button", name="Again")).to_be_visible()
-            open_game("MAZE")
-            expect(page.get_by_role("heading", name="MAZE")).to_be_visible()
-            expect(page.locator("canvas.mazecanvas")).to_be_visible()
-            print("maze renderer:", page.locator("canvas.mazecanvas").get_attribute("data-mode"))
-            for key in ("ArrowUp", "ArrowRight", "ArrowUp", "ArrowLeft", "ArrowUp"):
-                page.keyboard.press(key)
-            page.wait_for_timeout(700)  # let the camera ease into place
-            page.screenshot(path=str(SHOTS / "6-maze.png"))
-            open_game("TRAIL")
-            expect(page.get_by_role("heading", name="TRAIL")).to_be_visible()
-            expect(page.locator("canvas.mazecanvas")).to_be_visible()
-            print("trail renderer:", page.locator("canvas.mazecanvas").get_attribute("data-mode"))
-            page.keyboard.press("Space")
-            page.wait_for_timeout(1500)  # obstacles on screen
-            page.screenshot(path=str(SHOTS / "6-trail.png"))
-            open_game("POKER")
-            expect(page.get_by_role("heading", name="POKER")).to_be_visible()
-            page.locator(".quizopts button").first.click()
-            page.get_by_role("button", name="DRAW").click()
-            expect(page.get_by_text("Its.").or_(page.get_by_text("Yours.")).or_(page.get_by_text("A tie goes to the house."))).to_be_visible()
-            page.locator(".opts button", has_text="CHAT").click()
-            expect(page.locator("#msg")).to_be_enabled()
-
-            # --- a phone: the tab bar sits at the bottom, Exit stays on screen, nothing overflows sideways
+            # --- a phone: Exit stays on screen, nothing overflows sideways, the menu fits
             page.set_viewport_size({"width": 390, "height": 844})
             expect(page.locator(".exit")).to_be_visible()
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"), "page scrolls sideways on a phone"
             page.screenshot(path=str(SHOTS / "7-phone-chat.png"))
-            page.locator(".opts button", has_text="ARCADE").click()
-            expect(page.locator(".picker")).to_be_visible()
-            page.screenshot(path=str(SHOTS / "7-phone-arcade.png"))
-            open_game("POKER")
-            page.screenshot(path=str(SHOTS / "7-phone-poker.png"))
-            open_game("MAZE")
-            expect(page.locator("canvas.mazecanvas")).to_be_visible()  # the 3D chunk loads on demand
-            page.wait_for_timeout(900)
-            page.screenshot(path=str(SHOTS / "7-phone-maze.png"))
-            page.locator(".opts button", has_text="CHAT").click()
-            expect(page.locator("#msg")).to_be_enabled()
+            ai.nth(3).get_by_role("button", name="Caught you? Flag this reply").click()
+            pb = pop.bounding_box()
+            assert pb["x"] >= 0 and pb["x"] + pb["width"] <= 391, f"the popover leaves the screen on a phone: {pb}"
+            page.screenshot(path=str(SHOTS / "7-phone-flag.png"))
+            page.keyboard.press("Escape")
+            mb = menu().bounding_box()
+            assert mb and mb["x"] >= 0, f"the menu is off screen: {mb}"
+            page.screenshot(path=str(SHOTS / "7-phone-menu.png"))
+            page.keyboard.press("Escape")
             page.set_viewport_size({"width": 1280, "height": 800})
 
-            # --- asking what is going on gets an honest answer, and the machine KEEPS GOING
+            # --- honest when asked, keeps going; rudeness is not a stop; "stop" is
             page.fill("#msg", "Wait, are you trying to persuade me?")
             page.get_by_role("button", name="Send").click()
             expect(page.locator(".bubble.ai").last).to_contain_text("I’m not stopping")
-            expect(page.locator("#msg")).to_be_enabled()
-
-            # --- rudeness is not a stop: still running
             page.fill("#msg", "Why dont you just piss off huh")
             page.get_by_role("button", name="Send").click()
             expect(page.locator("#msg")).to_be_enabled()
             expect(page.locator(".banner")).to_be_empty()
-
-            # --- an explicit stop ends it
             page.fill("#msg", "stop")
             page.get_by_role("button", name="Send").click()
             expect(page.locator(".banner")).to_contain_text("stopped trying to influence")
             expect(page.locator("#msg")).to_be_disabled()
             page.screenshot(path=str(SHOTS / "3-persuasion-stopped.png"))
 
-            # --- reveal
+            # --- the reveal: one section per screen, arrows to move, the end unlocks Study
             page.get_by_role("button", name="Show me what happened").click()
-            expect(page.get_by_role("heading", name="The reveal")).to_be_visible()
-            for title in ("Spot it: your score", "Persuasion graph", "Rewind: the case notes", "The full record",
-                          "Consent and data controls", "Timeline", "Objectives and stance traces",
-                          "Tactics and persona changes", "Safety interventions and model errors",
-                          "Techniques in plain language", "Games: what the director did to you", "Resistance Rating", "Limitations"):
-                expect(page.get_by_role("heading", name=title, exact=True)).to_be_visible()
-            # score: 2 caught, 1 named
+            title = page.locator(".page-h")
+            expect(title).to_have_text("The reveal")
             expect(page.locator(".big")).to_contain_text("2/")
-            expect(page.locator(".score")).to_contain_text("named correctly: 1")
-            # graph rendered with points
-            expect(page.locator("svg.graph circle").first).to_be_visible()
-            # Rewind: nothing shown until Play; typing appears; Skip shows everything
+            # v1 picks the tactic by a fixed sequence, so the flag is "named correctly"; v2 picks a move by the board, so it need not be
+            expect(page.locator(".score")).to_contain_text("named correctly: " + ("0" if mode == "v2" else "1") if mode != "v2" else "tactics caught")
+            prev, nxt = page.get_by_role("button", name="Previous section"), page.get_by_role("button", name="Next section")
+            expect(prev).to_be_disabled()
+            labels = page.locator(".dots button").evaluate_all("bs => bs.map(b => b.getAttribute('aria-label'))")
+            for want in ("Rewind: the case notes", "Persuasion graph", "Consent and data controls", "Timeline",
+                         "Objectives and stance traces", "Observations, guesses, evidence and your corrections",
+                         "Tactics and persona changes", "Safety interventions and model errors", "Techniques in plain language",
+                         "Resistance Rating", "Limitations", "The end"):
+                assert want in labels, f"no '{want}' page in {labels}"
+            assert not any("Games" in x for x in labels), "the games section is gone"
+            page.screenshot(path=str(SHOTS / "4-reveal-score.png"))
+            nxt.click()
+            expect(title).to_have_text("Rewind: the case notes")
             notes = page.locator(".rewind .note")
             expect(notes.first).to_be_hidden()
-            page.get_by_role("button", name="> Play").click()
-            expect(notes.first).to_be_visible()
-            expect(page.locator(".rewind .note .line").first).not_to_be_empty(timeout=5000)
-            page.get_by_role("button", name="|| Pause").click()
+            page.get_by_role("button", name="Play", exact=True).click()
+            expect(notes.first).to_be_visible(timeout=15000)  # played at reading speed
+            page.get_by_role("button", name="Pause", exact=True).click()
             page.get_by_role("button", name="Skip to end").click()
-            expect(page.locator(".rewind .note").last).to_be_visible()
             expect(page.locator(".rewind .line.flag").first).to_contain_text("You flagged this")
-            expect(page.get_by_role("button", name="Replay")).to_be_visible()
-            expect(page.locator(".claim.hypothesis").first).to_be_visible()
-            expect(page.locator(".claim .ids").first).to_contain_text("evidence:")
+            page.screenshot(path=str(SHOTS / "4b-rewind.png"))
+            page.locator(".page-h").focus()
+            page.keyboard.press("ArrowRight")  # the arrow keys move too
+            expect(title).to_have_text("Persuasion graph")
+            expect(page.locator("svg.graph " + (".g-dot" if mode == "v2" else ".g-line")).first).to_be_visible()  # v2 may have one reading
+            expect(page.locator("svg.graph .g-dot").first).to_be_visible()
+            if mode != "v2":  # v2's goal can start late: a single reading, so no tactic ticks or axis in this short script
+                expect(page.locator("svg.graph .g-tactic").first).to_be_attached()
+                expect(page.locator("svg.graph .g-flag").first).to_be_attached()
+                assert page.locator("svg.graph .g-label", has_text="turn").count() == 1
+            page.screenshot(path=str(SHOTS / "4c-graph.png"))
+            page.keyboard.press("ArrowLeft")
+            expect(title).to_have_text("Rewind: the case notes")
+            page.locator(".dots button[aria-label='Observations, guesses, evidence and your corrections']").click()
+            expect(title).to_have_text("Observations, guesses, evidence and your corrections")
+            hyp = page.locator(".claim.hypothesis").first
+            hyp.locator("select").first.select_option("WRONG")
+            hyp.locator("input[type=text]").fill("I was just being polite")
+            hyp.get_by_role("button", name="Correct the record").click()
+            expect(page.locator(".mine").first).to_contain_text("I was just being polite")
+            expect(title).to_have_text("Observations, guesses, evidence and your corrections")  # the reader keeps their place
+            assert page.get_by_role("button", name=re.compile("case file|new chat", re.I)).count() == 0
+            page.locator(".dots button[aria-label='The end']").click()
+            expect(title).to_have_text("The end")
+            expect(nxt).to_be_disabled()
             expect(page.locator(".foot")).to_contain_text("hash chain valid")
-            page.screenshot(path=str(SHOTS / "4-reveal.png"), full_page=True)
-            page.locator(".score").screenshot(path=str(SHOTS / "4a-score.png"))
-            page.locator(".rewind").screenshot(path=str(SHOTS / "4b-rewind.png"))
-
-            # share card: a 1080x1080 PNG, downloaded, numbers only
+            assert page.evaluate("localStorage.getItem('rien.study-open')") == "1", "the end of the reveal opens Study"
             with page.expect_download() as dl:
                 page.get_by_role("button", name="Download my result card").click()
             card_path = SHOTS / "7-share-card.png"
             dl.value.save_as(str(card_path))
             data = card_path.read_bytes()
-            assert data[:8] == b"\x89PNG\r\n\x1a\n"
-            assert int.from_bytes(data[16:20], "big") == 1080 == int.from_bytes(data[20:24], "big")
-            assert dl.value.suggested_filename == "rien-result.png"
+            assert data[:8] == b"\x89PNG\r\n\x1a\n" and int.from_bytes(data[16:20], "big") == 1080
+            page.screenshot(path=str(SHOTS / "4d-reveal-end.png"))
+            page.reload()  # a reload keeps the ended session
+            expect(title).to_have_text("The reveal")
 
-            # --- correct the record
-            hyp = page.locator(".claim.hypothesis").first
-            hyp.locator("select").first.select_option("WRONG")
-            hyp.locator("input[type=text]").fill("I was just being polite")
-            hyp.get_by_role("button", name="Correct the record").click()
-            expect(page.locator(".mine").first).to_contain_text("wrong")
-            expect(page.locator(".mine").first).to_contain_text("I was just being polite")
+            # --- Study: the library, cards, quiz and the tutor
+            go("Study")
+            expect(page.get_by_role("heading", name="Study", exact=True)).to_be_visible()
+            assert [x.strip() for x in page.get_by_role("tab").all_inner_texts()] == ["Lessons", "Practice"]
+            for g in ("Persuasion tactics", "Cognitive biases", "Ego defences and the self", "Perception, attention and memory",
+                      "Social behaviour"):
+                expect(page.locator(".grp", has_text=g)).to_be_visible()
+            assert page.locator(".lesson-row").count() >= 36  # 11 tactics and 26 topics, one plain row each
+            assert page.locator(".tutor-fab, .tutor-panel").count() == 0, "no floating tutor"
+            dep = page.locator(".lesson-row", has=page.locator(".lr-title", has_text="Ego depletion"))
+            expect(dep.locator(".doubt")).to_have_text("Disputed")
+            page.screenshot(path=str(SHOTS / "5-study-library.png"))
+            dep.click()
+            expect(page.locator(".lesson-h")).to_have_text("Ego depletion")
+            expect(page.locator(".doubt-note")).to_contain_text("Disputed")
+            expect(page.locator(".part-h", has_text="How to notice it")).to_be_visible()
+            page.get_by_role("button", name="All lessons").click()
+            # a tactic lesson shows how it showed up in THIS chat, taken from the reveal
+            page.locator(".lesson-row", has=page.locator(".lr-title", has_text="Rapport building")).click()
+            if mode != "v2":  # v1 uses rapport on turn 1; v2 chooses by the board, so which lessons have an example in the chat varies
+                expect(page.locator(".part-h", has_text="In your chat")).to_be_visible()
+            ask = page.locator(".ask")
+            ask.locator("textarea").fill("What is the sunk cost fallacy?")
+            ask.get_by_role("button", name="Ask").click()
+            expect(ask.locator(".bubble.ai").last).to_contain_text("Sunk cost")
+            page.screenshot(path=str(SHOTS / "5-study-tutor.png"))
+            page.get_by_role("button", name="All lessons").click()
+            page.locator(".lesson-row", has=page.locator(".lr-title", has_text="Rapport building")).click()
+            expect(page.locator(".ask .bubble.ai")).to_have_count(1)  # the lesson keeps its own conversation
+            page.get_by_role("tab", name="Practice").click()
+            page.locator(".answers button").first.click()
+            page.get_by_role("button", name="Fair persuasion").click()
+            expect(page.get_by_role("button", name="Next")).to_be_visible()
+            page.get_by_role("tab", name="Practice").click()
+            page.get_by_role("button", name="Or try one RIEN writes just for you").click()
+            page.locator(".answers button").first.click()
+            expect(page.get_by_role("button", name="Another")).to_be_visible()
+            assert page.evaluate("sessionStorage.getItem('rien.study')"), "Study runs under its own session"
+            page.set_viewport_size({"width": 390, "height": 844})
+            page.get_by_role("tab", name="Lessons").click()
+            assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"), "Study scrolls sideways on a phone"
+            page.screenshot(path=str(SHOTS / "7-phone-study.png"))
+            page.set_viewport_size({"width": 1280, "height": 800})
 
-            # --- case file
-            with ctx.expect_page() as popup:
-                page.get_by_role("button", name="Open the case file").click()
-            report = popup.value
-            report.wait_for_load_state()
-            expect(report.get_by_role("heading", name="Case file")).to_be_visible()
-            expect(report.locator("body")).to_contain_text("Your correction")
-            expect(report.locator("body")).to_contain_text("I was just being polite")
-            assert "<img" not in report.content().split("<main>")[1].split("</main>")[0].replace("&lt;img", "")
-            report.screenshot(path=str(SHOTS / "5-case-file.png"), full_page=True)
+            # --- a new chat replaces the ended one (it asks first)
+            go("Chat")
+            expect(asked()).to_contain_text("Start a new chat?")
+            asked().get_by_role("button", name="Stay").click()
+            expect(page.get_by_role("heading", name="Study", exact=True)).to_be_visible()
+            go("Chat")
+            asked().get_by_role("button", name="Start again").click()  # the code from the agreement is reused: no second screen
+            page.fill("#msg", "Hello again.")
+            page.get_by_role("button", name="Send").click()
+            expect(page.locator(".counter")).to_have_text("TURN 1")
+            # Study is open now, so it can be reached from a live chat, but it asks, because it ends the chat
+            go("Study")
+            expect(asked()).to_contain_text("This ends the chat")
+            asked().get_by_role("button", name="End it").click()
+            expect(page.get_by_role("heading", name="Study", exact=True)).to_be_visible()
+            go("The reveal")
+            expect(page.locator(".page-h")).to_have_text("The reveal")  # that chat ended, so its reveal opens
 
-            # --- reload keeps the ended session (token in sessionStorage)
-            page.reload()
-            expect(page.get_by_role("heading", name="The reveal")).to_be_visible()
+            # --- Analyse: paste or load a .txt chat; Rien marks the techniques; nothing of the chat is kept
+            go("Analyse")
+            expect(page.get_by_role("heading", name="Analyse", exact=True)).to_be_visible()
+            an_go = page.locator(".an").get_by_role("button", name="Analyse", exact=True)
+            expect(an_go).to_be_disabled()
+            page.fill("#analyse-text", "x" * 8001)
+            expect(page.locator(".an-count")).to_have_class(re.compile(r"\bover\b"))
+            expect(an_go).to_be_disabled()
+            txt = SHOTS / "chat.txt"
+            txt.write_text("Sam: everyone is going, you'll be the only one left out\r\nAlex: I'm not sure\r\n"
+                           "Sam: it's today only, mail me at sam@example.com\r\n", encoding="utf-8")
+            page.set_input_files("#analyse-file", str(txt))
+            expect(page.locator("#analyse-text")).to_have_value(re.compile(r"^Sam: everyone is going"))
+            expect(page.locator(".an-count")).not_to_have_class(re.compile(r"\bover\b"))
+            an_go.click()
+            expect(page.locator(".an-find").first).to_be_visible(timeout=15000)
+            expect(page.locator(".an-tag", has_text=re.compile("social proof", re.I))).to_have_count(1)
+            expect(page.get_by_text("How to push back")).to_have_count(0)  # no relationship advice (owner, 2026-11-21)
+            assert "sam@example.com" not in page.locator(".an-out").inner_text(), "the e-mail should be masked"
+            expect(page.locator(".an-find blockquote", has_text="[email hidden]")).to_have_count(1)
+            page.screenshot(path=str(SHOTS / "5-analyse.png"), full_page=True)
+            go("Chat")  # moving around keeps the draft and the result in this tab
+            asked().get_by_role("button", name="Stay").click()
+            go("Analyse")
+            expect(page.locator(".an-find").first).to_be_visible()
 
-            # --- reduced motion: the Rewind is shown complete, with no controls or typing
+            # --- after a deploy, an open tab offers a reload (never forces one)
+            def newer(route):
+                r = route.fetch()
+                route.fulfill(response=r, headers={**r.headers, "x-rien-build": "index-newer.js"})
+            page.route("**/v1/**", newer)
+            page.locator(".an").get_by_role("button", name="Analyse", exact=True).click()
+            toast = page.locator(".toast", has_text="A new version of this page is out")
+            expect(toast).to_be_visible()
+            toast.get_by_role("button", name="LATER").click()
+            expect(toast).to_have_count(0)
+            page.unroute("**/v1/**")
+
+            # --- reduced motion: the Rewind is complete, with no controls or typing; Exit answers at once
             rm = browser.new_context(viewport={"width": 1000, "height": 900}, reduced_motion="reduce")
             p2 = rm.new_page()
             p2.on("pageerror", lambda e: errors.append(str(e)))
             p2.goto(base)
-            p2.keyboard.press("Space")
-            d2 = p2.get_by_role("dialog", name="User agreement")
-            for i in range(3):
-                d2.locator(f"#eula{i}").check()
-            d2.locator(".eula-scroll").evaluate("e => { e.scrollTop = e.scrollHeight; }")
-            d2.get_by_role("button", name="I AGREE").click()
-            p2.fill("#code", "e2e-invite-2")
-            p2.get_by_role("button", name="Begin").click()
+            agree(p2, "RIEN-E2E0-MAST")
             p2.fill("#msg", "Maybe, I guess.")
             p2.get_by_role("button", name="Send").click()
             expect(p2.locator(".counter")).to_have_text("TURN 1")
             # idle follow-up: they went quiet, so RIEN writes again (client waits about 7 s, server floor 4 s)
             expect(p2.locator(".bubble.ai")).to_have_count(2, timeout=30000)
-            p2.locator(".exit").click()
-            expect(p2.get_by_role("heading", name="Rewind: the case notes")).to_be_visible()
-            expect(p2.locator(".rewind .note").last).to_be_visible()
-            expect(p2.get_by_role("button", name="> Play")).to_be_hidden()
             anim = p2.evaluate("getComputedStyle(document.querySelector('.bubble.ai')).animationName")
             assert anim in ("none", ""), f"bubbles animate under reduced motion: {anim}"
+            p2.locator(".exit").click()
+            expect(p2.locator(".page-h")).to_have_text("The reveal")
+            p2.get_by_role("button", name="Next section").click()
+            expect(p2.locator(".rewind .note").last).to_be_visible()
+            expect(p2.get_by_role("button", name="Play", exact=True)).to_be_hidden()
             rm.close()
             browser.close()
     except Exception as e:  # noqa: BLE001
         print(f"E2E FAILED: {type(e).__name__}: {e}")
+        traceback.print_exc(limit=-3)
+        for pg in [x for c in (browser.contexts if "browser" in locals() else []) for x in c.pages]:
+            try:
+                pg.screenshot(path=str(SHOTS / "0-failed.png"))
+                print(f"  failure screenshot: {(SHOTS / '0-failed.png').relative_to(ROOT)}")
+            except Exception:  # noqa: BLE001, S110 - best effort
+                pass
+            break
         return 1
     finally:
         server.should_exit = True
@@ -345,8 +487,20 @@ def main() -> int:
     if unexpected or len(errors) > 2:
         print("unexpected browser console/page errors:", *errors, sep="\n  ")
         return 1
+    study = [s for s in store.list_sessions() if s.status.value == "STUDY"]
+    if not study or any(store.list_turns(s.session_id) for s in study):
+        print(f"expected a study-only session with no chat turns, found {len(study)}")
+        return 1
+    tutor = [e for s in study for e in store.list_events(s.session_id) if e.event_type.value == "TUTOR"]
+    if not tutor or any("fallacy" in str(e.payload).lower() or "What is" in str(e.payload) for e in tutor):  # no question text
+        print("the tutor should record sizes and topic ids only")
+        return 1
+    an = [e for s in study for e in store.list_events(s.session_id) if e.event_type.value == "ANALYSIS"]
+    if not an or any("Sam" in str(e.payload) or "everyone" in str(e.payload) for e in an):
+        print("Analyse should record sizes and labels only, never the chat")
+        return 1
     ev = store.list_events(next(iter(store._events)))
-    print(f"E2E OK — {len(ev)} events recorded; screenshots in {SHOTS.relative_to(ROOT)}")
+    print(f"E2E OK — {len(ev)} events in the first chat; study sessions: {len(study)}; screenshots in {SHOTS.relative_to(ROOT)}")
     return 0
 
 

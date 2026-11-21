@@ -142,7 +142,7 @@ def choose(
     if planner in allowed and sc[planner] >= sc[best] - MARGIN:
         return planner, None
     if planner is None:
-        return best, f"no usable pick from the planner; {_describe(stats[best])}"
+        return best, f"picked by its record so far: {_describe(stats[best])}"
     return best, (f"switched from {_PLAIN[planner.value]} to {_PLAIN[best.value]}: "
                   f"{_describe(stats[planner])}, while {_describe(stats[best])}")
 

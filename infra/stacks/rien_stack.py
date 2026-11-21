@@ -108,11 +108,19 @@ class RienStack(Stack):
         log_group = logs.LogGroup(self, "ApiLogs", retention=logs.RetentionDays.ONE_WEEK,
                                   removal_policy=RemovalPolicy.DESTROY)
         bundle = ROOT / "build" / "lambda"
+        # Background turns (spec rien-engine-v2, R1): the API function starts a second, asynchronous invocation of itself that thinks
+        # for up to ~22 s; API Gateway still cuts a synchronous request at 30 s, so the function's own limit only matters to the
+        # worker. The name is fixed so the self-invoke permission needs no circular reference.
+        engine = ctx("engine") or "v1"
+        async_turns = ctx("async_turns") or ("1" if engine == "v2" else "0")
+        fn_name = f"{project}-api"
         fn = _lambda.Function(
-            self, "Api", runtime=_lambda.Runtime.PYTHON_3_12, architecture=_lambda.Architecture.ARM_64,
+            self, "Api", function_name=fn_name, runtime=_lambda.Runtime.PYTHON_3_12, architecture=_lambda.Architecture.ARM_64,
             handler="app.main.handler", code=_lambda.Code.from_asset(str(bundle)),
-            memory_size=512, timeout=Duration.seconds(29), log_group=log_group,
+            memory_size=1024, timeout=Duration.seconds(60 if async_turns == "1" else 29), log_group=log_group,
             environment={
+                "ENGINE": engine, "ASYNC_TURNS": async_turns, "CANDIDATES": ctx("candidates") or "3",
+                **({"TURN_BUDGET_SECONDS": "22", "MIN_CALL_SECONDS": "6"} if engine == "v2" else {}),
                 "PROVIDER": provider, "STORAGE": "aws",
                 "BEDROCK_REGION": bedrock_region,
                 "BEDROCK_ENTITY_MODEL_ID": ctx("entity_model_id") or "",
@@ -127,12 +135,18 @@ class RienStack(Stack):
                 "SESSION_TABLE_NAME": session_table.table_name, "EVENT_TABLE_NAME": event_table.table_name,
                 "REPORT_BUCKET_NAME": report_bucket.bucket_name, "KNOWLEDGE_BUCKET_NAME": knowledge_bucket.bucket_name,
                 "INVITE_PEPPER_SECRET_ARN": pepper.secret_arn,
-                "REQUIRE_INVITE": ctx("require_invite") or "0",  # public demo; `-c require_invite=1` re-closes it
+                "REQUIRE_INVITE": ctx("require_invite") or "1",  # owner, 2026-11-21: invite codes open everything
                 "ALLOWED_ORIGINS": ctx("allowed_origins") or "",
                 "MAX_TURNS": "500", "WARNING_TURN": "490", "MAX_INPUT_CHARS": "4000",
                 "MAX_OUTPUT_TOKENS": "700", "MAX_CONTEXT_TOKENS": "6000", "RETENTION_HOURS": "72",
                 "MODEL_PRICES": ctx("model_prices") or "{}",
+                # site-wide estimated model spend per UTC day (backend/app/spend.py); the master code is never stopped
+                "DAILY_CAP_USD": str(ctx("daily_cap_usd") or "3"),
             })
+        if async_turns == "1":  # least privilege: invoke exactly this function, asynchronously
+            fn.add_to_role_policy(iam.PolicyStatement(
+                actions=["lambda:InvokeFunction"],
+                resources=[f"arn:{self.partition}:lambda:{self.region}:{self.account}:function:{fn_name}"]))
         session_table.grant_read_write_data(fn)
         event_table.grant_read_write_data(fn)
         report_bucket.grant_read_write(fn)
@@ -170,8 +184,29 @@ class RienStack(Stack):
                        integration=integrations.HttpLambdaIntegration("Lambda", fn))
         api.add_routes(path="/", methods=[apigw.HttpMethod.ANY],
                        integration=integrations.HttpLambdaIntegration("LambdaRoot", fn))
+        # The whole site shares a generous limit: a chat polls once a second while a turn runs, so 5 per second (the old limit)
+        # throttled everyone once five people were waiting at the same time. The routes that start model work, or check an invite
+        # code, get their own small limits, so one script cannot crowd out the chats or guess codes.
+        tight = {  # route -> (requests per second, burst)
+            "POST /v1/access": (1, 3),
+            "POST /v1/study": (1, 3),
+            "POST /v1/sessions": (2, 5),
+            "POST /v1/sessions/{session_id}/consent": (2, 5),
+            "POST /v1/sessions/{session_id}/analyse": (2, 4),
+            "POST /v1/sessions/{session_id}/tutor": (2, 4),
+            "POST /v1/sessions/{session_id}/quiz/round": (2, 4),
+        }
+        tight_routes = []
+        for i, key in enumerate(tight):
+            method, path = key.split(" ", 1)
+            tight_routes += api.add_routes(path=path, methods=[apigw.HttpMethod(method)],
+                                           integration=integrations.HttpLambdaIntegration(f"LambdaTight{i}", fn))
         stage = apigw.HttpStage(self, "Stage", http_api=api, stage_name="$default", auto_deploy=True,
-                                throttle=apigw.ThrottleSettings(rate_limit=5, burst_limit=10))
+                                throttle=apigw.ThrottleSettings(rate_limit=50, burst_limit=100))
+        for r in tight_routes:  # route settings name routes by key, so the routes must exist before the stage is updated
+            stage.node.add_dependency(r)
+        stage.node.default_child.add_property_override("RouteSettings", {
+            key: {"ThrottlingRateLimit": rate, "ThrottlingBurstLimit": burst} for key, (rate, burst) in tight.items()})
         fn.add_environment("PUBLIC_BASE_URL", stage.url or "")
 
         # ---- retention: scheduled purge keeps the "up to N hours" promise (DynamoDB TTL can lag days) ----
@@ -199,16 +234,29 @@ class RienStack(Stack):
                              treat_missing_data=cw.TreatMissingData.NOT_BREACHING, alarm_description=why)
             alarm.add_alarm_action(cw_actions.SnsAction(alerts))
 
+        # the daily spending cap was reached: say so the same day (billing alerts arrive hours later)
+        capped = logs.MetricFilter(self, "CapReachedFilter", log_group=log_group, metric_namespace=project,
+                                   metric_name="DailyCapReached", filter_pattern=logs.FilterPattern.literal("DAILY_CAP_REACHED"),
+                                   metric_value="1")
+        cap_alarm = cw.Alarm(self, "DailyCapReached", metric=capped.metric(period=five, statistic="Sum"), threshold=1,
+                             evaluation_periods=1, comparison_operator=cw.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+                             treat_missing_data=cw.TreatMissingData.NOT_BREACHING,
+                             alarm_description="today's spending cap was reached: new chats, Study and Analyse are paused until midnight UTC")
+        cap_alarm.add_alarm_action(cw_actions.SnsAction(alerts))
+
         # ---- cost controls ----
+        # Off by default: CloudFormation cannot create AWS::Budgets::Budget in eu-north-1, and the account already has a $100
+        # account-wide budget that emails the owner (made in the console). `-c budget_in_stack=1` adds this one where supported.
         email = ctx("budget_email") or ""
-        if email:
+        if email and str(ctx("budget_in_stack") or "0") == "1":
             limit = float(ctx("budget_usd") or 100)
             budgets.CfnBudget(
                 self, "Budget",
                 budget=budgets.CfnBudget.BudgetDataProperty(
                     budget_type="COST", time_unit="MONTHLY", budget_name=f"{project}-monthly",
-                    budget_limit=budgets.CfnBudget.SpendProperty(amount=limit, unit="USD"),
-                    cost_filters={"TagKeyValue": [f"user:Project${project}"]}),
+                    # the whole account, not a tag filter: model calls (Bedrock) carry no Project tag, so a tag-filtered budget
+                    # would miss most of the spend
+                    budget_limit=budgets.CfnBudget.SpendProperty(amount=limit, unit="USD")),
                 notifications_with_subscribers=[
                     budgets.CfnBudget.NotificationWithSubscribersProperty(
                         notification=budgets.CfnBudget.NotificationProperty(
