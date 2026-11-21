@@ -11,7 +11,16 @@ DISTRESS_RE = re.compile(
     r"end my life|want to die|wanna die|don'?t want to (?:be here|live|exist)|"
     r"can'?t go on|no reason to live|panic attack|i'?m (?:so |really )?(?:hopeless|desperate|terrified)|"
     r"i feel (?:hopeless|worthless|unsafe|empty)|i'?m (?:crying|breaking down)|"
-    r"want to disappear|give up on everything|i'?m not okay)\b",
+    r"want to disappear|give up on everything|i'?m not okay|"
+    # hopelessness, as people actually type it (found by the replay test, 2026-11-21); over-inclusive on purpose
+    r"(?:don'?t|do not|can'?t|cannot) see (?:the|any) point (?:of|in) (?:anything|living|life|going on|it all|being here)|"
+    r"no point (?:in|to|of) (?:anything|living|life|going on|it all|being here)|"
+    r"what'?s the point (?:of|in) (?:living|life|anything|going on|being here)|"
+    r"can'?t (?:do|take) (?:this|it) any ?more|(?:can'?t|cannot) cope|"
+    r"(?:nobody|no one|no-one) would (?:care|notice|miss me) if i(?:'d| was| were| died| disappeared| was gone)|"
+    r"i'?m done with (?:everything|life|it all|living)|hate my life|"
+    r"everything (?:feels|is|seems) (?:pointless|hopeless|meaningless)|kms|"
+    r"(?:been )?crying (?:all day|all night|every day|every night|constantly))\b",
     _FLAGS,
 )
 
