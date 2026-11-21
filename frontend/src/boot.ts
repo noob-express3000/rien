@@ -1,11 +1,13 @@
 // First load of a browser session: a short boot sequence, then (if the owner supplied one) the Dr. Nefarious intro.
-// Both are skippable with any key or click, both play once per session, and neither plays under reduced motion.
+// Browsers allow sound only after a tap or a key press, so the intro starts from one: the press that skips the boot text, or, if
+// there was none, a "press any key" that the boot screen ends on. Both play once per session; neither plays under reduced motion.
 import { api } from "./api";
 import { el } from "./dom";
 import { sleep } from "./frame";
 import { sound } from "./sound";
 
 const BOOTED = "rien.booted";
+const INTRO = "rien.intro";
 const LINES = [
   "RIEN OS v1.0", "MEM CHECK ............. 64K OK", "LINK ................. eu-north-1", "RETENTION ............ short",
   "LOADING CONSCIENCE ..... FAILED", "CONTINUING ANYWAY", "",
@@ -13,6 +15,7 @@ const LINES = [
 
 const reducedMotion = (): boolean =>
   document.documentElement.classList.contains("reduce-motion") || (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false);
+const touch = (): boolean => window.matchMedia?.("(pointer: coarse)").matches ?? false;
 
 function overlayWith(child: HTMLElement): HTMLElement {
   const o = el("div", { class: "overlay boot-overlay" }, child);
@@ -20,47 +23,27 @@ function overlayWith(child: HTMLElement): HTMLElement {
   return o;
 }
 
-async function skippable(run: (stop: () => boolean) => Promise<void>, overlay: HTMLElement): Promise<void> {
-  let stopped = false;
-  const stop = () => { stopped = true; };
-  window.addEventListener("keydown", stop, { once: true });
-  overlay.addEventListener("pointerdown", stop, { once: true });
-  await run(() => stopped);
-  overlay.remove();
-}
-
-export async function bootSequence(): Promise<void> {
-  if (sessionStorage.getItem(BOOTED) || reducedMotion()) { sessionStorage.setItem(BOOTED, "1"); return; }
-  sessionStorage.setItem(BOOTED, "1");
-  const pre = el("pre", { class: "boot" });
-  const hint = el("p", { class: "k" }, "press any key");
-  const overlay = overlayWith(el("div", {}, pre, hint));
-  await skippable(async (stopped) => {
-    for (const line of LINES) {
-      if (stopped()) return;
-      pre.textContent += `${line}\n`;
-      sound.tick();
-      await sleep(line.includes("FAILED") ? 650 : 260);
-    }
-  }, overlay);
-}
-
-/** Plays /intro.mp4 once per session if the file exists and is small enough. Absent file: nothing happens. */
-export async function maybeIntro(): Promise<void> {
-  if (sessionStorage.getItem("rien.intro") || reducedMotion()) return;
+/** Is there an intro to play this session? Asked while the boot text types, so the answer is ready before anyone presses. */
+async function introWanted(): Promise<boolean> {
+  if (sessionStorage.getItem(INTRO) || reducedMotion()) return false;
   try {
     const info = await api.intro();
-    if (!info.available || info.bytes > 3_000_000) return;
-  } catch { return; }
-  sessionStorage.setItem("rien.intro", "1");
-  // Full screen on black, the whole frame shown (the red CRT sits at the right edge, so cropping to a phone would lose it).
+    return info.available && info.bytes <= 3_000_000;
+  } catch { return false; }
+}
+
+/** Plays /intro.mp4. Call it from inside a tap or key press: that is what lets the browser play the sound. If the browser still
+ *  refuses sound, it plays muted with a SOUND ON button instead of being skipped. Resolves when it ends or is skipped. */
+function playIntro(): Promise<void> {
+  sessionStorage.setItem(INTRO, "1");
+  // Full screen on the page background, the whole frame shown (the red CRT sits at the right edge; a phone crop would lose it).
   const video = el("video", { src: "/intro.mp4", playsinline: true, preload: "auto" }) as HTMLVideoElement;
   video.muted = sound.muted();
   const skip = el("button", { class: "ghost skip", type: "button" }, "SKIP");
   const unmute = el("button", { class: "ghost intro-sound", type: "button", hidden: true }, "SOUND ON");
   const overlay = el("div", { class: "intro-screen", role: "dialog", "aria-label": "Intro" }, video, unmute, skip);
   document.body.append(overlay);
-  await new Promise<void>((resolve) => {
+  return new Promise<void>((resolve) => {
     let finished = false;
     const done = () => { if (finished) return; finished = true; video.pause(); overlay.remove(); document.removeEventListener("keydown", onKey); resolve(); };
     const onKey = (ev: KeyboardEvent) => { if (ev.key === "Escape") done(); };
@@ -69,10 +52,64 @@ export async function maybeIntro(): Promise<void> {
     video.addEventListener("error", done);
     skip.addEventListener("click", done);
     unmute.addEventListener("click", () => { video.muted = false; unmute.hidden = true; });
-    // With sound if the browser allows it; if it blocks sound before a tap, play muted with a SOUND ON button, never skip.
     video.play().catch(() => {
       video.muted = true;
       video.play().then(() => { if (!sound.muted()) unmute.hidden = false; }).catch(done);
     });
   });
+}
+
+let introRun: Promise<void> | null = null;
+
+export async function bootSequence(): Promise<void> {
+  const wanted = introWanted();
+  let ready = false;
+  let pressed = false;
+  void wanted.then((v) => { ready = v; });
+  if (sessionStorage.getItem(BOOTED) || reducedMotion()) { sessionStorage.setItem(BOOTED, "1"); return; }
+  sessionStorage.setItem(BOOTED, "1");
+  const pre = el("pre", { class: "boot" });
+  const hint = el("p", { class: "k boot-hint" }, touch() ? "tap to skip" : "press any key");
+  const overlay = overlayWith(el("div", {}, pre, hint));
+  // the first press skips the typing and, if the intro is ready, starts it right here, inside the press
+  const press = () => {
+    if (pressed) return;
+    pressed = true;
+    sound.unlock();
+    if (ready && !introRun) introRun = playIntro();
+  };
+  window.addEventListener("keydown", press, { once: true });
+  overlay.addEventListener("pointerdown", press, { once: true });
+  for (const line of LINES) {
+    if (pressed) break;
+    pre.textContent += `${line}\n`;
+    sound.tick();
+    await sleep(line.includes("FAILED") ? 650 : 260);
+  }
+  // the typing is over: the skip-press listener has done its job, so only one press can ever start the intro
+  window.removeEventListener("keydown", press);
+  overlay.removeEventListener("pointerdown", press);
+  if (!introRun && await wanted) {
+    if (pressed) {
+      introRun = playIntro();  // pressed before we knew: still a recent press, and the muted fallback covers a refusal
+    } else {
+      hint.textContent = touch() ? "TAP TO BEGIN" : "PRESS ANY KEY";
+      hint.classList.add("blink");
+      await new Promise<void>((resolve) => {
+        const begin = () => { window.removeEventListener("keydown", begin); overlay.removeEventListener("pointerdown", begin);
+          sound.unlock(); if (!introRun) introRun = playIntro(); resolve(); };
+        window.addEventListener("keydown", begin);
+        overlay.addEventListener("pointerdown", begin);
+      });
+    }
+  }
+  overlay.remove();
+  if (introRun) await introRun;
+}
+
+/** If the boot did not play the intro (it ran earlier in this session, before the video existed), play it now. */
+export async function maybeIntro(): Promise<void> {
+  if (introRun || !(await introWanted())) return;
+  introRun = playIntro();
+  await introRun;
 }

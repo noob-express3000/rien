@@ -121,6 +121,7 @@ def main() -> int:
             intro = page.locator(".intro-screen")
             try:
                 intro.wait_for(timeout=3000)
+                expect(intro).to_have_count(1)  # one press starts it once
                 box, vp = intro.bounding_box(), page.viewport_size
                 assert box and abs(box["width"] - vp["width"]) < 2 and abs(box["height"] - vp["height"]) < 2, f"intro not full screen: {box}"
                 page.screenshot(path=str(SHOTS / "0-intro.png"))
