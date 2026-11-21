@@ -11,7 +11,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
-from palettes import CURRENT, MIXES, PAIRS_E, PALETTES, THEMES_E, contrast, with_mixes  # noqa: E402
+from palettes import CURRENT, MIXES, PAIRS_E, PALETTES, contrast, with_mixes  # noqa: E402
 
 CSS = (ROOT / "frontend" / "src" / "styles.css").read_text()
 HEX = re.compile(r"#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b")
@@ -22,11 +22,13 @@ def _tokens() -> dict[str, str]:
     return {k.replace("-", "_"): v.lower() for k, v in re.findall(r"--([\w-]+):\s*(#[0-9a-fA-F]{6})", block)}
 
 
-THEMES = re.findall(r"html\.theme-([\w-]+)\s*{([^}]*)}", CSS)
+TS = (ROOT / "frontend" / "src" / "themes.ts").read_text()
+# one line per theme in themes.ts: { id: "sand", name: "Sand", me: "#d4c4a6" }
+THEMES = re.findall(r'{\s*id:\s*"([\w-]+)",\s*name:\s*"([^"]+)",\s*me:\s*"(#[0-9a-fA-F]{6})"\s*}', TS)
 
 
-def _theme(block: str) -> dict[str, str]:
-    return {**_tokens(), **{k.replace("-", "_"): v.lower() for k, v in re.findall(r"--([\w-]+):\s*(#[0-9a-fA-F]{6})", block)}}
+def _theme(me: str) -> dict[str, str]:
+    return {**_tokens(), "me": me.lower()}
 
 
 def test_css_tokens_are_exactly_the_current_palette_and_there_are_five():
@@ -36,8 +38,9 @@ def test_css_tokens_are_exactly_the_current_palette_and_there_are_five():
 
 
 def test_no_sixth_colour_hides_anywhere_in_the_stylesheet():
-    """Every hex colour in the file is one of the five, or a theme's version of yours. Shade (black, rgba) is not a colour."""
-    allowed = set(PALETTES[CURRENT].values()) | {v for t in THEMES_E.values() for v in t.values()} | {"#000", "#000000"}
+    """Every hex colour in the file is one of the five. A theme's colour lives in themes.ts and replaces yours; it adds none.
+    Shade (black, rgba) is not a colour."""
+    allowed = set(PALETTES[CURRENT].values()) | {"#000", "#000000"}
     found = {h.lower() for h in HEX.findall(CSS)}
     assert found <= {a.lower() for a in allowed}, sorted(found - allowed)
     rgba = set(re.findall(r"rgba\((\d+),\s*(\d+),\s*(\d+)", CSS))
@@ -56,18 +59,24 @@ def test_contrast_meets_wcag_aa(fg, bg, need, what):
     assert contrast(t[fg], t[bg]) >= need, what
 
 
-def test_the_themes_exist_and_change_only_your_colour():
-    assert {name for name, _ in THEMES} == set(THEMES_E)
-    for name, block in THEMES:
-        changed = set(re.findall(r"--([\w-]+):", block))
-        assert changed == {"me"}, f"{name} changes {changed}: themes may change only your colour, never Rien's"
+def test_themes_are_data_with_unique_ids_and_the_default_is_the_stylesheet_colour():
+    ids = [i for i, _, _ in THEMES]
+    assert len(ids) >= 6 and len(set(ids)) == len(ids) and len({m.lower() for _, _, m in THEMES}) == len(THEMES)
+    assert THEMES[0][0] == "fog" and THEMES[0][2].lower() == PALETTES[CURRENT]["me"].lower()  # the first is what styles.css ships
+    assert "html.theme-" not in CSS  # no per-theme CSS rule: the picker sets your colour, nothing else (Rien's red is never touched)
 
 
-@pytest.mark.parametrize("name,block", THEMES)
+def test_a_theme_can_only_change_your_colour():
+    """The picker sets exactly one property. If it ever set another, Rien's colour could change."""
+    frame = (ROOT / "frontend" / "src" / "frame.ts").read_text()
+    assert set(re.findall(r'setProperty\("(--[\w-]+)"', frame)) <= {"--me"} | {"background"}  # --me; the swatch dot's own background
+
+
+@pytest.mark.parametrize("tid,name,me", THEMES)
 @pytest.mark.parametrize("fg,bg,need,what", PAIRS_E)
-def test_every_theme_meets_wcag_aa_too(name, block, fg, bg, need, what):
-    t = with_mixes(_theme(block))
-    assert contrast(t[fg], t[bg]) >= need, f"{name}: {what}"
+def test_every_theme_meets_wcag_aa_too(tid, name, me, fg, bg, need, what):
+    t = with_mixes(_theme(me))
+    assert contrast(t[fg], t[bg]) >= need, f"{tid}: {what}"
 
 
 def test_motion_is_opt_in_and_no_fast_flashing():

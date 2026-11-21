@@ -6,6 +6,7 @@ import { ApiError, api, saved, type Saved, type Status } from "./api";
 import { clear, el } from "./dom";
 import { icon, type IconName } from "./icon";
 import { sound } from "./sound";
+import { DEFAULT_THEME, THEMES, type Theme } from "./themes";
 
 const root = document.getElementById("app") as HTMLElement;
 export const ENDED: Status[] = ["DEBRIEFING", "EXITED", "COMPLETED"];
@@ -141,20 +142,54 @@ const motionButton = () => toggle("mute", "Motion",
 
 // Colour themes change YOUR colour and the room's tint only; Rien's colour never changes (owner, 2026-11-18). Remembered in
 // this browser. Every theme's pairs are contrast-tested (backend/tests/test_theme.py).
-export const THEMES = ["fog", "sand", "sage"] as const;
 const THEME_KEY = "rien.theme";
-const currentTheme = () => {
-  const t = localStorage.getItem(THEME_KEY);
-  return (THEMES as readonly string[]).includes(t ?? "") ? (t as string) : THEMES[0];
+const currentTheme = (): Theme => {
+  const id = localStorage.getItem(THEME_KEY);
+  return THEMES.find((t) => t.id === id) ?? DEFAULT_THEME;
 };
-const applyTheme = (name: string) => {
-  THEMES.forEach((t) => document.documentElement.classList.toggle(`theme-${t}`, t === name && t !== THEMES[0]));
+// Set through the style object, not a stylesheet rule, so a new theme is one line of data (themes.ts) and the strict content
+// security policy (no inline styles in markup) is untouched: the CSSOM is allowed. The default is the value in styles.css.
+const applyTheme = (t: Theme) => {
+  const root = document.documentElement.style;
+  if (t.id === DEFAULT_THEME.id) root.removeProperty("--me"); else root.setProperty("--me", t.me);
 };
 applyTheme(currentTheme());
-const themeButton = () => toggle("theme", "Colour theme", () => ["theme", currentTheme().toUpperCase()], () => {
-  const next = THEMES[(THEMES.indexOf(currentTheme() as typeof THEMES[number]) + 1) % THEMES.length];
-  localStorage.setItem(THEME_KEY, next); applyTheme(next);
-});
+
+/** The theme picker: a small popover over the theme button, like the flag (owner, 2026-11-21). One row per theme, your colour as a dot. */
+function themeButton(): HTMLElement {
+  const wrap = el("div", { class: "sys-wrap" });
+  const btn = el("button", { class: "sys theme", type: "button", "aria-label": "Colour theme", "aria-haspopup": "dialog", "aria-expanded": "false" });
+  const draw = () => btn.replaceChildren(icon("theme"), el("span", { class: "sys-cap" }, currentTheme().name.toUpperCase()));
+  let pop: HTMLElement | null = null;
+  const close = () => {
+    pop?.remove(); pop = null;
+    btn.setAttribute("aria-expanded", "false");
+    document.removeEventListener("keydown", onKey, true);
+    document.removeEventListener("pointerdown", onOutside, true);
+  };
+  const onKey = (ev: KeyboardEvent) => { if (ev.key === "Escape") { ev.stopPropagation(); close(); btn.focus(); } };
+  const onOutside = (ev: Event) => { if (pop && !pop.contains(ev.target as Node) && !btn.contains(ev.target as Node)) close(); };
+  const open = () => {
+    const now = currentTheme();
+    pop = el("div", { class: "flagpop up themepop", role: "dialog", "aria-label": "Colour theme" },
+      el("div", { class: "fp-list" }, ...THEMES.map((t) => {
+        const row = el("button", { type: "button", class: `fp-row theme-row${t.id === now.id ? " on" : ""}`, "aria-pressed": String(t.id === now.id) },
+          el("i", { class: "swatch", "aria-hidden": "true" }), t.name);
+        (row.querySelector(".swatch") as HTMLElement).style.setProperty("background", t.me);  // the dot is the colour itself
+        row.addEventListener("click", () => { localStorage.setItem(THEME_KEY, t.id); applyTheme(t); draw(); close(); btn.focus(); });
+        return row;
+      })));
+    wrap.append(pop);
+    btn.setAttribute("aria-expanded", "true");
+    document.addEventListener("keydown", onKey, true);
+    document.addEventListener("pointerdown", onOutside, true);
+    pop.querySelector<HTMLElement>(".on")?.focus({ preventScroll: true });
+  };
+  btn.addEventListener("click", () => (pop ? close() : open()));
+  draw();
+  wrap.append(btn);
+  return wrap;
+}
 const keysButton = () => toggle("", "Keys and help", () => ["keys", "KEYS"], toggleHelp);
 
 // Keyboard: F1 help, Alt+M the menu, Alt+1..3 the three places, Alt+X Exit, Esc closes.

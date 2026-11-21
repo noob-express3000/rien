@@ -58,9 +58,9 @@ PALETTES: dict[str, dict[str, str]] = {
 # The owner's rule (2026-11-18): at most five interface colours. Rien is dark and aggressive and never changes; you are neutral,
 # friendly and unassuming, and the themes change only your colour. Everything else is a tint of these (MIXES).
 PALETTES["E · Five"] = {"bg": "#0c0c0d", "text": "#ebe7e0", "dim": "#9a9893", "me": "#a9bccb", "rien": "#ef4a50"}
-THEMES_E = {"sand": {"me": "#d4c4a6"}, "sage": {"me": "#b3c5a9"}}  # "fog" is the default above
+# The themes live in frontend/src/themes.ts (one line each); test_theme.py reads them from there and checks every one.
 # the tints the stylesheet derives (name: (colour, percent mixed into bg)); test_theme.py checks text on each
-MIXES = {"surface": ("text", 5), "surface_2": ("text", 9), "me_bg": ("me", 13), "rien_bg": ("rien", 16)}
+MIXES = {"surface": ("text", 5), "surface_2": ("text", 9), "me_bg": ("me", 18), "rien_bg": ("rien", 16)}
 PAIRS_E = [
     ("text", "bg", 4.5, "body text"), ("dim", "bg", 4.5, "secondary text"), ("me", "bg", 4.5, "your colour as text"),
     ("bg", "me", 4.5, "primary button text"), ("rien", "bg", 4.5, "Rien's colour as text, and warnings"),

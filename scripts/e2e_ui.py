@@ -192,19 +192,37 @@ def main() -> int:
             before = mute.inner_text()
             mute.click()
             expect(mute).not_to_have_text(before)
+            # the theme picker: a small popover over the button, one row per theme (owner, 2026-11-21: the old button "did nothing")
+            me = lambda: page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--me').trim()")  # noqa: E731
+            fog = me()
             m.get_by_role("button", name="Colour theme").click()
-            assert page.evaluate("document.documentElement.classList.contains('theme-sand')"), "the sand theme did not apply"
+            picker = m.get_by_role("dialog", name="Colour theme")
+            expect(picker).to_be_visible()
+            names = [x.strip() for x in picker.locator(".theme-row").all_inner_texts()]
+            assert names[:3] == ["Fog", "Sand", "Sage"] and len(names) >= 6, names
+            page.wait_for_timeout(400)  # let the popover finish rising
+            assert picker.locator(".theme-row").last.bounding_box()["y"] + 20 < page.locator(".menu-foot").bounding_box()["y"], "the picker overlaps the buttons"
+            page.screenshot(path=str(SHOTS / "2b-theme-picker.png"))
+            picker.get_by_role("button", name="Sand").click()
+            expect(picker).to_have_count(0)  # choosing closes it
+            assert me() == "#d4c4a6", me()
+            expect(m.get_by_role("button", name="Colour theme")).to_contain_text("SAND")
             rien_before = page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--rien')")
             page.keyboard.press("Escape")
             page.reload()
             expect(menu().locator(".menu-foot .mute").first).not_to_have_text(before)  # remembered
-            assert page.evaluate("document.documentElement.classList.contains('theme-sand')"), "the theme is remembered"
+            assert me() == "#d4c4a6", "the theme is remembered"
             assert page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--rien')") == rien_before
             m = menu()
             m.locator(".menu-foot .mute").first.click()
             m.get_by_role("button", name="Colour theme").click()
-            m.get_by_role("button", name="Colour theme").click()  # sand -> sage -> fog
-            assert not page.evaluate("document.documentElement.className.includes('theme-')"), "back to the default"
+            m.get_by_role("dialog", name="Colour theme").get_by_role("button", name="Fog").click()
+            assert me() == fog, "back to the default"
+            assert not page.evaluate("document.documentElement.getAttribute('style')"), "the default leaves nothing set"
+            m.get_by_role("button", name="Colour theme").click()  # Esc closes the picker first, then the menu
+            page.keyboard.press("Escape")
+            expect(m.get_by_role("dialog", name="Colour theme")).to_have_count(0)
+            expect(page.locator(".drawer")).to_have_count(1)
             page.keyboard.press("Escape")
             expect(page.locator(".drawer")).to_have_count(0)
 
