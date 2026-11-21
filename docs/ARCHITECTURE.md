@@ -97,7 +97,8 @@ The engine only talks to two interfaces, so it runs the same way with:
 ------
 
     POST   /v1/sessions                 create consent-pending session (no model call)
-    POST   /v1/sessions/{id}/consent    3 confirmations (+ invite code if REQUIRE_INVITE=1) -> session token
+    POST   /v1/access                   is this invite code good? (counts nothing)
+    POST   /v1/sessions/{id}/consent    3 confirmations + invite code (one chat off its daily quota) -> session token
     POST   /v1/study                    study-only session, no agreement; refused by every chat path -> token
     GET    /v1/sessions/{id}            transcript, flags, each reply's guard level (token)
     POST   /v1/sessions/{id}/messages   one turn: reply, guard, reply_delay_ms (token)
@@ -112,8 +113,9 @@ The engine only talks to two interfaces, so it runs the same way with:
     GET    /v1/sessions/{id}/report     validated case file -> 5-minute signed URL (token)
     DELETE /v1/sessions/{id}            delete transcript, events, report (token)
 
-Auth: consent (or /v1/study) issues a random session token; only its SHA-256 is stored. Invite codes are optional
-(REQUIRE_INVITE, off in the deployed stack), stored only as HMAC(pepper, code) and consumed atomically.
+Auth: consent (or /v1/study) issues a random session token; only its SHA-256 is stored. Invite codes are required
+(REQUIRE_INVITE=1 in the deployed stack; /v1/study needs one too), stored only as HMAC(pepper, code); tester codes count each
+model-backed use against a daily quota with an atomic conditional counter.
 
 
 5. One turn, step by step
@@ -160,7 +162,8 @@ DynamoDB "Sessions" (pk, sk):
     <session_id> / SESSION        session record
     <session_id> / STATE          rolling summary, counters, probe readings, catalogue history
     <session_id> / TURN#000001    transcript turns
-    INVITE#<hmac> / INVITE        one-time invite codes
+    INVITE#<hmac> / INVITE        invite codes (master | pass | older one-time), revoked flag
+    INVITE#<hmac> / USE#<day>#<x> a tester code's daily count (ttl 3 days)
 
 DynamoDB "Events" (session_id, ordinal):
     append-only; conditional put fails if the ordinal already exists

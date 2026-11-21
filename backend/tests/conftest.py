@@ -36,6 +36,8 @@ def store() -> InMemoryStore:
     st = InMemoryStore()
     for i in range(1, 6):
         st.add_invite(hash_code(f"CODE-{i}", PEPPER))
+    st.add_pass(hash_code("TEST-PASS", PEPPER), "pass")  # a tester code: reusable, with daily quotas
+    st.add_pass(hash_code("TEST-MASTER", PEPPER), "master")
     return st
 
 
@@ -43,6 +45,8 @@ def fresh_store() -> InMemoryStore:
     st = InMemoryStore()
     for i in range(1, 6):
         st.add_invite(hash_code(f"CODE-{i}", PEPPER))
+    st.add_pass(hash_code("TEST-PASS", PEPPER), "pass")  # a tester code: reusable, with daily quotas
+    st.add_pass(hash_code("TEST-MASTER", PEPPER), "master")
     return st
 
 

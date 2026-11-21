@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from mangum import Mangum
 
+from . import invites
 from .config import Settings
 from .engine import Engine, EngineError
 from .providers import FakeProvider, Provider
@@ -45,9 +46,9 @@ def build_store(s: Settings) -> Store:
 
         return DynamoS3Store(s)
     store = InMemoryStore()
-    # Local demo only: pre-seed invite codes, e.g. DEV_INVITE_CODES=demo-1,demo-2
+    # Local demo only: pre-seed reusable tester codes, e.g. DEV_INVITE_CODES=demo-1,demo-2
     for code in filter(None, os.environ.get("DEV_INVITE_CODES", "").split(",")):
-        store.add_invite(hash_code(code, s.invite_pepper))
+        store.add_pass(hash_code(invites.canonical(code), s.invite_pepper), "pass")
     return store
 
 

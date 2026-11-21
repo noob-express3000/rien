@@ -14,7 +14,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
-from . import clock, mirror, pacing, playbook, reporting, research, safety
+from . import clock, invites, mirror, pacing, playbook, reporting, research, safety
 from .catalogue import Catalogue
 from .config import CONSENT_VERSION, Settings
 from .engine_analysis import AnalysisMixin
@@ -149,14 +149,41 @@ class Engine(AnalysisMixin, ReplyMixin, QuizMixin):
         self.store.put_session(session)
         return session
 
-    def create_study(self) -> tuple[Session, str]:
-        """A study-only session (the quiz and the tutor). It needs no agreement because nothing about the person is collected and
-        nothing persuades them: the chat, profiling and persuasion refuse it (they all require a consented ACTIVE session). It
-        exists so study model calls have an owner and a cost cap. Kept as long as a chat would be, then purged."""
+    # ---------------------------------------------------------------- invite codes (invites.py)
+
+    def code_hash(self, code: str) -> str:
+        return hash_code(invites.canonical(code), self.s.invite_pepper)
+
+    def check_code(self, code: str) -> str:
+        """A code that opens the site (the agreement's last step). Counts nothing. Returns the code's hash."""
+        h = self.code_hash(code)
+        if len(code.strip()) < 4 or self.store.invite_kind(h) not in ("master", "pass", "once"):
+            raise EngineError(403, "invalid_code", "That invite code is not valid.")
+        return h
+
+    def charge(self, code_hash: str | None, what: str) -> None:
+        """Count one model-backed use against a tester code's daily quota. The master code and older one-time codes have none."""
+        if not code_hash or not self.s.require_invite:
+            return
+        kind = self.store.invite_kind(code_hash)
+        if kind is None:
+            raise EngineError(403, "invalid_code", "That invite code has been switched off.")
+        limit = self.s.invite_quota.get(what)
+        if kind != "pass" or limit is None:
+            return
+        if not self.store.count_use(code_hash, what, clock.now().date().isoformat(), limit):
+            raise EngineError(429, "code_quota", invites.QUOTA_MESSAGES[what].format(n=limit))
+
+    def create_study(self, code: str = "") -> tuple[Session, str]:
+        """A study-only session (the quiz, the tutor, Analyse). Nothing about the person is collected and nothing persuades them:
+        the chat, profiling and persuasion refuse it (they all require a consented ACTIVE session). It needs an invite code when
+        the server requires one, and its model calls count against that code's daily quota. Kept as long as a chat, then purged."""
+        code_hash = self.check_code(code) if self.s.require_invite else None
         now = clock.now()
         token = secrets.token_urlsafe(32)
         session = Session(
             consent_version="none (study only)", status=SessionStatus.STUDY, token_hash=hash_token(token),
+            participant_code_hash=code_hash,
             max_turns=0, model_region=self.s.model_region_label,
             data_retention_until=(now + timedelta(hours=self.s.retention_hours)).isoformat(),
         )
@@ -192,8 +219,14 @@ class Engine(AnalysisMixin, ReplyMixin, QuizMixin):
             )
         code_hash: str | None = None
         if self.s.require_invite:
-            code_hash = hash_code(body.participant_code, self.s.invite_pepper)
-            if len(body.participant_code) < 4 or not self.store.consume_invite(code_hash, session_id):
+            code_hash = self.code_hash(body.participant_code)
+            kind = self.store.invite_kind(code_hash) if len(body.participant_code.strip()) >= 4 else None
+            if kind == "once":
+                if not self.store.consume_invite(code_hash, session_id):
+                    raise EngineError(403, "invalid_code", "invalid or already used invite code")
+            elif kind in ("master", "pass"):
+                self.charge(code_hash, "chat")
+            else:
                 raise EngineError(403, "invalid_code", "invalid or already used invite code")
 
         now = clock.now_iso()

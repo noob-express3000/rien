@@ -77,6 +77,8 @@ class Settings:
     purge_interval_minutes: int = 30
     invite_pepper: str = ""
     require_invite: bool = True  # False: anyone who signs the agreement may start (public demo)
+    # per tester code per day (UTC); the master code has none. Owner, 2026-11-21: codes never expire, but have quotas.
+    invite_quota: dict[str, int] = field(default_factory=lambda: {"chat": 10, "tutor": 40, "quiz": 40, "analyse": 30})
     allowed_origins: tuple[str, ...] = ()
     report_url_ttl_seconds: int = 300
     model_prices: dict[str, dict[str, float]] = field(default_factory=dict)
@@ -140,6 +142,8 @@ class Settings:
             purge_interval_minutes=_int("PURGE_INTERVAL_MINUTES", 30),
             invite_pepper=pepper,
             require_invite=os.environ.get("REQUIRE_INVITE", "1").strip().lower() not in ("0", "false", "no"),
+            invite_quota={**cls.__dataclass_fields__["invite_quota"].default_factory(),
+                          **json.loads(os.environ.get("INVITE_QUOTA", "{}") or "{}")},
             allowed_origins=tuple(
                 o for o in os.environ.get("ALLOWED_ORIGINS", "").split(",") if o
             ),

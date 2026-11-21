@@ -25,6 +25,10 @@ class Store(Protocol):
     # invites
     def add_invite(self, code_hash: str, uses: int = 1) -> None: ...
     def consume_invite(self, code_hash: str, session_id: str) -> bool: ...
+    def add_pass(self, code_hash: str, kind: str) -> None: ...
+    def invite_kind(self, code_hash: str) -> str | None: ...
+    def count_use(self, code_hash: str, what: str, day: str, limit: int) -> bool: ...
+    def revoke_invite(self, code_hash: str) -> bool: ...
     # sessions
     def put_session(self, session: Session) -> None: ...
     def get_session(self, session_id: str) -> Session | None: ...
@@ -57,7 +61,9 @@ class Store(Protocol):
 class InMemoryStore:
     def __init__(self) -> None:
         self._lock = threading.RLock()
-        self._invites: dict[str, int] = {}  # code hash -> uses left
+        self._invites: dict[str, int] = {}  # code hash -> uses left (one-time codes)
+        self._passes: dict[str, dict] = {}  # code hash -> {kind, revoked} (master and tester codes)
+        self._uses: dict[tuple[str, str, str], int] = {}  # (code hash, what, day) -> count
         self._sessions: dict[str, Session] = {}
         self._states: dict[str, SessionState] = {}
         self._turns: dict[str, list[Turn]] = {}
@@ -76,6 +82,35 @@ class InMemoryStore:
             if self._invites.get(code_hash, 0) <= 0:
                 return False
             self._invites[code_hash] -= 1
+            return True
+
+    def add_pass(self, code_hash: str, kind: str) -> None:
+        with self._lock:
+            self._passes.setdefault(code_hash, {"kind": kind, "revoked": False})
+
+    def invite_kind(self, code_hash: str) -> str | None:
+        """master / pass, `once` for a one-time code with a use left, `spent` once it is used up, None if unknown or revoked."""
+        with self._lock:
+            p = self._passes.get(code_hash)
+            if p:
+                return None if p["revoked"] else p["kind"]
+            if code_hash in self._invites:
+                return "once" if self._invites[code_hash] > 0 else "spent"
+            return None
+
+    def count_use(self, code_hash: str, what: str, day: str, limit: int) -> bool:
+        with self._lock:
+            k = (code_hash, what, day)
+            if self._uses.get(k, 0) >= limit:
+                return False
+            self._uses[k] = self._uses.get(k, 0) + 1
+            return True
+
+    def revoke_invite(self, code_hash: str) -> bool:
+        with self._lock:
+            if code_hash not in self._passes:
+                return False
+            self._passes[code_hash]["revoked"] = True
             return True
 
     def put_session(self, session: Session) -> None:

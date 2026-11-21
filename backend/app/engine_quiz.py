@@ -37,6 +37,7 @@ class QuizMixin:
         events = self.store.list_events(session_id)
         if sum(1 for e in events if e.event_type == EventType.QUIZ_ROUND) >= QUIZ_LIMIT:
             raise EngineError(429, "quiz_limit", "that is enough rounds for one session")
+        self.charge(session.participant_code_hash, "quiz")
         topic_item = self._rng.choice(self.catalogue.items) if self.catalogue.items else None
         topic = topic_item.probe if topic_item else "how people spend their evenings"
         turns = self.store.list_turns(session_id)
@@ -84,13 +85,14 @@ class QuizMixin:
     def tutor(self, session_id: str, text: str, history: list[dict]) -> dict:
         """Study's tutor: Rien with the persuasion engine off, answering from the library. Nothing about any chat is sent, and the
         question and answer are not stored: only their sizes, the topics used and the cost (for the session cap)."""
-        self._play_session(session_id)
+        session = self._play_session(session_id)
         events = self.store.list_events(session_id)
         if sum(1 for e in events if e.event_type == EventType.TUTOR) >= TUTOR_LIMIT:
             raise EngineError(429, "tutor_limit", "that is enough questions for one session")
         text = safety.strip_emoji(" ".join(text.split()))[:600]
         if not text:
             raise EngineError(422, "empty", "ask something")
+        self.charge(session.participant_code_hash, "tutor")
         usages = []
         try:
             blocked, u = self.provider.check_input(text)
@@ -119,7 +121,7 @@ class QuizMixin:
         """Analyse a pasted chat. Nothing is stored: the log keeps sizes, the labels found, what code dropped, and the cost."""
         from . import analyse as an
 
-        self._play_session(session_id)
+        session = self._play_session(session_id)
         events = self.store.list_events(session_id)
         if sum(1 for e in events if e.event_type == EventType.ANALYSIS) >= an.ANALYSE_LIMIT:
             raise EngineError(429, "analyse_limit", "that is enough analyses for one session")
@@ -128,6 +130,7 @@ class QuizMixin:
             raise EngineError(422, "empty", "paste a chat first")
         if len(text) > an.MAX_CHARS:
             raise EngineError(413, "too_long", f"that is {len(text):,} characters; trim it to {an.MAX_CHARS:,} and try again")
+        self.charge(session.participant_code_hash, "analyse")
         chat = an.mask(text)
         try:
             raw, u = self.provider.analyse_chat(chat, an.labels_for_prompt())

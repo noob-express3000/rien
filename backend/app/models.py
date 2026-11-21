@@ -469,6 +469,16 @@ class TutorTurnIn(_Strict):
     text: str = Field(max_length=1200)
 
 
+class AccessIn(_Strict):
+    """An invite code, checked at the end of the agreement."""
+
+    code: str = Field(min_length=1, max_length=64)
+
+
+class StudyIn(_Strict):
+    code: str = Field(default="", max_length=64)
+
+
 class AnalyseIn(_Strict):
     """A chat to analyse (Analyse). The engine checks the length so it can say how much to trim."""
 

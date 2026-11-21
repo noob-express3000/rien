@@ -25,7 +25,7 @@ import uvicorn  # noqa: E402
 from app.config import Settings  # noqa: E402
 from app.main import create_app  # noqa: E402
 from app.providers import FakeProvider  # noqa: E402
-from app.store import InMemoryStore  # noqa: E402
+from app.store import InMemoryStore, hash_code  # noqa: E402
 from e2e_ui import CHROMIUM, free_port  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
 
@@ -34,7 +34,9 @@ OUT = ROOT / ".local" / "tour"
 
 def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
-    app = create_app(Settings(invite_pepper="tour", require_invite=False, max_reply_delay_ms=300), InMemoryStore(), FakeProvider())
+    store = InMemoryStore()
+    store.add_pass(hash_code("RIEN-TOUR-PASS", "tour"), "master")
+    app = create_app(Settings(invite_pepper="tour", max_reply_delay_ms=300), store, FakeProvider())
     port = free_port()
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
     threading.Thread(target=server.run, daemon=True).start()
@@ -58,6 +60,8 @@ def main() -> int:
             page.wait_for_timeout(400)
             shot("02-agreement-end")
             d.locator("#eula-ok").check()
+            d.locator("#code").fill("RIEN-TOUR-PASS")
+            shot("03-agreement-code")
             d.get_by_role("button", name="I AGREE").click()
             page.wait_for_selector("#msg")
             for m in ("I think notifications are fine", "Maybe, I guess.", "Hmm, not sure it matters.", "Work is busy."):

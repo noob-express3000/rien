@@ -6,7 +6,7 @@ from app.models import EventType
 
 
 def _study(client):
-    r = client.post("/v1/study")
+    r = client.post("/v1/study", json={"code": "TEST-PASS"})
     assert r.status_code == 200
     j = r.json()
     return j["session_id"], {"Authorization": f"Bearer {j['token']}"}

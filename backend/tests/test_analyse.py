@@ -19,7 +19,7 @@ Sam: call me on +44 7700 900123 or mail sam@example.com"""
 
 def _client(store, provider=None):
     c = TestClient(create_app(make_settings(), store, provider or FakeProvider()))
-    s = c.post("/v1/study").json()
+    s = c.post("/v1/study", json={"code": "TEST-PASS"}).json()
     return c, s["session_id"], {"Authorization": f"Bearer {s['token']}"}
 
 

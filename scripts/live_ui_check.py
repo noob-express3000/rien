@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Open the LIVE site at phone size and walk the path: the agreement, straight into the chat, one message, the flag, the menu,
-Exit, the reveal, Study and one question to the tutor. Saves screenshots to .local/live/ and deletes the chat it made. Costs one
+Exit, the reveal, Study and one question to the tutor. Uses RIEN_CODE or .local/check_code. Saves screenshots to .local/live/ and deletes the chat it made. Costs one
 chat turn and one tutor answer.
 
     PLAYWRIGHT_NODEJS_PATH=$(which node) python scripts/live_ui_check.py
@@ -17,6 +17,8 @@ from playwright.sync_api import expect, sync_playwright
 
 URL = os.environ.get("RIEN_URL", "https://aw5nny7y7h.execute-api.eu-north-1.amazonaws.com").rstrip("/")
 OUT = Path(__file__).resolve().parents[1] / ".local" / "live"
+_CODE_FILE = Path(__file__).resolve().parents[1] / ".local" / "check_code"  # the checks' own tester code (never committed)
+CODE = os.environ.get("RIEN_CODE") or (_CODE_FILE.read_text().strip() if _CODE_FILE.exists() else "")
 CHROMIUM = os.environ.get("CHROMIUM", "/inner_container/opt/playwright/chromium-1232/chrome-linux64/chrome")
 
 
@@ -39,6 +41,8 @@ def main() -> int:
         page.screenshot(path=str(OUT / "1-agreement.png"))
         d.locator(".eula-scroll").evaluate("e => { e.scrollTop = e.scrollHeight; }")
         d.locator("#eula-ok").check()  # the box appears only at the end
+        if d.locator("#code").count():  # the invite code, at the end of the agreement
+            d.locator("#code").fill(CODE)
         d.get_by_role("button", name="I AGREE").click()
         expect(page.locator("#msg")).to_be_enabled(timeout=20000)  # straight into the chat: no second screen
         page.fill("#msg", "honestly i think notifications are fine")

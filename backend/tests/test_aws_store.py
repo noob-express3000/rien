@@ -149,3 +149,22 @@ def test_multi_use_invites_count_down_atomically_and_old_single_use_items_still_
     boto3.resource("dynamodb", region_name=REGION).Table(s.session_table).put_item(
         Item={"pk": f"INVITE#{legacy}", "sk": "INVITE", "consumed_by": None})
     assert store.consume_invite(legacy, "x") is True and store.consume_invite(legacy, "y") is False
+
+
+def test_tester_and_master_codes_count_daily_and_can_be_switched_off(aws_store):
+    _, store = aws_store
+    p, m = hash_code("RIEN-PASS-AAAA", PEPPER), hash_code("RIEN-MAST-AAAA", PEPPER)
+    store.add_pass(p, "pass")
+    store.add_pass(m, "master")
+    store.add_pass(p, "master")  # re-adding never changes an existing code
+    assert store.invite_kind(p) == "pass" and store.invite_kind(m) == "master" and store.invite_kind("nope") is None
+    assert [store.count_use(p, "analyse", "2026-11-21", 2) for _ in range(3)] == [True, True, False]
+    assert store.count_use(p, "analyse", "2026-11-22", 2) is True  # a new day
+    assert store.count_use(p, "chat", "2026-11-21", 2) is True  # each feature has its own count
+    assert store.revoke_invite(p) is True and store.invite_kind(p) is None
+    assert store.revoke_invite("unknown") is False
+    once = hash_code("CODE-ONE", PEPPER)
+    store.add_invite(once)
+    assert store.invite_kind(once) == "once"
+    store.consume_invite(once, "s")
+    assert store.invite_kind(once) == "spent"

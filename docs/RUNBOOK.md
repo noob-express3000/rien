@@ -8,7 +8,7 @@ Nothing here makes rien unbreakable. It makes failures easy to see and quick to 
 
 Runs one real session against the live site (page, script, agreement, consent, a model-driven chat turn, exit, reveal, delete) and
 prints each step with its time. Exit code 0 means pass. Run it after every deploy, before recording the demo video, and before submitting.
-Set `RIEN_URL` for another stack and `RIEN_CODE` if the stack requires invites.
+Set `RIEN_URL` for another stack. The checks use their own tester code from `RIEN_CODE` or `.local/check_code` (never committed).
 
 ## Alarms
 
@@ -28,7 +28,8 @@ then confirm the subscription email AWS sends.
 - **Bad deploy:** `git checkout <last good commit>`, then `bash scripts/build-lambda.sh && (cd infra && npx aws-cdk@2 deploy rien --require-approval never)`. Data survives; the stack keeps its tables.
 - **Stale page in a browser:** the page is served `no-cache`; a private tab always gets the current one.
 - **Model unavailable:** the engine falls back to the backup writer model, then to an in-voice canned line (`safety.SAFE_FALLBACK_LINES`). The chat keeps working, with weaker replies.
-- **Someone is abusing the site:** close it with `cd infra && npx aws-cdk@2 deploy rien -c require_invite=1 --require-approval never`, then make codes with `scripts/create_invites.py`.
+- **Invite codes:** every code is printed once and only its hash is stored. Tester codes never expire and have daily quotas per code (UTC): 10 chats, 40 tutor answers, 40 quiz rounds, 30 analyses (`Settings.invite_quota`, override with the `INVITE_QUOTA` env var as JSON). The master code has none. With the stack outputs exported (`STORAGE=aws INVITE_PEPPER_SECRET_ARN=... SESSION_TABLE_NAME=... REPORT_BUCKET_NAME=... AWS_REGION=eu-north-1`): `python scripts/create_invites.py 5` makes five tester codes, `--kind master` a master code, `--revoke RIEN-XXXX-XXXX` switches one off at once (open sessions too).
+- **Someone is abusing the site:** switch their code off with `--revoke`. Every route that starts model work, and the code check, has its own API limit (1 to 2 requests a second); the rest of the site shares 50 a second.
 - **A participant wants their data gone:** NEW CHAT in the drawer erases the current chat and everything recorded about it (it stops if the erase fails). Sessions also expire after 72 hours on their own.
 
 ## Known limits (not failures)

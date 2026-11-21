@@ -17,7 +17,7 @@ KNOW = ROOT / "knowledge"
 
 
 def _study(client):
-    j = client.post("/v1/study").json()
+    j = client.post("/v1/study", json={"code": "TEST-PASS"}).json()
     return j["session_id"], {"Authorization": f"Bearer {j['token']}"}
 
 

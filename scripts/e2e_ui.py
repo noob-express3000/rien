@@ -51,8 +51,8 @@ def main() -> int:
     settings = Settings(invite_pepper="e2e-pepper", max_reply_delay_ms=800,  # short holds keep the run fast
                         async_turns=mode in ("async", "v2"), engine="v2" if mode == "v2" else "v1")
     store = InMemoryStore()
-    for code in ("e2e-invite", "e2e-invite-2", "e2e-invite-3"):
-        store.add_invite(hash_code(code, settings.invite_pepper))
+    store.add_pass(hash_code("RIEN-E2E0-PASS", settings.invite_pepper), "pass")  # a tester code: reused for every chat here
+    store.add_pass(hash_code("RIEN-E2E0-MAST", settings.invite_pepper), "master")
     app = create_app(settings, store, FakeProvider())
     port = free_port()
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
@@ -78,7 +78,7 @@ def main() -> int:
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.on("response", lambda r: errors.append(f"HTTP {r.status} {r.request.method} {r.url.split('/v1/')[-1]}") if r.status == 409 else None)
 
-            def agree(pg):  # the agreement: full screen; its box and button appear only once the end is reached
+            def agree(pg, code="RIEN-E2E0-PASS", wrong=False):  # full screen; the box, the code and the button appear only at the end
                 d = pg.get_by_role("dialog", name="User agreement")
                 expect(d).to_be_visible()
                 expect(d.locator("#eula-ok")).to_be_hidden()
@@ -88,8 +88,16 @@ def main() -> int:
                 ok = d.get_by_role("button", name="I AGREE")
                 expect(ok).to_be_disabled()  # read to the end, but not ticked
                 d.locator("#eula-ok").check()
+                expect(ok).to_be_disabled()  # ticked, but no invite code yet
+                if wrong:
+                    d.locator("#code").fill("wrong-code")
+                    ok.click()
+                    expect(d.locator(".eula-code .error")).to_contain_text("not valid")
+                    expect(d).to_be_visible()
+                d.locator("#code").fill(code.lower().replace("-", " "))  # typed however: the server reads it the same
                 expect(ok).to_be_enabled()
                 ok.click()
+                expect(d).to_have_count(0)
 
             def menu(pg=None):
                 pg = pg or page
@@ -115,15 +123,8 @@ def main() -> int:
             size = float(d.locator(".eula-scroll p").first.evaluate("e => parseFloat(getComputedStyle(e).fontSize)"))
             assert size >= 22, f"the agreement text is too small: {size}px"
             page.screenshot(path=str(SHOTS / "1-agreement.png"))
-            agree(page)
-            expect(page.get_by_role("heading", name="Invite code")).to_be_visible()
-            begin = page.get_by_role("button", name="Begin")
-            expect(begin).to_be_disabled()
-            page.fill("#code", "wrong-code")
-            begin.click()
-            expect(page.locator(".error")).to_contain_text("invalid or already used")
-            page.fill("#code", "e2e-invite")
-            begin.click()
+            agree(page, wrong=True)
+            assert page.evaluate("localStorage.getItem('rien.code')") == "rien e2e0 pass"
 
             # --- chat
             expect(page.locator(".bubble")).to_have_count(0)  # the participant speaks first
@@ -396,10 +397,7 @@ def main() -> int:
             asked().get_by_role("button", name="Stay").click()
             expect(page.get_by_role("heading", name="Study", exact=True)).to_be_visible()
             go("Chat")
-            asked().get_by_role("button", name="Start again").click()
-            expect(page.get_by_role("heading", name="Invite code")).to_be_visible()
-            page.fill("#code", "e2e-invite-3")
-            page.get_by_role("button", name="Begin").click()
+            asked().get_by_role("button", name="Start again").click()  # the code from the agreement is reused: no second screen
             page.fill("#msg", "Hello again.")
             page.get_by_role("button", name="Send").click()
             expect(page.locator(".counter")).to_have_text("TURN 1")
@@ -442,9 +440,7 @@ def main() -> int:
             p2 = rm.new_page()
             p2.on("pageerror", lambda e: errors.append(str(e)))
             p2.goto(base)
-            agree(p2)
-            p2.fill("#code", "e2e-invite-2")
-            p2.get_by_role("button", name="Begin").click()
+            agree(p2, "RIEN-E2E0-MAST")
             p2.fill("#msg", "Maybe, I guess.")
             p2.get_by_role("button", name="Send").click()
             expect(p2.locator(".counter")).to_have_text("TURN 1")

@@ -54,6 +54,7 @@ async function boot(): Promise<void> {
   safetyNet();
   await bootSequence();
   await maybeIntro();
+  await ensureEula();  // also asks a browser that signed before invite codes existed for its code
   await resume();
 }
 

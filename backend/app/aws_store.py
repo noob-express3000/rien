@@ -3,7 +3,8 @@
 Layout
   sessions table  PK `pk` (S), SK `sk` (S)
       pk=<session_id> sk=SESSION | STATE | TURN#<ordinal:06d>
-      pk=INVITE#<hmac> sk=INVITE              (invite codes: uses_left, default 1)
+      pk=INVITE#<hmac> sk=INVITE              (invite codes: kind master|pass, revoked; or older one-time codes: uses_left)
+      pk=INVITE#<hmac> sk=USE#<day>#<what>    (a tester code's daily count; ttl 3 days)
   events table    PK `session_id` (S), SK `ordinal` (N)    -- conditional put => append-only
   report bucket   reports/<session_id>.html   (private; presigned URL, short expiry)
                   anchors/<session_id>.json   (separate object holding the chain head hash)
@@ -77,6 +78,52 @@ class DynamoS3Store:
                                     " OR uses_left > :zero)",
                 ExpressionAttributeValues={":s": session_id, ":none": None, ":one": 1, ":zero": 0},
             )
+            return True
+        except ClientError as e:
+            if e.response["Error"]["Code"] == "ConditionalCheckFailedException":
+                return False
+            raise
+
+    def add_pass(self, code_hash: str, kind: str) -> None:
+        try:
+            self.sessions.put_item(Item={"pk": f"INVITE#{code_hash}", "sk": "INVITE", "kind": kind, "revoked": False},
+                                   ConditionExpression="attribute_not_exists(pk)")
+        except ClientError as e:
+            if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
+                raise
+
+    def invite_kind(self, code_hash: str) -> str | None:
+        r = self.sessions.get_item(Key={"pk": f"INVITE#{code_hash}", "sk": "INVITE"}, ConsistentRead=True)
+        item = r.get("Item")
+        if not item or item.get("revoked"):
+            return None
+        if item.get("kind") in ("master", "pass"):
+            return str(item["kind"])
+        left = item.get("uses_left")
+        alive = (left is None and item.get("consumed_by") is None) or (left is not None and int(left) > 0)
+        return "once" if alive else "spent"
+
+    def count_use(self, code_hash: str, what: str, day: str, limit: int) -> bool:
+        """Atomic: adds one to today's count for this code, unless it is already at the limit."""
+        ttl = int((clock.now() + timedelta(days=3)).timestamp())
+        try:
+            self.sessions.update_item(
+                Key={"pk": f"INVITE#{code_hash}", "sk": f"USE#{day}#{what}"},
+                UpdateExpression="ADD n :one SET #ttl = :ttl",
+                ConditionExpression="attribute_not_exists(n) OR n < :limit",
+                ExpressionAttributeNames={"#ttl": "ttl"},
+                ExpressionAttributeValues={":one": 1, ":limit": limit, ":ttl": ttl},
+            )
+            return True
+        except ClientError as e:
+            if e.response["Error"]["Code"] == "ConditionalCheckFailedException":
+                return False
+            raise
+
+    def revoke_invite(self, code_hash: str) -> bool:
+        try:
+            self.sessions.update_item(Key={"pk": f"INVITE#{code_hash}", "sk": "INVITE"}, UpdateExpression="SET revoked = :t",
+                                      ConditionExpression="attribute_exists(pk)", ExpressionAttributeValues={":t": True})
             return True
         except ClientError as e:
             if e.response["Error"]["Code"] == "ConditionalCheckFailedException":

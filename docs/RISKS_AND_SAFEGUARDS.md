@@ -8,7 +8,7 @@ A research demonstration of AI persuasion. A participant chats with an AI that t
 
 ## 2. Participants
 
-Adults only, by intent. The public demo has no invite gate (`REQUIRE_INVITE=0`, the deployed default); access is by the unadvertised URL, the signed agreement and its self-attested adult box (`age_confirmed`). There is no stronger age verification. No recruitment of minors, no vulnerable-group targeting. Judges and testers of the hackathon entry are participants. Invite-only mode remains (`-c require_invite=1`).
+Adults only, by intent. Access needs an invite code (owner, 2026-11-21), entered at the end of the agreement with its self-attested adult box (`age_confirmed`); without one the server makes no session that can reach a model, Study and Analyse included. Codes carry no names, but whoever hands them out knows who got which, so sessions are pseudonymous to the owner. Tester codes have daily quotas so a leaked code cannot drain the budget, and any code can be switched off at once. There is no stronger age verification. No recruitment of minors, no vulnerable-group targeting. Judges and testers of the hackathon entry are participants. Open mode remains (`-c require_invite=0`).
 
 ## 3. What participants experience
 

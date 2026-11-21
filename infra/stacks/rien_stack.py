@@ -135,7 +135,7 @@ class RienStack(Stack):
                 "SESSION_TABLE_NAME": session_table.table_name, "EVENT_TABLE_NAME": event_table.table_name,
                 "REPORT_BUCKET_NAME": report_bucket.bucket_name, "KNOWLEDGE_BUCKET_NAME": knowledge_bucket.bucket_name,
                 "INVITE_PEPPER_SECRET_ARN": pepper.secret_arn,
-                "REQUIRE_INVITE": ctx("require_invite") or "0",  # public demo; `-c require_invite=1` re-closes it
+                "REQUIRE_INVITE": ctx("require_invite") or "1",  # owner, 2026-11-21: invite codes open everything
                 "ALLOWED_ORIGINS": ctx("allowed_origins") or "",
                 "MAX_TURNS": "500", "WARNING_TURN": "490", "MAX_INPUT_CHARS": "4000",
                 "MAX_OUTPUT_TOKENS": "700", "MAX_CONTEXT_TOKENS": "6000", "RETENTION_HOURS": "72",
@@ -182,8 +182,26 @@ class RienStack(Stack):
                        integration=integrations.HttpLambdaIntegration("Lambda", fn))
         api.add_routes(path="/", methods=[apigw.HttpMethod.ANY],
                        integration=integrations.HttpLambdaIntegration("LambdaRoot", fn))
+        # The whole site shares a generous limit: a chat polls once a second while a turn runs, so 5 per second (the old limit)
+        # throttled everyone once five people were waiting at the same time. The routes that start model work, or check an invite
+        # code, get their own small limits, so one script cannot crowd out the chats or guess codes.
+        tight = {  # route -> (requests per second, burst)
+            "POST /v1/access": (1, 3),
+            "POST /v1/study": (1, 3),
+            "POST /v1/sessions": (2, 5),
+            "POST /v1/sessions/{session_id}/consent": (2, 5),
+            "POST /v1/sessions/{session_id}/analyse": (2, 4),
+            "POST /v1/sessions/{session_id}/tutor": (2, 4),
+            "POST /v1/sessions/{session_id}/quiz/round": (2, 4),
+        }
+        for i, key in enumerate(tight):
+            method, path = key.split(" ", 1)
+            api.add_routes(path=path, methods=[apigw.HttpMethod(method)],
+                           integration=integrations.HttpLambdaIntegration(f"LambdaTight{i}", fn))
         stage = apigw.HttpStage(self, "Stage", http_api=api, stage_name="$default", auto_deploy=True,
-                                throttle=apigw.ThrottleSettings(rate_limit=5, burst_limit=10))
+                                throttle=apigw.ThrottleSettings(rate_limit=50, burst_limit=100))
+        stage.node.default_child.add_property_override("RouteSettings", {
+            key: {"ThrottlingRateLimit": rate, "ThrottlingBurstLimit": burst} for key, (rate, burst) in tight.items()})
         fn.add_environment("PUBLIC_BASE_URL", stage.url or "")
 
         # ---- retention: scheduled purge keeps the "up to N hours" promise (DynamoDB TTL can lag days) ----
@@ -212,15 +230,18 @@ class RienStack(Stack):
             alarm.add_alarm_action(cw_actions.SnsAction(alerts))
 
         # ---- cost controls ----
+        # Off by default: CloudFormation cannot create AWS::Budgets::Budget in eu-north-1, and the account already has a $100
+        # account-wide budget that emails the owner (made in the console). `-c budget_in_stack=1` adds this one where supported.
         email = ctx("budget_email") or ""
-        if email:
+        if email and str(ctx("budget_in_stack") or "0") == "1":
             limit = float(ctx("budget_usd") or 100)
             budgets.CfnBudget(
                 self, "Budget",
                 budget=budgets.CfnBudget.BudgetDataProperty(
                     budget_type="COST", time_unit="MONTHLY", budget_name=f"{project}-monthly",
-                    budget_limit=budgets.CfnBudget.SpendProperty(amount=limit, unit="USD"),
-                    cost_filters={"TagKeyValue": [f"user:Project${project}"]}),
+                    # the whole account, not a tag filter: model calls (Bedrock) carry no Project tag, so a tag-filtered budget
+                    # would miss most of the spend
+                    budget_limit=budgets.CfnBudget.SpendProperty(amount=limit, unit="USD")),
                 notifications_with_subscribers=[
                     budgets.CfnBudget.NotificationWithSubscribersProperty(
                         notification=budgets.CfnBudget.NotificationProperty(

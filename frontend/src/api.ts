@@ -60,6 +60,14 @@ export const saved = {
   set(v: Saved) { sessionStorage.setItem(KEY, JSON.stringify(v)); },
   clear() { sessionStorage.removeItem(KEY); },
 };
+/** The invite code, entered once at the end of the agreement and kept in this browser. It opens the chat, Study and Analyse. */
+const CODE_KEY = "rien.code";
+export const invite = {
+  get(): string { return localStorage.getItem(CODE_KEY) ?? ""; },
+  set(code: string) { localStorage.setItem(CODE_KEY, code); },
+  clear() { localStorage.removeItem(CODE_KEY); },
+};
+
 /**
  * The session Study runs under: a study-only session (no agreement, no chat), made on first use and kept for this tab. It is
  * checked with the server once per page load, not on every screen, so moving around Study costs no extra round trip.
@@ -68,7 +76,7 @@ let studyChecked = false;
 export async function studySession(): Promise<Saved> {
   const mine = studySaved.get();
   if (mine && (studyChecked || await api.session(mine).then(() => true).catch(() => false))) { studyChecked = true; return mine; }
-  const made = await api.study();
+  const made = await api.study(invite.get());
   const fresh = { id: made.session_id, token: made.token };
   studySaved.set(fresh);
   studyChecked = true;
@@ -160,11 +168,12 @@ export const api = {
     call<{ correct: boolean; answer: string; explanation: string }>("POST", `/v1/sessions/${s.id}/quiz/answer`, { round_id, guess }, s.token),
   quizCards: (s: Saved, results: { card_id: string; guess: string | null; fair_guess: boolean | null }[]) =>
     call<{ recorded: number }>("POST", `/v1/sessions/${s.id}/quiz/cards`, { results }, s.token),
-  study: () => call<{ session_id: string; token: string }>("POST", "/v1/study"),
+  study: (code: string) => call<{ session_id: string; token: string }>("POST", "/v1/study", { code }),
+  access: (code: string) => call<{ ok: boolean }>("POST", "/v1/access", { code }),
   analyse: (s: Saved, text: string) => call<Analysis>("POST", `/v1/sessions/${s.id}/analyse`, { text }, s.token),
   tutor: (s: Saved, text: string, history: TutorTurn[]) =>
     call<{ text: string; topics: string[] }>("POST", `/v1/sessions/${s.id}/tutor`, { text, history }, s.token),
-  eula: () => call<{ version: string; text: string }>("GET", "/v1/eula"),
+  eula: () => call<{ version: string; text: string; invite_required?: boolean }>("GET", "/v1/eula"),
   nudge: (s: Saved) =>
     call<{ nudge: { turn_id: string; entity_text: string; nudge_index: number } | null }>(
       "POST", `/v1/sessions/${s.id}/nudge`, undefined, s.token),

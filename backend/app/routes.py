@@ -13,6 +13,7 @@ from . import clock, quiz
 from .config import CONSENT_VERSION
 from .engine import Engine, EngineError
 from .models import (
+    AccessIn,
     AnalyseIn,
     ConsentIn,
     MessageIn,
@@ -22,6 +23,7 @@ from .models import (
     Session,
     Speaker,
     SpotIn,
+    StudyIn,
     TutorIn,
 )
 
@@ -69,9 +71,16 @@ def create_session(engine: Engine = Depends(get_engine)) -> dict[str, Any]:
 
 
 @router.post("/v1/study")
-def create_study(engine: Engine = Depends(get_engine)) -> dict[str, Any]:
-    s, token = engine.create_study()  # study only; no agreement needed, no model call here
+def create_study(body: StudyIn | None = None, engine: Engine = Depends(get_engine)) -> dict[str, Any]:
+    s, token = engine.create_study(body.code if body else "")  # study only; needs the invite code; no model call here
     return {"session_id": s.session_id, "token": token}
+
+
+@router.post("/v1/access")
+def access(body: AccessIn, engine: Engine = Depends(get_engine)) -> dict[str, Any]:
+    """The agreement's last step: is this invite code good? Counts nothing and makes no session."""
+    engine.check_code(body.code)
+    return {"ok": True}
 
 
 @router.post("/v1/sessions/{session_id}/consent")
@@ -142,7 +151,8 @@ def exit_session(
 @router.get("/v1/eula")
 def eula(engine: Engine = Depends(get_engine)) -> dict[str, Any]:
     """Static text, no participant data: the agreement shown once per browser and kept readable in the repo."""
-    return {"version": CONSENT_VERSION, "text": engine.eula_text()}
+    return {"version": CONSENT_VERSION, "text": engine.eula_text(), "invite_required": engine.s.require_invite,
+            "quota": engine.s.invite_quota}
 
 
 @router.get("/v1/quiz")
