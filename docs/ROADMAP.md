@@ -19,6 +19,8 @@ The build is functionally complete; this phase was clean-up. What remains needs 
 | Exa key pasted in a chat once | LIMIT | Accepted risk (owner); not in the repo |
 | Invite codes shown in a chat once | LIMIT | Accepted risk (owner, 2026-11-21); any code can be switched off with `scripts/create_invites.py --revoke` |
 | Lambda concurrency limit 10 kept | LIMIT | Owner choice, 2026-11-21 |
+| Remove the arcade leftovers (`ARCADE`, `GAME`, `GAME_MOVE`) | AFTER 2026-11-23 | Five stored arcade sessions expire 2026-11-22 21:00 UTC; the purge must still be able to load them until then |
+| v1 tactic planner | LIMIT | Off on the live site (`USE_PLANNER=0`) but kept: v1 is the rollback and v2's fallback, and removing it rewires v1's tactic choice and two reveal fields |
 | Hash-chain anchor writable by the same role | LIMIT | Object Lock would break "delete my data" |
 | Slowest turns 24 to 27 s against the 30 s API limit; canned replies 1% to 5% | LIMIT | Falls back in voice |
 | Lambda concurrency limit 10 (account) | LIMIT | More than about 10 people chatting at once will see throttling |

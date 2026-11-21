@@ -46,7 +46,7 @@ export function setSession(s: Saved | null, status: Status | null, exit: ((then?
 // ------------------------------------------------------------------ Study opens after a reveal
 
 const STUDY_KEY = "rien.study-open";
-export const studyOpen = (): boolean => localStorage.getItem(STUDY_KEY) === "1";
+const studyOpen = (): boolean => localStorage.getItem(STUDY_KEY) === "1";
 /** Called when someone reaches the end of a reveal. Remembered in this browser. */
 export function unlockStudy(): void { localStorage.setItem(STUDY_KEY, "1"); }
 
@@ -237,7 +237,7 @@ function installShortcuts(): void {
 
 function closeMenu(): void { document.querySelector(".drawer")?.remove(); }
 
-export function openMenu(): void {
+function openMenu(): void {
   closeMenu();
   const why = el("p", { class: "menu-why", "aria-live": "polite" });
   // every row is the same grid: [icon column][name][end]; a locked row still answers a tap, with the reason, instead of doing nothing
@@ -294,7 +294,7 @@ export const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 
 /** A new chat replaces the old one: the old session and everything recorded about it are erased first. This is also how you
  *  delete your data (the agreement promises you can, at any time). If the erase fails, nothing else happens. The caller asks. */
-export async function newChat(): Promise<void> {
+async function newChat(): Promise<void> {
   const s = ui.s ?? saved.get();
   if (s) {
     try { await api.remove(s); }

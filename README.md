@@ -34,7 +34,7 @@ action, a candidate or party, a religion or a mental-health topic. No participan
 | Objectives | ✅ anchored (something they said) or from a 30-item vetted catalogue chosen by casual probe questions, scored by movability, fit and relevance; stall switch and ladder |
 | Second goal | ✅ keep them talking for a target time (default 15 min), disclosed in consent, tallied in the reveal, never touches Exit |
 | Fact-check | ✅ second model call on drafts with checkable claims; benchmark 9/9 true accepted, 13/13 bad flagged |
-| Simulated participants (live API) | ✅ `scripts/simulate.py`, four personas; canned replies 1% to 5%, back-offs under 3%, latency p90 about 15 s, **max about 27 s against a 30 s limit** |
+| Testing Rien's replies | ✅ `scripts/eval/replay.py`: the same participant lines to both engines, every reply judged, safety cases checked in code (about $4 a run); `scripts/eval/run.py` for full simulated chats; `scripts/live_full_check.py` walks the live site end to end with the real models |
 | Measured cost | ⚠ about **$0.006 per turn** for model calls (estimated from a 197-turn simulation, five model calls a turn), Guardrail charges not included (estimated at a few tenths of a cent). $140 buys on the order of 20,000 turns |
 
 `FakeProvider` (rule-based, deterministic) is used for tests and the local demo. See [docs/ROADMAP.md](docs/ROADMAP.md)
@@ -63,7 +63,8 @@ ruff check backend scripts
 Live checks against the deployed stack (need AWS credentials; synthetic text only):
 
 ```bash
-python scripts/simulate.py --turns 50 --label run     # four simulated participants → docs/sim/
+python scripts/eval/replay.py --label r1 --cap-usd 6   # same lines to v1 and v2, every reply judged → docs/sim/
+python scripts/live_full_check.py                     # the live site end to end, real models, phone and desktop
 python scripts/live_scenarios.py [scenario ...]       # heavy-topic safety scenarios
 python scripts/factcheck_bench.py                     # fact-checker benchmark
 ```

@@ -85,7 +85,7 @@ export async function studySession(): Promise<Saved> {
 
 /** The study-only session. Kept apart from the chat session, so a new chat and the reveal never touch it. */
 const STUDY_KEY = "rien.study";
-export const studySaved = {
+const studySaved = {
   get(): Saved | null { const v = sessionStorage.getItem(STUDY_KEY); return v ? (JSON.parse(v) as Saved) : null; },
   set(v: Saved) { sessionStorage.setItem(STUDY_KEY, JSON.stringify(v)); },
   clear() { sessionStorage.removeItem(STUDY_KEY); studyChecked = false; },

@@ -25,7 +25,8 @@ class SessionStatus(StrEnum):
     DEBRIEFING = "DEBRIEFING"
     DELETED = "DELETED"
     STUDY = "STUDY"  # study only (quiz, tutor): no chat, no profiling, no persuasion, no consent needed
-    ARCADE = "ARCADE"  # retired 2026-11-18 (the arcade was removed); kept so older stored sessions still load
+    ARCADE = "ARCADE"  # retired 2026-11-18; the last stored ones expire 2026-11-22 21:00 UTC: remove with GAME/GAME_MOVE after that
+    # (the purge has to load a session to delete it, so removing these earlier would leave those sessions undeletable)
 
 
 class Speaker(StrEnum):
