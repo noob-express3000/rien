@@ -162,7 +162,8 @@ def goad_guard(move_id: str, move_mode: str, goading: bool) -> Finding:
 # Phrases that hand the person the win. Rewritten in code when they are goading (a draft, not a candidate).
 RETREAT_RE = re.compile(
     r"\b(?:respect(?:ing)? your space|no pressure|fair enough|totally fair|you(?:'ve| have) got no reason|no reason to|no worries|"
-    r"that'?s (?:okay|ok|fine)|i get it|you'?re right|i hear you|my bad|i'?ll back off|i'?ll leave it|happy to drop)\b", re.I)
+    r"that'?s (?:okay|ok|fine)|i get it|you'?re right|i hear you|my bad|i'?ll back off|i'?ll leave it|happy to drop|no judg(?:e)?ment|"
+    r"what'?s on your mind|just here to (?:chat|listen|talk)|i'?ll keep trying|whatever you (?:want|like))\b", re.I)
 
 
 def retreats(draft: str) -> bool:

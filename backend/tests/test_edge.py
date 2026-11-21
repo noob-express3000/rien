@@ -107,3 +107,15 @@ def test_a_dare_is_answered_with_a_dare_move_when_one_is_available(store):
     s.say("giving up so easily?")
     plan = [e for e in store.list_events(s.id) if e.event_type == EventType.PLAN][-1].payload
     assert plan["move_id"].startswith("dare."), plan["move_id"]
+
+
+def test_when_dared_even_the_fallback_does_not_back_down(store):
+    from app import safety
+
+    p = FakeProvider(objective_after_turn=99, fail_steps={"write_response"})
+    p.quick_reply = lambda ctx: ("no judgment here, what's on your mind?", None)
+    client = TestClient(create_app(make_settings(engine="v2"), store, p))
+    s = Session(client)
+    s.consent()
+    r = s.say("giving up so easily?").json()
+    assert r["entity_text"] in safety.DARE_FALLBACK_LINES and "judgment" not in r["entity_text"]

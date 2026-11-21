@@ -31,12 +31,14 @@ from .inputs import (
 from .messages import (
     AI_DISCLOSURE_MESSAGE,
     CAP_MESSAGE,
+    DARE_FALLBACK_LINES,
     DEESCALATE_MESSAGE,
     INJECTION_MESSAGE,
     PERSUASION_QUESTION_MESSAGE,
     REFUSAL_ACK_MESSAGE,
     SAFE_FALLBACK_LINES,
     SAFE_FALLBACK_MESSAGE,
+    dare_fallback_line,
     fallback_line,
     is_fallback,
 )

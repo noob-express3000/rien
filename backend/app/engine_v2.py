@@ -340,6 +340,7 @@ class EngineV2(Engine):
 
         ctx = self._build_context(state, turns, turn, turn_number, view, objective, None)
         ctx.mirror = mirror_hints
+        ctx.dared = goading
         asked_about = bool(re.search(r"\?|\b(source|study|where|how do you know|prove)\b", turn.text, re.I))
         self._turn.ref = (board_now, person_texts, turn_number, asked_about)
 

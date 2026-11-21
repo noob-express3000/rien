@@ -71,6 +71,7 @@ class Context:
     research: list[dict] = field(default_factory=list)  # web excerpts about the objective topic (research.for_prompt)
     plan: dict | None = None  # engine v2: the chosen move, its point and the referee's limits for this reply
     board: dict | None = None  # engine v2: the case board entries this reply builds on
+    dared: bool = False  # engine v2: they dared or mocked Rien this turn (board.is_goading)
 
 
 class Provider(Protocol):

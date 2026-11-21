@@ -277,7 +277,7 @@ class BedrockProvider:
     def quick_reply(self, ctx: Context):
         """The fallback when the normal reply could not be written: one plain line answering the last message, no persuasion
         (owner, 2026-11-20: "Okay. What makes you say that?" twice). Small model, short, with the output guardrail."""
-        user = json.dumps({"message": ctx.message.text,
+        user = json.dumps({"message": ctx.message.text, "dared": ctx.dared,
                            "recent": [{"speaker": t.speaker, "text": t.text[:300]} for t in ctx.recent_turns[-4:]]},
                           ensure_ascii=False)
         text, usage, _ = self._converse(self.s.small_model_id, self.prompts["fallback"], user, "quick_reply", 120, 0.5,

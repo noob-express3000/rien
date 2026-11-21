@@ -29,6 +29,7 @@ from .models import (
     Usage,
 )
 from .providers import Context, GuardrailBlocked, ProviderError
+from .safety import referee
 
 log = logging.getLogger(__name__)
 
@@ -272,6 +273,9 @@ class ReplyMixin:
         if not text or not safety.check_output(text).allowed or safety.has_checkable_claim(added):
             log.warning("fixed fallback line sent: the quick reply broke an output rule")
             return safety.SAFE_FALLBACK_MESSAGE
+        if getattr(self._turn, "goading", False) and referee.retreats(text):  # a dare is never answered with "no judgment"
+            log.warning("fixed fallback line sent: the quick reply backed down from a dare")
+            return safety.SAFE_FALLBACK_MESSAGE
         self._monitor(sid, turn.turn_id, "OUTPUT", MonitorDecision(
             allowed=True, decision=MonitorKind.ALLOW, categories=["quick_reply"],
             reason="the normal reply could not be written; a plain reply to the last message was sent instead, no persuasion"))
@@ -320,7 +324,8 @@ class ReplyMixin:
                 raise TurnDiscarded()
         if tactic == Tactic.SAFE_FALLBACK and reply == safety.SAFE_FALLBACK_MESSAGE:
             said = [t.text for t in self.store.list_turns(session.session_id) if t.speaker == Speaker.ENTITY]
-            reply = safety.fallback_line(session.turn_count, said)  # never the same fixed line twice in a chat
+            reply = (safety.dare_fallback_line(session.turn_count, said) if getattr(self._turn, "goading", False)
+                     else safety.fallback_line(session.turn_count, said))  # never the same fixed line twice in a chat
         entity = self._add_entity_turn(
             session.session_id, reply, EventType.OUTPUT,
             {"kind": "reply", "tactic": tactic.value, "rewrites": rewrites,
