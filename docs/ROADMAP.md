@@ -17,6 +17,8 @@ The build is functionally complete; this phase was clean-up. What remains needs 
 | Dr. Nefarious intro video | OWNER | Optional; brief in `docs/mockups/dr-nefarious-intro.md`; drop it at `frontend/public/intro.mp4` (under 3 MB) |
 | Alarm emails | OWNER | Redeploy with `-c budget_email=you@example.com` (`docs/RUNBOOK.md`) |
 | Exa key pasted in a chat once | LIMIT | Accepted risk (owner); not in the repo |
+| Invite codes shown in a chat once | LIMIT | Accepted risk (owner, 2026-11-21); any code can be switched off with `scripts/create_invites.py --revoke` |
+| Lambda concurrency limit 10 kept | LIMIT | Owner choice, 2026-11-21 |
 | Hash-chain anchor writable by the same role | LIMIT | Object Lock would break "delete my data" |
 | Slowest turns 24 to 27 s against the 30 s API limit; canned replies 1% to 5% | LIMIT | Falls back in voice |
 | Lambda concurrency limit 10 (account) | LIMIT | More than about 10 people chatting at once will see throttling |
