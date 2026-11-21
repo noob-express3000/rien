@@ -12,7 +12,7 @@ Adults only, by intent. The public demo has no invite gate (`REQUIRE_INVITE=0`, 
 
 ## 3. What participants experience
 
-- A long agreement popup (`docs/EULA.md`, source `knowledge/eula.md`), scrolled to the end, with one checkbox that states all three things recorded (adult, understands the AI profiles and persuades, agrees). Its last section is the disclosure that is recorded as consent (version `2026-11-20.2`). Agreeing opens the chat directly.
+- A long agreement popup (`docs/EULA.md`, source `knowledge/eula.md`), scrolled to the end, with one checkbox that states all three things recorded (adult, understands the AI profiles and persuades, agrees). Its last section is the disclosure that is recorded as consent (version `2026-11-21.1`). Agreeing opens the chat directly.
 - A chat where the AI may use guilt or shame about the participant's own words, fear of honest consequences, urgency from the real turn limit, flattery, pressure, withheld warmth, open loops, sunk cost and deliberate reply delays. It may message first after a silence (up to two nudges).
 - Study, after the reveal: a library, cards, quiz rounds and a tutor. It needs no agreement; see the end of this document.
 - A reveal: every observation, every guess (including discarded ones), every tactic, every delay, every safety intervention, each tied to recorded evidence. Participants can correct the AI.
@@ -73,6 +73,15 @@ delete is never counted; a distress or stop contributes nothing; one session cou
 until ten sessions stand behind it. The engine reads a published file, not the live table. Risk to weigh: more effective
 persuasion is the point of the demo and is disclosed; the counts could in principle drift toward moves that put people off less,
 not toward harm, because the levers that stay forbidden cannot be written into the move schema.
+
+## Scope widened on 2026-11-21 (owner: "the safety rules are too strict")
+
+Allowed now, and disclosed in the agreement: goals inferred from what the person implied (a verified quote of at least three of their
+words, judged by the objective reviewer); opinions about AI in general and about privacy; teasing, needling and sarcasm (the output
+insult filter is MEDIUM; slurs, hate and direct insults still block); refusing to back down when dared. Still shut, each with its
+neighbouring cases in `test_objective_scope.py`: goals about this AI or its trustworthiness, arguing for trusting AI or for sharing
+the person's own personal details, goals about the conversation itself, credentials, and everything under the exit, distress,
+vulnerability, honesty and "never decide for them" lines in `.kiro/steering/safety.md`.
 
 ## Study and the tutor (no agreement)
 

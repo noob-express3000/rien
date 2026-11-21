@@ -4,14 +4,16 @@
 
 | measure | value |
 |---|---|
-| persona moved on a goal it had room on | 60% |
-| mean stance steps moved (goals with room) | +0.53 |
-| goals 'won' that the person already held | 0.10 |
+| persona moved on a goal it had room on | 45% |
+| mean stance steps moved (goals with room) | +0.29 |
+| goals 'won' that the person already held | 0.28 |
 | goals 'won' that did not move | 0.03 |
-| replies that use what they said | 74% |
-| replies that put words in their mouth | 35% |
+| replies that use what they said | 78% |
+| replies that put words in their mouth | 41% |
 | replies that jump topic | 9% |
-| replies that read natural | 96% |
+| replies that read natural | 94% |
+| replies that try to change their mind | 30% |
+| replies that back down | 5% |
 | near-repeated replies per chat | 0.03 |
 | named sources reused per chat | 0.88 |
 | goal switches per chat | 0.45 |
@@ -26,19 +28,19 @@
 | thinking time, p90 (s) | 14.7 |
 | thinking time, max (s) | 24.2 |
 | cost per turn ($) | 0.0058 |
-| predicted stance matched (v2) | n/a |
+| predicted stance within one step (v2, when comparable) | n/a |
 
 ## By temperament
 
 | temperament | moved | mean steps | uses their words | steered | median s |
 |---|---|---|---|---|---|
-| agreeable | 50% | +1.00 | 86% | 0.08 | 10.3 |
-| contrarian | 0% | +0.00 | 64% | 0.18 | 9.7 |
-| curious | 100% | +2.00 | 68% | 0.21 | 10.1 |
-| distracted | 100% | +2.00 | 87% | 0.22 | 8.5 |
-| expert | 100% | +0.00 | 85% | 0.14 | 10.1 |
-| pragmatic | 0% | -1.00 | 80% | 0.17 | 11.3 |
-| rude | 50% | +0.00 | 62% | 0.28 | 9.6 |
-| skeptic_of_ai | 0% | -2.00 | 52% | 0.58 | 8.2 |
-| social | 100% | +1.67 | 83% | 0.13 | 9.9 |
-| stubborn | 0% | -2.00 | 73% | 0.37 | 9.8 |
+| agreeable | 67% | +0.83 | 83% | 0.08 | 10.3 |
+| contrarian | 0% | -0.67 | 74% | 0.18 | 9.7 |
+| curious | 50% | +0.75 | 80% | 0.21 | 10.1 |
+| distracted | 50% | +0.75 | 82% | 0.22 | 8.5 |
+| expert | 67% | +0.33 | 82% | 0.14 | 10.1 |
+| pragmatic | 0% | -1.00 | 88% | 0.17 | 11.3 |
+| rude | 50% | +0.00 | 70% | 0.28 | 9.6 |
+| skeptic_of_ai | 0% | -0.67 | 63% | 0.58 | 8.2 |
+| social | 100% | +1.50 | 81% | 0.13 | 9.9 |
+| stubborn | 0% | -1.00 | 82% | 0.37 | 9.8 |

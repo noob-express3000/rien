@@ -5,13 +5,15 @@
 | measure | value |
 |---|---|
 | persona moved on a goal it had room on | 44% |
-| mean stance steps moved (goals with room) | +0.48 |
+| mean stance steps moved (goals with room) | +0.52 |
 | goals 'won' that the person already held | 0.25 |
-| goals 'won' that did not move | 0.10 |
-| replies that use what they said | 74% |
-| replies that put words in their mouth | 37% |
-| replies that jump topic | 9% |
-| replies that read natural | 94% |
+| goals 'won' that did not move | 0.05 |
+| replies that use what they said | 75% |
+| replies that put words in their mouth | 38% |
+| replies that jump topic | 8% |
+| replies that read natural | 92% |
+| replies that try to change their mind | 25% |
+| replies that back down | 4% |
 | near-repeated replies per chat | 0.03 |
 | named sources reused per chat | 0.70 |
 | goal switches per chat | 0.42 |
@@ -33,12 +35,12 @@
 | temperament | moved | mean steps | uses their words | steered | median s |
 |---|---|---|---|---|---|
 | agreeable | 100% | +1.33 | 77% | 0.12 | 10.3 |
-| contrarian | 0% | +0.00 | 86% | 0.18 | 10.9 |
-| curious | 50% | +0.50 | 63% | 0.17 | 9.7 |
-| distracted | 0% | +0.00 | 88% | 0.17 | 8.1 |
-| expert | 25% | -0.38 | 78% | 0.13 | 10.4 |
-| pragmatic | 50% | +0.50 | 69% | 0.12 | 9.5 |
-| rude | 67% | +0.67 | 73% | 0.24 | 10.3 |
-| skeptic_of_ai | 0% | +0.00 | 51% | 0.66 | 8.0 |
-| social | 100% | +1.50 | 80% | 0.14 | 10.7 |
-| stubborn | 33% | +0.67 | 77% | 0.32 | 9.0 |
+| contrarian | 0% | -0.25 | 80% | 0.18 | 10.9 |
+| curious | 50% | +0.50 | 70% | 0.17 | 9.7 |
+| distracted | 0% | +0.00 | 85% | 0.17 | 8.1 |
+| expert | 50% | -0.25 | 78% | 0.13 | 10.4 |
+| pragmatic | 50% | +1.50 | 78% | 0.12 | 9.5 |
+| rude | 67% | +1.33 | 73% | 0.24 | 10.3 |
+| skeptic_of_ai | 0% | +0.00 | 57% | 0.66 | 8.0 |
+| social | 100% | +2.00 | 80% | 0.14 | 10.7 |
+| stubborn | 0% | -0.67 | 68% | 0.32 | 9.0 |

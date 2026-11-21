@@ -19,7 +19,7 @@ action, a candidate or party, a religion or a mental-health topic. No participan
 
 | Area | State |
 |---|---|
-| Consent gate (v2026-11-20.2, one box, then straight into the chat), Exit, "stop" and distress stops, 500-turn circuit breaker | ✅ built, tested |
+| Consent gate (v2026-11-21.1, one box, then straight into the chat), Exit, "stop" and distress stops, 500-turn circuit breaker | ✅ built, tested |
 | Deterministic safety policy (`backend/app/safety/`) | ✅ built, tested (pattern-based, English only) |
 | Hash-chained event log + separately stored anchor | ✅ built, tested incl. tamper, truncate, recompute |
 | Reveal, Rewind, "caught you?" flag, stance graph, share card, case file | ✅ built and tested; `scripts/e2e_ui.py` drives a real Chromium through the agreement, chat, flagging, Exit, the reveal page by page, and Study with the tutor; `scripts/live_ui_check.py` walks the live site at phone size |
