@@ -97,7 +97,7 @@ def health():
 def agreement():
     code, d = call("GET", "/v1/eula")
     assert code == 200 and "END USER LICENSE" in d.get("text", ""), "the agreement did not load"
-    assert "THE PART WE ACTUALLY MEAN" in d["text"], "section 99 is missing"
+    assert "WHAT ACTUALLY HAPPENS" in d["text"], "the literal section is missing"
     return f"version {d['version']}"
 
 

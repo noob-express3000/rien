@@ -1,7 +1,7 @@
 // The long agreement, shown once per browser (again if the disclosure changes). Its last section is the exact text the
 // server records consent against, so the participant has to scroll past the theatre to reach it. Full screen, no frame, large
 // text from the top edge; the checkbox and the button stay hidden until the end is reached (owner, 2026-11-18: "more
-// immersive"). A keyboard user can skip straight to section 99, the part that counts. Text only, never innerHTML.
+// immersive"). A keyboard user can skip straight to the literal part, the text that is recorded. Text only, never innerHTML.
 import { api } from "./api";
 import { el } from "./dom";
 
@@ -36,16 +36,16 @@ export async function ensureEula(): Promise<void> {
   if (eulaAccepted(version)) return;
   await new Promise<void>((resolve) => {
     const body = render(text);
-    const real = body.find((n) => n.tagName === "H3" && /^99\b/.test(n.textContent ?? ""));  // "99. THE PART WE ACTUALLY MEAN"
-    if (real) real.id = "eula-99";
+    const real = body.find((n) => n.tagName === "H3" && /WHAT ACTUALLY HAPPENS/.test(n.textContent ?? ""));  // the recorded text
+    if (real) real.id = "eula-terms";
     // One box for the three things the server records (consent, adult, understood the AI's role); all stay explicit.
     const box = el("input", { type: "checkbox", id: "eula-ok" });
     const ok = el("label", { class: "check" }, box,
-      "I am 18 or over, I understand this AI will profile me and try to persuade me, and I agree to section 99.");
+      "I am 18 or over, I understand this AI will profile me and try to persuade me, and I agree to what actually happens.");
     const agree = el("button", { class: "primary", type: "button", disabled: true }, "I AGREE");
     const end = el("div", { class: "eula-end", hidden: true }, ok, el("div", { class: "row" }, agree));
     const sentinel = el("div", { class: "eula-sentinel", "aria-hidden": "true" });
-    const skip = el("a", { class: "skip", href: "#eula-99" }, "Skip to section 99, the part that counts");
+    const skip = el("a", { class: "skip", href: "#eula-terms" }, "Skip to what actually happens");
     const scroller = el("div", { class: "eula-scroll", tabindex: 0, "aria-label": "User agreement" }, skip, ...body, sentinel, end);
     const reveal = () => {
       if (!end.hidden) return;
