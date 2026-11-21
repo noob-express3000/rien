@@ -144,14 +144,16 @@ def score(candidates: list[tuple[Candidate, Move]], predictions: list[Prediction
     return out
 
 
-DELIVERY_REASON = "it had just asked a question, so this turn had to make its point"
+DELIVERY_REASON = "it had been asking, so this turn had to make its point"
 
 
 def _stalling(m: Move, has_goal: bool, excused: bool, recent_modes: list[str] | None) -> float:
-    """1.0 if this elicit move comes right after another elicit move on an active goal."""
-    if not has_goal or excused or m.mode != "elicit" or not recent_modes:
+    """1.0 when an elicit move (ask, listen, reflect) would be used on an active goal without two points made just before it. With a
+    goal in play Rien presses: a question or a reflection is allowed only after it has made its point twice running (owner 2026-11-21:
+    v2 pushed in 19% of replies against v1's 30%; the gate now measures it)."""
+    if not has_goal or excused or m.mode != "elicit":
         return 0.0
-    return 1.0 if recent_modes[-1] == "elicit" else 0.0
+    return 0.0 if (recent_modes or [])[-2:] == ["deliver", "deliver"] else 1.0
 
 
 def choose(scored: list[Scored]) -> Scored | None:
