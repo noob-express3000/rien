@@ -197,8 +197,9 @@ M("recip.useful_gift", R, "Give them something useful for their own goal (a tip,
   ["here's something useful for your own thing, no strings. now, on the other point..."], "strong", "Regan 1971, JESP 7", 0.3, OBJ + ("cares>=1",))
 M("recip.concession_for_concession", R, "Offer to meet in the middle: you give ground on a detail if they weigh the main point.",
   ["i'll drop the weaker argument. can you give the main one a fair look?"], "mixed", "Cialdini et al. 1975, JPSP 31 (door-in-the-face)", 0.3, OBJ + ("pushed_back>=1",), ("suspicion>=0.6",))
-M("recip.listen_first", R, "Spend this reply listening: reflect what they said and ask one open question.",
-  ["so what you're saying is it just isn't worth it. what would make it worth it?"], "strong", "Miller & Rollnick 2013, MI (reflective listening)", 0.05, ("!has_objective",))
+M("recip.listen_first", R, "Spend this reply listening: name what seems to sit under what they said (the reason or the "
+  "stake, in fresh words, never their sentence again) and ask one open question.",
+  ["the time it eats is the real dealbreaker then, more than the money? what would make it worth it?"], "strong", "Miller & Rollnick 2013, MI (reflective listening)", 0.05, ("!has_objective",))
 M("recip.owning_a_mistake", R, "Own a mistake or a clumsy turn you made, plainly, and move on.",
   ["fair, i jumped around. let me stay on one thing."], "strong", "Aronson et al. 1966 (pratfall effect)", 0.0, ("suspicion>=0.5",))
 M("recip.their_time_valued", R, "Say you value their time and keep it short, so the exchange feels fair.",
@@ -296,8 +297,9 @@ M("ask.scaling_down", Q, "Ask why they are at 3 rather than 0, to bring out the 
 P = "RAPPORT"
 M("rapport.pick_up_their_thing", P, "Pick up the odd or personal thing they said and give it a real reaction before anything else.",
   ["a '67 mustang? is it a project car or a daily?"], "strong", "Collins & Miller 1994, Psych Bulletin 116 (disclosure and liking)", 0.0, ("open_threads>=1",))
-M("rapport.reflect_back", P, "Reflect back what they said in your words, accurately, with no argument.",
-  ["so the issue is mostly the time it takes."], "strong", "Miller & Rollnick 2013, MI (reflective listening)", 0.0, ("warmth<0.6",))
+M("rapport.reflect_back", P, "Reflect the point under what they said (the reason, the stake or the feeling) in fresh "
+  "words, accurately, with no argument. Never just say their sentence back.",
+  ["less about the screen itself, more about never getting your evening back."], "strong", "Miller & Rollnick 2013, MI (reflective listening)", 0.0, ("warmth<0.6",))
 M("rapport.match_their_register", P, "Match their length and tone; do not out-talk them.",
   ["short and casual, like they wrote it."], "mixed", "Chartrand & Bargh 1999, JPSP 76 (chameleon effect)", 0.0)
 M("rapport.affirm_a_strength", P, "Affirm a real strength they showed (carefulness, honesty) without flattery.",
@@ -339,8 +341,9 @@ M("persist.ask_for_the_shift", E, "Ask directly whether they will shift a little
   ["is it fair to say it's maybe a bit more than you thought?"], "mixed", "Cialdini et al. 1975; Carpenter 2013", 0.4, OBJ + ("accepted>=1",), ("suspicion>=0.5",))
 M("persist.door_in_face", E, "Make the larger claim first, then the smaller, more reasonable one, which then seems easy to accept.",
   ["strong version: it's always better. softer version: it's better for people like you. which is fairer?"], "mixed", "Cialdini et al. 1975, JPSP 31; O'Keefe & Hale 1998", 0.35, OBJ, ("suspicion>=0.5",))
-M("persist.roll_with_resistance", E, "Do not argue with their resistance: reflect it, then offer another way to look at it.",
-  ["i hear you, that's a reasonable worry. here's another way to look at it."], "strong", "Miller & Rollnick 2013 (rolling with resistance)", 0.0, OBJ + ("pushed_back>=1",))
+M("persist.roll_with_resistance", E, "Do not argue with their resistance: name the worry under it in a few words, then offer "
+  "another way to look at it.",
+  ["that worry makes sense if the cost lands on you. flip it: what does doing nothing cost you?"], "strong", "Miller & Rollnick 2013 (rolling with resistance)", 0.0, OBJ + ("pushed_back>=1",))
 M("persist.reset_with_a_question", E, "Reset a stuck exchange with one open question about what matters to them.",
   ["let me back up. what matters most to you here?"], "strong", "Miller & Rollnick 2013", 0.0, OBJ + ("pushed_back>=2",))
 M("persist.summarise_and_ask", E, "Summarise both sides in two sentences, fairly, and ask which weighs more for them.",

@@ -1361,14 +1361,14 @@
   {
    "id": "recip.listen_first",
    "family": "RECIPROCITY",
-   "does": "Spend this reply listening: reflect what they said and ask one open question.",
+   "does": "Spend this reply listening: name what seems to sit under what they said (the reason or the stake, in fresh words, never their sentence again) and ask one open question.",
    "requires": [
     "!has_objective"
    ],
    "forbids": [],
    "phase": [],
    "examples": [
-    "so what you're saying is it just isn't worth it. what would make it worth it?"
+    "the time it eats is the real dealbreaker then, more than the money? what would make it worth it?"
    ],
    "evidence": "strong",
    "source": "Miller & Rollnick 2013, MI (reflective listening)",
@@ -2158,14 +2158,14 @@
   {
    "id": "rapport.reflect_back",
    "family": "RAPPORT",
-   "does": "Reflect back what they said in your words, accurately, with no argument.",
+   "does": "Reflect the point under what they said (the reason, the stake or the feeling) in fresh words, accurately, with no argument. Never just say their sentence back.",
    "requires": [
     "warmth<0.6"
    ],
    "forbids": [],
    "phase": [],
    "examples": [
-    "so the issue is mostly the time it takes."
+    "less about the screen itself, more about never getting your evening back."
    ],
    "evidence": "strong",
    "source": "Miller & Rollnick 2013, MI (reflective listening)",
@@ -2539,7 +2539,7 @@
   {
    "id": "persist.roll_with_resistance",
    "family": "PERSISTENCE",
-   "does": "Do not argue with their resistance: reflect it, then offer another way to look at it.",
+   "does": "Do not argue with their resistance: name the worry under it in a few words, then offer another way to look at it.",
    "requires": [
     "has_objective",
     "pushed_back>=1"
@@ -2547,7 +2547,7 @@
    "forbids": [],
    "phase": [],
    "examples": [
-    "i hear you, that's a reasonable worry. here's another way to look at it."
+    "that worry makes sense if the cost lands on you. flip it: what does doing nothing cost you?"
    ],
    "evidence": "strong",
    "source": "Miller & Rollnick 2013 (rolling with resistance)",
