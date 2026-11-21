@@ -125,12 +125,13 @@ def test_default_budget_fits_inside_api_gateway_limit():
     assert 8 + 3 <= s.min_call_seconds <= s.turn_budget_seconds < 29
 
 
-def test_page_is_revalidated_but_hashed_assets_are_cached(tmp_path, monkeypatch):
+def test_page_is_never_cached_but_hashed_assets_are(tmp_path, monkeypatch):
     (tmp_path / "assets").mkdir()
     (tmp_path / "index.html").write_text("<html></html>")
     (tmp_path / "assets" / "app-abc123.js").write_text("1")
     monkeypatch.setenv("FRONTEND_DIR", str(tmp_path))
     c = TestClient(create_app(make_settings(), fresh_store(), FakeProvider()))
-    assert c.get("/").headers["cache-control"] == "no-cache"
+    page = c.get("/", headers={"If-None-Match": '"stale"'})
+    assert page.status_code == 200 and page.headers["cache-control"] == "no-store" and "etag" not in page.headers
     assert "immutable" in c.get("/assets/app-abc123.js").headers["cache-control"]
     assert c.post("/v1/sessions").headers["cache-control"] == "no-store"
