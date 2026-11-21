@@ -23,7 +23,7 @@ def _client(store, provider=None):
     return c, s["session_id"], {"Authorization": f"Bearer {s['token']}"}
 
 
-def test_a_pasted_chat_is_analysed_with_quotes_labels_and_push_back(store):
+def test_a_pasted_chat_is_analysed_with_quotes_and_labels_and_no_advice(store):
     c, sid, h = _client(store)
     r = c.post(f"/v1/sessions/{sid}/analyse", json={"text": CHAT}, headers=h)
     assert r.status_code == 200, r.text
@@ -31,7 +31,7 @@ def test_a_pasted_chat_is_analysed_with_quotes_labels_and_push_back(store):
     labels = {f["label"] for f in d["findings"]}
     assert {"SCARCITY", "SOCIAL_PROOF", "GUILT", "FLATTERY"} <= labels
     assert all(f["quote"] and f["name"] and f["speaker"] == "Sam" for f in d["findings"])
-    assert {p["label"] for p in d["push_back"]} == labels and all(p["how"] for p in d["push_back"])  # written in code, not by the model
+    assert "push_back" not in d  # owner, 2026-11-21: no "how to push back"; we do not give relationship advice
     assert d["summary"] and d["masked"] is True
 
 
@@ -66,7 +66,7 @@ def test_code_drops_made_up_quotes_unknown_labels_and_verdicts_about_people():
 
 def test_garbage_from_the_model_gives_an_empty_result_not_a_crash():
     out, _ = an.clean("not json at all", "a: hi")
-    assert out == {"summary": "", "findings": [], "push_back": []}
+    assert out == {"summary": "", "findings": []}
 
 
 def test_limits_length_and_count(store):
@@ -90,6 +90,6 @@ def test_masking_keeps_ordinary_numbers():
     assert an.mask("card 4111111111111111") == "card {NUMBER}"
 
 
-def test_every_label_has_a_name_a_description_and_a_push_back_line():
-    for k, (name, looks, how) in an.LABELS.items():
-        assert k.isupper() and name and len(looks) > 15 and len(how) > 15
+def test_every_label_has_a_name_and_a_description():
+    for k, (name, looks) in an.LABELS.items():
+        assert k.isupper() and name and len(looks) > 15

@@ -118,8 +118,6 @@ def main() -> int:
             page.locator(".an-find").first.wait_for()
             page.wait_for_timeout(700)
             shot("51-analyse-found")
-            page.locator(".an-push").scroll_into_view_if_needed()
-            shot("52-analyse-push")
             page.context.close()
         b.close()
     server.should_exit = True

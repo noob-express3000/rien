@@ -437,5 +437,3 @@ kbd { font: inherit; font-family: ui-monospace, "DejaVu Sans Mono", monospace; f
 .an-tag { background: var(--rien-bg); color: var(--rien); border-radius: 999px; padding: 0 .6rem; }
 .an-who { color: var(--dim); }
 .an-other { color: var(--dim); }
-.an-push dt { color: var(--me); margin-top: .6rem; }
-.an-push dd { margin: .15rem 0 0; }

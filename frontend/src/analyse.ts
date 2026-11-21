@@ -70,10 +70,6 @@ export async function analyseView(): Promise<void> {
         el("p", {}, shown(f.why)),
         f.other_reading ? el("p", { class: "an-other" }, el("span", { class: "k" }, "Another reading: "), f.other_reading) : null));
     }
-    if (r.push_back.length) {
-      parts.push(el("h3", { class: "an-h" }, "How to push back"),
-        el("dl", { class: "an-push" }, ...r.push_back.flatMap((p) => [el("dt", {}, p.name), el("dd", {}, p.how)])));
-    }
     out.replaceChildren(...parts);
   };
 

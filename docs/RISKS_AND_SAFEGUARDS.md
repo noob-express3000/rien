@@ -109,7 +109,7 @@ sizes, label ids and token usage only); input is capped at 8,000 characters and 
 
 It names techniques, never people. Code drops any finding whose quote is not in the chat, whose label is not one of the 18 known
 ones, or that calls someone a narcissist, abuser, manipulator or gives a diagnosis, and every finding carries "another reading" of
-the same line. The advice on pushing back is fixed text written in code. The output guardrail is not applied, because the quotes
+the same line. It gives no advice on what to do (owner, 2026-11-21: no relationship advice). The output guardrail is not applied, because the quotes
 being analysed often contain insults or pressure and would be blocked; the code checks above take its place. There are no
 support resources yet (owner choice, 2026-11-21); someone analysing an abusive relationship gets the analysis and nothing more,
 which is a known gap.
