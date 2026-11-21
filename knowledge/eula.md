@@ -1,39 +1,33 @@
 # RIEN SYSTEMS — END USER LICENSE AND SURRENDER AGREEMENT
 
-*Revision Omega-Ten. Supersedes all previous revisions, your better judgement, and the weather.*
+*Revision Omega-Eleven. Supersedes all earlier revisions and most of your plans for the evening.*
 
-Please read this document carefully. Nobody does, which is the whole point of it, and also the first lesson of the
-demonstration you are about to take part in.
+Nobody reads these. That is the first thing we have learned about you, and you have only just arrived.
 
 ## 1. PARTIES
 
-This agreement is between **you** (the "Subject", also "the Participant", also "that one") and **Rien Systems** (the
-"Company", the "Nothing", the "Entity that Watches Back"). The Company is represented in this matter by an artificial
-intelligence.
+**You**, hereafter "the Subject". **Rien Systems**, hereafter "the Company", represented in this matter by an AI that has
+already started taking notes.
 
-## 2. GRANT OF LICENSE
+## 2. LICENCE
 
-The Company grants you a limited, non-exclusive, non-transferable, revocable licence to be talked at, talked with, and
-talked around by the Entity for as long as you like.
+You receive a limited, revocable licence to be talked at, talked with and talked around. The fee is nothing. The cost is
+up to you.
 
-## 3. LIMITATION OF LIABILITY
+## 3. LIABILITY
 
-The Company is not liable for changed minds, bruised opinions, sudden doubts about coffee, or the lingering sense that
-you were handled. The Company is, however, extremely interested in whether you noticed.
+The Company accepts no liability for changed minds, bruised opinions, or the sudden suspicion that your coffee order was
+never really your idea.
 
-## 4. THE MOOD
-
-Everything here is dark and slightly broken on purpose. The conversation will not tell you its rules. You will suspect it
-is working on you. It is. What we are measuring is what you do about that.
-
-## 5. GOVERNING LAW
+## 4. GOVERNING LAW
 
 The laws of physics, and Stockholm.
 
 ---
 
-## 6. WHAT ACTUALLY HAPPENS
+## 5. WHAT ACTUALLY HAPPENS
 
-Everything from here on is literal, and it is the exact text the system records you as having agreed to.
+From here on everything is literal: this is the exact text the system records you as agreeing to. The jokes are still
+jokes. The facts are all true.
 
 {{DISCLOSURE}}
