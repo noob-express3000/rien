@@ -43,7 +43,7 @@ def test_nothing_is_stored_and_contact_details_never_reach_the_model(store):
     c, sid, h = _client(store, p)
     c.post(f"/v1/sessions/{sid}/analyse", json={"text": CHAT}, headers=h)
     assert "sam@example.com" not in seen[0] and "7700" not in seen[0] and "{EMAIL}" in seen[0] and "{PHONE}" in seen[0]
-    assert "Sam" not in seen[0] and "Alex" not in seen[0] and "Person A:" in seen[0]  # names never reach the model
+    assert "Sam" not in seen[0] and "Alex" not in seen[0] and "Avery:" in seen[0]  # names never reach the model
     blob = json.dumps([e.payload for e in store.list_events(sid)])
     assert "only today" not in blob and "Sam" not in blob and "money is tight" not in blob
     ev = [e for e in store.list_events(sid) if e.event_type == EventType.ANALYSIS][0].payload
@@ -96,23 +96,23 @@ def test_every_label_has_a_name_and_a_description():
         assert k.isupper() and name and len(looks) > 15
 
 
-def test_speaker_names_are_swapped_for_letters_and_put_back_in_the_result():
+def test_speaker_names_are_swapped_for_stand_ins_and_put_back_in_the_result():
     chat = ("[21/11/2026, 10:15] Jordan Lee: everyone is going, Mia\n21/11/2026, 10:16 - Mia: not sure\n"
             "Jordan Lee: after everything I did, Mia\nMe: ok")
     out, aliases = an.pseudonymise(chat)
     assert "Jordan" not in out and "Mia" not in out and "Me:" not in out
-    assert out.startswith("[21/11/2026, 10:15] Person A: everyone is going, Person B")
-    assert aliases == {"Person A": "Jordan Lee", "Person B": "Mia", "Person C": "Me"}
-    raw = {"summary": "Person A pushes Person B.", "findings": [
-        {"quote": "after everything I did, Person B", "speaker": "Person A", "label": "GUILT",
-         "why": "Person A points to a favour", "other_reading": "Person A may just be hurt"}]}
+    assert out.startswith("[21/11/2026, 10:15] Avery: everyone is going, Blake")
+    assert aliases == {"Avery": "Jordan Lee", "Blake": "Mia", "Casey": "Me"}
+    raw = {"summary": "Avery pushes Blake.", "findings": [
+        {"quote": "after everything I did, Blake", "speaker": "Avery", "label": "GUILT",
+         "why": "Avery points to a favour", "other_reading": "Avery may just be hurt"}]}
     res, _ = an.clean(raw, out)
     res = an.restore(res, aliases)
     f = res["findings"][0]
     assert f["quote"] == "after everything I did, Mia" and f["speaker"] == "Jordan Lee" and f["why"].startswith("Jordan Lee")
     assert res["summary"] == "Jordan Lee pushes Mia."
     assert an.pseudonymise("no labels here, just text") == ("no labels here, just text", {})
-    assert an.pseudonymise("Person A: hi\nSam: yo")[0] == "Speaker A: hi\nSpeaker B: yo"  # never clash with real text
+    assert an.pseudonymise("Avery: hi\nSam: yo")[0] == "Blake: hi\nCasey: yo"  # a stand-in already in the chat is skipped
 
 
 def test_the_models_own_words_carry_no_links_contacts_or_instructions():

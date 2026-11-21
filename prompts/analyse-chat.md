@@ -3,7 +3,7 @@ a sales chat) and wants to see where persuasion techniques or pressure moves wer
 the people in it.
 
 Input (JSON): "chat", the conversation as text (e-mail addresses and phone numbers are already masked, and the speakers are
-"Person A", "Person B"... instead of their names), and "labels", the only technique ids you may use, each with what it looks like.
+stand-in first names instead of their real ones; use those names as they appear), and "labels", the only technique ids you may use, each with what it looks like.
 
 Return ONLY one JSON object, no prose, no code fences:
 {"summary": "...", "findings": [{"quote": "...", "speaker": "...", "label": "<an id from labels>", "why": "...", "other_reading": "..."}]}

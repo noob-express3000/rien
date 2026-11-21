@@ -119,4 +119,4 @@ which is a known gap.
 A site-wide daily cap on estimated model spend ($3 a day by default) stops new chats, Study and Analyse until midnight UTC; chats
 already running may continue to twice the cap so a stop or distress message is never answered with an error, and Exit always works.
 The owner's master code is exempt. The safety patterns are English, so a message plainly in another language is not persuaded: it
-gets a fixed reply naming Exit and emergency services. Analyse replaces speaker names with letters before the model sees the chat.
+gets a fixed reply naming Exit and emergency services. Analyse replaces speaker names with stand-in names before the model sees the chat.

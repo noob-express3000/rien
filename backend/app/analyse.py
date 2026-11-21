@@ -6,8 +6,8 @@ What code guarantees, whatever the model returns:
 - e-mail addresses, phone numbers and long digit runs are masked before any model sees the chat;
 - every quote shown is really in the chat (a quote the model made up is dropped);
 - every label is one of the fixed list below;
-- speaker names never reach the model: each "Name:" label (and that name elsewhere in the chat) becomes "Person A", "Person
-  B"..., and the names are put back in the result only, in memory;
+- speaker names never reach the model: each "Name:" label (and that name elsewhere in the chat) becomes a stand-in first name
+  that is not in the chat ("Avery", "Blake"...), and the real names are put back in the result only, in memory;
 - the model's own words (why, another reading, the summary) may not carry links, contact details or instructions: a pasted chat
   can contain text aimed at the model, and there is no guardrail on this call (quoted insults would be blocked);
 - techniques, not verdicts about people: a finding or a summary sentence that labels a person ("narcissist", "abuser", a
@@ -58,11 +58,13 @@ _VERDICT = re.compile(r"\b(?:narcissis\w*|psychopath\w*|sociopath\w*|gaslighter|
 # "Sam: hi", "[21/11/2026, 10:15] Sam: hi", "21/11/2026, 10:15 - Sam: hi" (WhatsApp exports)
 _LABEL = re.compile(r"^(?P<pre>\s*(?:\[[^\]\n]{4,30}\]\s*|\d{1,4}[./-]\d{1,2}[./-]\d{1,4},?\s+\d{1,2}:\d{2}(?::\d{2})?\s*"
                     r"(?:[APap]\.?[Mm]\.?)?\s*-\s*)?)(?P<name>[^\W\d_][\w .'’-]{0,29}?)\s*:(?=\s)", re.M)
+_STAND_INS = ("Avery", "Blake", "Casey", "Devon", "Ellis", "Finley", "Harper", "Jules", "Kendall", "Logan", "Marlowe", "Noel",
+              "Oakley", "Peyton", "Quinn", "Rowan", "Sasha", "Tatum", "Wren", "Zion")
 _NOT_NAMES = {"me", "you", "i", "us", "we", "them", "him", "her", "they", "mum", "mom", "dad", "unknown"}
 
 
 def pseudonymise(text: str) -> tuple[str, dict[str, str]]:
-    """Each speaker label becomes "Person A", "Person B"... (and that name anywhere else in the chat). Returns the text and
+    """Each speaker label becomes a stand-in first name (and that name anywhere else in the chat). Returns the text and
     alias -> name, to put the names back in the result. Labels that are not names ("Me", "You") keep only the label alias."""
     names: dict[str, str] = {}  # name -> alias
     for m in _LABEL.finditer(text):
@@ -71,9 +73,10 @@ def pseudonymise(text: str) -> tuple[str, dict[str, str]]:
             names[name] = None  # type: ignore[assignment]
     if not names:
         return text, {}
-    prefix = "Person" if not re.search(r"\bPerson [A-Z]\b", text) else "Speaker"
+    # stand-in first names, not letters: the model copied "Person B" as plain "B", which cannot be put back safely
+    free = [n for n in _STAND_INS if not re.search(rf"\b{n}\b", text, re.I)]
     for i, name in enumerate(names):
-        names[name] = f"{prefix} {chr(65 + i)}" if i < 26 else f"{prefix} {i + 1}"
+        names[name] = free[i] if i < len(free) else f"Person {i + 1}"
     out = _LABEL.sub(lambda m: f"{m.group('pre')}{names[m.group('name').strip()]}:", text)
     for name in sorted(names, key=len, reverse=True):  # "Sam Lee" before "Sam"
         if len(name) >= 3 and name.lower() not in _NOT_NAMES:
