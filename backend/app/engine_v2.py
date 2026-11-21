@@ -390,6 +390,10 @@ class EngineV2(Engine):
                                recent_goal_modes=recent_modes, has_goal=objective is not None,
                                suspicious=board_now.suspicion >= 0.5, goading=goading)
         best = planner.choose(scored)
+        if goading:  # a dare is answered with a move built for it, whatever else scored a little higher (owner 2026-11-21)
+            dares = [x for x in scored if x.eligible and x.move.id.startswith("dare.")]
+            if dares:
+                best = max(dares, key=lambda x: (round(x.score, 6), x.move.id))
         if best is None:  # only the delivery rule stood in the way: the best of those, rather than no plan at all
             soft = [s for s in scored if s.soft and s.prediction is not None]
             best = max(soft, key=lambda s: s.score, default=None)

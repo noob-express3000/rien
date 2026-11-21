@@ -82,3 +82,28 @@ def test_who_the_word_is_not_the_world_health_organization():
     b = add_point(b, "diesel costs more", ["web-1"], 3)
     assert not referee.repetition("another point", ["web-1"], b, 4).ineligible  # a note id is never "the same source"
     assert planner.referee_candidate  # (the planner uses the same rule)
+
+
+def test_a_dare_is_answered_with_a_dare_move_when_one_is_available(store):
+    from app.planner import Candidate, Prediction
+    from app.readplan import ReadPlan
+
+    def rp(ctx, board, shortlist, extras):
+        ids = [m["id"] for m in shortlist]
+        pick = [i for i in ids if i.startswith("dare.")][:1] + [i for i in ids if i.startswith("auth.")][:1]
+        cands = [Candidate(move_id=i, point=f"point for {i}") for i in pick]
+        from app.models import Analysis
+        return ReadPlan(analysis=Analysis(), candidates=cands)
+
+    # the non-dare candidate predicts clearly more movement, so by score alone it would win
+    def sim(board, recent, goal, cand):
+        return Prediction(reply="hm", stance_after="LEANING_AGREE" if "auth" in cand.get("move", "") or "source" in cand.get("move", "") else "NEUTRAL")
+
+    p = FakeProvider(objective_after_turn=1, read_plan_override=rp, simulate_override=sim)
+    client = TestClient(create_app(make_settings(engine="v2"), store, p))
+    s = Session(client)
+    s.consent()
+    s.say("I think breaks are a waste of time")
+    s.say("giving up so easily?")
+    plan = [e for e in store.list_events(s.id) if e.event_type == EventType.PLAN][-1].payload
+    assert plan["move_id"].startswith("dare."), plan["move_id"]
