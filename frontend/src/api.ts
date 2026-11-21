@@ -108,12 +108,26 @@ async function send(method: string, path: string, init: RequestInit): Promise<Re
   }
 }
 
+/** The page's own build (its script's hashed name). The server says which build it serves; when they differ, the page is from
+ *  before a deploy and main.ts offers a reload. Never reloads by itself: a half-typed message must not be lost. */
+const OWN_BUILD = (document.querySelector('script[type="module"][src*="assets/index-"]') as HTMLScriptElement | null)
+  ?.src.match(/index-[\w-]+\.js/)?.[0] ?? "";
+let staleSaid = false;
+function checkBuild(res: Response): void {
+  const served = res.headers.get("X-Rien-Build");
+  if (!staleSaid && OWN_BUILD && served && served !== OWN_BUILD) {
+    staleSaid = true;
+    window.dispatchEvent(new Event("rien:stale"));
+  }
+}
+
 async function call<T>(method: string, path: string, body?: unknown, token?: string): Promise<T> {
   const res = await send(method, path, {
     method,
     headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
+  checkBuild(res);
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const e = (data as { error?: { code: string; message: string }; detail?: unknown }).error;

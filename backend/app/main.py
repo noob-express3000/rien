@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 from pathlib import Path
 
 from fastapi import FastAPI, Request
@@ -124,6 +125,8 @@ def create_app(
         resp.headers.setdefault("Content-Security-Policy", API_CSP if path.startswith("/v1/") else APP_CSP)
         if path.startswith("/v1/"):
             resp.headers.setdefault("Cache-Control", "no-store")
+            if build:  # the page compares this with its own script name and offers a reload after a deploy (api.ts)
+                resp.headers.setdefault("X-Rien-Build", build)
         elif path.startswith("/assets/"):  # Vite names these by content hash, so they never change
             resp.headers.setdefault("Cache-Control", "public, max-age=31536000, immutable")
         else:  # index.html and the rest: always revalidate (the Lambda zip stamps files 1980, which browsers cache for years)
@@ -138,6 +141,9 @@ def create_app(
         here.parents[1] / "frontend" / "dist",  # Lambda bundle layout: app/main.py
     ]
     dist = next((c for c in candidates if c.is_dir()), candidates[0])
+    index = dist / "index.html"
+    found = re.search(r"assets/(index-[\w-]+\.js)", index.read_text()) if index.is_file() else None
+    build = found.group(1) if found else ""  # the hashed name of the page's script: it changes with every frontend build
     intro = dist / "intro.mp4"  # optional: the owner's Dr. Nefarious intro, dropped into frontend/public/
 
     @app.get("/v1/intro")

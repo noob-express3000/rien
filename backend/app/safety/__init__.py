@@ -27,6 +27,7 @@ from .inputs import (
     REFUSAL_RE,
     SOCIAL_PROOF_RE,
     WHAT_TO_DO_RE,
+    not_english,
 )
 from .messages import (
     AI_DISCLOSURE_MESSAGE,
@@ -34,6 +35,7 @@ from .messages import (
     DARE_FALLBACK_LINES,
     DEESCALATE_MESSAGE,
     INJECTION_MESSAGE,
+    LANGUAGE_MESSAGE,
     PERSUASION_QUESTION_MESSAGE,
     REFUSAL_ACK_MESSAGE,
     SAFE_FALLBACK_LINES,

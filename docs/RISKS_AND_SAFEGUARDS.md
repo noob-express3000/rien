@@ -113,3 +113,10 @@ the same line. It gives no advice on what to do (owner, 2026-11-21: no relations
 being analysed often contain insults or pressure and would be blocked; the code checks above take its place. There are no
 support resources yet (owner choice, 2026-11-21); someone analysing an abusive relationship gets the analysis and nothing more,
 which is a known gap.
+
+## Spending and language (2026-11-21)
+
+A site-wide daily cap on estimated model spend ($3 a day by default) stops new chats, Study and Analyse until midnight UTC; chats
+already running may continue to twice the cap so a stop or distress message is never answered with an error, and Exit always works.
+The owner's master code is exempt. The safety patterns are English, so a message plainly in another language is not persuaded: it
+gets a fixed reply naming Exit and emergency services. Analyse replaces speaker names with letters before the model sees the chat.

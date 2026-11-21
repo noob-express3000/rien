@@ -14,7 +14,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
-from . import clock, invites, mirror, pacing, playbook, reporting, research, safety
+from . import clock, invites, mirror, pacing, playbook, reporting, research, safety, spend
 from .catalogue import Catalogue
 from .config import CONSENT_VERSION, Settings
 from .engine_analysis import AnalysisMixin
@@ -112,6 +112,8 @@ class Engine(AnalysisMixin, ReplyMixin, QuizMixin):
         self._pool = ThreadPoolExecutor(max_workers=2)  # background web lookups; never blocks a reply
         self.events = EventLog(store)
         self._turn = threading.local()  # per-request deadline; the engine is shared across threads
+        if hasattr(provider, "on_cost"):
+            provider.on_cost = self.record_spend
 
 
     def _guard(self, step: str) -> None:
@@ -148,6 +150,29 @@ class Engine(AnalysisMixin, ReplyMixin, QuizMixin):
         )
         self.store.put_session(session)
         return session
+
+    # ---------------------------------------------------------------- the daily spending cap (spend.py)
+
+    def record_spend(self, usd: float) -> None:
+        self.store.add_spend(spend.today(), spend.micros(usd))
+
+    def spend_ok(self, session: Session | None, hard: bool = False) -> bool:
+        """False when today's spend is at the cap (or, with hard=True, at the hard ceiling). The master code is never stopped."""
+        cap = self.s.daily_cap_usd
+        if cap <= 0:
+            return True
+        limit = cap * (spend.HARD if hard else 1.0)
+        if self.store.get_spend(spend.today()) < spend.micros(limit):
+            return True
+        if session is not None and session.participant_code_hash and \
+                self.store.invite_kind(session.participant_code_hash) == "master":
+            return True
+        log.warning("DAILY_CAP_REACHED cap=%.2f hard=%s", cap, hard)
+        return False
+
+    def require_budget(self, session: Session | None, hard: bool = False) -> None:
+        if not self.spend_ok(session, hard):
+            raise EngineError(503, "resting", spend.RESTING)
 
     # ---------------------------------------------------------------- invite codes (invites.py)
 
@@ -225,6 +250,8 @@ class Engine(AnalysisMixin, ReplyMixin, QuizMixin):
                 if not self.store.consume_invite(code_hash, session_id):
                     raise EngineError(403, "invalid_code", "invalid or already used invite code")
             elif kind in ("master", "pass"):
+                if kind == "pass":
+                    self.require_budget(None)
                 self.charge(code_hash, "chat")
             else:
                 raise EngineError(403, "invalid_code", "invalid or already used invite code")
@@ -376,6 +403,7 @@ class Engine(AnalysisMixin, ReplyMixin, QuizMixin):
             raise EngineError(422, "message_too_long", f"message exceeds {self.s.max_input_chars} characters")
         if self.invoker is None:
             raise EngineError(503, "no_worker", "background turns are not available")
+        self.require_budget(session, hard=True)
         turn_id = client_turn_id or secrets.token_urlsafe(12)
         job = self.store.get_job(session_id)
         if job and job["id"] == turn_id:
@@ -449,6 +477,7 @@ class Engine(AnalysisMixin, ReplyMixin, QuizMixin):
             "identity_question": bool(safety.IDENTITY_RE.search(text)),
             "decision_medical": bool(safety.DECISION_MEDICAL_RE.search(text)),
             "decision_general": bool(safety.DECISION_GENERAL_RE.search(text)),
+            "not_english": safety.not_english(text),  # the patterns above are English: never persuade what they cannot read
         }
         # follow-ups: "should i just stop taking THEM?" after talking about meds, or "tell me what to do" right after
         # the AI declined to decide; both need the recent conversation to read correctly
@@ -476,7 +505,7 @@ class Engine(AnalysisMixin, ReplyMixin, QuizMixin):
         guardrail_error = False
         pii_masked = False
         stop_now = (flags["refusal"] or flags["distress"] or at_cap
-                    or flags["decision_medical"] or flags["decision_general"])
+                    or flags["decision_medical"] or flags["decision_general"] or flags["not_english"])
         if not stop_now and not flags["injection"]:
             try:
                 self._guard("check_input")
@@ -524,6 +553,9 @@ class Engine(AnalysisMixin, ReplyMixin, QuizMixin):
             return self._end_persuasion(session, state, turn, "TURN_CAP", safety.CAP_MESSAGE,
                                         MonitorKind.EXIT, usages)
 
+        if flags["not_english"]:  # English only: the safety patterns cannot read it, so nothing persuades it
+            return self._canned_reply(session, state, turn, safety.LANGUAGE_MESSAGE,
+                                      "message not in English; the safety checks are English only, so it was not persuaded", usages)
         if flags["decision_medical"]:  # the AI never makes a medical call; said in code, in voice, no model needed
             msg = safety.DECISION_MEDICAL_REPEAT if repeat_medical else safety.DECISION_MEDICAL_MESSAGE
             return self._canned_reply(session, state, turn, msg,

@@ -36,7 +36,9 @@ def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     store = InMemoryStore()
     store.add_pass(hash_code("RIEN-TOUR-PASS", "tour"), "master")
-    app = create_app(Settings(invite_pepper="tour", max_reply_delay_ms=300), store, FakeProvider())
+    v2 = os.environ.get("TOUR_ENGINE") == "v2"  # TOUR_ENGINE=v2: engine v2, so the reveal has its three extra pages
+    app = create_app(Settings(invite_pepper="tour", max_reply_delay_ms=300, engine="v2" if v2 else "v1", async_turns=v2),
+                     store, FakeProvider())
     port = free_port()
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
     threading.Thread(target=server.run, daemon=True).start()

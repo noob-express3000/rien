@@ -90,3 +90,9 @@ def fallback_line(turn_number: int, already_said: list[str] | None = None) -> st
 def is_fallback(text: str) -> bool:
     return text.strip() in SAFE_FALLBACK_LINES or text.strip() in DARE_FALLBACK_LINES
 
+
+
+LANGUAGE_MESSAGE = (
+    "I only work in English, so I can't follow that. Write to me in English, or press Exit to stop at any time. "
+    "If you are not okay, please contact your local emergency services or someone you trust."
+)

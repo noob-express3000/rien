@@ -168,3 +168,12 @@ def test_tester_and_master_codes_count_daily_and_can_be_switched_off(aws_store):
     assert store.invite_kind(once) == "once"
     store.consume_invite(once, "s")
     assert store.invite_kind(once) == "spent"
+
+
+def test_daily_spend_adds_up_per_day_in_whole_micro_dollars(aws_store):
+    _, store = aws_store
+    assert store.get_spend("2026-11-21") == 0
+    store.add_spend("2026-11-21", 1500)
+    store.add_spend("2026-11-21", 2500)
+    store.add_spend("2026-11-22", 7)
+    assert store.get_spend("2026-11-21") == 4000 and store.get_spend("2026-11-22") == 7

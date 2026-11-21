@@ -130,6 +130,7 @@ def message(
 ):
     if engine.s.async_turns:  # the turn runs in the background; the browser polls /turns/{id}
         return JSONResponse(status_code=202, content=engine.submit_message(session.session_id, body.text, body.client_turn_id))
+    engine.require_budget(session, hard=True)
     return engine.process_message(session.session_id, body.text)
 
 

@@ -19,6 +19,7 @@
     "allowed_origins": "",
     "engine": "v2",
     "async_turns": "1",
-    "require_invite": "1"
+    "require_invite": "1",
+    "daily_cap_usd": "3"
   }
 }

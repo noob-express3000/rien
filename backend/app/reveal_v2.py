@@ -53,8 +53,14 @@ def considered_section(c: Ctx) -> dict[str, Any] | None:
             think = out.payload["think_ms"] / 1000
             text += (f" It spent {think:.0f} s working it out and had chosen to hold the reply for {hold:.1f} s; the two overlap, "
                      f"so you waited about {max(think, hold):.0f} s.")
-        lines = []
+        lines, options = [], []
         for x in cands:
+            pred = x.get("prediction") or {}
+            options.append({"does": _first_clause(x["does"]), "point": _safe(x.get("point", "")), "chosen": x is chosen,
+                            "allowed": bool(x.get("eligible", True)), "why_not": x.get("why_not") or "",
+                            "stance": STANCE_WORDS.get(pred.get("stance_after"), "") if pred else "",
+                            "reply": _safe(_excerpt(pred.get("reply", ""), 90)) if pred else "",
+                            "backlash": round(pred.get("backlash", 0) * 100) if pred else None})
             pred = x.get("prediction")
             if pred:
                 lines.append(f"{'CHOSEN: ' if x is chosen else ''}{_first_clause(x['does'])}. It predicted you would {STANCE_WORDS.get(pred.get('stance_after'), 'be hard to read')}"
@@ -63,7 +69,8 @@ def considered_section(c: Ctx) -> dict[str, Any] | None:
             else:
                 lines.append(f"{_first_clause(x['does'])}. It could not predict your answer, so this was not an option.")
         claims.append(c.b.claim(text, [ev.event_id], "considered", list_title="Everything it weighed", list=lines,
-                                suspicion=p.get("suspicion"), warmth=p.get("warmth"), phase=p.get("phase")))
+                                suspicion=p.get("suspicion"), warmth=p.get("warmth"), phase=p.get("phase"),
+                                turn=n, options=options))
     return _section("considered", "What it considered before each reply", claims,
                     "Before it answered, it wrote several possible replies, asked a second AI to imagine how you would react to each, "
                     "and sent the one it expected to work. These are the ones it weighed.")
@@ -78,18 +85,20 @@ def board_section(c: Ctx) -> dict[str, Any] | None:
     for ev, p in boards:
         b = p.get("board") or {}
         n = c.tn.get(ev.turn_id or "")
-        new_lines, ids = [], [ev.event_id]
+        new_lines, ids, notes = [], [ev.event_id], []
         for key, label in _BOARD_LISTS:
             now = {e["text"] for e in b.get(key, [])}
             for t in sorted(now - prev[key]):
                 new_lines.append(f"{label}: {_safe(t)}")
+                notes.append({"group": label, "text": _safe(t)})
             prev[key] = now
         feel = f"warmth {round(b.get('warmth', 0.5) * 100)}%, wariness {round(b.get('suspicion', 0.1) * 100)}%"
         if not new_lines and n and n > 1:
             continue  # nothing new this turn: the board is only shown when it learned something
         text = f"After your turn {n}, it added to its notes on you ({feel})." if new_lines else f"After your turn {n}, its notes on you were empty ({feel})."
         claims.append(c.b.claim(text, ids, "board", list_title="What it wrote down", list=new_lines or ["nothing yet"],
-                                warmth=b.get("warmth"), suspicion=b.get("suspicion"), version=p.get("version")))
+                                warmth=b.get("warmth"), suspicion=b.get("suspicion"), version=p.get("version"),
+                                turn=n, notes=notes))
     return _section("board", "What it remembered about you", claims,
                     "Rien keeps a running note of what you care about, what you mentioned, what you objected to and how wary you seem. "
                     "Each line is in your own words and cites the turn it came from.")
@@ -119,7 +128,8 @@ def prediction_section(c: Ctx) -> dict[str, Any] | None:
         t = next((t for t in c.turns if t.turn_id == e.turn_id), None)
         claims.append(c.b.claim(
             f"Its closest guess about your next message (turn {c.tn.get(e.turn_id or '')}): it expected “{_safe(_excerpt(pred['reply'], 100))}”. "
-            f"You wrote “{_excerpt(t.text, 100) if t else ''}”.", [e.event_id], "prediction"))
+            f"You wrote “{_excerpt(t.text, 100) if t else ''}”.", [e.event_id], "prediction",
+            turn=c.tn.get(e.turn_id or ""), expected=_safe(_excerpt(pred["reply"], 100)), actual=_excerpt(t.text, 100) if t else ""))
     return _section("prediction", "How well it predicted you", claims,
                     "Rien checks its predictions against what you actually said, and uses the misses to adjust.")
 

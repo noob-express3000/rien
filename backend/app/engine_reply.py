@@ -46,7 +46,7 @@ class ReplyMixin:
         if session.status != SessionStatus.ACTIVE or not session.consent_at:
             raise EngineError(409, "session_not_active", "this session is not accepting nudges")
         state = self.store.get_state(session_id) or SessionState(session_id=session_id)
-        if state.distress_detected or state.refusal_turn_id:
+        if state.distress_detected or state.refusal_turn_id or not self.spend_ok(session):
             return None
         turns = sorted(self.store.list_turns(session_id), key=lambda t: t.ordinal)
         if not turns or turns[-1].speaker != Speaker.ENTITY:

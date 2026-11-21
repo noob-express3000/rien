@@ -29,6 +29,9 @@ class Store(Protocol):
     def invite_kind(self, code_hash: str) -> str | None: ...
     def count_use(self, code_hash: str, what: str, day: str, limit: int) -> bool: ...
     def revoke_invite(self, code_hash: str) -> bool: ...
+    # the daily spending cap (spend.py), in micro-dollars
+    def add_spend(self, day: str, micros: int) -> None: ...
+    def get_spend(self, day: str) -> int: ...
     # sessions
     def put_session(self, session: Session) -> None: ...
     def get_session(self, session_id: str) -> Session | None: ...
@@ -64,6 +67,7 @@ class InMemoryStore:
         self._invites: dict[str, int] = {}  # code hash -> uses left (one-time codes)
         self._passes: dict[str, dict] = {}  # code hash -> {kind, revoked} (master and tester codes)
         self._uses: dict[tuple[str, str, str], int] = {}  # (code hash, what, day) -> count
+        self._spend: dict[str, int] = {}  # UTC day -> micro-dollars
         self._sessions: dict[str, Session] = {}
         self._states: dict[str, SessionState] = {}
         self._turns: dict[str, list[Turn]] = {}
@@ -105,6 +109,14 @@ class InMemoryStore:
                 return False
             self._uses[k] = self._uses.get(k, 0) + 1
             return True
+
+    def add_spend(self, day: str, micros: int) -> None:
+        with self._lock:
+            self._spend[day] = self._spend.get(day, 0) + micros
+
+    def get_spend(self, day: str) -> int:
+        with self._lock:
+            return self._spend.get(day, 0)
 
     def revoke_invite(self, code_hash: str) -> bool:
         with self._lock:

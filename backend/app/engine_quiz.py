@@ -37,6 +37,7 @@ class QuizMixin:
         events = self.store.list_events(session_id)
         if sum(1 for e in events if e.event_type == EventType.QUIZ_ROUND) >= QUIZ_LIMIT:
             raise EngineError(429, "quiz_limit", "that is enough rounds for one session")
+        self.require_budget(session)
         self.charge(session.participant_code_hash, "quiz")
         topic_item = self._rng.choice(self.catalogue.items) if self.catalogue.items else None
         topic = topic_item.probe if topic_item else "how people spend their evenings"
@@ -92,6 +93,7 @@ class QuizMixin:
         text = safety.strip_emoji(" ".join(text.split()))[:600]
         if not text:
             raise EngineError(422, "empty", "ask something")
+        self.require_budget(session)
         self.charge(session.participant_code_hash, "tutor")
         usages = []
         try:
@@ -130,17 +132,20 @@ class QuizMixin:
             raise EngineError(422, "empty", "paste a chat first")
         if len(text) > an.MAX_CHARS:
             raise EngineError(413, "too_long", f"that is {len(text):,} characters; trim it to {an.MAX_CHARS:,} and try again")
+        self.require_budget(session)
         self.charge(session.participant_code_hash, "analyse")
-        chat = an.mask(text)
+        masked = an.mask(text)
+        chat, aliases = an.pseudonymise(masked)  # names never reach the model; they are put back below, in memory only
         try:
             raw, u = self.provider.analyse_chat(chat, an.labels_for_prompt())
         except ProviderError as e:
             raise EngineError(503, "analyse_unavailable", "the analysis is not available just now; try again") from e
         result, dropped = an.clean(raw, chat)
+        result = an.restore(result, aliases)
         self.events.append(session_id, EventType.ANALYSIS, {
-            "chars_in": len(text), "masked": chat != text, "findings": len(result["findings"]),
+            "chars_in": len(text), "masked": masked != text, "findings": len(result["findings"]),
             "labels": [f["label"] for f in result["findings"]], "dropped": dropped, "usage": self._usage_payload([u])})
-        return {**result, "masked": chat != text}
+        return {**result, "masked": masked != text}
 
     def quiz_cards(self, session_id: str, results: list[dict]) -> dict:
         """Card results (fixed cards, answered in the browser) recorded so the reveal and the rating can use them."""

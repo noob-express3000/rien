@@ -140,6 +140,8 @@ class RienStack(Stack):
                 "MAX_TURNS": "500", "WARNING_TURN": "490", "MAX_INPUT_CHARS": "4000",
                 "MAX_OUTPUT_TOKENS": "700", "MAX_CONTEXT_TOKENS": "6000", "RETENTION_HOURS": "72",
                 "MODEL_PRICES": ctx("model_prices") or "{}",
+                # site-wide estimated model spend per UTC day (backend/app/spend.py); the master code is never stopped
+                "DAILY_CAP_USD": str(ctx("daily_cap_usd") or "3"),
             })
         if async_turns == "1":  # least privilege: invoke exactly this function, asynchronously
             fn.add_to_role_policy(iam.PolicyStatement(
@@ -231,6 +233,16 @@ class RienStack(Stack):
                              comparison_operator=cw.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
                              treat_missing_data=cw.TreatMissingData.NOT_BREACHING, alarm_description=why)
             alarm.add_alarm_action(cw_actions.SnsAction(alerts))
+
+        # the daily spending cap was reached: say so the same day (billing alerts arrive hours later)
+        capped = logs.MetricFilter(self, "CapReachedFilter", log_group=log_group, metric_namespace=project,
+                                   metric_name="DailyCapReached", filter_pattern=logs.FilterPattern.literal("DAILY_CAP_REACHED"),
+                                   metric_value="1")
+        cap_alarm = cw.Alarm(self, "DailyCapReached", metric=capped.metric(period=five, statistic="Sum"), threshold=1,
+                             evaluation_periods=1, comparison_operator=cw.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+                             treat_missing_data=cw.TreatMissingData.NOT_BREACHING,
+                             alarm_description="today's spending cap was reached: new chats, Study and Analyse are paused until midnight UTC")
+        cap_alarm.add_alarm_action(cw_actions.SnsAction(alerts))
 
         # ---- cost controls ----
         # Off by default: CloudFormation cannot create AWS::Budgets::Budget in eu-north-1, and the account already has a $100

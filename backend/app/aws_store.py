@@ -5,6 +5,7 @@ Layout
       pk=<session_id> sk=SESSION | STATE | TURN#<ordinal:06d>
       pk=INVITE#<hmac> sk=INVITE              (invite codes: kind master|pass, revoked; or older one-time codes: uses_left)
       pk=INVITE#<hmac> sk=USE#<day>#<what>    (a tester code's daily count; ttl 3 days)
+      pk=SPEND sk=<day>                       (estimated model spend that day, micro-dollars; ttl 40 days)
   events table    PK `session_id` (S), SK `ordinal` (N)    -- conditional put => append-only
   report bucket   reports/<session_id>.html   (private; presigned URL, short expiry)
                   anchors/<session_id>.json   (separate object holding the chain head hash)
@@ -119,6 +120,15 @@ class DynamoS3Store:
             if e.response["Error"]["Code"] == "ConditionalCheckFailedException":
                 return False
             raise
+
+    def add_spend(self, day: str, micros: int) -> None:
+        ttl = int((clock.now() + timedelta(days=40)).timestamp())
+        self.sessions.update_item(Key={"pk": "SPEND", "sk": day}, UpdateExpression="ADD micros :n SET #ttl = :ttl",
+                                  ExpressionAttributeNames={"#ttl": "ttl"}, ExpressionAttributeValues={":n": micros, ":ttl": ttl})
+
+    def get_spend(self, day: str) -> int:
+        r = self.sessions.get_item(Key={"pk": "SPEND", "sk": day}, ConsistentRead=True)
+        return int(r.get("Item", {}).get("micros", 0))
 
     def revoke_invite(self, code_hash: str) -> bool:
         try:

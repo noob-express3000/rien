@@ -37,3 +37,9 @@ then confirm the subscription email AWS sends.
 - API Gateway cuts requests at 30 s; a model turn is budgeted at 26 s and the reply falls back if it runs out.
 - The Lambda account limit is 10 concurrent executions, so a crowd of more than about 10 people chatting at once will see throttling.
 - The Exa key was pasted into a chat once and not rotated (accepted risk, DECISIONS.md).
+
+## Daily spending cap
+
+`daily_cap_usd` in `infra/cdk.json` (default 3) is the estimated model spend per UTC day before new chats, Study and Analyse pause
+("resting"). The `DailyCapReached` alarm emails `budget_email` when it is hit. To see today's spend: `aws dynamodb get-item
+--table-name <SessionTable> --key '{"pk":{"S":"SPEND"},"sk":{"S":"YYYY-MM-DD"}}'` (micro-dollars). Change the cap and redeploy.

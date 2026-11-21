@@ -103,6 +103,8 @@ def _blocks(assessments: list[dict]) -> bool:
 
 
 class BedrockProvider:
+    on_cost = None  # set by the Engine: called with each priced call's estimated cost (the daily cap, spend.py)
+
     def __init__(self, settings: Settings, runtime_client: Any | None = None,
                  prompts_dir: Path | None = None):
         self.s = settings
@@ -134,6 +136,11 @@ class BedrockProvider:
         )
         log.info("bedrock call purpose=%s model=%s in=%d out=%d ms=%d", purpose, model_id, tin, tout,
                  usage.latency_ms)
+        if self.on_cost is not None and cost > 0:
+            try:
+                self.on_cost(cost)
+            except Exception as e:  # noqa: BLE001 - counting must never break a reply
+                log.warning("could not count spend: %s", type(e).__name__)
         return usage
 
     def _converse(self, model_id: str, system: str, user: str, purpose: str, max_tokens: int,

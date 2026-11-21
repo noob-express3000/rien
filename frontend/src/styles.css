@@ -111,7 +111,7 @@ select { width: auto; }
 /* ------------------------------------------------------------------ the chat */
 .canvas-body.chat { display: flex; flex-direction: column; }
 .log { flex: 1; min-height: 0; overflow-y: auto; padding: 0 .2rem; }
-.bubble { position: relative; max-width: min(85%, 40rem); margin: .7rem 0; padding: .5rem .95rem; border-radius: 18px; }
+.bubble { position: relative; width: fit-content; min-width: 4.5rem; max-width: min(85%, 40rem); margin: .7rem 0; padding: .5rem .95rem; border-radius: 18px; }
 .bubble p { margin: .1rem 0 0; white-space: pre-wrap; font-size: 1.3rem; line-height: 1.3; }
 .bubble.me { margin-left: auto; background: var(--me-bg); color: var(--text); border-radius: 18px 18px 6px 18px; }
 /* RIEN's bubble reshapes with --guard (0..1, measured server-side from how resistant you have been): calm at 0; at 1 the
@@ -441,3 +441,33 @@ kbd { font: inherit; font-family: ui-monospace, "DejaVu Sans Mono", monospace; f
 .an-tag { background: var(--rien-bg); color: var(--rien); border-radius: 999px; padding: 0 .6rem; }
 .an-who { color: var(--dim); }
 .an-other { color: var(--dim); }
+
+/* ---------------------------------------------------------------- reveal: engine v2 pages (what it weighed, its notes, its guesses) */
+.v2-card { background: var(--surface); border-radius: var(--r-sm); padding: .7rem .9rem; margin: .7rem 0; }
+.v2-turn { color: var(--dim); font-size: 1.05rem; margin: 0 0 .2rem; }
+.v2-sum { margin: 0 0 .5rem; }
+.opts { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.opt { border-left: 3px solid var(--line); padding: .3rem 0 .3rem .7rem; }
+.opt.chosen { border-left-color: var(--rien); }
+.opt.barred { opacity: .75; }
+.opt p { margin: .15rem 0; }
+.opt-h { display: flex; gap: .5rem; align-items: baseline; flex-wrap: wrap; }
+.opt-tag { background: var(--rien-bg); color: var(--rien); border-radius: 999px; padding: 0 .55rem; font-size: .95rem; }
+.opt-tag.no { background: var(--surface-2, var(--line)); color: var(--dim); }
+.opt-point { font-size: 1.15rem; }
+.opt-pred, .opt-why { color: var(--dim); font-size: 1.05rem; }
+.meters { display: grid; gap: .3rem; margin: .3rem 0 .6rem; }
+.meter { display: grid; grid-template-columns: minmax(7rem, auto) 1fr 3rem; gap: .6rem; align-items: center; font-size: 1rem; color: var(--dim); }
+.meter-bar { height: .45rem; border-radius: 999px; background: var(--line); overflow: hidden; }
+.meter-fill { display: block; height: 100%; width: var(--v, 0%); background: var(--me); }
+.meter.risk .meter-fill { background: var(--rien); }
+.meter-n { text-align: right; }
+.notes { display: grid; gap: .5rem; }
+.note-h { color: var(--dim); font-size: 1rem; margin: 0 0 .2rem; }
+.chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .35rem; }
+.chip.note { background: var(--me-bg); color: var(--text); border-radius: var(--r-sm); font-size: 1.05rem; }
+.pred-big { display: flex; align-items: baseline; gap: .8rem; flex-wrap: wrap; margin-bottom: .5rem; }
+.vs { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
+.vs blockquote { margin: 0; }
+.vs-col.you blockquote { border-left-color: var(--me); }
+@media (max-width: 520px) { .vs { grid-template-columns: 1fr; } .meter { grid-template-columns: 6.5rem 1fr 2.6rem; } }

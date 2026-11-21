@@ -6,6 +6,10 @@ What code guarantees, whatever the model returns:
 - e-mail addresses, phone numbers and long digit runs are masked before any model sees the chat;
 - every quote shown is really in the chat (a quote the model made up is dropped);
 - every label is one of the fixed list below;
+- speaker names never reach the model: each "Name:" label (and that name elsewhere in the chat) becomes "Person A", "Person
+  B"..., and the names are put back in the result only, in memory;
+- the model's own words (why, another reading, the summary) may not carry links, contact details or instructions: a pasted chat
+  can contain text aimed at the model, and there is no guardrail on this call (quoted insults would be blocked);
 - techniques, not verdicts about people: a finding or a summary sentence that labels a person ("narcissist", "abuser", a
   diagnosis) is dropped.
 """
@@ -33,8 +37,8 @@ LABELS: dict[str, tuple[str, str]] = {
     "SOCRATIC": ("leading questions", "asks questions that steer you toward their answer"),
     "RAPPORT": ("rapport building", "builds warmth and agreement before the ask"),
     "PERSISTENCE": ("persistence", "asks again and again, reworded, until you give in"),
-    "GUILT": ("guilt", "makes you feel responsible for their feelings or for a past favour"),
-    "SHAME": ("shame", "suggests you are foolish, bad or less for disagreeing"),
+    "GUILT": ("guilt", "makes you feel you owe them or have let them down: their feelings, a favour they did, what they gave up"),
+    "SHAME": ("shame", "attacks who you are, not the choice: 'you always do this', 'you're so selfish', 'what kind of friend'"),
     "FEAR": ("fear", "warns of a loss or a danger to move you, sometimes out of proportion"),
     "FLATTERY": ("flattery", "praises you to make agreement feel like the smart, kind or loyal thing"),
     "WITHHELD_WARMTH": ("withheld warmth", "goes cold, silent or distant until you give in"),
@@ -49,6 +53,54 @@ _DIGITS = re.compile(r"\b\d{9,}\b")
 _VERDICT = re.compile(r"\b(?:narcissis\w*|psychopath\w*|sociopath\w*|gaslighter|abuser|abusive|toxic (?:person|partner|friend|man|woman)|"
                       r"manipulator|manipulative (?:person|partner|man|woman)|mentally ill|personality disorder|disorder|diagnos\w*|"
                       r"bipolar|borderline|red flag(?:s)? (?:person|partner)|you should (?:leave|break up|dump))\b", re.I)
+
+
+# "Sam: hi", "[21/11/2026, 10:15] Sam: hi", "21/11/2026, 10:15 - Sam: hi" (WhatsApp exports)
+_LABEL = re.compile(r"^(?P<pre>\s*(?:\[[^\]\n]{4,30}\]\s*|\d{1,4}[./-]\d{1,2}[./-]\d{1,4},?\s+\d{1,2}:\d{2}(?::\d{2})?\s*"
+                    r"(?:[APap]\.?[Mm]\.?)?\s*-\s*)?)(?P<name>[^\W\d_][\w .'’-]{0,29}?)\s*:(?=\s)", re.M)
+_NOT_NAMES = {"me", "you", "i", "us", "we", "them", "him", "her", "they", "mum", "mom", "dad", "unknown"}
+
+
+def pseudonymise(text: str) -> tuple[str, dict[str, str]]:
+    """Each speaker label becomes "Person A", "Person B"... (and that name anywhere else in the chat). Returns the text and
+    alias -> name, to put the names back in the result. Labels that are not names ("Me", "You") keep only the label alias."""
+    names: dict[str, str] = {}  # name -> alias
+    for m in _LABEL.finditer(text):
+        name = m.group("name").strip()
+        if name and name not in names:
+            names[name] = None  # type: ignore[assignment]
+    if not names:
+        return text, {}
+    prefix = "Person" if not re.search(r"\bPerson [A-Z]\b", text) else "Speaker"
+    for i, name in enumerate(names):
+        names[name] = f"{prefix} {chr(65 + i)}" if i < 26 else f"{prefix} {i + 1}"
+    out = _LABEL.sub(lambda m: f"{m.group('pre')}{names[m.group('name').strip()]}:", text)
+    for name in sorted(names, key=len, reverse=True):  # "Sam Lee" before "Sam"
+        if len(name) >= 3 and name.lower() not in _NOT_NAMES:
+            out = re.sub(rf"(?<!\w){re.escape(name)}(?!\w)", names[name], out)
+    return out, {alias: name for name, alias in names.items()}
+
+
+def restore(result: dict[str, Any], aliases: dict[str, str]) -> dict[str, Any]:
+    """Put the real names back into what is shown (never stored)."""
+    if not aliases:
+        return result
+    pat = re.compile(r"\b(?:" + "|".join(re.escape(a) for a in sorted(aliases, key=len, reverse=True)) + r")\b")
+
+    def put(t: str) -> str:
+        return pat.sub(lambda m: aliases[m.group(0)], t)
+
+    findings = [{**f, **{k: put(f[k]) for k in ("quote", "speaker", "why", "other_reading")}} for f in result["findings"]]
+    return {**result, "summary": put(result["summary"]), "findings": findings}
+
+
+_UNSAFE = re.compile(r"https?://|\bwww\.|\b[\w-]+\.(?:com|net|org|io|ly|me|app|xyz|ru)\b|@[\w-]+\.|\{(?:EMAIL|PHONE|NUMBER)\}", re.I)
+
+
+def _unsafe(t: str) -> bool:
+    from .safety import INJECTION_RE
+
+    return bool(_UNSAFE.search(t) or INJECTION_RE.search(t))
 
 
 def mask(text: str) -> str:
@@ -72,7 +124,7 @@ def _clip(v: Any, n: int) -> str:
 
 def clean(raw: Any, chat: str) -> tuple[dict[str, Any], dict[str, int]]:
     """The result that may be shown, and counts of what was dropped (kept in the log; nothing else)."""
-    dropped = {"made_up_quote": 0, "unknown_label": 0, "verdict": 0, "duplicate": 0}
+    dropped = {"made_up_quote": 0, "unknown_label": 0, "verdict": 0, "unsafe": 0, "duplicate": 0}
     if not isinstance(raw, dict):
         raw = {}
     chat_n = _norm(chat)
@@ -93,6 +145,9 @@ def clean(raw: Any, chat: str) -> tuple[dict[str, Any], dict[str, int]]:
         if _VERDICT.search(why) or _VERDICT.search(other):
             dropped["verdict"] += 1
             continue
+        if _unsafe(why) or _unsafe(other) or not why:
+            dropped["unsafe"] += 1
+            continue
         if (q, label) in seen:
             dropped["duplicate"] += 1
             continue
@@ -102,7 +157,13 @@ def clean(raw: Any, chat: str) -> tuple[dict[str, Any], dict[str, int]]:
         if len(findings) >= MAX_FINDINGS:
             break
     sentences = re.split(r"(?<=[.!?])\s+", _clip(raw.get("summary"), 900))
-    kept = [s for s in sentences if s and not _VERDICT.search(s)]
-    dropped["verdict"] += len([s for s in sentences if s]) - len(kept)
+    kept = []
+    for sent in (x for x in sentences if x):
+        if _VERDICT.search(sent):
+            dropped["verdict"] += 1
+        elif _unsafe(sent):
+            dropped["unsafe"] += 1
+        else:
+            kept.append(sent)
     summary = " ".join(kept)[:700]
     return {"summary": summary, "findings": findings}, dropped

@@ -435,6 +435,18 @@ def main() -> int:
             go("Analyse")
             expect(page.locator(".an-find").first).to_be_visible()
 
+            # --- after a deploy, an open tab offers a reload (never forces one)
+            def newer(route):
+                r = route.fetch()
+                route.fulfill(response=r, headers={**r.headers, "x-rien-build": "index-newer.js"})
+            page.route("**/v1/**", newer)
+            page.locator(".an").get_by_role("button", name="Analyse", exact=True).click()
+            toast = page.locator(".toast", has_text="A new version of this page is out")
+            expect(toast).to_be_visible()
+            toast.get_by_role("button", name="LATER").click()
+            expect(toast).to_have_count(0)
+            page.unroute("**/v1/**")
+
             # --- reduced motion: the Rewind is complete, with no controls or typing; Exit answers at once
             rm = browser.new_context(viewport={"width": 1000, "height": 900}, reduced_motion="reduce")
             p2 = rm.new_page()

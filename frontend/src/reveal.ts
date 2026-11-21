@@ -90,6 +90,71 @@ function claimView(s: Saved, r: Reveal, c: Claim, refresh: () => void): HTMLElem
   return box;
 }
 
+// ---------------------------------------------------------------- engine v2 sections, laid out (the facts are the claim's fields;
+// the sentence is kept for screen readers and as the fallback when a field is missing)
+
+/** A small bar; the width is a CSS variable set from script, which the strict content policy allows (no inline style attribute). */
+function meter(label: string, pct: number, cls: string): HTMLElement {
+  const fill = el("span", { class: "meter-fill" });
+  fill.style.setProperty("--v", `${Math.max(0, Math.min(100, pct))}%`);
+  return el("div", { class: `meter ${cls}` }, el("span", { class: "meter-l" }, label),
+    el("span", { class: "meter-bar", role: "img", "aria-label": `${label} ${Math.round(pct)}%` }, fill),
+    el("span", { class: "meter-n" }, `${Math.round(pct)}%`));
+}
+
+interface Option { does: string; point: string; chosen: boolean; allowed: boolean; why_not: string; stance: string; reply: string; backlash: number | null }
+
+function consideredView(c: Claim): HTMLElement {
+  const opts = (c.detail.options as Option[] | undefined) ?? [];
+  if (!opts.length) return el("div", { class: "claim" }, el("p", {}, c.text));
+  const chosen = opts.find((o) => o.chosen);
+  const card = (o: Option) => el("li", { class: `opt${o.chosen ? " chosen" : ""}${o.allowed ? "" : " barred"}` },
+    el("p", { class: "opt-h" }, o.chosen ? el("span", { class: "opt-tag" }, "sent") : (o.allowed ? null : el("span", { class: "opt-tag no" }, "ruled out")),
+      el("span", {}, o.does)),
+    o.chosen && o.point ? el("p", { class: "opt-point" }, o.point) : null,
+    o.stance ? el("p", { class: "opt-pred" }, `It expected you to ${o.stance}`, o.reply ? `: “${o.reply}”` : "") : el("p", { class: "opt-pred" }, "It could not predict your answer."),
+    o.backlash !== null ? meter("puts you off", o.backlash, "risk") : null,
+    !o.chosen && !o.allowed && o.why_not ? el("p", { class: "opt-why" }, o.why_not) : null);
+  return el("article", { class: "v2-card", "aria-label": c.text },
+    el("p", { class: "v2-turn" }, `After your turn ${c.detail.turn ?? "?"}`),
+    el("p", { class: "v2-sum" }, chosen ? `It weighed ${opts.length} replies and sent one.` : `None of its ${opts.length} replies passed its rules, so it answered plainly.`),
+    el("ol", { class: "opts" }, ...[...opts].sort((a, b) => Number(b.chosen) - Number(a.chosen)).map(card)));
+}
+
+function boardView(c: Claim): HTMLElement {
+  const notes = (c.detail.notes as { group: string; text: string }[] | undefined) ?? [];
+  const groups = [...new Set(notes.map((n) => n.group))];
+  const w = Number(c.detail.warmth ?? 0.5) * 100, s = Number(c.detail.suspicion ?? 0.1) * 100;
+  return el("article", { class: "v2-card", "aria-label": c.text },
+    el("p", { class: "v2-turn" }, `After your turn ${c.detail.turn ?? "?"}`),
+    el("div", { class: "meters" }, meter("warmth", w, "warm"), meter("wariness", s, "risk")),
+    notes.length ? el("div", { class: "notes" }, ...groups.map((g) => el("div", { class: "note-g" },
+      el("p", { class: "note-h" }, g),
+      el("ul", { class: "chips" }, ...notes.filter((n) => n.group === g).map((n) => el("li", { class: "chip note" }, n.text))))))
+      : el("p", { class: "k" }, "Nothing written down yet."));
+}
+
+function predictionView(c: Claim): HTMLElement {
+  const d = c.detail;
+  if (typeof d.checked === "number") {
+    const checked = Number(d.checked), near = Number(d.within_one ?? 0), exact = Number(d.exact ?? 0);
+    return el("article", { class: "v2-card pred", "aria-label": c.text },
+      el("div", { class: "pred-big" }, el("span", { class: "big" }, String(near), el("small", {}, `/${checked}`)),
+        el("span", { class: "stat" }, "times it read where you stood (within one step)")),
+      meter("exactly right", checked ? (exact / checked) * 100 : 0, "warm"));
+  }
+  if (d.expected !== undefined) {
+    return el("article", { class: "v2-card", "aria-label": c.text },
+      el("p", { class: "v2-turn" }, `Its closest guess, turn ${d.turn ?? "?"}`),
+      el("div", { class: "vs" },
+        el("div", { class: "vs-col" }, el("p", { class: "note-h" }, "it expected"), el("blockquote", {}, String(d.expected))),
+        el("div", { class: "vs-col you" }, el("p", { class: "note-h" }, "you wrote"), el("blockquote", {}, String(d.actual ?? "")))));
+  }
+  return el("div", { class: "claim" }, el("p", {}, c.text));
+}
+
+const V2_VIEWS: Record<string, (c: Claim) => HTMLElement> = { considered: consideredView, board: boardView, prediction: predictionView };
+
 interface Page { title: string; intro?: string; body: () => (Node | null)[] }
 
 let pageIndex = 0;  // kept across a correction's rebuild, so the reader stays where they were
@@ -103,7 +168,9 @@ function pages(s: Saved, r: Reveal, refresh: () => void): Page[] {
   if (rewind) out.push({ title: rewind.title, intro: rewind.intro, body: () => [rewindPlayer(rewind.claims)] });
   if (graph) out.push({ title: graph.title, intro: graph.intro, body: () => graph.claims.map(stanceGraph) });
   for (const sec of r.sections.filter((x) => !FEATURE_KEYS.has(x.key))) {
-    out.push({ title: sec.title, intro: sec.intro, body: () => (sec.claims.length ? sec.claims.map((c) => claimView(s, r, c, refresh))
+    const view = V2_VIEWS[sec.key];
+    out.push({ title: sec.title, intro: sec.intro, body: () => (sec.claims.length
+      ? sec.claims.map((c) => (view ? view(c) : claimView(s, r, c, refresh)))
       : [el("p", { class: "k" }, "Nothing to show here.")]) });
   }
   const v = (m: string) => Number(score?.claims.find((c) => c.detail.metric === m)?.detail.value ?? 0);
