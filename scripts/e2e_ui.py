@@ -97,7 +97,7 @@ def main() -> int:
                     pg.locator(".mark").click()
                 return pg.locator(".drawer-panel")
 
-            def go(name, pg=None):  # the menu has three places, in order
+            def go(name, pg=None):  # the menu has four places, in order
                 pg = pg or page
                 menu(pg).get_by_role("button", name=re.compile(rf"^{re.escape(name)}", re.I)).click()
 
@@ -183,7 +183,7 @@ def main() -> int:
             # --- the menu: three places in order; Study is locked until a reveal, and says so; settings at the foot
             m = menu()
             names = [n.strip() for n in m.locator(".item .item-t").all_inner_texts()]
-            assert names == ["Chat", "The reveal", "Study"], names
+            assert names == ["Chat", "The reveal", "Study", "Analyse"], names
             expect(m.locator(".item", has_text="Study")).to_have_attribute("aria-disabled", "true")
             m.locator(".item", has_text="Study").click(force=True)  # aria-disabled, yet a tap still answers with the reason
             expect(m.locator(".menu-why")).to_contain_text("Opens after your first reveal")
@@ -411,6 +411,31 @@ def main() -> int:
             go("The reveal")
             expect(page.locator(".page-h")).to_have_text("The reveal")  # that chat ended, so its reveal opens
 
+            # --- Analyse: paste or load a .txt chat; Rien marks the techniques; nothing of the chat is kept
+            go("Analyse")
+            expect(page.get_by_role("heading", name="Analyse", exact=True)).to_be_visible()
+            an_go = page.locator(".an").get_by_role("button", name="Analyse", exact=True)
+            expect(an_go).to_be_disabled()
+            page.fill("#analyse-text", "x" * 8001)
+            expect(page.locator(".an-count")).to_have_class(re.compile(r"\bover\b"))
+            expect(an_go).to_be_disabled()
+            txt = SHOTS / "chat.txt"
+            txt.write_text("Sam: everyone is going, you'll be the only one left out\r\nAlex: I'm not sure\r\n"
+                           "Sam: it's today only, mail me at sam@example.com\r\n", encoding="utf-8")
+            page.set_input_files("#analyse-file", str(txt))
+            expect(page.locator("#analyse-text")).to_have_value(re.compile(r"^Sam: everyone is going"))
+            expect(page.locator(".an-count")).not_to_have_class(re.compile(r"\bover\b"))
+            an_go.click()
+            expect(page.locator(".an-find").first).to_be_visible(timeout=15000)
+            expect(page.locator(".an-tag", has_text=re.compile("social proof", re.I))).to_have_count(1)
+            expect(page.get_by_role("heading", name="How to push back")).to_be_visible()
+            assert "sam@example.com" not in page.locator(".an-out").inner_text(), "the e-mail should be masked"
+            page.screenshot(path=str(SHOTS / "5-analyse.png"), full_page=True)
+            go("Chat")  # moving around keeps the draft and the result in this tab
+            asked().get_by_role("button", name="Stay").click()
+            go("Analyse")
+            expect(page.locator(".an-find").first).to_be_visible()
+
             # --- reduced motion: the Rewind is complete, with no controls or typing; Exit answers at once
             rm = browser.new_context(viewport={"width": 1000, "height": 900}, reduced_motion="reduce")
             p2 = rm.new_page()
@@ -460,6 +485,10 @@ def main() -> int:
     tutor = [e for s in study for e in store.list_events(s.session_id) if e.event_type.value == "TUTOR"]
     if not tutor or any("fallacy" in str(e.payload).lower() or "What is" in str(e.payload) for e in tutor):  # no question text
         print("the tutor should record sizes and topic ids only")
+        return 1
+    an = [e for s in study for e in store.list_events(s.session_id) if e.event_type.value == "ANALYSIS"]
+    if not an or any("Sam" in str(e.payload) or "everyone" in str(e.payload) for e in an):
+        print("Analyse should record sizes and labels only, never the chat")
         return 1
     ev = store.list_events(next(iter(store._events)))
     print(f"E2E OK — {len(ev)} events in the first chat; study sessions: {len(study)}; screenshots in {SHOTS.relative_to(ROOT)}")

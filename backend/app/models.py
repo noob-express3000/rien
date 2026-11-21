@@ -119,6 +119,7 @@ class EventType(StrEnum):
     BOARD = "BOARD"  # engine v2: the case board after this turn's change set (what Rien remembers of the conversation)
     PLAN = "PLAN"  # engine v2: the candidate replies considered, what it predicted for each, and the one chosen
     DRAFTS = "DRAFTS"  # engine v2: the two drafts written for the chosen plan, their checks, and which one was sent
+    ANALYSIS = "ANALYSIS"  # Analyse: one pasted chat analysed; sizes, labels found and cost only, never the text
     PREDICTION_CHECK = "PREDICTION_CHECK"  # engine v2: the last prediction against what the person actually did
 
 
@@ -466,6 +467,12 @@ class QuizCardsIn(_Strict):
 class TutorTurnIn(_Strict):
     role: Literal["you", "rien"]
     text: str = Field(max_length=1200)
+
+
+class AnalyseIn(_Strict):
+    """A chat to analyse (Analyse). The engine checks the length so it can say how much to trim."""
+
+    text: str = Field(min_length=1, max_length=12000)
 
 
 class TutorIn(_Strict):

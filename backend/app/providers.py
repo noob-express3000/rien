@@ -104,6 +104,9 @@ class Provider(Protocol):
     def quick_reply(self, ctx: Context) -> tuple[str, Usage]:
         """Fallback: one plain line that answers the last message, with no persuasion."""
 
+    def analyse_chat(self, chat: str, labels: list[dict]) -> tuple[dict, Usage]:
+        """Analyse: the techniques used in a pasted chat. Returns the model's raw object; code cleans it (analyse.clean)."""
+
     def read_plan(self, ctx: Context, board: dict, shortlist: list[dict], extras: dict) -> tuple[ReadPlan, Usage]:
         """Engine v2: read the person (analysis + board change set) and propose candidate moves from the shortlist."""
 
@@ -265,6 +268,21 @@ class FakeProvider:
         h = sum(ord(c) for c in candidate.get("move_id", "")) % 5
         stance = ["NEUTRAL", "LEANING_AGREE", "NEUTRAL", "LEANING_DISAGREE", "UNCLEAR"][h]
         return Prediction(reply="hm ok", stance_after=stance, backlash=0.1 * (h + 1), engaged=0.5), _usage("sim", "sim", "simulate")
+
+    def analyse_chat(self, chat: str, labels: list[dict]) -> tuple[dict, Usage]:
+        """Deterministic stand-in: a few tell-tale phrases, each quoted from the line it is on."""
+        self._enter("analyse_chat")
+        cues = [(r"\beveryone\b", "SOCIAL_PROOF"), (r"\b(?:only|last chance|today only|hurry|before it'?s gone)\b", "SCARCITY"),
+                (r"\bafter (?:all|everything) i\b", "GUILT"), (r"\byou always\b", "SHAME"), (r"\byou'?re so (?:smart|clever|kind)\b", "FLATTERY")]
+        findings = []
+        for line in chat.splitlines():
+            for pat, label in cues:
+                if re.search(pat, line, re.I):
+                    speaker, _, said = line.partition(":") if ":" in line[:30] else ("unknown", "", line)
+                    findings.append({"quote": said.strip()[:120], "speaker": speaker.strip() or "unknown", "label": label,
+                                     "why": "the fake analyser matched a tell-tale phrase", "other_reading": "it may be ordinary talk"})
+        summary = f"{len(findings)} moment(s) stood out." if findings else "Nothing stands out: this reads as an ordinary chat."
+        return {"summary": summary, "findings": findings}, _usage(chat, summary, "analyse_chat")
 
     def quick_reply(self, ctx: Context) -> tuple[str, Usage]:
         self._enter("quick_reply")

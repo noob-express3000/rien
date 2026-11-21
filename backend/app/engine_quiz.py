@@ -115,6 +115,30 @@ class QuizMixin:
                                                          "topics": topics, "usage": self._usage_payload(usages)})
         return {"text": out, "topics": topics}
 
+    def analyse(self, session_id: str, text: str) -> dict:
+        """Analyse a pasted chat. Nothing is stored: the log keeps sizes, the labels found, what code dropped, and the cost."""
+        from . import analyse as an
+
+        self._play_session(session_id)
+        events = self.store.list_events(session_id)
+        if sum(1 for e in events if e.event_type == EventType.ANALYSIS) >= an.ANALYSE_LIMIT:
+            raise EngineError(429, "analyse_limit", "that is enough analyses for one session")
+        text = text.replace("\r\n", "\n").strip()
+        if not text:
+            raise EngineError(422, "empty", "paste a chat first")
+        if len(text) > an.MAX_CHARS:
+            raise EngineError(413, "too_long", f"that is {len(text):,} characters; trim it to {an.MAX_CHARS:,} and try again")
+        chat = an.mask(text)
+        try:
+            raw, u = self.provider.analyse_chat(chat, an.labels_for_prompt())
+        except ProviderError as e:
+            raise EngineError(503, "analyse_unavailable", "the analysis is not available just now; try again") from e
+        result, dropped = an.clean(raw, chat)
+        self.events.append(session_id, EventType.ANALYSIS, {
+            "chars_in": len(text), "masked": chat != text, "findings": len(result["findings"]),
+            "labels": [f["label"] for f in result["findings"]], "dropped": dropped, "usage": self._usage_payload([u])})
+        return {**result, "masked": chat != text}
+
     def quiz_cards(self, session_id: str, results: list[dict]) -> dict:
         """Card results (fixed cards, answered in the browser) recorded so the reveal and the rating can use them."""
         self._play_session(session_id)

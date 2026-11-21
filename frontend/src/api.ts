@@ -46,6 +46,8 @@ export interface QuizContent {
 }
 /** One exchange with the Study tutor. The tutor keeps nothing: the browser sends the last few exchanges each time. */
 export interface TutorTurn { role: "you" | "rien"; text: string }
+export interface Finding { quote: string; speaker: string; label: string; name: string; why: string; other_reading: string }
+export interface Analysis { summary: string; findings: Finding[]; push_back: { label: string; name: string; how: string }[]; masked: boolean }
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string) { super(message); }
@@ -159,6 +161,7 @@ export const api = {
   quizCards: (s: Saved, results: { card_id: string; guess: string | null; fair_guess: boolean | null }[]) =>
     call<{ recorded: number }>("POST", `/v1/sessions/${s.id}/quiz/cards`, { results }, s.token),
   study: () => call<{ session_id: string; token: string }>("POST", "/v1/study"),
+  analyse: (s: Saved, text: string) => call<Analysis>("POST", `/v1/sessions/${s.id}/analyse`, { text }, s.token),
   tutor: (s: Saved, text: string, history: TutorTurn[]) =>
     call<{ text: string; topics: string[] }>("POST", `/v1/sessions/${s.id}/tutor`, { text, history }, s.token),
   eula: () => call<{ version: string; text: string }>("GET", "/v1/eula"),

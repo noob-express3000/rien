@@ -22,6 +22,7 @@ The build is functionally complete; this phase was clean-up. What remains needs 
 | Lambda concurrency limit 10 (account) | LIMIT | More than about 10 people chatting at once will see throttling |
 | Claude and Nova quota 0 | BLOCKED | Not used |
 | Safety patterns English only | LIMIT | `MODEL_CARD.md` |
+| Analyse: support resources, screenshots | IDEA | Owner: "not for now"; `docs/RISKS_AND_SAFEGUARDS.md` notes the gap |
 
 ## Rien engine v2: live (2026-11-20)
 
@@ -44,6 +45,9 @@ screenshots:
   to lessons, short comebacks, a one-page cheat sheet. No new topics.
 
 ## Done (this phase, newest first)
+
+- Analyse (2026-11-21): a fourth menu place; paste or `.txt`, one pass, techniques not verdicts, nothing stored, no support
+  resources yet (owner choice). Theme picker with six colours. Real-model output checked once live.
 
 - Final batch (2026-11-19): arcade removed; one path, Chat then The reveal then Study, with locks and end-chat prompts; five
   colours and a CRT menu; immersive agreement (no borders, controls appear at the end); flag popover; the reveal one section

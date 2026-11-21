@@ -9,6 +9,7 @@ For design review; it asserts little. Output: .local/tour/<size>-*.png
 from __future__ import annotations
 
 import os
+import re
 import sys
 import tempfile
 import threading
@@ -108,6 +109,17 @@ def main() -> int:
             page.get_by_role("button", name="Or try one RIEN writes just for you").click()
             page.wait_for_timeout(900)
             shot("44-study-quiz")
+            page.locator(".mark").click()
+            page.locator(".drawer-panel").get_by_role("button", name=re.compile(r"^Analyse", re.I)).click()
+            page.fill("#analyse-text", "Sam: everyone is going, you'll be the only one left out\nAlex: I'm not sure\n"
+                      "Sam: after all I did for you, it's today only\nAlex: fine")
+            shot("50-analyse")
+            page.locator(".an").get_by_role("button", name="Analyse", exact=True).click()
+            page.locator(".an-find").first.wait_for()
+            page.wait_for_timeout(700)
+            shot("51-analyse-found")
+            page.locator(".an-push").scroll_into_view_if_needed()
+            shot("52-analyse-push")
             page.context.close()
         b.close()
     server.should_exit = True

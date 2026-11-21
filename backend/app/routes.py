@@ -13,6 +13,7 @@ from . import clock, quiz
 from .config import CONSENT_VERSION
 from .engine import Engine, EngineError
 from .models import (
+    AnalyseIn,
     ConsentIn,
     MessageIn,
     QuizAnswerIn,
@@ -167,6 +168,11 @@ def quiz_cards(
     body: QuizCardsIn, session: Session = Depends(auth_session), engine: Engine = Depends(get_engine)
 ) -> dict[str, Any]:
     return engine.quiz_cards(session.session_id, body.results)
+
+
+@router.post("/v1/sessions/{session_id}/analyse")
+def analyse(body: AnalyseIn, session: Session = Depends(auth_session), engine: Engine = Depends(get_engine)) -> dict[str, Any]:
+    return engine.analyse(session.session_id, body.text)
 
 
 @router.post("/v1/sessions/{session_id}/tutor")

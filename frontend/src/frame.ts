@@ -16,8 +16,9 @@ export const routes: {
   consent: () => Promise<void>;
   reveal: (s: Saved) => Promise<void>;
   study: () => Promise<void>;
+  analyse: () => Promise<void>;
   resume: () => Promise<void>;
-} = { consent: async () => {}, reveal: async () => {}, study: async () => {}, resume: async () => {} };
+} = { consent: async () => {}, reveal: async () => {}, study: async () => {}, analyse: async () => {}, resume: async () => {} };
 
 // Browsers only allow audio after a gesture; any click (e.g. after a reload) unlocks it.
 document.addEventListener("pointerdown", () => sound.unlock(), { once: false, passive: true });
@@ -27,7 +28,7 @@ document.addEventListener("click", (ev) => {
   if (b && !(b as HTMLButtonElement).disabled) sound.click();
 }, true);
 
-export type Place = "chat" | "reveal" | "study";
+export type Place = "chat" | "reveal" | "study" | "analyse";
 
 const ui: { s: Saved | null; status: Status | null; here: Place; exit: ((then?: () => void) => Promise<void>) | null } =
   { s: null, status: null, here: "chat", exit: null };
@@ -101,6 +102,16 @@ async function goStudy(): Promise<void> {
   await routes.study();
 }
 
+/** Analyse is open from the start: it needs no chat. Leaving a live chat for it ends the chat, like the other places. */
+async function goAnalyse(): Promise<void> {
+  if (live()) {
+    if (await ask("Go to Analyse? This ends the chat. It cannot be resumed.", "End it")) await ui.exit?.(() => { at("analyse"); void routes.analyse(); });
+    return;
+  }
+  at("analyse");
+  await routes.analyse();
+}
+
 interface Item { key: Place; label: string; icon: IconName; locked: string | null; go: () => Promise<void> }
 function items(): Item[] {
   const any = !!(ui.s ?? saved.get());
@@ -108,6 +119,7 @@ function items(): Item[] {
     { key: "chat", label: "Chat", icon: "chat", locked: null, go: goChat },
     { key: "reveal", label: "The reveal", icon: "intel", locked: any ? null : "Opens when a chat ends.", go: goReveal },
     { key: "study", label: "Study", icon: "training", locked: studyOpen() ? null : "Opens after your first reveal.", go: goStudy },
+    { key: "analyse", label: "Analyse", icon: "analyse", locked: null, go: goAnalyse },
   ];
 }
 
@@ -196,7 +208,7 @@ const keysButton = () => toggle("", "Keys and help", () => ["keys", "KEYS"], tog
 function toggleHelp(): void {
   const open = document.querySelector(".help-overlay");
   if (open) { open.remove(); return; }
-  const rows: [string, string][] = [["Alt+M", "open or close the menu"], ["Alt+1", "Chat"], ["Alt+2", "The reveal"], ["Alt+3", "Study"],
+  const rows: [string, string][] = [["Alt+M", "open or close the menu"], ["Alt+1", "Chat"], ["Alt+2", "The reveal"], ["Alt+3", "Study"], ["Alt+4", "Analyse"],
     ["Alt+X", "Exit the chat"], ["Enter", "send"], ["Shift+Enter", "new line"], ["Left, Right", "move through the reveal"],
     ["Esc", "close whatever is open"], ["F1", "this list"]];
   const close = el("button", { class: "ghost", type: "button", onclick: toggleHelp }, "Close");
@@ -214,7 +226,7 @@ function installShortcuts(): void {
     if (ev.key === "F1") { ev.preventDefault(); toggleHelp(); return; }
     if (ev.key === "Escape") { document.querySelector(".help-overlay")?.remove(); closeMenu(); return; }
     if (!ev.altKey) return;
-    const go = { "1": goChat, "2": goReveal, "3": goStudy }[ev.key];
+    const go = { "1": goChat, "2": goReveal, "3": goStudy, "4": goAnalyse }[ev.key];
     if (go) { ev.preventDefault(); closeMenu(); void go(); }
     else if (ev.key.toLowerCase() === "m") { ev.preventDefault(); if (document.querySelector(".drawer")) closeMenu(); else openMenu(); }
     else if (ev.key.toLowerCase() === "x") { ev.preventDefault(); document.querySelector<HTMLButtonElement>(".exit")?.click(); }

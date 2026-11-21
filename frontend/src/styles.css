@@ -416,3 +416,26 @@ kbd { font: inherit; font-family: ui-monospace, "DejaVu Sans Mono", monospace; f
 @media (max-height: 480px) {
   .canvas .bar { min-height: 2.6rem; padding-block: .1rem; }
 }
+
+/* ---------------------------------------------------------------- Analyse */
+.an textarea { font: inherit; font-size: 1.2rem; line-height: 1.3; min-height: 12rem; resize: vertical; }
+.an-row { display: flex; align-items: center; gap: .7rem; flex-wrap: wrap; margin: .6rem 0; }
+.an-row .primary { margin-left: auto; }
+.an-count { color: var(--dim); font-size: 1.05rem; }
+.an-count.over { color: var(--rien); }
+.an-file-input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; opacity: 0; }
+.an-file { cursor: pointer; }
+.an-row:has(.an-file-input:focus-visible) .an-file { outline: 2px solid var(--me); outline-offset: 2px; }
+.an-note { display: flex; gap: .5rem; align-items: flex-start; color: var(--dim); font-size: 1.05rem; }
+.an-note svg { flex: none; width: 1.1rem; height: 1.1rem; margin-top: .15rem; }
+.an-out { margin-top: 1rem; }
+.an-h { font-size: 1.5rem; margin: 1.2rem 0 .5rem; }
+.an-sum { font-size: 1.2rem; }
+.an-find { background: var(--surface); border-radius: var(--r-sm); padding: .6rem .9rem; margin: .6rem 0; }
+.an-find p { margin: .3rem 0; }
+.an-label { display: flex; gap: .6rem; align-items: baseline; flex-wrap: wrap; }
+.an-tag { background: var(--rien-bg); color: var(--rien); border-radius: 999px; padding: 0 .6rem; }
+.an-who { color: var(--dim); }
+.an-other { color: var(--dim); }
+.an-push dt { color: var(--me); margin-top: .6rem; }
+.an-push dd { margin: .15rem 0 0; }

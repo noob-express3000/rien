@@ -1,4 +1,5 @@
 import "./styles.css";
+import { analyseView } from "./analyse";
 import { api, saved } from "./api";
 import { bootSequence, maybeIntro } from "./boot";
 import { chatSnapshot, chatView } from "./chat";
@@ -12,6 +13,7 @@ import { studyView } from "./study";
 routes.consent = consentView;
 routes.reveal = revealView;
 routes.study = studyView;
+routes.analyse = analyseView;
 routes.resume = resume;
 
 /** Put the right view on the canvas for this browser's session: the chat, the reveal, or the invite screen. */
