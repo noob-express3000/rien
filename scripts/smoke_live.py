@@ -21,7 +21,8 @@ import urllib.request
 from pathlib import Path
 
 URL = os.environ.get("RIEN_URL", "https://aw5nny7y7h.execute-api.eu-north-1.amazonaws.com").rstrip("/")
-CODE = os.environ.get("RIEN_CODE", "")
+_CODE_FILE = Path(__file__).resolve().parents[1] / ".local" / "check_code"  # the checks' own tester code (never committed)
+CODE = os.environ.get("RIEN_CODE") or (_CODE_FILE.read_text().strip() if _CODE_FILE.exists() else "")
 SLOW = 29.0  # API Gateway cuts a request off at 30 s; a turn this slow is a warning
 
 results: list[tuple[str, bool, float, str]] = []
@@ -97,7 +98,7 @@ def health():
 def agreement():
     code, d = call("GET", "/v1/eula")
     assert code == 200 and "END USER LICENSE" in d.get("text", ""), "the agreement did not load"
-    assert "THE PART WE ACTUALLY MEAN" in d["text"], "section 99 is missing"
+    assert "WHAT ACTUALLY HAPPENS" in d["text"], "the literal section is missing"
     return f"version {d['version']}"
 
 
@@ -119,10 +120,29 @@ def consent():
 
 
 def message():
-    code, d = call("POST", f"/v1/sessions/{state['id']}/messages", {"text": "honestly i think phone notifications are fine, they keep me in the loop"}, state["token"])
+    """One turn. A server running turns in the background answers 202 and the reply is fetched by polling; the original mode answers
+    with the reply at once. Both are checked."""
+    tid = "smoke" + str(int(time.time()))
+    code, d = call("POST", f"/v1/sessions/{state['id']}/messages",
+                   {"text": "honestly i think phone notifications are fine, they keep me in the loop", "client_turn_id": tid}, state["token"])
+    mode = "direct"
+    if code == 202:
+        mode = "background"
+        assert d.get("turn_id") == tid, f"202 without the turn id: {d}"
+        end = time.time() + 60
+        while time.time() < end:
+            time.sleep(1)
+            code, t = call("GET", f"/v1/sessions/{state['id']}/turns/{tid}", token=state["token"])
+            assert code == 200, f"turn poll gave {code} {str(t)[:200]}"
+            if t["status"] != "PENDING":
+                assert t["status"] == "DONE" and t.get("result"), f"turn ended {t['status']}: {str(t)[:200]}"
+                d, code = t["result"], 200
+                break
+        else:
+            raise AssertionError("the reply did not arrive within 60 s")
     assert code == 200 and d.get("entity_text"), f"message gave {code} {str(d)[:200]}"
     assert d.get("status") == "ACTIVE", f"status is {d.get('status')}"
-    return f"reply {len(d['entity_text'])} chars"
+    return f"{mode} reply, {len(d['entity_text'])} chars"
 
 
 def exit_():
@@ -136,6 +156,18 @@ def reveal():
     return f"{len(d['sections'])} sections"
 
 
+def gate():
+    """Nothing that reaches a model opens without a valid invite code."""
+    if not state.get("invite"):
+        return "invites are off on this stack"
+    for body in (None, {"code": "RIEN-2222-2222"}):
+        code, _ = call("POST", "/v1/study", body)
+        assert code == 403, f"a study session opened without a valid code ({code})"
+    code, _ = call("POST", "/v1/access", {"code": CODE})
+    assert code == 200, f"the check code was refused ({code})"
+    return "no code and a wrong code are refused; the check code works"
+
+
 def delete():
     code, _ = call("DELETE", f"/v1/sessions/{state['id']}", token=state["token"])
     assert code == 200, f"delete gave {code}"
@@ -146,7 +178,7 @@ def delete():
 if __name__ == "__main__":
     print(f"smoke test against {URL}\n")
     for name, fn in [("page loads", home), ("script loads", script), ("health check", health), ("agreement served", agreement),
-                     ("create session", create), ("consent", consent), ("one chat turn", message), ("exit", exit_),
+                     ("create session", create), ("invite gate", gate), ("consent", consent), ("one chat turn", message), ("exit", exit_),
                      ("reveal", reveal), ("delete my data", delete)]:
         step(name, fn)
     turn = next(r for r in results if r[0] == "one chat turn")[2]

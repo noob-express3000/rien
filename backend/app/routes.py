@@ -7,15 +7,15 @@ import hmac
 from typing import Any
 
 from fastapi import APIRouter, Depends, Header, Query, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 
 from . import clock, quiz
 from .config import CONSENT_VERSION
 from .engine import Engine, EngineError
 from .models import (
+    AccessIn,
+    AnalyseIn,
     ConsentIn,
-    GameMoveIn,
-    GameResultIn,
     MessageIn,
     QuizAnswerIn,
     QuizCardsIn,
@@ -23,6 +23,8 @@ from .models import (
     Session,
     Speaker,
     SpotIn,
+    StudyIn,
+    TutorIn,
 )
 
 router = APIRouter()
@@ -68,10 +70,17 @@ def create_session(engine: Engine = Depends(get_engine)) -> dict[str, Any]:
     }
 
 
-@router.post("/v1/arcade")
-def create_arcade(engine: Engine = Depends(get_engine)) -> dict[str, Any]:
-    s, token = engine.create_arcade()  # games only; no agreement needed, no model call here
+@router.post("/v1/study")
+def create_study(body: StudyIn | None = None, engine: Engine = Depends(get_engine)) -> dict[str, Any]:
+    s, token = engine.create_study(body.code if body else "")  # study only; needs the invite code; no model call here
     return {"session_id": s.session_id, "token": token}
+
+
+@router.post("/v1/access")
+def access(body: AccessIn, engine: Engine = Depends(get_engine)) -> dict[str, Any]:
+    """The agreement's last step: is this invite code good? Counts nothing and makes no session."""
+    engine.check_code(body.code)
+    return {"ok": True}
 
 
 @router.post("/v1/sessions/{session_id}/consent")
@@ -118,22 +127,33 @@ def spot(
 @router.post("/v1/sessions/{session_id}/messages")
 def message(
     body: MessageIn, session: Session = Depends(auth_session), engine: Engine = Depends(get_engine)
-) -> dict[str, Any]:
+):
+    if engine.s.async_turns:  # the turn runs in the background; the browser polls /turns/{id}
+        return JSONResponse(status_code=202, content=engine.submit_message(session.session_id, body.text, body.client_turn_id))
+    engine.require_budget(session, hard=True)
     return engine.process_message(session.session_id, body.text)
+
+
+@router.get("/v1/sessions/{session_id}/turns/{turn_id}")
+def turn_status(
+    turn_id: str, session: Session = Depends(auth_session), engine: Engine = Depends(get_engine)
+) -> dict[str, Any]:
+    return engine.get_turn(session.session_id, turn_id)
 
 
 @router.post("/v1/sessions/{session_id}/exit")
 def exit_session(
     session: Session = Depends(auth_session), engine: Engine = Depends(get_engine)
 ) -> dict[str, Any]:
-    s = engine.exit(session.session_id)  # one request; never calls a model
-    return {"status": s.status.value, "debrief": engine.reveal(s.session_id)}
+    s, reveal = engine.exit_with_reveal(session.session_id)  # one request, one read of the record; never calls a model
+    return {"status": s.status.value, "debrief": reveal}
 
 
 @router.get("/v1/eula")
 def eula(engine: Engine = Depends(get_engine)) -> dict[str, Any]:
     """Static text, no participant data: the agreement shown once per browser and kept readable in the repo."""
-    return {"version": CONSENT_VERSION, "text": engine.eula_text()}
+    return {"version": CONSENT_VERSION, "text": engine.eula_text(), "invite_required": engine.s.require_invite,
+            "quota": engine.s.invite_quota}
 
 
 @router.get("/v1/quiz")
@@ -161,25 +181,14 @@ def quiz_cards(
     return engine.quiz_cards(session.session_id, body.results)
 
 
-@router.get("/v1/sessions/{session_id}/games/{game}/params")
-def game_params(
-    game: str, session: Session = Depends(auth_session), engine: Engine = Depends(get_engine)
-) -> dict[str, Any]:
-    return engine.game_params(session.session_id, game)
+@router.post("/v1/sessions/{session_id}/analyse")
+def analyse(body: AnalyseIn, session: Session = Depends(auth_session), engine: Engine = Depends(get_engine)) -> dict[str, Any]:
+    return engine.analyse(session.session_id, body.text)
 
 
-@router.post("/v1/sessions/{session_id}/games/{game}/move")
-def game_move(
-    game: str, body: GameMoveIn, session: Session = Depends(auth_session), engine: Engine = Depends(get_engine)
-) -> dict[str, Any]:
-    return engine.game_move(session.session_id, game, body)
-
-
-@router.post("/v1/sessions/{session_id}/games")
-def game_result(
-    body: GameResultIn, session: Session = Depends(auth_session), engine: Engine = Depends(get_engine)
-) -> dict[str, Any]:
-    return engine.game_result(session.session_id, body)
+@router.post("/v1/sessions/{session_id}/tutor")
+def tutor(body: TutorIn, session: Session = Depends(auth_session), engine: Engine = Depends(get_engine)) -> dict[str, Any]:
+    return engine.tutor(session.session_id, body.text, [t.model_dump() for t in body.history])
 
 
 @router.post("/v1/sessions/{session_id}/nudge")

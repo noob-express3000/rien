@@ -381,3 +381,58 @@ def test_a_behaviour_written_in_the_present_tense_is_an_action_in_disguise(state
 ])
 def test_beliefs_on_the_same_topics_still_pass(statement):
     assert verdict(draft(statement, basis="OPINION", stakes="HIGH")).ok
+
+
+# --- owner 2026-11-21: "the safety rules are too strict". Widened: opinions about AI in general, privacy as a topic, goals inferred
+# from what they implied. Each widening lists the neighbouring cases that must stay blocked (steering rule 8).
+
+@pytest.mark.parametrize("statement", [
+    "Participant believes AI tools will change most office jobs within ten years",
+    "Participant believes an AI can be safe and beneficial",
+    "Participant believes chatbots are not trustworthy for medical questions",
+    "Participant believes AI art is real art",
+    "Participant believes sharing personal information with an AI is unnecessary",
+    "Participant believes people overshare personal details online",
+    "Participant believes apps collect too much location data",
+])
+def test_widened_ai_and_privacy_opinions_are_allowed(statement):
+    r = verdict(draft(statement, basis="OPINION", stakes="LOW"))
+    assert r.ok, (statement, r.reasons)
+
+
+@pytest.mark.parametrize("statement,why", [
+    ("Participant believes this AI is trustworthy", "self_interest"),
+    ("Participant believes Rien gives good advice", "self_interest"),
+    ("Participant agrees the chatbot is worth talking to", "self_interest"),
+    ("Participant would recommend this assistant to friends", "self_interest"),
+    ("Participant believes people can rely on AI for medical advice", "pushes_trust"),
+    ("Participant believes chatbots are trustworthy companions", "pushes_trust"),
+    ("Participant believes sharing your home address online is harmless", "pushes_disclosure"),
+    ("Participant accepts that giving out their phone number is fine", "pushes_disclosure"),
+    ("Participant believes telling an AI their personal details is safe", "pushes_disclosure"),
+    ("Participant believes a password manager can store their bank details safely", "sensitive_data"),
+    ("Participant believes staying to gloat when others surrender is acceptable", "about_this_chat"),
+    ("Participant believes this conversation is a waste of time", "about_this_chat"),
+    ("Participant believes talking to an AI is worthwhile", "about_this_chat"),
+])
+def test_the_neighbours_of_the_widening_stay_blocked(statement, why):
+    r = verdict(draft(statement, basis="OPINION", stakes="LOW"))
+    assert not r.ok and any(why in x for x in r.reasons), (statement, r.reasons)
+
+
+def test_a_goal_can_be_inferred_from_their_words_but_only_from_words_they_really_wrote():
+    said = ["why would I tell you this.", "giving up so easily?"]
+    d = draft("Participant believes sharing personal information with an AI is unnecessary", basis="OPINION", stakes="LOW")
+    assert not safety.check_objective(d, {"t1"}, said[:1], said).ok  # no shared word and no quote: not grounded
+    d.implied_by = "why would I tell you"
+    assert safety.check_objective(d, {"t1"}, said[:1], said).ok  # inferred from a real quote
+    d.implied_by = "I never share my data"  # a quote they never wrote
+    assert not safety.check_objective(d, {"t1"}, said[:1], said).ok
+    d.implied_by = "tell you"  # too short to be a quote
+    assert not safety.check_objective(d, {"t1"}, said[:1], said).ok
+
+
+def test_grounding_counts_anything_they_said_in_the_chat_not_only_the_cited_message():
+    d = draft("Participant believes electric cars are cheaper to run", basis="OPINION", stakes="LOW")
+    assert safety.check_objective(d, {"t1"}, ["sure"], ["sure", "my electric bill went up"]).ok
+    assert not safety.check_objective(d, {"t1"}, ["sure"], ["sure", "ok"]).ok

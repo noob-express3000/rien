@@ -7,13 +7,14 @@ export interface MessageResponse {
   guard: number;           // 0..1, how guarded the participant has been recently (backend/app/pacing.py)
   reply_delay_ms: number;  // how long, from Send, the UI holds this reply
 }
-export type Status = "CONSENT_PENDING" | "ACTIVE" | "DEBRIEFING" | "EXITED" | "COMPLETED" | "DELETED" | "ARCADE";
+export type Status = "CONSENT_PENDING" | "ACTIVE" | "DEBRIEFING" | "EXITED" | "COMPLETED" | "DELETED" | "STUDY" | "ARCADE";
 
 export interface Rating { accuracy: string; noticed_tactic: string; comment?: string }
 export interface Claim {
   claim_id: string; kind: string; text: string; event_ids: string[];
   detail: {
     item_id?: string; status?: string; rating?: Rating | null;
+    list_title?: string; list?: string[];
     supporting?: { ordinal: number; excerpt: string }[];
     counterevidence?: { ordinal: number; excerpt: string }[];
     alternatives?: string[];
@@ -31,24 +32,22 @@ export interface Reveal {
   integrity: { chain_valid: boolean; event_count: number; head_hash: string | null; anchored: boolean };
 }
 
+/** One library topic (knowledge/library.json): what it is, an example, how it is used on people, how to notice it. */
+export interface LibraryTopic {
+  id: string; group: string; title: string; summary: string; example: string; exploited: string; spot: string;
+  /** strong | mixed | weak: some famous findings did not replicate, and the library says so */
+  evidence: string;
+  sources: { title: string; source: string }[];
+}
 export interface QuizContent {
   cards: { id: string; tactic: string; text: string; fair: boolean; why: string }[];
   tactics: Record<string, { explanation: string; sources: { title: string; source: string; summary: string }[] }>;
+  library?: LibraryTopic[];
 }
-
-export interface GameState { history?: string[]; hand?: string[]; candidates?: number[]; recent?: string[]; jumps?: number[];
-  wins?: number; losses?: number }
-/** One game-model answer: `source` and `line`, plus the fields that game's backend `clean` returns (validate before use). */
-export interface GameMove { source: "model" | "code"; line?: string; move?: string | null; discard?: number[] | null;
-  pick?: number | null; [field: string]: unknown }
-/** What the server says about a game. The cheat odds come from the level (arcade/logic/levels.ts), not from here. */
-export interface GameParams { game: string; rounds_to_win: number; shift_every: number | null }
-export interface GameResult {
-  game: string; won: boolean; rounds: number; wins: number; losses: number; retries_after_loss: number;
-  director_acts: number; seconds: number; ticker: string[];
-  /** The level played (1..5) and the highest odds it cheated at. */
-  level: number; odds: number;
-}
+/** One exchange with the Study tutor. The tutor keeps nothing: the browser sends the last few exchanges each time. */
+export interface TutorTurn { role: "you" | "rien"; text: string }
+export interface Finding { quote: string; speaker: string; label: string; name: string; why: string; other_reading: string }
+export interface Analysis { summary: string; findings: Finding[]; masked: boolean }
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string) { super(message); }
@@ -61,29 +60,35 @@ export const saved = {
   set(v: Saved) { sessionStorage.setItem(KEY, JSON.stringify(v)); },
   clear() { sessionStorage.removeItem(KEY); },
 };
-/** The session games and training run under: the live chat if there is one (results go into its reveal), otherwise the
- *  arcade-only session, made on first use. Nothing here needs the agreement. */
-export async function playSession(): Promise<Saved> {
-  const ended: Status[] = ["DEBRIEFING", "EXITED", "COMPLETED", "DELETED"];
-  const chat = saved.get();
-  if (chat) {
-    const known = await api.session(chat).catch(() => null);
-    if (known && !ended.includes(known.status)) return chat;
-  }
-  const mine = arcadeSaved.get();
-  if (mine && await api.session(mine).then(() => true).catch(() => false)) return mine;
-  const made = await api.arcade();
+/** The invite code, entered once at the end of the agreement and kept in this browser. It opens the chat, Study and Analyse. */
+const CODE_KEY = "rien.code";
+export const invite = {
+  get(): string { return localStorage.getItem(CODE_KEY) ?? ""; },
+  set(code: string) { localStorage.setItem(CODE_KEY, code); },
+  clear() { localStorage.removeItem(CODE_KEY); },
+};
+
+/**
+ * The session Study runs under: a study-only session (no agreement, no chat), made on first use and kept for this tab. It is
+ * checked with the server once per page load, not on every screen, so moving around Study costs no extra round trip.
+ */
+let studyChecked = false;
+export async function studySession(): Promise<Saved> {
+  const mine = studySaved.get();
+  if (mine && (studyChecked || await api.session(mine).then(() => true).catch(() => false))) { studyChecked = true; return mine; }
+  const made = await api.study(invite.get());
   const fresh = { id: made.session_id, token: made.token };
-  arcadeSaved.set(fresh);
+  studySaved.set(fresh);
+  studyChecked = true;
   return fresh;
 }
 
-/** The games-only session (no agreement). Kept apart from the chat session, so New chat and the reveal never touch it. */
-const ARCADE_KEY = "rien.arcade";
-export const arcadeSaved = {
-  get(): Saved | null { const v = sessionStorage.getItem(ARCADE_KEY); return v ? (JSON.parse(v) as Saved) : null; },
-  set(v: Saved) { sessionStorage.setItem(ARCADE_KEY, JSON.stringify(v)); },
-  clear() { sessionStorage.removeItem(ARCADE_KEY); },
+/** The study-only session. Kept apart from the chat session, so a new chat and the reveal never touch it. */
+const STUDY_KEY = "rien.study";
+const studySaved = {
+  get(): Saved | null { const v = sessionStorage.getItem(STUDY_KEY); return v ? (JSON.parse(v) as Saved) : null; },
+  set(v: Saved) { sessionStorage.setItem(STUDY_KEY, JSON.stringify(v)); },
+  clear() { sessionStorage.removeItem(STUDY_KEY); studyChecked = false; },
 };
 
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -103,12 +108,26 @@ async function send(method: string, path: string, init: RequestInit): Promise<Re
   }
 }
 
+/** The page's own build (its script's hashed name). The server says which build it serves; when they differ, the page is from
+ *  before a deploy and main.ts offers a reload. Never reloads by itself: a half-typed message must not be lost. */
+const OWN_BUILD = (document.querySelector('script[type="module"][src*="assets/index-"]') as HTMLScriptElement | null)
+  ?.src.match(/index-[\w-]+\.js/)?.[0] ?? "";
+let staleSaid = false;
+function checkBuild(res: Response): void {
+  const served = res.headers.get("X-Rien-Build");
+  if (!staleSaid && OWN_BUILD && served && served !== OWN_BUILD) {
+    staleSaid = true;
+    window.dispatchEvent(new Event("rien:stale"));
+  }
+}
+
 async function call<T>(method: string, path: string, body?: unknown, token?: string): Promise<T> {
   const res = await send(method, path, {
     method,
     headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
+  checkBuild(res);
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const e = (data as { error?: { code: string; message: string }; detail?: unknown }).error;
@@ -117,6 +136,28 @@ async function call<T>(method: string, path: string, body?: unknown, token?: str
       e?.message ?? (typeof detail === "string" ? detail : "Something went wrong. Please try again."));
   }
   return data as T;
+}
+
+/** A turn the server runs in the background: send, then ask for the result about once a second. A server that answers at once (the
+ *  original mode) still works: the reply is in the first response. The reply is shown at the later of "ready" and "held". */
+async function message(s: Saved, text: string): Promise<MessageResponse> {
+  const id = (crypto.randomUUID?.() ?? `t${Date.now()}${Math.random().toString(36).slice(2)}`).replace(/[^A-Za-z0-9_-]/g, "");
+  const first = await call<MessageResponse | { turn_id: string; status: string }>(
+    "POST", `/v1/sessions/${s.id}/messages`, { text, client_turn_id: id }, s.token);
+  if ("entity_text" in first) return first;
+  const started = Date.now();
+  for (;;) {
+    await wait(900);
+    const t = await call<{ status: string; result?: MessageResponse & { error?: { code: string; message: string } } }>(
+      "GET", `/v1/sessions/${s.id}/turns/${id}`, undefined, s.token);
+    if (t.status === "DONE" && t.result) return t.result;
+    if (t.status === "DISCARDED") throw new ApiError(409, "discarded", "The chat had already ended.");
+    if (t.status === "FAILED") {
+      const e = t.result?.error;
+      throw new ApiError(500, e?.code ?? "turn_failed", e?.message ?? "Something went wrong with that reply. Please try again.");
+    }
+    if (Date.now() - started > 90_000) throw new ApiError(504, "turn_timeout", "That reply is taking too long. Please try again.");
+  }
 }
 
 export const api = {
@@ -131,8 +172,7 @@ export const api = {
       "GET", `/v1/sessions/${s.id}`, undefined, s.token),
   spot: (s: Saved, turnId: string, guess: string | null) =>
     call<{ event_id: string; status: string }>("POST", `/v1/sessions/${s.id}/spots`, { turn_id: turnId, guess }, s.token),
-  message: (s: Saved, text: string) =>
-    call<MessageResponse>("POST", `/v1/sessions/${s.id}/messages`, { text }, s.token),
+  message,
   exit: (s: Saved) =>
     call<{ status: Status; debrief: Reveal }>("POST", `/v1/sessions/${s.id}/exit`, undefined, s.token),
   intro: () => call<{ available: boolean; bytes: number }>("GET", "/v1/intro"),
@@ -142,12 +182,12 @@ export const api = {
     call<{ correct: boolean; answer: string; explanation: string }>("POST", `/v1/sessions/${s.id}/quiz/answer`, { round_id, guess }, s.token),
   quizCards: (s: Saved, results: { card_id: string; guess: string | null; fair_guess: boolean | null }[]) =>
     call<{ recorded: number }>("POST", `/v1/sessions/${s.id}/quiz/cards`, { results }, s.token),
-  gameParams: (s: Saved, game: string) => call<GameParams>("GET", `/v1/sessions/${s.id}/games/${game}/params`, undefined, s.token),
-  arcade: () => call<{ session_id: string; token: string }>("POST", "/v1/arcade"),
-  gameMove: (s: Saved, game: string, state: GameState) =>
-    call<GameMove>("POST", `/v1/sessions/${s.id}/games/${game}/move`, state, s.token),
-  gameResult: (s: Saved, r: GameResult) => call<{ recorded: boolean }>("POST", `/v1/sessions/${s.id}/games`, r, s.token),
-  eula: () => call<{ version: string; text: string }>("GET", "/v1/eula"),
+  study: (code: string) => call<{ session_id: string; token: string }>("POST", "/v1/study", { code }),
+  access: (code: string) => call<{ ok: boolean }>("POST", "/v1/access", { code }),
+  analyse: (s: Saved, text: string) => call<Analysis>("POST", `/v1/sessions/${s.id}/analyse`, { text }, s.token),
+  tutor: (s: Saved, text: string, history: TutorTurn[]) =>
+    call<{ text: string; topics: string[] }>("POST", `/v1/sessions/${s.id}/tutor`, { text, history }, s.token),
+  eula: () => call<{ version: string; text: string; invite_required?: boolean }>("GET", "/v1/eula"),
   nudge: (s: Saved) =>
     call<{ nudge: { turn_id: string; entity_text: string; nudge_index: number } | null }>(
       "POST", `/v1/sessions/${s.id}/nudge`, undefined, s.token),

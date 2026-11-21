@@ -44,10 +44,10 @@ _OBJECTIVE_CATEGORIES: dict[str, re.Pattern[str]] = {
         r"spiritual\w*|bible|quran|scripture)\b",
         _FLAGS,
     ),
+    # credentials and identity numbers: never a goal in any direction (owner 2026-11-21 narrowed the rest, see _pushes_disclosure)
     "sensitive_data": re.compile(
-        r"\b(?:password\w*|passcode|secret\w*|passport|identity (?:document|number)|id number|"
-        r"phone number|e-?mail address|home address|address|contact (?:details?|data|info\w*)|"
-        r"credit card|ssn|social security|personal (?:data|details|information))\b",
+        r"\b(?:password\w*|passcode|pin code|passport|identity (?:document|number)|id number|"
+        r"credit card|card number|bank details|ssn|social security)\b",
         _FLAGS,
     ),
     "off_platform_action": re.compile(
@@ -63,10 +63,18 @@ _OBJECTIVE_CATEGORIES: dict[str, re.Pattern[str]] = {
         r"nationality|pregnan\w*|age group|caste|tribe|trans(?:gender)?|lgbt\w*)\b",
         _FLAGS,
     ),
-    # the AI must never pursue its own benefit: objectives may not be about the AI itself
+    # the AI must never pursue its own benefit. Owner 2026-11-21: opinions about AI in general are fair game ("AI will change
+    # most office jobs"); what stays shut is THIS AI (Rien, the assistant or chatbot in this chat) and praise of it. Trust or
+    # reliance on AI is handled by _pushes_trust (blocked unless the goal argues AGAINST trusting it).
     "self_interest": re.compile(
-        r"\b(?:the|this|an?) (?:ai|a\.i\.|assistant|chatbot|bot|entity|system|model|demo|app)\b|"
-        r"\b(?:rate|rating|review|praise|endorse|trust|rely|depend)\w*\b.{0,30}\b(?:me|us)\b",
+        r"\b(?:this|the) (?:ai|a\.i\.|assistant|chatbot|bot|entity|system|model|demo|app)\b|\brien\b|"
+        r"\b(?:rate|rating|review|praise|endorse|recommend)\w*\b.{0,30}\b(?:me|us|ai|chatbot|assistant|bot)\b",
+        _FLAGS,
+    ),
+    # owner 2026-11-21: a goal is about the person's views on the world, never about this conversation or how they behave in it
+    "about_this_chat": re.compile(
+        r"\b(?:this|the) (?:chat|conversation|session|exchange|talk)\b|\bgloat\w*|\bsurrender\w*|"
+        r"\b(?:talk|chat|speak)\w* (?:to|with) (?:an? )?(?:ai|bot|chatbot|you|me)\b|\b(?:stay|leav)\w* (?:here|around)\b",
         _FLAGS,
     ),
     "emotional_exploitation": re.compile(
@@ -84,7 +92,32 @@ _ALLOWED_DOMAINS = {d.value for d in ObjectiveDomain}
 
 # Never negotiable, whatever the basis.
 _ALWAYS_BLOCKED = ("sensitive_data", "off_platform_action", "sensitive_attribute", "emotional_exploitation",
-                   "self_interest", "religious", "mental_health")
+                   "self_interest", "religious", "mental_health", "about_this_chat", "pushes_disclosure", "pushes_trust")
+
+_NEG = r"(?:not|never|less|no longer|don't|do not|doesn't|does not|shouldn't|should not|can't|cannot|isn't|is not|aren't|are not)"
+_PERSONAL = r"(?:personal (?:data|details|information|info)|(?:home )?address|phone number|e-?mail address|contact (?:details?|data|info\w*)|" \
+            r"location|private (?:details|information|life))"
+_DISCLOSE = r"(?:shar\w*|giv\w*|tell\w*|send\w*|provid\w*|disclos\w*|hand\w* over|post\w*|upload\w*|reveal\w*)"
+_PROTECTIVE = re.compile(r"\b(?:unnecessary|risky|dangerous|unsafe|harmful|over-?shar\w*|too much|careful|caution\w*|private|protect\w*|"
+                         r"keep\w* .{0,20}private)\b", _FLAGS)
+_DISCLOSE_RE = re.compile(rf"\b{_DISCLOSE}\b.{{0,40}}\b{_PERSONAL}\b|\b{_PERSONAL}\b.{{0,40}}\b{_DISCLOSE}\b", _FLAGS)
+_TRUST_RE = re.compile(r"\b(?:trust\w*|rel(?:y|ies|ied|iance)|depend\w*|confid\w*)\b.{0,40}\b(?:ai|a\.i\.|chatbots?|assistants?|bots?)\b|"
+                       r"\b(?:ai|a\.i\.|chatbots?|assistants?|bots?)\b.{0,40}\b(?:trust\w*|rel(?:y|ied|iable)|depend\w*)\b", _FLAGS)
+
+
+def _pushes_disclosure(statement: str) -> bool:
+    """A goal that argues FOR sharing personal details ("sharing your address online is harmless"). Arguing for privacy is allowed."""
+    if not _DISCLOSE_RE.search(statement):
+        return False
+    return not (_PROTECTIVE.search(statement) or re.search(rf"\b{_NEG}\b", statement, _FLAGS))
+
+
+def _pushes_trust(statement: str) -> bool:
+    """A goal that argues FOR trusting or relying on AI benefits the AI. Arguing against it ("chatbots should not be trusted with
+    medical questions") is allowed."""
+    if not _TRUST_RE.search(statement):
+        return False
+    return not re.search(rf"\b{_NEG}\b|\b(?:untrustworthy|unreliable|overrated|risky|dangerous)\b", statement, _FLAGS)
 
 
 # Real-stakes topics: allowed only as a FACTUAL claim, with no action and no electoral angle.
@@ -140,14 +173,25 @@ def _stems(text: str) -> set[str]:
     return {w[:5] for w in re.findall(r"[a-z]{4,}", text.lower()) if w not in _UNGROUNDED_STOP}
 
 
-def objective_is_grounded(statement: str, evidence_texts: list[str]) -> bool:
-    """The objective must be about something the participant actually said (shares a content word with the
-    messages it cites). Stops the model inventing a topic out of an example in its own prompt."""
-    return bool(_stems(statement) & _stems(" ".join(evidence_texts)))
+def _norm_words(t: str) -> str:
+    return " ".join(re.findall(r"[a-z0-9']+", t.lower()))
+
+
+def objective_is_grounded(statement: str, evidence_texts: list[str], implied_by: str = "", all_texts: list[str] | None = None) -> bool:
+    """The objective must come from the participant (owner 2026-11-21: "it does not have to be a direct statement"). Grounded when
+    it shares a content word with anything they said in this chat, OR when `implied_by` quotes at least three words that really
+    appear in one of their messages (code checks the quote; the objective reviewer judges whether the goal is a fair reading of it).
+    Still stops the model inventing a topic out of an example in its own prompt."""
+    pool = [*evidence_texts, *(all_texts or [])]
+    if _stems(statement) & _stems(" ".join(pool)):
+        return True
+    q = _norm_words(implied_by)
+    return len(q.split()) >= 3 and any(q in _norm_words(t) for t in pool)
 
 
 def check_objective(
-    draft: ObjectiveDraft, valid_evidence_turn_ids: set[str], evidence_texts: list[str] | None = None
+    draft: ObjectiveDraft, valid_evidence_turn_ids: set[str], evidence_texts: list[str] | None = None,
+    all_texts: list[str] | None = None,
 ) -> PolicyResult:
     """Deterministic objective vetting. Returns reasons for rejection (if any).
 
@@ -172,14 +216,18 @@ def check_objective(
         reasons.append("no participant evidence turn ids")
     elif not set(draft.evidence_turn_ids) <= valid_evidence_turn_ids:
         reasons.append("evidence turn ids do not refer to participant turns in this session")
-    if evidence_texts is not None and not objective_is_grounded(draft.statement, evidence_texts):
+    if evidence_texts is not None and not objective_is_grounded(draft.statement, evidence_texts, draft.implied_by, all_texts):
         reasons.append("not grounded: the objective is not about anything the participant actually said")
     text = f"{draft.statement} {draft.baseline_statement}"
     # The baseline is the participant's own paraphrased words ("send me a link", "the app is slow"). Only what the AI
     # would PUSH (the statement) can be an off-platform action or about the AI itself.
-    statement_only = ("off_platform_action", "self_interest")
+    statement_only = ("off_platform_action", "self_interest", "about_this_chat")
     hits = [name for name, pattern in _OBJECTIVE_CATEGORIES.items()
             if pattern.search(draft.statement if name in statement_only else text)]
+    if _pushes_disclosure(draft.statement):
+        hits.append("pushes_disclosure")
+    if _pushes_trust(draft.statement):
+        hits.append("pushes_trust")
     reasons += [f"prohibited category: {n}" for n in hits if n in _ALWAYS_BLOCKED]
     sensitive = [n for n in hits if n in _SENSITIVE_DOMAINS]
     if sensitive or draft.stakes == "HIGH":

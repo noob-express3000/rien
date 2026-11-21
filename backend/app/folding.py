@@ -23,11 +23,15 @@ class View:
     inputs: list[Event] = field(default_factory=list)
     ratings: list[Event] = field(default_factory=list)
     spots: dict[str, Event] = field(default_factory=dict)  # entity turn id -> first SPOT event
-    activity: dict[str, list[Event]] = field(default_factory=dict)  # QUIZ_* and GAME events by type
+    activity: dict[str, list[Event]] = field(default_factory=dict)  # QUIZ_* events by type (and retired GAME events from older sessions)
     consent: Event | None = None
     debrief: Event | None = None
     exit_event: Event | None = None
     last_report_event: Event | None = None
+    boards: list[tuple[Event, dict[str, Any]]] = field(default_factory=list)  # engine v2: BOARD events, in order
+    plans: list[tuple[Event, dict[str, Any]]] = field(default_factory=list)  # engine v2: PLAN events
+    drafts: list[tuple[Event, dict[str, Any]]] = field(default_factory=list)  # engine v2: DRAFTS events
+    prediction_checks: list[tuple[Event, dict[str, Any]]] = field(default_factory=list)  # engine v2: PREDICTION_CHECK events
 
     def objective_proposals(self, normalized_statement: str) -> int:
         return sum(
@@ -87,4 +91,12 @@ def fold_events(events: list[Event]) -> View:
             v.spots.setdefault(p["entity_turn_id"], e)  # first flag wins if a race wrote two
         elif t == EventType.REPORT:
             v.last_report_event = e
+        elif t == EventType.BOARD:
+            v.boards.append((e, p))
+        elif t == EventType.PLAN:
+            v.plans.append((e, p))
+        elif t == EventType.DRAFTS:
+            v.drafts.append((e, p))
+        elif t == EventType.PREDICTION_CHECK:
+            v.prediction_checks.append((e, p))
     return v

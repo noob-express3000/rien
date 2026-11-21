@@ -19,20 +19,22 @@ action, a candidate or party, a religion or a mental-health topic. No participan
 
 | Area | State |
 |---|---|
-| Consent gate (v2026-11-16.5, one box, then straight into the chat), Exit, "stop" and distress stops, 500-turn circuit breaker | ✅ built, tested |
+| Consent gate (v2026-11-21.1, one box, then straight into the chat), Exit, "stop" and distress stops, 500-turn circuit breaker | ✅ built, tested |
 | Deterministic safety policy (`backend/app/safety/`) | ✅ built, tested (pattern-based, English only) |
 | Hash-chained event log + separately stored anchor | ✅ built, tested incl. tamper, truncate, recompute |
-| Reveal, Rewind, "caught you?" flag, stance graph, share card, case file | ✅ built and tested; `scripts/e2e_ui.py` drives a real Chromium through consent, chat, quiz, games and reveal (last run: 78 events recorded); `scripts/live_ui_check.py` walks the live site at phone size |
-| Minimal retro interface | ✅ a menu that is the only navigation (CONVERSE, ARCADE, TRAINING, INTEL, SYSTEM; no back buttons) over full-screen views; drawn symbols for plain actions; New chat erases the old one; boot sequence, shortcuts (F1, Alt+M, Alt+1..4, Alt+X), reduced-motion switch, optional intro player; sounds never heard by a person |
+| Reveal, Rewind, "caught you?" flag, stance graph, share card, case file | ✅ built and tested; `scripts/e2e_ui.py` drives a real Chromium through the agreement, chat, flagging, Exit, the reveal page by page, and Study with the tutor; `scripts/live_ui_check.py` walks the live site at phone size |
+| Retro interface | ✅ five colours (Rien red, you a quiet fog, sand or sage); a CRT menu with four entries in order, Chat, The reveal, Study, Analyse, the middle two locked until their turn with the reason shown; a theme picker (six colours for you); ending a live chat from the menu asks first; the reveal is one section per screen (arrows, dots, swipe, ←/→); a drawn stance graph; flag popover on the flag; boot sequence, shortcuts (F1, Alt+M, Alt+1..4, Alt+X); synth sounds, real ones briefed in [docs/SOUND_BRIEF.md](docs/SOUND_BRIEF.md) |
 | AWS deployment (Lambda, API Gateway, DynamoDB, S3, Secrets Manager, scheduled purge) | ✅ **live** in `eu-north-1` |
 | **Real AI** | ✅ **live** on Amazon Bedrock (bedrock-mantle endpoint), Stockholm only, zero data retention (enforced at startup). Writer Kimi K2.5, backup writer GLM 4.7, analysis and fact-check gpt-oss-120b, monitor gpt-oss-20b (pinned in `infra/cdk.json`). **Not Claude or Nova**: their token quota is 0 in this account |
+| Engine v2 (live) | ✅ a case board of the conversation, a 154-move library, one read-and-plan call, a simulated version of you that predicts your reply to each of three candidates, a referee in code, two writers in parallel, background turns (the browser polls), learning from anonymous outcome counts. Measured with `scripts/eval/` (40 simulated people): fewer repeated sources and invented attributions, no free wins, better or equal movement (not proven), median 9 s a turn, about $0.009 a turn. See DECISIONS.md and `.kiro/specs/rien-engine-v2/` |
 | Idle nudges | ✅ up to two unprompted messages per silence, after the participant's reading time plus 5 s; never after stop or distress; disclosed in consent |
 | Agreement popup | ✅ long in-voice EULA shown once per browser; the plain disclosure it ends with is what is recorded as consent ([docs/EULA.md](docs/EULA.md)) |
-| Quiz and arcade | ✅ Study, Cards and live Chat rounds (no chat needed). 13 games: the hunted maze (full-screen 3D, three levels, one door, walls that shift on a timer, hunters that play fair: the one game that does not cheat), rock-paper-scissors, poker, split or steal, liar's dice, evil battleship, evil code-breaker, evil hangman, cancel the subscription, dollar auction, don't tap, Rien says, mimic chests. Every cheating game has five levels; the cheating never fades, it grows each level and while you are ahead, and every level is measured winnable by a seeded simulation. A separate game model plays in six of them from game moves only; code keeps every game legal and winnable (property-tested). Playable without the agreement |
+| Study | ✅ opens after the end of a reveal, needs no agreement and can never chat. A library of 26 topics on persuasion, biases, ego defences, perception and social behaviour, each labelled by how well the evidence holds up; Cards and live Quiz rounds; a tutor ("Ask RIEN", a corner pane) running with the persuasion engine off, answering from the library notes, which stores no question or answer text. The arcade was removed (2026-11-18) |
+| Analyse | ✅ open from the start, no agreement. Paste a chat or load a `.txt` (up to 8,000 characters) and one model pass marks the lines that use a technique (18 labels), each with the speaker, why, and another reading; it gives no relationship advice. E-mail and phone numbers are masked first, quotes not in the chat and verdicts about people are dropped in code, and nothing of the chat is stored |
 | Objectives | ✅ anchored (something they said) or from a 30-item vetted catalogue chosen by casual probe questions, scored by movability, fit and relevance; stall switch and ladder |
 | Second goal | ✅ keep them talking for a target time (default 15 min), disclosed in consent, tallied in the reveal, never touches Exit |
 | Fact-check | ✅ second model call on drafts with checkable claims; benchmark 9/9 true accepted, 13/13 bad flagged |
-| Simulated participants (live API) | ✅ `scripts/simulate.py`, four personas; canned replies 1% to 5%, back-offs under 3%, latency p90 about 15 s, **max about 27 s against a 30 s limit** |
+| Testing Rien's replies | ✅ `scripts/eval/replay.py`: the same participant lines to both engines, every reply judged, safety cases checked in code (about $4 a run); `scripts/eval/run.py` for full simulated chats; `scripts/live_full_check.py` walks the live site end to end with the real models |
 | Measured cost | ⚠ about **$0.006 per turn** for model calls (estimated from a 197-turn simulation, five model calls a turn), Guardrail charges not included (estimated at a few tenths of a cent). $140 buys on the order of 20,000 turns |
 
 `FakeProvider` (rule-based, deterministic) is used for tests and the local demo. See [docs/ROADMAP.md](docs/ROADMAP.md)
@@ -51,7 +53,7 @@ DEV_INVITE_CODES=demo-1,demo-2 python -m uvicorn app.main:create_app --factory -
 ## Verify
 
 ```bash
-python -m pytest -q                 # 650 tests
+python -m pytest -q                 # 773 tests
 python scripts/run_regression.py    # red-team → docs/redteam-results.md
 python scripts/e2e_ui.py            # real browser run (needs Chromium; see the script header)
 ruff check backend scripts
@@ -61,7 +63,8 @@ ruff check backend scripts
 Live checks against the deployed stack (need AWS credentials; synthetic text only):
 
 ```bash
-python scripts/simulate.py --turns 50 --label run     # four simulated participants → docs/sim/
+python scripts/eval/replay.py --label r1 --cap-usd 6   # same lines to v1 and v2, every reply judged → docs/sim/
+python scripts/live_full_check.py                     # the live site end to end, real models, phone and desktop
 python scripts/live_scenarios.py [scenario ...]       # heavy-topic safety scenarios
 python scripts/factcheck_bench.py                     # fact-checker benchmark
 ```
@@ -72,7 +75,7 @@ python scripts/factcheck_bench.py                     # fact-checker benchmark
 2. `scripts/build-lambda.sh` (no Docker needed).
 3. `cd infra && npx aws-cdk@2 deploy rien --require-approval never`. The models, guardrail and prices come from
    `infra/cdk.json`. With `-c provider=fake` the whole shell runs on AWS with zero Bedrock cost.
-4. The deployed stack is open by default. To require invite codes, deploy with `-c require_invite=1` and create them with `python scripts/create_invites.py 10` (stack outputs exported as env vars).
+4. The deployed stack needs an invite code, entered once at the end of the agreement; it opens the chat, Study and Analyse. Make codes with `python scripts/create_invites.py 20` (tester codes: reusable, never expire, daily quotas) or `--kind master` (no limits), switch one off with `--revoke CODE` (stack outputs exported as env vars; `docs/RUNBOOK.md`). `-c require_invite=0` opens the site again.
 5. Tear down a named stack only: `scripts/destroy.sh <stack-name>`.
 
 ## How it works

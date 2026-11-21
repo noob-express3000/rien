@@ -7,9 +7,14 @@ import { richNodes } from "./rich";
 import { sound } from "./sound";
 
 interface Line { text: string; event_ids: string[] }
-interface Step { node: HTMLElement; text?: string }
+interface Step { node: HTMLElement; text?: string; words?: number }
 
-const CHARS_PER_SECOND = 60;
+// Played at reading speed (owner, 2026-11-20: "do it at reading speed"). About 240 words a minute: a message is shown
+// whole and held for as long as it takes to read; a case-note line types at the same pace, about 24 characters a second.
+const WORDS_PER_SECOND = 4;
+const CHARS_PER_SECOND = 24;
+const holdFor = (words: number) => Math.min(9000, Math.max(1400, (words / WORDS_PER_SECOND) * 1000));
+const wordCount = (t: string) => t.split(/\s+/).filter(Boolean).length;
 
 function prefersReducedMotion(): boolean {
   return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
@@ -22,13 +27,13 @@ export function rewindPlayer(notes: Claim[]): HTMLElement {
     const d = n.detail as unknown as { ordinal: number; ai_text: string; participant_text: string | null; lines: Line[] };
     if (d.participant_text) {
       const b = el("div", { class: "bubble me", hidden: true }, el("span", { class: "who" }, "You"), el("p", {}, d.participant_text));
-      stage.append(b); steps.push({ node: b });
+      stage.append(b); steps.push({ node: b, words: wordCount(d.participant_text) });
     }
     const ai = el("div", { class: "bubble ai", hidden: true }, el("span", { class: "who" }, "Rien"), el("p", {}, ...richNodes(d.ai_text)));
-    stage.append(ai); steps.push({ node: ai });
+    stage.append(ai); steps.push({ node: ai, words: wordCount(d.ai_text) });
     const head = d.ordinal === 0 ? "CASE NOTES · OPENING ▸" : `CASE NOTES · TURN ${d.ordinal} ▸`;
     const note = el("div", { class: "note", hidden: true }, el("span", { class: "head" }, head));
-    stage.append(note); steps.push({ node: note });
+    stage.append(note); steps.push({ node: note, words: 0 });
     for (const ln of d.lines) {
       const span = el("span", { class: `line${ln.text.startsWith("You flagged") ? " flag" : ""}`, hidden: true });
       note.append(span); steps.push({ node: span, text: ln.text });
@@ -52,23 +57,38 @@ export function rewindPlayer(notes: Claim[]): HTMLElement {
   const controls = el("div", { class: "row symrow" }, play, step, skip);
 
   const reveal = (s: Step) => { s.node.hidden = false; if (s.text !== undefined) s.node.textContent = s.text; };
-  const scroll = (n: HTMLElement) => { stage.scrollTop = n.offsetTop - stage.offsetTop - stage.clientHeight / 2; };
+  // The page follows the replay by itself, unless the reader scrolls away; pressing Play or Step follows again.
+  let follow = true;
+  const scroller = () => stage.closest<HTMLElement>(".page-body");
+  const scroll = (n: HTMLElement) => {
+    if (!follow) return;
+    n.scrollIntoView({ block: "end", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+  };
+  const away = () => { if (playing) follow = false; };
+  stage.addEventListener("wheel", away, { passive: true });
+  stage.addEventListener("touchmove", away, { passive: true });
+  queueMicrotask(() => {
+    const sc = scroller();
+    sc?.addEventListener("wheel", away, { passive: true });
+    sc?.addEventListener("touchmove", away, { passive: true });
+  });
 
   async function runStep(my: number): Promise<boolean> {
     if (i >= steps.length) return false;
     const s = steps[i++];
     s.node.hidden = false;
     scroll(s.node);
-    if (s.text === undefined) { await wait(380); return my === token; }
+    if (s.text === undefined) { await wait(s.words ? holdFor(s.words) : 500); return my === token; }
     s.node.classList.add("caret");
     for (let k = 1; k <= s.text.length; k++) {
       if (my !== token) { s.node.textContent = s.text; s.node.classList.remove("caret"); return false; }
       s.node.textContent = s.text.slice(0, k);
-      if (k % 3 === 0) sound.tick();
+      if (k % 4 === 0) sound.tick();
+      if (k % 24 === 0) scroll(s.node);  // a long line wraps; keep its newest row in view
       await wait(1000 / CHARS_PER_SECOND);
     }
     s.node.classList.remove("caret");
-    await wait(260);
+    await wait(600);
     return my === token;
   }
 
@@ -88,11 +108,13 @@ export function rewindPlayer(notes: Claim[]): HTMLElement {
       i = 0; step.disabled = false; skip.disabled = false;
     }
     playing = !playing;
+    follow = true;
     setSym(play, playing ? "pause" : "play", playing ? "Pause" : "Play");
     if (playing) void loop(); else token++;
   });
   step.addEventListener("click", async () => {
     playing = false; setSym(play, "play", "Play");
+    follow = true;
     const my = ++token;
     await runStep(my);
     if (i >= steps.length) done();

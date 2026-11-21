@@ -55,7 +55,33 @@ PALETTES: dict[str, dict[str, str]] = {
         "rien_bg": "#1a1408",
     },
 }
-CURRENT = "D · Two phosphors"  # the palette frontend/src/styles.css ships; backend/tests/test_theme.py checks it token by token
+# The owner's rule (2026-11-18): at most five interface colours. Rien is dark and aggressive and never changes; you are neutral,
+# friendly and unassuming, and the themes change only your colour. Everything else is a tint of these (MIXES).
+PALETTES["E · Five"] = {"bg": "#0c0c0d", "text": "#ebe7e0", "dim": "#9a9893", "me": "#a9bccb", "rien": "#ef4a50"}
+# The themes live in frontend/src/themes.ts (one line each); test_theme.py reads them from there and checks every one.
+# the tints the stylesheet derives (name: (colour, percent mixed into bg)); test_theme.py checks text on each
+MIXES = {"surface": ("text", 5), "surface_2": ("text", 9), "me_bg": ("me", 18), "rien_bg": ("rien", 16)}
+PAIRS_E = [
+    ("text", "bg", 4.5, "body text"), ("dim", "bg", 4.5, "secondary text"), ("me", "bg", 4.5, "your colour as text"),
+    ("bg", "me", 4.5, "primary button text"), ("rien", "bg", 4.5, "Rien's colour as text, and warnings"),
+    ("text", "surface_2", 4.5, "text on raised surfaces"), ("dim", "surface_2", 4.5, "secondary text on raised surfaces"),
+    ("text", "me_bg", 4.5, "your bubbles"), ("dim", "me_bg", 4.5, "secondary text in your bubbles"),
+    ("text", "rien_bg", 4.5, "Rien's bubbles"), ("rien", "rien_bg", 4.5, "Rien's emphasis in its bubbles"),
+    ("me", "surface_2", 4.5, "your colour on raised surfaces"),
+]
+
+
+def mix(a: str, b: str, pct: float) -> str:
+    """`pct` percent of colour `a` mixed into colour `b`, the way CSS color-mix(in srgb, a pct%, b) does."""
+    a, b = a.lstrip("#"), b.lstrip("#")
+    return "#" + "".join(f"{round(int(a[i:i + 2], 16) * pct / 100 + int(b[i:i + 2], 16) * (1 - pct / 100)):02x}" for i in (0, 2, 4))
+
+
+def with_mixes(p: dict[str, str]) -> dict[str, str]:
+    return {**p, **{k: mix(p[c], p["bg"], pct) for k, (c, pct) in MIXES.items()}}
+
+
+CURRENT = "E · Five"  # the palette frontend/src/styles.css ships; backend/tests/test_theme.py checks it token by token
 
 # (foreground, background, minimum ratio, what it is)
 PAIRS = [

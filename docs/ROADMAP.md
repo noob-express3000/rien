@@ -1,4 +1,4 @@
-# Roadmap (as of 2026-11-16)
+# Roadmap (as of 2026-11-19)
 
 Kiroween submission closes **2026-12-04, 2:00 PM PT** (Dec 5, 00:00 GMT+2). Status key: OWNER / LIMIT (documented,
 accepted) / BLOCKED / IDEA.
@@ -9,22 +9,58 @@ The build is functionally complete; this phase was clean-up. What remains needs 
 
 | Item | Status | Notes |
 |---|---|---|
-| Phone test by the owner of the new layout, the 3D games and the game model | OWNER | `scripts/live_ui_check.py` does an automated pass; feel and pacing need a person |
-| Sounds never heard by a person | OWNER | Listen once |
+| Phone test by the owner of the new flow, reveal pages, background turns and Study | OWNER | `scripts/live_ui_check.py` does an automated pass; feel and pacing need a person |
+| Real sounds | OWNER | Generate with ElevenLabs from `docs/SOUND_BRIEF.md` (credits reset on the 26th); the synth stand-ins play until then |
 | Real participants (every number so far comes from simulated users) | OWNER | Also needed to tune catalogue weights and the 0.6 threshold |
 | Make the repo public, demo video, Kiro write-up, Devpost submission | OWNER | `docs/KIROWEEN.md`, `docs/DEMO_SCRIPT.md`, `docs/KIRO_WRITEUP_DRAFT.md` |
-| Owner notes on the 13 games | OWNER | Play each on a phone; feel, difficulty and pacing need a person |
-| Desktop layout tuning | IDEA | Same layout as phones, inside the CRT bezel; works, not tuned |
+| Desktop layout tuning | IDEA | Bubbles now fit their text; otherwise the phone layout inside the CRT bezel |
 | Dr. Nefarious intro video | OWNER | Optional; brief in `docs/mockups/dr-nefarious-intro.md`; drop it at `frontend/public/intro.mp4` (under 3 MB) |
 | Alarm emails | OWNER | Redeploy with `-c budget_email=you@example.com` (`docs/RUNBOOK.md`) |
 | Exa key pasted in a chat once | LIMIT | Accepted risk (owner); not in the repo |
+| Invite codes shown in a chat once | LIMIT | Accepted risk (owner, 2026-11-21); any code can be switched off with `scripts/create_invites.py --revoke` |
+| Lambda concurrency limit 10 kept | LIMIT | Owner choice, 2026-11-21 |
+| Remove the arcade leftovers (`ARCADE`, `GAME`, `GAME_MOVE`) | AFTER 2026-11-23 | Five stored arcade sessions expire 2026-11-22 21:00 UTC; the purge must still be able to load them until then |
+| v1 tactic planner | LIMIT | Off on the live site (`USE_PLANNER=0`) but kept: v1 is the rollback and v2's fallback, and removing it rewires v1's tactic choice and two reveal fields |
 | Hash-chain anchor writable by the same role | LIMIT | Object Lock would break "delete my data" |
 | Slowest turns 24 to 27 s against the 30 s API limit; canned replies 1% to 5% | LIMIT | Falls back in voice |
 | Lambda concurrency limit 10 (account) | LIMIT | More than about 10 people chatting at once will see throttling |
 | Claude and Nova quota 0 | BLOCKED | Not used |
-| Safety patterns English only | LIMIT | `MODEL_CARD.md` |
+| Safety patterns English only | LIMIT | Enforced: other languages get a fixed reply and are not persuaded |
+| Analyse: support resources, screenshots | IDEA | Owner: "not for now"; `docs/RISKS_AND_SAFEGUARDS.md` notes the gap |
+
+## Rien engine v2: live (2026-11-20)
+
+Spec: `.kiro/specs/rien-engine-v2/`. Built and deployed: background turns, a case board, 154 moves, thinking ahead with a simulated
+person, two drafts, a code referee, learning across real chats (anonymous counts), consent 2026-11-20.1, three new reveal sections,
+and the evaluation harness (`scripts/eval/`). Still open: a concurrency load test; the reveal sections are plain lists until the UI
+pass; the priors file is simulation-only until real sessions accumulate (10 per situation); the weights have never met a real person.
+
+## Study, last (owner: "UI problem, do it last")
+
+Owner, 2026-11-20: "Study page needs work... Too much going on... Doesnt look professional at all. All of it." From the owner's
+screenshots:
+- Too many parts on one page: three tabs, evidence labels on every row, folded sources, a floating "Ask RIEN" button.
+- Small, faint text; no clear type hierarchy; capitalised micro-labels.
+- Cards tab: a row of tiny dots, a faint prompt, four tiles with no clear order.
+- The tutor pane covers the library on desktop; its starter questions are stacked chips; the input box shows a scrollbar and its
+  placeholder is cut off.
+- Proposed direction (to mock up first): one calm page of lessons (what it is, what it looks like, how to push back, a small
+  evidence label, one practice question), the tutor at the foot of each lesson, "your chat as the case study" linking reveal turns
+  to lessons, short comebacks, a one-page cheat sheet. No new topics.
 
 ## Done (this phase, newest first)
+
+- Cost and safety pass (2026-11-21): invite codes open everything (master + 20 tester codes, daily quotas), per-route
+  throttles, alarm email, a $3 site-wide daily cap, English-only enforcement, Analyse hides names, v2 reveal pages laid out,
+  bubbles fit their text, stale-tab reload notice.
+
+- Analyse (2026-11-21): a fourth menu place; paste or `.txt`, one pass, techniques not verdicts, nothing stored, no support
+  resources yet (owner choice). Theme picker with six colours. Real-model output checked once live.
+
+- Final batch (2026-11-19): arcade removed; one path, Chat then The reveal then Study, with locks and end-chat prompts; five
+  colours and a CRT menu; immersive agreement (no borders, controls appear at the end); flag popover; the reveal one section
+  per screen; a drawn stance graph; faster Exit (one event read, 1024 MB Lambda) and instant navigation; Study with a
+  library of 26 topics and a tutor; sound brief for ElevenLabs.
 
 - Two phosphors: green is you, amber is Rien, red is danger, on neutral graphite; themes ice and white; the menu rebuilt on one
   grid (one left edge, one row height, settings pinned at the bottom).
@@ -55,6 +91,6 @@ Earlier milestones are in `DECISIONS.md` and the git history.
 
 ## Constraints to remember
 
-- The game model never runs per frame: it is asked ahead and the plain code plays if its answer is late.
-- The games are unfair by design but always winnable: persistence (grit) must pay off.
+- The tutor and the library teach; they never feed the chat's persuasion engine.
+- At most five interface colours; nothing flashes more than 3 times a second.
 - Consent and the disclosure must match behaviour (`.kiro/steering/safety.md` rule 12). The chat keeps its consent.

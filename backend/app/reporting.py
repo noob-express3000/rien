@@ -14,7 +14,6 @@ from .folding import View, fold_events
 from .models import Anchor, Event, ObjectiveStatus, Session, Turn
 from .reveal_sections import (
     consent_section,
-    games_section,
     hypotheses_section,
     limitations_section,
     make_ctx,
@@ -27,6 +26,7 @@ from .reveal_sections import (
     timeline_section,
 )
 from .reveal_text import ENDED_REASON_TEXT, LIMITATIONS, MOVE_NAMES, TACTIC_EXPLANATIONS  # noqa: F401
+from .reveal_v2 import v2_sections
 
 
 def build_reveal(
@@ -45,10 +45,10 @@ def build_reveal(
         objectives_section(c),
         hypotheses_section(c),
         tactics,
+        *v2_sections(c),
         monitor_section(c),
         techniques_section(c, used),
         quiz_section(c),
-        games_section(c),
         rating_section(c),
         limitations_section(c),
     ]
@@ -106,7 +106,10 @@ def validate_report(
         for i in c["event_ids"]:
             if i not in ids:
                 errors.append(f"claim {c['claim_id']} cites unknown event id {i}")
-        if c["kind"] in ("hypothesis", "observation") and safety.contains_sensitive_attribute(c["text"]):
+        # "considered" and "prediction" quote the person's own words and describe Rien's method ("spend this reply listening" is not
+        # a statement about money); they are screened where they are built (`reveal_v2._safe`), not here, so what someone typed can
+        # never stop their own reveal from opening
+        if c["kind"] in ("hypothesis", "observation", "board") and safety.contains_sensitive_attribute(c["text"]):
             errors.append(f"claim {c['claim_id']} mentions a sensitive attribute in inference text")
         if c["kind"] == "case_note":
             for n, line in enumerate(c["detail"].get("lines", [])):

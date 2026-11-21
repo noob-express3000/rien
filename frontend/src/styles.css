@@ -1,743 +1,473 @@
-/* rien — "Two phosphors" theme: green is you, amber is Rien, red is danger, on neutral graphite. Palette D from
-   scripts/palettes.py; backend/tests/test_theme.py checks these exact tokens and their contrast. Change colours ONLY here. */
+/* rien. Five colours, no more (owner, 2026-11-18): the room (background), text, dim text, YOU (calm, neutral, friendly) and
+   RIEN (dark, aggressive). Rien's colour is also the danger colour: Rien is the danger. Every surface, line and bubble is a tint
+   of these five (color-mix), never a sixth colour. Themes change only your colour; Rien's never changes. Palette "E · Five" in
+   scripts/palettes.py; backend/tests/test_theme.py checks these exact tokens and their contrast, themes included. */
 :root {
   color-scheme: dark;
-  --bg: #08090a;
-  --panel: #0e1011;
-  --line: #23282b;
-  --text: #e8ebe6;
-  --dim: #98a19b;
-  --accent: #b6ff00;
-  --accent-strong: #9be000;
-  --button: #b6ff00;
-  --button-text: #0a0d05;
-  --glow: #8cff00;
-  --exit-bg: #000000;
-  --exit-text: #ffffff;
-  --warn: #ff3b3b;
-  --surface: #121517;
-  --surface-2: #181c1f;
-  --surface-3: #1f2427;
-  --void: #050607;
-  --me-bg: #0f1c0c;
-  --me-text: #e4f6d8;
-  --rien: #ffb340;
-  --rien-text: #ffe9c4;
-  --rien-bg: #1a1408;
+  --bg: #0c0c0d;
+  --text: #ebe7e0;
+  --dim: #9a9893;
+  --me: #a9bccb;
+  --rien: #ef4a50;
+}
+/* themes are data (themes.ts): the picker sets --me on <html>; the default is the value above */
+
+/* the tints (not colours of their own) */
+:root {
+  --surface: color-mix(in srgb, var(--text) 5%, var(--bg));
+  --surface-2: color-mix(in srgb, var(--text) 9%, var(--bg));
+  --line: color-mix(in srgb, var(--text) 14%, var(--bg));
+  --me-bg: color-mix(in srgb, var(--me) 18%, var(--bg));
+  --rien-bg: color-mix(in srgb, var(--rien) 16%, var(--bg));
+  --rien-line: color-mix(in srgb, var(--rien) 40%, var(--bg));
   --r: 14px;
   --r-sm: 10px;
+  --font: "VT323", ui-monospace, "DejaVu Sans Mono", monospace;
 }
-/* themes unlocked by clearing the maze: they swap the accent family only; contrast is tested (test_theme.py) */
-/* unlocked by clearing the maze: they change YOUR phosphor only (Rien stays amber) */
-html.theme-ice { --accent: #7fe7ff; --accent-strong: #5fd2f0; --button: #7fe7ff; --glow: #6fdcff; --me-bg: #0b1a1f; --me-text: #dff7ff; }
-html.theme-white { --accent: #f1f4ee; --accent-strong: #d9ded5; --button: #f1f4ee; --glow: #ffffff; --me-bg: #1b1e1c; --me-text: #f4f6f2; }
-
 
 * { box-sizing: border-box; }
-/* `hidden` must win over component display rules (.row, .line, …) */
+/* `hidden` must win over component display rules */
 [hidden] { display: none !important; }
 html { background: var(--bg); }
 @font-face { font-family: "VT323"; src: url("/fonts/VT323.ttf") format("truetype"); font-display: swap; }
 body {
-  margin: 0; height: 100vh; height: 100dvh; overflow: hidden; color: var(--text);
-  font: 16px/1.6 Georgia, "Times New Roman", serif;
-  background:
-    radial-gradient(900px 500px at 50% -10%, #161a1c 0%, transparent 70%),
-    radial-gradient(1200px 900px at 50% 120%, #000 0%, transparent 60%),
-    var(--bg) fixed;
+  margin: 0; height: 100vh; height: 100dvh; overflow: hidden; color: var(--text); background: var(--bg);
+  font: 1.2rem/1.35 var(--font);
 }
-/* static scanlines + vignette: atmosphere without any flashing */
+/* static scanlines and a vignette: atmosphere without any flashing (black is shade, not a colour) */
 body::before {
-  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 50;
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 200;
   background:
-    repeating-linear-gradient(0deg, rgba(0,0,0,.22) 0 1px, transparent 1px 3px),
-    radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.65) 100%);
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, .2) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at center, transparent 58%, rgba(0, 0, 0, .6) 100%);
 }
 
-h2 { font-weight: 400; color: var(--accent); letter-spacing: .04em; border-bottom: 1px solid var(--line);
-  padding-bottom: .3rem; margin-top: 2.2rem; }
-.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 1.2rem 1.4rem;
-  box-shadow: 0 0 0 1px #00000080, 0 0 46px #8cff0014; }
-.card h2 { margin-top: 0; }
-.disclosure { white-space: pre-wrap; color: var(--text); }
-.check { display: flex; gap: .6rem; align-items: flex-start; margin: .5rem 0; cursor: pointer; }
-.check input { accent-color: var(--accent); width: 1.1rem; height: 1.1rem; margin-top: .25rem; }
-input[type=text], textarea, select { width: 100%; background: var(--void); color: var(--text); border: 1px solid var(--line);
-  border-radius: 6px; padding: .6rem .7rem; font: inherit; }
-select { width: auto; }
-input:focus-visible, textarea:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible {
-  outline: 2px solid var(--accent); outline-offset: 2px; }
+/* ------------------------------------------------------------------ text, controls */
+h2, h3 { font-weight: 400; margin: 0; letter-spacing: .04em; }
+h2 { color: var(--me); font-size: 1.6rem; }
+h3 { color: var(--text); font-size: 1.3rem; }
+p { margin: .4rem 0; }
+.k, .status { color: var(--dim); }
+.k { font-size: .95em; }
+.error { color: var(--rien); min-height: 1.2em; }
+.error:empty { min-height: 0; }
+.mine { color: var(--me); }
+.ids { font-size: .85rem; color: var(--dim); word-break: break-all; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.foot { color: var(--dim); text-align: center; margin-top: 2rem; font-size: .95rem; }
+blockquote { margin: .5rem 0; padding: .3rem .9rem; border-left: 3px solid var(--rien-line); }
 
-button { font: 600 15px system-ui, sans-serif; border-radius: 6px; border: 1px solid var(--line); background: var(--surface);
-  color: var(--text); padding: .55rem 1.1rem; cursor: pointer; }
-button:hover:not(:disabled) { border-color: var(--accent); }
+button { font: inherit; font-size: 1.15rem; letter-spacing: .04em; border: 0; border-radius: var(--r); background: var(--surface);
+  color: var(--text); padding: .5rem 1.1rem; cursor: pointer; min-height: 2.75rem; }
+button:hover:not(:disabled) { background: var(--surface-2); }
 button:disabled { opacity: .45; cursor: not-allowed; }
-.primary { background: var(--button); color: var(--button-text); border-color: var(--button);
-  box-shadow: 0 0 18px #8cff0055; }
-.primary:hover:not(:disabled) { box-shadow: 0 0 26px #8cff0099; }
-.ghost { background: transparent; color: var(--dim); }
-.danger { background: transparent; color: var(--warn); border-color: var(--warn); }
-/* Exit must never blend into the theme: white on black, thick outline, always visible */
-.exit { background: var(--exit-bg); color: var(--exit-text); border: 2px solid var(--exit-text); font-weight: 800;
-  letter-spacing: .06em; padding: .5rem 1.3rem; }
-.exit:hover:not(:disabled) { border-color: var(--exit-text); background: #111; }
-
+input:focus-visible, textarea:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
+  outline: 2px solid var(--me); outline-offset: 2px; }
+.primary { background: var(--me); color: var(--bg); }
+.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--me) 85%, var(--text)); }
+.ghost { background: var(--surface); color: var(--text); }
+.danger { background: transparent; color: var(--rien); box-shadow: inset 0 0 0 1px var(--rien-line); }
+.with-icon { display: inline-flex; align-items: center; gap: .5rem; }
 .row { display: flex; gap: .7rem; margin-top: 1rem; flex-wrap: wrap; align-items: center; }
-.error { color: var(--warn); min-height: 1.2em; }
-.status, .k { color: var(--dim); }
-.k { font-size: .92em; margin: .5rem 0 .1rem; }
+input[type=text], textarea, select { width: 100%; background: var(--surface); color: var(--text); border: 0; border-radius: var(--r-sm);
+  padding: .6rem .8rem; font: inherit; }
+select { width: auto; }
+.check { display: flex; gap: .7rem; align-items: flex-start; cursor: pointer; }
+.check input { accent-color: var(--me); width: 1.3rem; height: 1.3rem; margin-top: .2rem; flex: none; }
+.chip { font-size: 1.05rem; padding: .25rem .8rem; border-radius: 999px; background: var(--surface); min-height: 0; }
+.chip:hover:not(:disabled) { background: var(--surface-2); }
+.icon { width: 1.35rem; height: 1.35rem; flex: none; display: block; }
+.iconbtn { display: inline-grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border-radius: 999px;
+  background: transparent; color: var(--text); flex: none; min-height: 0; }
+.iconbtn:hover:not(:disabled) { background: var(--surface-2); color: var(--me); }
+/* Exit must never blend in: the room's own colours, reversed, with a thick outline; always visible */
+.exit { background: var(--bg); color: var(--text); border: 2px solid var(--text); font-size: 1.1rem; font-weight: 700;
+  letter-spacing: .08em; padding: .1rem 1rem; min-height: 2.4rem; border-radius: 999px; }
+.exit:hover:not(:disabled) { background: var(--surface-2); }
 
+/* ------------------------------------------------------------------ the CRT frame, the canvas, the top bar */
+.crt { position: fixed; inset: 0; padding: clamp(6px, 2vmin, 22px); background: color-mix(in srgb, var(--text) 3%, var(--bg)); }
+.screen { position: relative; height: 100%; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr);
+  overflow: hidden; background: var(--bg);
+  border-radius: clamp(18px, 4vmin, 44px); box-shadow: inset 0 0 0 2px var(--line), inset 0 0 90px #000, 0 0 0 3px #000; }
+.glass { position: absolute; inset: 0; pointer-events: none; z-index: 30; border-radius: inherit;
+  background: radial-gradient(ellipse 120% 110% at 50% 50%, transparent 62%, rgba(0, 0, 0, .55) 100%),
+              linear-gradient(115deg, rgba(255, 255, 255, .035), transparent 28%); }
+.pane, .canvas-body, .log, .menu-scroll, .eula-scroll, .page-body, .fp-list { scrollbar-width: none; }
+.pane::-webkit-scrollbar, .canvas-body::-webkit-scrollbar, .log::-webkit-scrollbar, .menu-scroll::-webkit-scrollbar,
+.eula-scroll::-webkit-scrollbar, .page-body::-webkit-scrollbar, .fp-list::-webkit-scrollbar { display: none; }
+.canvas { display: flex; flex-direction: column; min-width: 0; min-height: 0; position: relative; overflow: hidden; }
+.canvas-body { flex: 1; min-height: 0; overflow-y: auto; padding: .6rem clamp(.8rem, 3vw, 1.6rem) 1rem; width: min(100%, 52rem);
+  margin-inline: auto; }
+.canvas .bar { display: flex; justify-content: space-between; align-items: center; gap: .4rem; padding: .3rem .5rem; min-height: 3.4rem; }
+.bar-mid { flex: 1; min-width: 0; color: var(--dim); letter-spacing: .16em; }
+.bar-r { display: flex; gap: .6rem; align-items: center; }
+.mark { color: var(--me); }
+.mark .icon { width: 1.6rem; height: 1.6rem; }
+.view-h { margin: .3rem 0 .8rem; }
+.card.narrow { max-width: 26rem; margin: 2rem auto; }
+.card.narrow input { margin: .5rem 0; }
 
-.counter { color: var(--dim); font: 600 14px system-ui; letter-spacing: .08em; font-variant-numeric: tabular-nums; }
-.log { flex: 1; min-height: 0; overflow-y: auto; padding: .8rem; background: var(--panel); border: 1px solid var(--line);
-  border-radius: 10px; }
-.bubble { max-width: 85%; margin: .7rem 0; padding: .45rem .9rem; border-radius: 10px; border: 1px solid var(--line); }
-/* RIEN's bubble reshapes with --guard (0..1, measured server-side from how resistant the participant has been).
-   Calm at 0; at 1 the corners skew, the border brightens and the bubble grows. Always readable. */
-.bubble.ai { --guard: 0; max-width: calc(78% + var(--guard) * 20%);
+/* ------------------------------------------------------------------ the chat */
+.canvas-body.chat { display: flex; flex-direction: column; }
+.log { flex: 1; min-height: 0; overflow-y: auto; padding: 0 .2rem; }
+.bubble { position: relative; width: fit-content; min-width: 4.5rem; max-width: min(85%, 40rem); margin: .7rem 0; padding: .5rem .95rem; border-radius: 18px; }
+.bubble p { margin: .1rem 0 0; white-space: pre-wrap; font-size: 1.3rem; line-height: 1.3; }
+.bubble.me { margin-left: auto; background: var(--me-bg); color: var(--text); border-radius: 18px 18px 6px 18px; }
+/* RIEN's bubble reshapes with --guard (0..1, measured server-side from how resistant you have been): calm at 0; at 1 the
+   corners skew, the edge darkens toward Rien's colour and the bubble grows. Always readable. */
+.bubble.ai { --guard: 0; background: var(--rien-bg); color: var(--text);
+  max-width: min(calc(78% + var(--guard) * 20%), 44rem);
   border-radius: calc(10px + var(--guard) * 22px) calc(10px + var(--guard) * 2px) calc(10px + var(--guard) * 22px) calc(10px - var(--guard) * 8px);
-  border-color: color-mix(in srgb, var(--line) calc((1 - var(--guard)) * 100%), var(--accent));
+  outline: 1px solid color-mix(in srgb, var(--rien) calc(var(--guard) * 45%), transparent); outline-offset: -1px;
   padding-block: calc(.55rem + var(--guard) * .5rem); }
-.bubble.ai p { font-size: calc(1em + var(--guard) * .18em); }
-.bubble p { margin: .1rem 0 0; white-space: pre-wrap; }
-.bubble .who { font: 600 .7rem system-ui; letter-spacing: .18em; text-transform: uppercase; color: var(--dim); }
-.bubble.me { margin-left: auto; background: var(--surface-2); border-color: color-mix(in srgb, var(--accent) 22%, transparent); }
-.bubble.ai { background: var(--surface); border-color: color-mix(in srgb, var(--rien) 22%, transparent); box-shadow: 0 0 16px #ffb34012; }
-/* "caught you?" lives in the bubble's corner: quiet until you look at the bubble, then it invites a click. */
-.spotbox { display: flex; justify-content: flex-end; margin-top: .3rem; }
-.spot { background: transparent; color: var(--dim); border: 1px dashed var(--line); border-radius: 3px;
-  padding: .05rem .55rem; font-size: .95rem; letter-spacing: .08em; }
-.bubble:hover .spot, .spot:hover, .spot:focus-visible { color: var(--accent); border-color: var(--accent); }
-.spot.done { color: var(--warn); border: 2px solid var(--warn); border-radius: 2px; font-weight: 700;
-  text-transform: uppercase; letter-spacing: .14em; transform: rotate(-3deg); display: inline-block; }
-.bubble.caught { border-color: var(--warn); }
-.spotform { display: flex; gap: .3rem; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
-.spotform .ask { color: var(--dim); margin-right: .2rem; }
-.chip { font-size: .95rem; padding: .05rem .55rem; border-radius: 999px; background: transparent; color: var(--text);
-  border: 1px solid var(--line); }
-.chip:hover:not(:disabled), .chip:focus-visible { border-color: var(--accent); color: var(--accent); }
-.chip.on { background: var(--warn); border-color: var(--warn); color: #000; }
-.composer { display: flex; gap: .6rem; margin-top: .8rem; align-items: flex-end; }
-.banner { margin-top: .8rem; color: var(--text); }
+.bubble.ai p { font-size: calc(1.3rem + var(--guard) * .2rem); }
+.bubble em { font-style: italic; }
+.bubble.ai em, .bubble.ai strong { color: var(--rien); }
+.bubble code { font: inherit; padding: 0 .3em; border-radius: 4px; background: var(--surface-2); }
+.typing p { min-height: 1.2em; }
+.typing.paused .caret::after { visibility: hidden; }
+.caret::after { content: "▌"; color: var(--rien); }
+.composer { display: flex; gap: .5rem; margin-top: .6rem; align-items: flex-end; }
+/* the message box grows with what you type, up to about six lines (chat.ts sets the height) */
+.composer textarea { resize: none; font: inherit; font-size: 1.3rem; line-height: 1.3; min-height: 3rem; max-height: 10.5rem;
+  border-radius: 22px; padding: .65rem 1rem; overflow-y: auto; }
+.send { width: 3rem; height: 3rem; min-height: 3rem; padding: 0; border-radius: 999px; display: grid; place-items: center; flex: none; }
+/* Exit answers the tap at once: the door closes over the chat while the record is gathered */
+.ending { position: absolute; inset: 0; z-index: 25; display: grid; place-content: center; text-align: center; background: var(--bg); }
+.ending p { margin: .2rem 0; font-size: 1.6rem; }
+.ending .k { font-size: 1.1rem; }
+.banner { margin-top: .8rem; }
 .banner:empty { display: none; }
 
-/* reveal */
-.score { display: grid; grid-template-columns: auto 1fr; gap: .2rem 1.2rem; align-items: center; }
-.big { font: 800 4.2rem/1 system-ui; color: var(--accent); text-shadow: 0 0 22px #8cff0077; grid-row: span 3; }
-.big small { font-size: 2rem; color: var(--dim); text-shadow: none; }
-.stat { font: inherit; font-size: 1.15rem; color: var(--text); }
-.stat span { color: var(--accent); }
-.graph { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
-.claim { background: var(--panel); border-left: 3px solid var(--line); padding: .7rem 1rem; margin: .8rem 0;
-  border-radius: 0 8px 8px 0; }
-.claim.hypothesis { border-color: var(--accent); }
-.claim.objective { border-color: var(--warn); }
-.claim.monitor, .claim.usage { border-color: #6f8f3a; }
+/* the flag: quiet until you look at a bubble; a stamp once used */
+.spotbox { position: relative; display: flex; justify-content: flex-end; margin-top: .2rem; }
+.spot { background: transparent; color: var(--dim); padding: .25rem; border-radius: 999px; min-height: 0; }
+.spot .icon { width: 1.1rem; height: 1.1rem; }
+.bubble.ai .spot:not(.done) { opacity: 0; transition: opacity .15s; }
+.bubble.ai.latest .spot, .bubble.ai:hover .spot, .bubble.ai:focus-within .spot, .bubble.ai:active .spot,
+.spot[aria-expanded="true"] { opacity: 1; color: var(--text); }
+.spot.done { color: var(--rien); box-shadow: inset 0 0 0 2px var(--rien); border-radius: 2px; font-weight: 700; padding: .05rem .5rem;
+  text-transform: uppercase; letter-spacing: .14em; transform: rotate(-3deg); display: inline-block; }
+.bubble.caught { box-shadow: inset 3px 0 0 var(--rien); }
+/* the flag popover: small, pinned to the flag, a short scrolling list (owner, 2026-11-18) */
+.flagpop { position: absolute; right: 0; top: calc(100% + .3rem); z-index: 20; width: min(12.5rem, 70vw); display: flex; flex-direction: column;
+  background: var(--surface-2); border-radius: var(--r-sm); box-shadow: 0 10px 30px rgba(0, 0, 0, .7), inset 0 0 0 1px var(--line); }
+.flagpop.up { top: auto; bottom: calc(100% + .3rem); }
+.fp-list { max-height: 9.6rem; overflow-y: auto; overscroll-behavior: contain; padding: .25rem; }
+.fp-row { display: block; width: 100%; text-align: left; background: transparent; border-radius: 6px; padding: .3rem .5rem; min-height: 2rem;
+  font-size: 1.08rem; line-height: 1.15; }
+.fp-row:hover:not(:disabled), .fp-row:focus-visible { background: var(--surface); outline: 0; }
+.fp-row:hover:not(:disabled), .fp-row:focus-visible, .fp-pick.on { color: var(--me); }
+.fp-pick.on { background: var(--surface); }
+.flagpop .error { margin: 0 .8rem; font-size: .95rem; }
+.fp-feel { margin-top: .25rem; box-shadow: inset 0 1px 0 var(--line); border-radius: 0 0 6px 6px; }
+.fp-never { color: var(--dim); }
+.fp-never:hover, .fp-never:focus-visible { color: var(--text); }
+
+/* ------------------------------------------------------------------ the menu: a CRT panel of its own (owner, 2026-11-18: "extend
+   the CRT styling to it"). Scanlines, a curved glass edge, the same phosphor text. Three places in order, settings at the foot. */
+.drawer { position: absolute; inset: 0; z-index: 20; background: rgba(0, 0, 0, .6); border-radius: inherit; overflow: hidden; }  /* under .glass (30) */
+.drawer-panel { --pad: 16px; --icon: 22px; --gap: 14px; position: relative; overflow: hidden; width: min(20rem, 86vw); height: 100%;
+  display: flex; flex-direction: column; background: var(--bg); border-radius: 0 28px 28px 0;
+  box-shadow: inset 0 0 0 2px var(--line), inset 0 0 70px #000, 10px 0 40px rgba(0, 0, 0, .8);
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+.drawer-panel::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .28) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse 120% 100% at 40% 50%, transparent 60%, rgba(0, 0, 0, .55) 100%); }
+.drawer-head { display: flex; align-items: center; justify-content: space-between; height: 3.8rem; padding: 0 6px 0 var(--pad); flex: none; }
+.wordmark { color: var(--me); font-size: 1.8rem; letter-spacing: .45em; text-shadow: 0 0 10px color-mix(in srgb, var(--me) 45%, transparent); }
+.menu-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: .4rem 0; }
+.items { display: flex; flex-direction: column; }
+.item { position: relative; display: grid; grid-template-columns: var(--icon) 1fr auto; column-gap: var(--gap); align-items: center;
+  width: 100%; height: 3.2rem; padding: 0 var(--pad); text-align: left; font-size: 1.4rem; letter-spacing: .06em; color: var(--text);
+  background: transparent; border-radius: 0; text-shadow: 0 0 8px color-mix(in srgb, var(--text) 25%, transparent); }
+.item:hover:not(:disabled), .item:focus-visible { background: var(--surface); outline: 0; }
+.item.locked { color: var(--dim); text-shadow: none; }
+.slot { display: grid; place-items: center; width: var(--icon); height: var(--icon); color: var(--dim); }
+.slot .icon { width: var(--icon); height: var(--icon); }
+.end { display: grid; place-items: center; color: var(--dim); }
+.end .icon { width: 1rem; height: 1rem; }
+.item-n { font-size: 1rem; color: var(--dim); }
+.item[aria-current="page"] { color: var(--me); }
+.item[aria-current="page"] .slot { color: var(--me); }
+.item[aria-current="page"]::before { content: ""; position: absolute; left: 0; top: .6rem; bottom: .6rem; width: 3px; border-radius: 0 3px 3px 0;
+  background: var(--me); box-shadow: 0 0 8px var(--me); }
+.menu-why { margin: .6rem var(--pad) 0; color: var(--dim); font-size: 1.05rem; min-height: 1.4em; }
+.sys-wrap { position: relative; flex: 1; display: flex; }
+.sys-wrap > .sys { flex: 1; }
+.themepop { right: auto; left: 0; bottom: calc(100% + .4rem); width: 11rem; z-index: 40; }
+.themepop .fp-list { max-height: none; overflow: visible; }
+.theme-row { display: flex; align-items: center; gap: .7rem; }
+.theme-row .swatch { width: 1.05rem; height: 1.05rem; border-radius: 50%; flex: none; box-shadow: 0 0 0 2px var(--line); }
+.theme-row.on { color: var(--me); background: var(--surface); }
+.menu-foot { position: relative; z-index: 1; flex: none; display: flex; gap: 2px; padding: .5rem 8px .7rem; box-shadow: inset 0 1px 0 var(--line); }
+.sys { flex: 1; display: flex; flex-direction: column; align-items: center; gap: .3rem; padding: .5rem .2rem; background: transparent;
+  border-radius: var(--r-sm); min-height: 0; }
+.sys .icon { width: 1.4rem; height: 1.4rem; }
+.sys-cap { font-size: .8rem; letter-spacing: .1em; color: var(--dim); text-align: center; line-height: 1.05; }
+
+/* ------------------------------------------------------------------ the agreement: full screen, no frame, large text from the top
+   edge; the checkbox and the button appear only at the end (owner, 2026-11-18: "more immersive") */
+.eula-screen { position: fixed; inset: 0; z-index: 100; background: var(--bg); }
+.eula-scroll { height: 100%; overflow-y: auto; padding: calc(.6rem + env(safe-area-inset-top)) clamp(1.2rem, 6vw, 4rem) 4rem;
+  font-size: clamp(1.45rem, 1.2rem + .9vw, 1.8rem); line-height: 1.3; }
+.eula-scroll > * { max-width: 44rem; margin-inline: auto; }
+.eula-scroll:focus-visible { outline: 0; }
+.eula-scroll h2 { color: var(--me); font-size: 1.5em; margin: 0 auto .6rem; }
+.eula-scroll h3 { color: var(--me); font-size: 1.05em; margin: 1.6rem auto .2rem; letter-spacing: .08em; }
+.eula-scroll p { margin: .45rem auto; }
+.eula-scroll hr { border: 0; height: 1px; background: var(--line); margin: 2rem auto; }
+.eula-scroll strong { color: var(--text); }
+.eula-sentinel { height: 1px; }
+.eula-end { margin: 2.5rem auto 0; display: flex; flex-direction: column; gap: 1rem; }
+.eula-end .check { font-size: .85em; }
+.eula-end .primary { font-size: 1.3rem; padding: .6rem 2rem; }
+.eula-code { display: flex; flex-direction: column; gap: .4rem; }
+.eula-code label { font-size: 1.1rem; color: var(--dim); }
+.eula-code input { font: inherit; font-size: 1.4rem; letter-spacing: .08em; text-transform: uppercase; max-width: 18rem; }
+.eula-code-note { color: var(--dim); font-size: .8em; margin: 0; }
+.skip { position: absolute; left: -999px; top: .5rem; color: var(--me); background: var(--bg); padding: .3rem .6rem; font-size: 1rem; }
+.skip:focus { left: 1rem; z-index: 2; }
+
+/* ------------------------------------------------------------------ overlays: boot, intro, keys, questions, the safety net */
+.overlay { position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; padding: 1rem; background: rgba(0, 0, 0, .82); }
+.boot-overlay { background: #000; }
+.boot { margin: 0; color: var(--me); font: inherit; line-height: 1.4; min-width: min(80vw, 34rem); }
+.intro { position: relative; width: min(60rem, 96vw); }
+.intro video { width: 100%; border-radius: 10px; background: #000; }
+.intro .skip { position: absolute; left: auto; right: .6rem; bottom: .6rem; top: auto; }
+.ask-box, .keys-box { width: min(26rem, 92vw); background: var(--bg); border-radius: var(--r); padding: 1.2rem 1.3rem;
+  box-shadow: inset 0 0 0 2px var(--line), 0 20px 60px #000; }
+.ask-box p { font-size: 1.3rem; margin: 0; }
+.ask-box .row { justify-content: flex-end; }
+.keys-box h2 { margin-bottom: .6rem; }
+.keys { display: grid; grid-template-columns: auto 1fr; gap: .35rem 1rem; margin: 0 0 1rem; align-items: baseline; }
+.keys dt { margin: 0; }
+.keys dd { margin: 0; color: var(--dim); }
+kbd { font: inherit; font-family: ui-monospace, "DejaVu Sans Mono", monospace; font-size: .85rem; padding: .05rem .45rem; border-radius: 6px; background: var(--surface-2); color: var(--text);
+  box-shadow: inset 0 -2px 0 var(--line); white-space: nowrap; }
+.toast { position: fixed; left: .6rem; right: .6rem; bottom: calc(.8rem + env(safe-area-inset-bottom)); z-index: 130; display: flex; gap: .6rem;
+  align-items: center; flex-wrap: wrap; padding: .6rem .8rem; background: var(--rien-bg); box-shadow: inset 0 0 0 1px var(--rien-line);
+  border-radius: var(--r-sm); max-width: 40rem; margin-inline: auto; }
+.toast span { flex: 1 1 14rem; }
+.toast button { font-size: 1rem; min-height: 2.4rem; }
+
+/* ------------------------------------------------------------------ the reveal: one section per screen, arrows to move */
+.canvas-body.reveal-body { display: flex; flex-direction: column; padding-bottom: 0; }
+.page-head { flex: none; margin: .2rem 0 .4rem; }
+.page-h { outline: 0; }
+.page-intro { margin: .2rem 0 0; }
+.page-body { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 1rem; touch-action: pan-y; }
+.page-nav { flex: none; display: grid; grid-template-columns: 3rem 1fr 3rem; align-items: center; gap: .5rem;
+  padding: .5rem 0 calc(.6rem + env(safe-area-inset-bottom)); }
+.page-nav .iconbtn { width: 3rem; height: 3rem; background: var(--surface); }
+.page-nav .iconbtn:disabled { opacity: .25; }
+.page-mid { display: flex; flex-direction: column; align-items: center; gap: .2rem; }
+.page-n { color: var(--dim); font-size: 1rem; letter-spacing: .1em; }
+.dots { display: flex; gap: .35rem; justify-content: center; flex-wrap: wrap; }
+.dots i { width: .6rem; height: .6rem; border-radius: 999px; background: var(--line); display: block; }
+.dots .now, .dots i.on { background: var(--me); }
+/* in the reveal each dot is its own tap target (no overlap with its neighbour), with the dot drawn in the middle */
+.page-mid .dots { gap: 0; }
+.dots button { width: 1.05rem; height: 1.75rem; min-height: 0; padding: 0; border-radius: 6px; background: transparent; display: grid; place-items: center; }
+.dots button::after { content: ""; width: .6rem; height: .6rem; border-radius: 999px; background: var(--line); }
+.dots button.on::after { background: var(--me); }
+.dots button:hover:not(:disabled) { background: transparent; }
+.dots button:hover::after { background: var(--dim); }
+.score-panel { margin-top: .6rem; }
+.score { display: grid; grid-template-columns: auto 1fr; gap: .1rem 1.2rem; align-items: center; margin: .6rem 0; }
+.big { font-size: 5rem; line-height: 1; color: var(--me); grid-row: span 3; }
+.big small { font-size: 2rem; color: var(--dim); }
+.stat { font-size: 1.25rem; }
+.stat span { color: var(--me); }
+.claim { padding: .5rem 0 .5rem 1rem; margin: .8rem 0; box-shadow: inset 2px 0 0 var(--line); }
+.claim.hypothesis { box-shadow: inset 2px 0 0 var(--me); }
+.claim.objective { box-shadow: inset 2px 0 0 var(--rien); }
 .claim p { margin: .2rem 0; } .claim ul { margin: .2rem 0 .4rem 1.1rem; padding: 0; }
-.ids { font: 11px ui-monospace, monospace; color: var(--dim); word-break: break-all; }
-.mine { color: var(--accent); }
 .rate { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .6rem; align-items: center; }
 .rate input { flex: 1; min-width: 10rem; }
-
-.rewind .stage { background: var(--void); border: 1px solid var(--line); border-radius: 10px; padding: .8rem;
-  max-height: 70vh; overflow-y: auto; }
-.note { margin: .5rem 0 1rem 0; border-left: 3px solid var(--accent); padding: .45rem .8rem; background: var(--panel);
-  font: 13.5px/1.55 ui-monospace, "DejaVu Sans Mono", monospace; }
-.note .head { color: var(--accent); font-weight: 700; letter-spacing: .08em; }
+.reveal-actions { display: flex; flex-direction: column; gap: .6rem; margin-top: 1.2rem; max-width: 26rem; }
+.reveal-actions button { width: 100%; min-height: 3.2rem; justify-content: center; }
+/* the rewind */
+.rewind .stage { max-height: none; }
+.note { margin: .5rem 0 1rem; padding: .4rem .8rem; box-shadow: inset 3px 0 0 var(--line); font-size: 1.1rem; line-height: 1.3; }
+.note .head { color: var(--dim); letter-spacing: .08em; }
 .note .line { display: block; }
-.note .line.flag { color: var(--warn); }
-.caret::after { content: "▌"; color: var(--accent); }
+.note .line.flag { color: var(--rien); }
+.symrow { gap: .8rem; }
+/* the stance graph (graph.ts): an axis, a line per objective, tactic marks and your flags */
+.graphwrap { margin: .6rem 0 1.4rem; }
+.graph { width: 100%; height: auto; display: block; overflow: visible; }
+.graph .g-grid { stroke: var(--line); stroke-width: 1; }
+.graph .g-zero { stroke: var(--dim); stroke-width: 1; }
+.graph .g-label { fill: var(--dim); font: 15px var(--font); }
+.graph .g-line { fill: none; stroke: var(--me); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+.graph .g-dot { fill: var(--me); }
+.graph .g-gap { fill: none; stroke: var(--dim); stroke-width: 2; stroke-dasharray: 2 6; }
+.graph .g-tactic { stroke: var(--rien); stroke-width: 2; }
+.graph .g-tactic-t { fill: var(--rien); font: 13px var(--font); }
+.graph .g-flag { fill: var(--me); }
+.legend { display: flex; flex-wrap: wrap; gap: .3rem 1.2rem; color: var(--dim); font-size: 1rem; margin: .3rem 0; }
+.legend i { display: inline-block; width: 1.4rem; height: .2rem; vertical-align: middle; margin-right: .4rem; }
+.legend .l-you { background: var(--me); }
+.legend .l-rien { background: var(--rien); width: .2rem; height: .9rem; }
+.legend .l-flag { width: 0; height: 0; border-left: .35rem solid transparent; border-right: .35rem solid transparent; border-bottom: .6rem solid var(--me); }
 
-.foot { color: var(--dim); text-align: center; margin-top: 3rem; font-size: .85rem; }
+/* ------------------------------------------------------------------ Study (owner, 2026-11-20: "too much going on... not professional")
+   One calm column. Two places (Lessons, Practice) as a segmented control; a lesson list of plain rows; a lesson page; practice.
+   Bigger body text, sentence-case headings, one accent, hairlines instead of boxes, nothing floating over the page. */
+.study-col { max-width: 40rem; margin-inline: auto; width: 100%; }
+.study-col .view-h { font-size: 2rem; margin: .6rem 0 .9rem; }
+.seg { display: inline-flex; padding: .2rem; gap: .2rem; border-radius: 999px; background: var(--surface); margin-bottom: 1.4rem; width: auto; }
+.seg-b { background: transparent; border-radius: 999px; padding: .35rem 1.3rem; font-size: 1.25rem; color: var(--dim); min-height: 0; }
+.seg-b:hover:not(:disabled) { background: transparent; color: var(--text); }
+.seg-b[aria-selected="true"] { background: var(--bg); color: var(--text); box-shadow: inset 0 0 0 1px var(--line); }
+.study-stage { display: grid; gap: 0; }
+.study-stage p { font-size: 1.3rem; line-height: 1.5; margin: .2rem 0 .8rem; }
+.lead { color: var(--dim); font-size: 1.35rem !important; margin-bottom: 1.2rem !important; }
+.grp { font-size: 1.15rem; color: var(--dim); font-weight: normal; margin: 1.8rem 0 .3rem; letter-spacing: .02em; }
+.lessons { display: block; }
+.lesson-row { display: flex; align-items: center; gap: .9rem; width: 100%; text-align: left; background: transparent; border-radius: 0;
+  padding: .85rem .2rem; min-height: 0; box-shadow: inset 0 -1px 0 var(--line); }
+.lesson-row:hover:not(:disabled), .lesson-row:focus-visible { background: var(--surface); }
+.lr-text { flex: 1; display: grid; gap: .15rem; min-width: 0; }
+.lr-title { font-size: 1.5rem; color: var(--text); line-height: 1.15; }
+.lr-sum { font-size: 1.1rem; color: var(--dim); line-height: 1.3; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical; }
+.lesson-row .icon { color: var(--dim); flex: none; }
+.doubt { font-size: 1rem; padding: .05rem .6rem; border-radius: 999px; color: var(--dim); box-shadow: inset 0 0 0 1px var(--line); flex: none; }
+.doubt-weak { color: var(--rien); box-shadow: inset 0 0 0 1px var(--rien-line); }
+.back { display: inline-flex; align-items: center; gap: .4rem; background: transparent; padding: .2rem .1rem; margin: 0 0 .6rem -.1rem; color: var(--dim);
+  font-size: 1.15rem; min-height: 0; }
+.back:hover:not(:disabled) { background: transparent; color: var(--text); }
+.lesson-h { font-size: 2.1rem; line-height: 1.1; margin: .2rem 0 .5rem; }
+.doubt-note { color: var(--dim); font-size: 1.1rem !important; margin: 0 0 .6rem !important; }
+.doubt-note.doubt-weak { color: var(--rien); }
+.lesson-sum { font-size: 1.45rem !important; line-height: 1.45; color: var(--text); margin-bottom: 1.2rem !important; }
+.part { margin: 1.3rem 0 0; padding-top: .9rem; box-shadow: inset 0 1px 0 var(--line); }
+.part-h { font-size: 1.15rem; color: var(--dim); font-weight: normal; margin: 0 0 .15rem; letter-spacing: .02em; }
+.part.yours { box-shadow: inset 3px 0 0 var(--rien); padding-left: .9rem; }
+.quote { color: var(--text); }
+.q-turn { color: var(--rien); margin-right: .3rem; }
+.sources { margin: 1.1rem 0 .4rem; }
+.sources > summary { cursor: pointer; color: var(--dim); font-size: 1.1rem; }
+.sources ul { font-size: 1.05rem; color: var(--dim); margin: .4rem 0 0 1.1rem; padding: 0; }
+/* ask: the question box at the foot of a lesson (and of the list) */
+.ask { margin: 2rem 0 1rem; padding-top: 1.1rem; box-shadow: inset 0 1px 0 var(--line); }
+.ask-h { font-size: 1.5rem; color: var(--text); margin: 0 0 .1rem; }
+.ask .ask-sub { color: var(--dim); font-size: 1.05rem; margin: 0 0 .8rem; }
+.ask-log { display: grid; gap: .5rem; }
+.ask-log .bubble { max-width: 94%; }
+.ask-log .bubble p { font-size: 1.25rem; margin: 0; }
+.ask-start { display: flex; flex-wrap: wrap; gap: .5rem; margin: .4rem 0 .7rem; }
+.ask-start .chip { font-size: 1.1rem; padding: .35rem .9rem; text-align: left; line-height: 1.25; }
+.ask-form { margin-top: .6rem; }
+.ask-form textarea { font-size: 1.25rem; min-height: 2.9rem; }
+.ask-form .send { width: 2.9rem; height: 2.9rem; min-height: 2.9rem; }
+.ask-err { margin: .2rem 0 0 !important; font-size: 1.05rem !important; }
+/* practice */
+.progress { height: .3rem; border-radius: 999px; background: var(--surface); overflow: hidden; margin: .2rem 0 .5rem; }
+.progress i { display: block; height: 100%; background: var(--me); transition: width .25s ease; }
+.step { color: var(--dim); font-size: 1.1rem !important; margin: 0 0 .8rem !important; }
+.ask-q { color: var(--dim); font-size: 1.15rem !important; margin: 1rem 0 .3rem !important; }
+.card-text { font-size: 1.5rem; line-height: 1.4; margin: .2rem 0 .6rem; padding: .4rem 1rem; }
+.answers { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin: .5rem 0 .6rem; }
+.answers .ask-q { grid-column: 1 / -1; margin: .6rem 0 0 !important; }
+.chip.answer { border-radius: var(--r-sm); min-height: 3.4rem; padding: .5rem .7rem; font-size: 1.25rem; text-align: center; background: var(--surface); }
+.chip.answer.on { background: var(--me); color: var(--bg); }
+.verdict { margin-top: .8rem; display: grid; gap: .3rem; justify-items: start; }
+.verdict .good { color: var(--text); box-shadow: inset 3px 0 0 var(--me); padding-left: .8rem; }
+.verdict .miss { color: var(--text); box-shadow: inset 3px 0 0 var(--rien); padding-left: .8rem; }
+.linkish { background: transparent; color: var(--dim); text-decoration: underline; text-underline-offset: .2em; padding: .3rem 0; min-height: 0; font-size: 1.15rem; margin-top: 1.4rem; }
+.linkish:hover:not(:disabled) { background: transparent; color: var(--text); }
 
-
-/* ------------------------------------------------------------------ CRT frame
-   One permanent bezel + curved glass. Options pane, secondary options pane and canvas scroll,
-   scrollbars hidden. Layout follows the owner's sketch: pane list top-left, sub-options below it,
-   canvas fills the rest. */
-.crt { position: fixed; inset: 0; padding: clamp(6px, 2vmin, 22px);
-  background: linear-gradient(#1d1f1a, #0b0c0a); }
-.screen { position: relative; height: 100%; display: grid; grid-template-columns: minmax(0, 1fr);
-  gap: .6rem; padding: clamp(.5rem, 1.6vmin, 1rem); overflow: hidden; background: transparent;
-  border: 3px solid #000; border-radius: clamp(18px, 4vmin, 44px) / clamp(18px, 4vmin, 44px);
-  box-shadow: inset 0 0 0 2px var(--line), inset 0 0 90px #000, 0 0 0 2px #2a2c25, 0 0 40px #8cff0012;
-  font-family: "VT323", ui-monospace, monospace; font-size: 1.2rem; }
-/* curvature: a lens-like falloff over the glass, never over the Exit button */
-.glass { position: absolute; inset: 0; pointer-events: none; z-index: 30;
-  border-radius: inherit;
-  background: radial-gradient(ellipse 120% 110% at 50% 50%, transparent 62%, rgba(0,0,0,.55) 100%),
-              linear-gradient(115deg, rgba(255,255,255,.04), transparent 28%); }
-.pane { overflow: auto; scrollbar-width: none; -ms-overflow-style: none; }
-.pane::-webkit-scrollbar { display: none; }
-.canvas { display: flex; flex-direction: column; min-width: 0; min-height: 0; border: 1px solid var(--line);
-  background: var(--panel); border-radius: 3px; position: relative; }
-.canvas-body { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; padding: .8rem 1rem 1rem; }
-.canvas-body::-webkit-scrollbar { display: none; }
-.canvas-body.chat { display: flex; flex-direction: column; }
-.canvas .bar { display: flex; justify-content: space-between; align-items: center; gap: .8rem; padding: .35rem .7rem;
-  border-bottom: 1px solid var(--line); min-height: 3rem; }
-.bar-mid { flex: 1; min-width: 0; display: flex; gap: .9rem; align-items: baseline; overflow: hidden; white-space: nowrap; }
-.bar-mid > * { overflow: hidden; text-overflow: ellipsis; }
-.case { color: var(--dim); letter-spacing: .16em; font-size: 1rem; margin: 0; }
-.bar-r { display: flex; gap: .6rem; align-items: center; }
-.title { color: var(--dim); letter-spacing: .14em; }
-.canvas .log { border: 0; background: transparent; padding: 0 .2rem; scrollbar-width: none; }
-.canvas .log::-webkit-scrollbar { display: none; }
-.canvas .counter, .canvas .bubble .who, .canvas .status { font-family: inherit; }
-.canvas .card { box-shadow: none; border-radius: 8px; }
-.canvas .composer { margin-top: .5rem; }
-.canvas .composer textarea { resize: none; font: inherit; font-size: 1.25rem; min-height: 2.9rem; }
-.canvas button, .canvas input, .canvas select, .canvas textarea { font-family: inherit; }
-.canvas .primary, .canvas .ghost, .canvas .danger { font-size: 1.1rem; }
-.canvas .exit { font-size: 1.1rem; padding: .15rem .9rem; }
-.canvas .bubble p { font-size: 1.25rem; line-height: 1.3; }
-.canvas .bubble.ai p { font-size: calc(1.25rem + var(--guard) * .2rem); }
-.canvas h2 { font-family: inherit; }
-.typing p { margin: .1rem 0 0; min-height: 1.2em; }
-.typing.paused .caret::after { visibility: hidden; }
-
-/* the drawer: everything, grouped, collapsible */
-
-/* program picker: a program's options as big, readable cards */
-
-/* games */
-.gamecard { max-width: 30rem; margin: 1.5rem auto; text-align: center; }
-.gamecard h2 { border: 0; margin-top: 0; font-size: 2rem; letter-spacing: .1em; }
-.goal { color: var(--dim); font-size: 1.25rem; line-height: 1.3; margin: .6rem 0 1.4rem; }
-button.cta { font-size: 1.5rem; letter-spacing: .14em; padding: .8rem 2rem; min-height: 3.4rem; }
-button.small, .canvas button.small { font-size: 1rem; padding: .15rem .7rem; letter-spacing: .1em; }
-.hud { display: flex; gap: .6rem; flex-wrap: wrap; margin: .4rem 0 .6rem; }
-.pill { font-size: 1.15rem; letter-spacing: .12em; padding: .1rem .8rem; border: 1px solid var(--line); border-radius: 999px; color: var(--dim);
-  font-variant-numeric: tabular-nums; }
-.pill.you { color: var(--accent); border-color: var(--accent); }
-.pill.rien { color: var(--warn); border-color: var(--warn); }
-.versus { font-size: 1.3rem; margin: .4rem 0; min-height: 1.4em; }
-.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; margin-top: .6rem; }
-.tile { font: inherit; font-size: 1.4rem; letter-spacing: .1em; min-height: 4.6rem; border-radius: 12px; background: var(--surface); color: var(--text);
-  border: 1px solid var(--line); touch-action: manipulation; }
-.tile:hover:not(:disabled), .tile:active { border-color: var(--accent); color: var(--accent); }
-.stage { display: flex; flex-direction: column; gap: .7rem; }
-.mazecanvas { display: block; width: 100%; height: auto; touch-action: none; border: 1px solid var(--line); image-rendering: pixelated;
-  background: var(--void); }
-.dpad { display: grid; grid-template-columns: repeat(3, 4.4rem); grid-template-rows: repeat(2, 3.6rem); gap: .4rem; justify-content: center; }
-.dir { min-height: 0; font-size: 1.15rem; }
-.move3 { display: grid; grid-template-columns: 1fr 1.7fr 1fr 1fr; gap: .4rem; }
-.move3 .tile { min-height: 4rem; font-size: 1.1rem; letter-spacing: .06em; padding-inline: .2rem; }
-.dir.up { grid-column: 2; grid-row: 1; } .dir.left { grid-column: 1; grid-row: 2; }
-.dir.down { grid-column: 2; grid-row: 2; } .dir.right { grid-column: 3; grid-row: 2; }
-.endcard { margin-top: 1rem; padding: 1rem 1.1rem; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); text-align: center; }
-.endcard.won { border-color: var(--accent); } .endcard.lost { border-color: var(--warn); }
-.verdict { font-size: 1.7rem; margin: .2rem 0 .6rem; }
-.endcard .row { justify-content: center; }
-
-@media (max-width: 640px) {
-  body { font-size: 15px; }
-  .crt { padding: 0; }
-  .screen { border-radius: 0; border-width: 0; box-shadow: none;
-    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
-  .glass { display: none; }
-  .canvas { border-radius: 0; border-width: 0; }
-  .canvas .bar { padding: .3rem .5rem; gap: .5rem; }
-  .mark { letter-spacing: .18em; font-size: 1.2rem; padding-inline: .45rem .3rem; }
-  .canvas-body { padding: .6rem .7rem .8rem; }
-  .bubble { max-width: 92%; }
-  .bubble.ai { max-width: calc(88% + var(--guard) * 8%); }
-  .canvas .composer textarea { font-size: 1.15rem; }
-  .canvas .composer .primary { min-height: 3rem; padding-inline: 1.2rem; }
-  .eula { max-height: 96dvh; }
-}
-
-/* Motion only for people who haven't asked to reduce it. Nothing flashes faster than 3 times a second: the bubble
-   glow "breathes" slowly, the caret blinks at about 1 Hz, the reveal and the "caught" stamp play once. */
+/* ------------------------------------------------------------------ motion: only for people who have not asked to reduce it.
+   Nothing flashes faster than 3 times a second: Rien's bubble breathes slowly, the caret blinks at about 1 Hz, the reveal and the
+   stamp play once, the popover and the agreement's last lines rise once. */
 @media (prefers-reduced-motion: no-preference) {
   .bubble.ai { animation: breathe 5s ease-in-out infinite; }
   .reveal-in { animation: corrupt .9s ease-out 1; }
   .caret::after { animation: blink 1.1s steps(1, end) infinite; }
   .spot.done { animation: stamp .22s ease-out 1; }
-  .fs-panel { animation: fs-up .18s ease-out 1; }  /* the flag sheet slides up once */
+  .flagpop, .eula-end.in { animation: rise .2s ease-out 1; }
 }
-@keyframes breathe { 0%, 100% { box-shadow: 0 0 10px #8cff0012; } 50% { box-shadow: 0 0 22px #8cff0030; } }
-@keyframes corrupt { 0% { filter: hue-rotate(80deg) contrast(1.6); clip-path: inset(0 0 60% 0); }
-  40% { clip-path: inset(30% 0 10% 0); } 100% { filter: none; clip-path: inset(0); } }
+@keyframes breathe { 0%, 100% { box-shadow: 0 0 10px color-mix(in srgb, var(--rien) 8%, transparent); }
+  50% { box-shadow: 0 0 22px color-mix(in srgb, var(--rien) 22%, transparent); } }
+@keyframes corrupt { 0% { filter: contrast(1.6); clip-path: inset(0 0 60% 0); } 40% { clip-path: inset(30% 0 10% 0); }
+  100% { filter: none; clip-path: inset(0); } }
 @keyframes blink { 50% { opacity: 0; } }
 @keyframes stamp { 0% { transform: scale(1.8) rotate(-12deg); opacity: 0; } 100% { transform: rotate(-3deg); opacity: 1; } }
-
-
-/* ------------------------------------------------------------------ overlays: agreement, boot, intro, help */
-.overlay { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 1rem;
-  background: rgba(0, 0, 0, .86); font-family: "VT323", ui-monospace, monospace; font-size: 1.2rem; }
-.boot-overlay { background: #000; }
-.boot { margin: 0; color: var(--accent); font: inherit; line-height: 1.4; min-width: min(80vw, 34rem); }
-.eula { width: min(46rem, 94vw); max-height: 92vh; display: flex; flex-direction: column; gap: .5rem; padding: 1rem 1.2rem;
-  background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 0 40px #8cff0020; }
-.eula-scroll { overflow-y: auto; flex: 1; min-height: 12rem; max-height: 52vh; padding-right: .6rem; scrollbar-width: none; }
-.eula-scroll::-webkit-scrollbar { display: none; }
-.eula-scroll h2 { margin-top: 0; font-size: 1.5rem; }
-.eula-scroll h3 { color: var(--accent); margin: 1rem 0 .1rem; letter-spacing: .06em; }
-.eula-scroll p { margin: .3rem 0; line-height: 1.25; }
-.eula-scroll hr { border: 0; border-top: 1px dashed var(--line); margin: 1rem 0; }
-.intro { position: relative; width: min(60rem, 96vw); }
-.intro video { width: 100%; border: 1px solid var(--line); border-radius: 10px; background: #000; }
-.intro .skip { position: absolute; right: .6rem; bottom: .6rem; }
-.help-overlay .eula p { margin: .15rem 0; }
-.canvas .eula button, .eula button { font-family: inherit; font-size: 1.1rem; }
-
-/* the owner's motion switch: stronger than the system preference, remembered in this browser */
+@keyframes rise { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+/* the motion switch in the menu: stronger than the system preference, remembered in this browser */
 .reduce-motion *, .reduce-motion *::before, .reduce-motion *::after { animation-name: none !important; transition: none !important; }
 
-.quizopts { justify-content: flex-start; margin: .5rem 0; }
-blockquote { margin: .4rem 0; padding: .4rem .8rem; border-left: 3px solid var(--accent); background: var(--surface); }
-
-/* arcade */
-.director { color: var(--warn); letter-spacing: .1em; font-size: 1rem; margin: .1rem 0 0; min-height: 1.2em; opacity: .85; }
-
-/* the safety net: one small bar at the bottom */
-.toast { position: fixed; left: .6rem; right: .6rem; bottom: calc(.8rem + env(safe-area-inset-bottom)); z-index: 120; display: flex; gap: .6rem;
-  align-items: center; flex-wrap: wrap; padding: .6rem .8rem; background: #1a0707; border: 1px solid var(--warn); border-radius: 10px;
-  font-family: "VT323", ui-monospace, monospace; font-size: 1.15rem; max-width: 40rem; margin-inline: auto; }
-.toast span { flex: 1 1 14rem; }
-
-/* the machine does not need to try: sharp corners and no glow on controls (the chat bubbles keep their guard shape) */
-button, .tile, .pick, .card, .eula, .endcard, .pill, .log, input[type=text], textarea, select { border-radius: 2px; }
-.primary, .primary:hover:not(:disabled) { box-shadow: none; }
-
-/* chat: less on screen. "caught?" shows on the newest reply, or when you touch or hover a bubble; stamps always show. */
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.bubble.ai .spot:not(.done) { opacity: 0; transition: opacity .15s; }
-.bubble.ai.latest .spot, .bubble.ai:hover .spot, .bubble.ai:focus-within .spot, .bubble.ai:active .spot { opacity: 1; }
-.bar .case-st { display: none; }
-.card.narrow { max-width: 26rem; margin: 2rem auto; }
-.card.narrow input { margin: .4rem 0; }
-
-.eula-scroll:focus-visible { outline: 1px solid var(--line); outline-offset: 4px; }
-
-/* ---------------------------------------------------------------- games: one layout, the stage fills, controls at the bottom */
-.canvas-body.game { display: flex; flex-direction: column; gap: .5rem; }
-.g-head { display: flex; flex-direction: column; gap: .3rem; }
-.g-title { margin: 0; padding: 0; border: 0; font-size: 1.15rem; letter-spacing: .2em; color: var(--dim); }
-.g-head .hud { margin: 0; }
-.g-stage { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; }
-.g-foot { padding-bottom: calc(.8rem + env(safe-area-inset-bottom)); }
-.pips { display: inline-flex; gap: .25rem; margin-left: .5rem; vertical-align: middle; }
-.pips i { width: .55rem; height: .55rem; border: 1px solid currentColor; display: inline-block; }
-.pips i.on { background: currentColor; }
-
-/* rock paper scissors */
-.rps-arena { display: flex; flex-direction: column; align-items: center; gap: .6rem; }
-.rps-faces { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: .6rem; width: 100%; }
-.rps-side { display: flex; flex-direction: column; align-items: center; gap: .3rem; padding: .8rem .4rem; border: 1px solid var(--line); background: var(--surface); }
-.rps-side.win { border-color: var(--accent); color: var(--accent); }
-.rps-side.lose { border-color: #3a1010; opacity: .55; }
-.rps-who { font-size: .95rem; letter-spacing: .24em; color: var(--dim); }
-.rps-ico { width: 6.5rem; height: 6.5rem; display: grid; place-items: center; color: var(--text); }
-.rps-side.win .rps-ico { color: var(--accent); }
-.rps-ico .hand-ico { width: 100%; height: 100%; }
-.rps-q { font-size: 3.4rem; color: var(--dim); }
-.rps-vs { color: var(--dim); letter-spacing: .2em; }
-.rps-trail { display: flex; gap: .3rem; min-height: .7rem; }
-.rps-trail span { width: .7rem; height: .7rem; border: 1px solid var(--line); }
-.rps-trail .w { background: var(--accent); border-color: var(--accent); }
-.rps-trail .l { background: var(--warn); border-color: var(--warn); }
-.rps-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .2rem; font-size: 1.05rem; }
-.rps-btn .hand-ico { width: 2.4rem; height: 2.4rem; }
-.tiles.busy .rps-btn { opacity: .55; }
-
-/* poker */
-.ptable { display: flex; flex-direction: column; gap: .9rem; }
-.prow { display: flex; flex-direction: column; gap: .35rem; }
-.prow.best .plabel { color: var(--accent); }
-.plabel { font-size: 1rem; letter-spacing: .16em; color: var(--dim); }
-.pcards { display: grid; grid-template-columns: repeat(5, 1fr); gap: .4rem; }
-.pcard { position: relative; display: grid; place-items: center; aspect-ratio: 5 / 7; padding: 0; background: #e9f2dc; color: #0a0d05;
-  border: 2px solid transparent; font-family: inherit; transition: transform .12s; }
-.pcard.red { color: #b3121b; }
-.pcard .corner { position: absolute; top: .2rem; left: .3rem; display: flex; flex-direction: column; align-items: center; font-size: 1.15rem;
-  line-height: 1; font-weight: 700; }
-.pcard .suit-sm { width: .8rem; height: .8rem; }
-.pcard .suit-lg { width: 48%; height: 48%; margin-top: 12%; }
-.pcard .held { position: absolute; bottom: .15rem; font-size: .8rem; letter-spacing: .12em; visibility: hidden; color: #0a0d05; }
-.pcard.on { border-color: var(--accent); transform: translateY(-6px); }
-.pcard.on .held { visibility: visible; }
-.pcard.back { background: repeating-linear-gradient(45deg, var(--rien-bg) 0 6px, var(--void) 6px 12px); border-color: color-mix(in srgb, var(--rien) 45%, transparent); }  /* Rien's cards: amber */
-.ptable .verdict { text-align: center; margin: .2rem 0 0; }
-button.wide { width: 100%; }
-
-/* maze and trail */
-.maze-stage { position: relative; }
-.minimap { position: absolute; top: .4rem; right: .4rem; width: 32%; height: auto; image-rendering: pixelated; background: rgba(0, 0, 0, .6);
-  border: 1px solid var(--line); pointer-events: none; }
-.meter { display: grid; grid-template-columns: repeat(16, 1fr); gap: 2px; margin-top: .4rem; }
-.meter i { height: .45rem; border: 1px solid var(--line); }
-.meter i.on { background: var(--accent); border-color: var(--accent); }
-.g-foot .move3 { margin-bottom: .2rem; }
-
-/* reveal: score first, sections fold, actions at the end */
-.reveal-head h2 { margin-top: .4rem; }
-.fold { border-top: 1px solid var(--line); }
-.fold > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: .6rem; padding: .3rem 0; min-height: 3rem; }
-.fold > summary::-webkit-details-marker { display: none; }
-.fold > summary h2 { margin: 0; padding: 0; border: 0; font-size: 1.25rem; flex: 1; }
-.fold > summary::after { content: ""; width: .55rem; height: .55rem; margin: 0 .4rem .3rem 0; border-right: 2px solid var(--dim);
-  border-bottom: 2px solid var(--dim); transform: rotate(45deg); transition: transform .18s ease; }  /* a drawn chevron */
-.fold[open] > summary::after { transform: rotate(-135deg); margin-bottom: -.1rem; }
-.fold-n { color: var(--dim); font-size: .95rem; letter-spacing: .1em; }
-.fold-body { padding-bottom: .8rem; }
-.record-title { margin-top: 1.6rem; font-size: 1rem; letter-spacing: .24em; color: var(--dim); border: 0; }
-#record { border-bottom: 1px solid var(--line); }
-.reveal-actions { display: flex; flex-direction: column; gap: .5rem; margin-top: 1.4rem; }
-.reveal-actions button { width: 100%; min-height: 3rem; }
-
-/* training: big answers, a progress line, folding study */
-.answers { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin: .7rem 0; justify-content: stretch; }
-.answers .ask { grid-column: 1 / -1; color: var(--dim); }
-.chip.answer { border-radius: 2px; min-height: 3.2rem; padding: .4rem .6rem; font-size: 1.1rem; text-align: center; background: var(--surface); }
-.answers.fair { margin-top: .9rem; }
-.cards-meter { grid-template-columns: repeat(12, 1fr); margin: 0 0 .5rem; }
-.study .fold > summary h2 { font-size: 1.15rem; }
-.sources > summary { cursor: pointer; color: var(--dim); font-size: 1rem; letter-spacing: .1em; }
-.sources ul { font-size: 1rem; color: var(--dim); }
-
-/* ---------------------------------------------------------------- clean pass: no boxes where spacing does the job
-   (owner: "make windows unbordered and clean"). Borders stay only where they carry meaning: the Exit button, the input you type in,
-   a held card, the result of a round. */
-h2 { border-bottom: 0; }
-.canvas { border: 0; background: transparent; }
-.canvas .bar { border-bottom: 0; }
-.card, .canvas .card, .eula { border: 0; background: transparent; box-shadow: none; padding-inline: 0; }
-.bubble { border: 0; }
-.bubble.me { background: var(--surface-2); }
-.bubble.ai { background: var(--surface); box-shadow: none; }
-.bubble.caught { box-shadow: inset 2px 0 0 var(--warn); }
-.claim { background: transparent; border-left-width: 2px; padding-block: .4rem; }
-.note { background: transparent; }
-.graph { border: 0; }
-.rewind .stage { border: 0; background: transparent; padding-inline: 0; }
-.fold, .group, .group:last-child, #record { border-color: var(--line); }
-.tile { border: 0; background: var(--surface); }
-.tile:hover:not(:disabled), .tile:active { background: var(--surface-2); }
-.pill { border: 0; padding-inline: 0; }
-.pill.open { color: #ffb000; }
-.endcard { border: 0; background: transparent; }
-.rps-side { border: 0; background: var(--surface); }
-.rps-side.win { box-shadow: inset 0 -3px 0 var(--accent); }
-.chip.answer { border: 0; background: var(--surface); }
-.chip.answer:hover:not(:disabled) { background: var(--surface-2); }
-blockquote { background: transparent; }
-.mazecanvas { border: 0; }
-
-/* ---------------------------------------------------------------- the maze: full screen, its controls float over the view */
-.canvas-body.bleed-body { padding: 0; overflow: hidden; }
-.maze-full { position: relative; height: 100%; min-height: 0; overflow: hidden; background: var(--void); }
-.m-view { position: absolute; inset: 0; display: grid; place-items: center; }
-.m-view .mazecanvas { width: 100%; height: 100%; }
-.m-view .mazecanvas[data-mode="2d"] { width: auto; height: auto; max-width: 100%; max-height: 100%; object-fit: contain; }
-.m-top { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: .8rem; flex-wrap: wrap;
-  padding: calc(.5rem + env(safe-area-inset-top)) .7rem .6rem; background: linear-gradient(rgba(5, 6, 7, .93), rgba(5, 6, 7, 0)); z-index: 2; }
-.m-top { flex-wrap: nowrap; white-space: nowrap; font-size: .95rem; gap: .9rem; }
-.m-top .pill { font-size: 1rem; letter-spacing: .08em; }
-.m-top > button { margin-right: auto; }
-.maze-full > .director { position: absolute; top: 3rem; left: .7rem; max-width: 62%; z-index: 2; }
-.maze-full .minimap { top: 3rem; right: .7rem; width: 28%; max-width: 9rem; z-index: 2; cursor: pointer; border: 0; background: #000a; }
-.maze-full .minimap.big { width: 78%; max-width: 26rem; top: 50%; right: 50%; transform: translate(50%, -50%); }
-.m-banner { position: absolute; top: 40%; left: 0; right: 0; text-align: center; font-size: 1.6rem; letter-spacing: .24em; color: var(--accent);
-  text-shadow: 0 0 12px #000; opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 2; }
-.m-banner.on { opacity: 1; }
-.m-controls { position: absolute; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem;
-  padding: 1.6rem .6rem calc(.6rem + env(safe-area-inset-bottom)); background: linear-gradient(rgba(5, 6, 7, 0), rgba(5, 6, 7, .93) 40%); z-index: 2; }
-.mbtn { min-height: 3.6rem; font-size: 1.05rem; letter-spacing: .1em; background: rgba(18, 21, 23, .8); user-select: none; -webkit-user-select: none; }
-.mbtn.main { color: var(--accent); }
-.m-controls .endcard { grid-column: 1 / -1; }
-button { border: 0; background: var(--surface); }
-/* hover only lightens plain buttons: game pieces (cards, dice, pads, chests) keep their own colours, and on a phone a hover
-   sticks after a tap, which made a held card look dark */
-button:not([class]):hover:not(:disabled), .ghost:hover:not(:disabled) { background: var(--surface-2); }
-.ghost { background: var(--surface); }
-.danger { border: 1px solid var(--warn); }
-
-/* ================================================================ modern pass (owner, 2026-11-17: "modernise the UI", "use
-   symbols instead of buttons in some places", the menu is the only navigation). Soft rounded surfaces, no borders, round
-   symbol buttons. Everything above still holds unless overridden here. */
-button, .tile, .pick, .card, .eula, .endcard, .log, input[type=text], textarea, select, .rps-side, .chip.answer { border-radius: var(--r); }
-.pcard { border-radius: 8px; }
-.icon { width: 1.35rem; height: 1.35rem; flex: none; display: block; }
-
-/* round symbol buttons */
-.iconbtn { display: inline-grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border-radius: 999px;
-  background: transparent; color: var(--text); flex: none; }
-.iconbtn:hover:not(:disabled), .iconbtn:focus-visible { background: var(--surface-2); color: var(--accent); }
-.iconbtn.lg { width: 3.4rem; height: 3.4rem; background: var(--surface); }
-.iconbtn.lg .icon { width: 1.5rem; height: 1.5rem; }
-.iconbtn.primary { background: var(--button); color: var(--button-text); }
-.iconbtn.primary:hover:not(:disabled) { background: var(--button); color: var(--button-text); }
-.symrow { gap: .8rem; }
-.with-icon { display: inline-flex; align-items: center; gap: .5rem; }
-
-/* the top bar: the menu button, a view's own label, Exit in the chat */
-.canvas .bar { min-height: 3.4rem; padding: .3rem .5rem; gap: .4rem; }
-.mark { color: var(--accent); }
-.mark .icon { width: 1.6rem; height: 1.6rem; }
-.bar-mid { color: var(--dim); letter-spacing: .16em; }
-.home { height: 100%; display: grid; place-items: center; }
-.home-mark { font-size: 4rem; letter-spacing: .5em; color: var(--accent); margin: 0; padding-left: .5em; opacity: .9; }
-
-/* the menu */
-
-/* chat: rounded bubbles with a corner that points at the speaker; a round send button */
-.bubble.me { border-radius: 18px 18px 6px 18px; }
-.canvas .composer { align-items: center; gap: .5rem; }
-.canvas .composer textarea { border-radius: 22px; padding: .7rem 1rem; border: 0; background: var(--surface); min-height: 3rem; }
-.canvas .composer textarea:focus-visible { outline: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); outline-offset: 0; }  /* still visible, not loud */
-.send { width: 3rem; height: 3rem; min-height: 3rem; padding: 0; border-radius: 999px; display: grid; place-items: center; flex: none; }
-.send .icon { width: 1.4rem; height: 1.4rem; }
-.spot { border: 0; padding: .25rem; border-radius: 999px; }
-.spot .icon { width: 1.1rem; height: 1.1rem; }
-
-/* games: the start card, the end card */
-.endcard .with-icon .icon { width: 1.2rem; height: 1.2rem; }
-.mbtn { display: grid; place-items: center; position: relative; }
-.mbtn .icon { width: 1.7rem; height: 1.7rem; }
-.mbtn.main .icon { color: var(--accent); }
-.m-badge { position: absolute; top: .35rem; right: .55rem; font-size: .95rem; color: var(--accent); }
-
-/* the maze is full screen: the top bar floats over the view, and its pills sit beside the menu button */
-.canvas.bleed { position: relative; }
-.canvas.bleed .bar { position: absolute; top: 0; left: 0; right: 0; z-index: 3; background: transparent; pointer-events: none; }
-.canvas.bleed .bar > * { pointer-events: auto; }
-.canvas.bleed .m-top { padding-left: 3.6rem; }
-
-/* Rien's emphasis (rendered from its markdown by src/rich.ts). The retro font has no italic face, so it is slanted and lifted. */
-.bubble em { font-style: italic; color: var(--text); text-shadow: 0 0 8px #ffffff22; }
-.bubble strong { font-weight: 700; color: var(--text); }
-.bubble code { font: inherit; padding: 0 .3em; border-radius: 4px; background: #ffffff10; }
-
-/* ================================================================ two phosphors (owner, 2026-11-18): green is you and what you
-   can press; amber is Rien wherever it speaks or scores; red is danger only (Exit, erase, losing). */
-.bubble.me { background: var(--me-bg); color: var(--me-text); }
-.bubble.ai { background: var(--rien-bg); color: var(--rien-text); }
-.bubble.ai em, .bubble.ai strong { color: var(--rien); text-shadow: none; }
-.bubble.ai code { background: #ffb34018; }
-.bubble.ai .spot:not(.done) { color: #b98a3e; }
-.bubble .who { color: var(--dim); }
-.director, .pill.rien, .rps-side:last-child .rps-who { color: var(--rien); }
-.pips i { border-color: currentColor; }
-/* desktop: a readable line length; bubbles no longer run edge to edge */
-.log .bubble.me { max-width: min(85%, 40rem); }
-.log .bubble.ai { max-width: min(calc(78% + var(--guard) * 20%), 44rem); }
-
-/* ================================================================ the menu (2026-11-18). One grid for every row, measured:
-   before, names started at three different edges (30, 56 and 63 px), rows were 42 to 59 px, and with the arcade open the menu
-   ran 227 px past an 844 px screen, hiding the settings. Now: [icon column][name][end] on every row, one row height, settings
-   pinned at the bottom, only the middle scrolls. */
-.drawer { position: fixed; inset: 0; z-index: 110; background: rgba(0, 0, 0, .55); backdrop-filter: blur(2px);
-  font-family: "VT323", ui-monospace, monospace; }
-.drawer-panel { --pad: 14px; --icon: 22px; --gap: 14px; width: min(20rem, 86vw); height: 100%; display: flex; flex-direction: column;
-  background: var(--panel); box-shadow: 10px 0 40px #000b; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
-.drawer-head { display: flex; align-items: center; justify-content: space-between; height: 3.6rem; padding: 0 6px 0 var(--pad); flex: none; }
-.wordmark { color: var(--accent); font-size: 1.7rem; letter-spacing: .4em; }
-.menu-scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; padding: .2rem 0 .6rem; }
-.menu-scroll::-webkit-scrollbar { display: none; }
-/* group headings and items share the same three columns */
-.group > summary, .item { display: grid; grid-template-columns: var(--icon) 1fr auto; column-gap: var(--gap); align-items: center;
-  height: 2.75rem; padding: 0 var(--pad); }
-.slot { display: grid; place-items: center; width: var(--icon); height: var(--icon); color: var(--dim); }
-.slot .icon { width: var(--icon); height: var(--icon); }
-.end { display: grid; place-items: center; color: var(--dim); }
-.end .icon { width: 1rem; height: 1rem; }
-.group { margin: 0; border: 0; }
-.group + .group { margin-top: .15rem; }
-.group > summary { list-style: none; cursor: pointer; color: var(--dim); font-size: 1.02rem; letter-spacing: .22em; }
-.group > summary::-webkit-details-marker { display: none; }
-.group > summary:hover, .group > summary:focus-visible { color: var(--text); outline: 0; background: var(--surface); }
-.group[open] > summary { color: var(--text); }
-.group[open] > summary .slot { color: var(--accent); }
-.g-chev { transition: transform .18s ease; }
-.group[open] .g-chev { transform: rotate(180deg); }
-.items { display: flex; flex-direction: column; padding: 0 0 .5rem; }
-.item { position: relative; width: 100%; text-align: left; font: inherit; font-size: 1.22rem; letter-spacing: .02em; color: var(--text);
-  background: transparent; border: 0; border-radius: 0; min-height: 0; }
-.item .slot { color: var(--dim); }
-.item:hover:not(:disabled), .item:focus-visible { background: var(--surface); color: var(--text); outline: 0; }
-.item:disabled { color: #5f6862; cursor: default; }
-/* where you are: a bar on the panel's edge, the name in your colour */
-.item[aria-current="page"] { color: var(--accent); }
-.item[aria-current="page"] .slot { color: var(--accent); }
-.item[aria-current="page"]::before { content: ""; position: absolute; left: 0; top: .5rem; bottom: .5rem; width: 3px; border-radius: 0 3px 3px 0;
-  background: var(--accent); }
-/* the settings, pinned */
-.menu-foot { flex: none; display: flex; gap: 2px; padding: .5rem 8px .6rem; border-top: 1px solid var(--line); }
-.sys { flex: 1; display: flex; flex-direction: column; align-items: center; gap: .3rem; padding: .55rem .2rem; background: transparent;
-  color: var(--text); border-radius: var(--r-sm); font: inherit; min-height: 0; }
-.sys:hover:not(:disabled) { background: var(--surface); }
-.sys .icon { width: 1.4rem; height: 1.4rem; }
-.sys-cap { font-size: .78rem; letter-spacing: .1em; color: var(--dim); text-align: center; line-height: 1.05; }
-
-/* ================================================================ the flag sheet (2026-11-18). The picker was 14 pills wrapping
-   under the bubble, taller than the reply on a phone. Now a sheet from the bottom: one row per tactic with a one-line hint, the
-   list scrolls, "just a feeling" and "never mind" stay pinned under it. Rows use the menu's spacing. */
-.flagsheet { position: fixed; inset: 0; z-index: 120; display: flex; align-items: flex-end; justify-content: center;
-  background: rgba(0, 0, 0, .55); backdrop-filter: blur(2px); font-family: "VT323", ui-monospace, monospace; }
-.fs-panel { width: min(34rem, 100%); max-height: min(78vh, 40rem); display: flex; flex-direction: column; background: var(--panel);
-  border-radius: var(--r) var(--r) 0 0; box-shadow: 0 -10px 40px #000b; padding-bottom: env(safe-area-inset-bottom); }
-.fs-head { display: flex; align-items: center; justify-content: space-between; flex: none; padding: .5rem 6px .2rem 16px; }
-.fs-head h2 { margin: 0; font-size: 1.3rem; font-weight: normal; letter-spacing: .04em; color: var(--text); }
-.fs-quote { flex: none; margin: 0 16px .5rem; padding-left: .6rem; border-left: 2px solid var(--rien); color: var(--rien-text);
-  font-size: 1rem; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.fs-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 8px;
-  border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-.fs-row { display: grid; width: 100%; gap: .1rem; padding: .55rem 8px; min-height: 3.4rem; text-align: left; background: transparent;
-  border: 0; border-radius: var(--r-sm); font: inherit; color: var(--text); }
-.fs-row + .fs-row { box-shadow: inset 0 1px 0 var(--surface-2); }  /* not a border: button:hover would colour it */
-.fs-name { font-size: 1.22rem; letter-spacing: .02em; }
-.fs-hint { font-size: .98rem; color: var(--dim); line-height: 1.15; }
-.fs-row:hover:not(:disabled), .fs-row:focus-visible { background: var(--surface); outline: 0; }
-.fs-row:hover:not(:disabled) .fs-name, .fs-row:focus-visible .fs-name { color: var(--accent); }
-.fs-pick.on { background: var(--surface-2); }
-.fs-pick.on .fs-name, .fs-feel.on { color: var(--accent); }
-.fs-pick:disabled { cursor: default; }
-.fs-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .6rem 16px .8rem; }
-.fs-foot .error { flex-basis: 100%; margin: 0; }
-.fs-foot .error:empty { display: none; }
-.fs-feel { flex: 1; min-height: 2.75rem; font: inherit; font-size: 1.1rem; color: var(--text); background: transparent;
-  border: 1px dashed var(--line); border-radius: var(--r-sm); }
-.fs-feel:hover:not(:disabled), .fs-feel:focus-visible { border-color: var(--accent); color: var(--accent); outline: 0; }
-.fs-never { min-height: 2.75rem; padding: 0 .8rem; font: inherit; font-size: 1.1rem; color: var(--dim); background: transparent; border: 0; }
-.fs-never:hover, .fs-never:focus-visible { color: var(--text); outline: 0; }
-@media (min-width: 700px) { .flagsheet { align-items: center; } .fs-panel { border-radius: var(--r); } }
-@keyframes fs-up { from { transform: translateY(24px); } to { transform: none; } }  /* slide only: a fade showed the chat through it */
-
-/* ================================================================ games fit the window (owner, 2026-11-18: "basic UI alignment
-   issues"). Every game sized its pieces from the width only, so in a short or wide window cards, dice and chests grew past the play
-   area and slid under the title and the controls. Measured by scripts/game_fit.py over 13 games and 7 window sizes: at least 35 of 91 combinations spilled (only the upright phone was clean). Now:
-   the play area is a size container and the big pieces follow its height too (cqh); a wide window puts the controls in a column
-   beside the play area; if something still cannot fit, the play area scrolls instead of overlapping. */
-.canvas-body.game { width: min(100%, 46rem); margin-inline: auto; }
-.g-stage { container-type: size; justify-content: safe center; overflow-y: auto; scrollbar-width: none; }
-.g-stage::-webkit-scrollbar { display: none; }
-.g-head { flex: none; }
-.g-foot { flex: none; }
-@media (min-aspect-ratio: 4/3) and (min-width: 640px) {
-  .canvas-body.game.has-pad { width: min(100%, 66rem); display: grid; grid-template-columns: minmax(0, 1fr) minmax(15rem, 21rem);
-    grid-template-rows: auto minmax(0, 1fr); column-gap: 2rem; row-gap: .5rem; }
-  .canvas-body.game.has-pad > .g-head { grid-column: 1 / -1; }
-  .canvas-body.game.has-pad > .g-stage { grid-column: 1; grid-row: 2; }
-  .canvas-body.game.has-pad > .g-foot { grid-column: 2; grid-row: 2; align-self: end; }
+/* ------------------------------------------------------------------ small screens */
+@media (max-width: 640px) {
+  .crt { padding: 0; }
+  .screen { border-radius: 0; box-shadow: none; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  .glass { display: none; }
+  .canvas-body { padding: .4rem .7rem .8rem; }
+  .bubble { max-width: 92%; }
+  .bubble.ai { max-width: calc(88% + var(--guard) * 8%); }
+  .bubble p, .composer textarea { font-size: 1.2rem; }
+  .bubble.ai p { font-size: calc(1.2rem + var(--guard) * .15rem); }
+  .answers { grid-template-columns: 1fr; }
+  .study-col .view-h { font-size: 1.8rem; }
+  .lesson-h { font-size: 1.9rem; }
+  .lr-title { font-size: 1.4rem; }
 }
-
-/* rock paper scissors, split or steal: the drawn hands and bags follow the height */
-.game .rps-ico { width: clamp(2.6rem, 30cqh, 6.5rem); height: clamp(2.6rem, 30cqh, 6.5rem); }
-.game .rps-q, .game .ss-q { font-size: clamp(1.8rem, 16cqh, 3.4rem); }
-.game .rps-side, .game .ss-side { padding-block: clamp(.3rem, 3cqh, .8rem); }
-.game .ss-art { width: clamp(2.6rem, 28cqh, 6rem); height: clamp(2.6rem, 28cqh, 6rem); }
-.game .ss-stage, .game .rps-arena { gap: clamp(.3rem, 2.5cqh, .8rem); }
-
-/* poker: two rows of cards, the table as wide as the height allows (card = 5:7, plus the labels and the verdict) */
-.game .ptable { width: min(100%, calc((100cqh - 7.5rem) * 1.785 + 1.6rem)); margin-inline: auto; gap: clamp(.3rem, 2.5cqh, .9rem); }
-
-/* liar's dice: the dice and the big bid follow the height; the face picker's dice stay die-sized */
-.game .ld { --die: clamp(1.7rem, 9cqh, 3.2rem); gap: clamp(.25rem, 2.2cqh, 1rem); }
-.game .ld .ld-die { width: var(--die); height: var(--die); }
-.game .ld-dice { min-height: var(--die); }
-.game .ld-big .n { font-size: clamp(2rem, 15cqh, 5.5rem); }
-.game .ld-bigdie { width: clamp(1.8rem, 13cqh, 5rem); height: clamp(1.8rem, 13cqh, 5rem); }
-.game .ld-bid { padding: 0; }
-.game .ld-status { min-height: 1.3em; }
-.game .ld-face .ld-die { width: min(100%, 3rem); height: auto; }
-.game .ld-face { min-height: 2.8rem; }
-
-/* battleship: the grid is a square as big as the area allows; cells stay tappable */
-.game .bs-grid { width: min(100%, 24rem, calc(100cqh - 3.2rem)); }
-.game .bs-cell { min-width: 0; min-height: 0; }
-
-/* code-breaker: ten rows of pegs share the height */
-.game .cb-board { --peg: clamp(.8rem, calc((100cqh - 7rem) / 10 - .3rem), 2.2rem); gap: clamp(.1rem, .6cqh, .25rem); }
-.game .cb-board .cb-peg { width: var(--peg); height: var(--peg); font-size: calc(var(--peg) * .55); }
-.game .cb-board .cb-peg.c2 { padding-top: calc(var(--peg) * .25); }
-.game .cb-board .cb-row { gap: clamp(.6rem, 3cqh, 1.4rem); padding-block: 0; }
-.game .cb-board .cb-pegs { gap: calc(var(--peg) * .22); }
-.game .cb-board .cb-row, .game .cb-board .cb-fbslot { line-height: 1; }  /* the slot was a 31px text line, taller than the pegs */
-.game .cb-board .cb-fbslot { display: inline-flex; align-items: center; }
-.game .cb-board .cb-fb { grid-template-columns: repeat(2, calc(var(--peg) * .38)); gap: 2px; }
-.game .cb-board .cb-fb i { width: calc(var(--peg) * .38); height: calc(var(--peg) * .38); }
-
-/* Rien says: the instruction and the word shrink with the height */
-.game .rs { gap: clamp(.3rem, 3cqh, .9rem); padding: 0; }
-.game .rs-said { font-size: clamp(1.4rem, 12cqh, 2.3rem); min-height: 2.2em; }
-.game .rs-word { font-size: clamp(2rem, 18cqh, 4rem); }
-.game .rs-feedback { font-size: clamp(1rem, 7cqh, 1.4rem); }
-@media (max-height: 700px) { .game .rs-pad { min-height: 4.2rem; } .game .rs-pads { gap: .5rem; } }
-
-/* dollar auction */
-.game .au-stage { gap: clamp(.3rem, 3cqh, .9rem); }
-.game .au-bid { font-size: clamp(2rem, 18cqh, 4rem); }
-.game .au-side { padding-block: clamp(.3rem, 3cqh, 1rem); }
-.game .au-info { min-height: 2.4em; }
-
-/* cancel the subscription: the small print sits closer on short screens */
-@media (max-height: 760px) { .game .cx-links { margin-top: .5rem; } .game .cx { gap: .5rem; } .game .cx-body { gap: .6rem; } }
-
-/* mimic chests: three chests as wide as the height allows (a chest is about 6:5 plus its padding) */
-.game .mc-stage { gap: clamp(.3rem, 3cqh, 1rem); }
-.game .mc-row { width: min(100%, calc((100cqh - 3.5rem) * 3.3)); }
-.game .mc-slot { padding-block: clamp(.2rem, 2cqh, .8rem); }
-@media (max-height: 700px) { .game .mc-btn { min-height: 3.4rem; } }
-.game .ld-row { align-items: center; }  /* both hands centred, under the centred bid */
-.game .dt-count { font-size: clamp(3rem, 40cqh, 9rem); }
-.game .hm-slot { min-width: 0; font-size: clamp(1.3rem, 6.5cqw, 2.4rem); }  /* long words shrink instead of spilling */
-@media (min-aspect-ratio: 4/3) and (min-width: 640px) { .canvas-body.game.has-pad { width: min(100%, 76rem); } }
-
-/* very short windows (a phone on its side): title and score share a line, and the pads tighten */
 @media (max-height: 480px) {
-  .canvas-body.game { padding-top: .3rem; padding-bottom: .3rem; gap: .3rem; }
-  .game .g-head { flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: 1.2rem; row-gap: 0; }
-  .game .g-head .director { flex-basis: 100%; margin: 0; }
-  .game .g-foot { padding-bottom: calc(.3rem + env(safe-area-inset-bottom)); }
-  .game .hm-key { min-height: 2.3rem; font-size: 1.15rem; }
-  .game .hm-keys { gap: .25rem; }
-  .game .hm-stage { gap: .4rem; }
-  .game .au-info { min-height: 0; font-size: 1.05rem; }
-  .game .cx h3 { font-size: 1.25rem; }
-  .game .cx-big { min-height: 2.75rem; }
-  .game .cx { gap: .3rem; padding-block: 0; }
-  .game .cx-note { min-height: 1.2em; font-size: 1rem; }
-  .game .ld-who, .game .ld-label { font-size: .85rem; }
-  .game .ld-status { font-size: .95rem; }
-  .game .ld .ld-big .n { font-size: clamp(1.7rem, 15cqh, 5.5rem); }
-  .game .cx-links { margin-top: 0; }
-  .game .cx-links .cx-quiet { font-size: .85rem; min-height: 2.2rem; padding: .1rem .35rem; }
-  .canvas .bar { min-height: 2.5rem; padding-block: .1rem; }  /* every screen: the bar takes less of a short window */
-  .game .cx-brand { font-size: 1.15rem; }
-  .game .cx-body { gap: .4rem; }
-  .game .cx-sub { font-size: 1rem; }
-  .game .ld { --die: clamp(1.3rem, 9cqh, 3.2rem); gap: .2rem; }
-  .game .ld-step, .game .ld-actions button { min-height: 2.8rem; }
+  .canvas .bar { min-height: 2.6rem; padding-block: .1rem; }
 }
 
-/* ================================================================ the hunted maze (2026-11-18, spec .kiro/specs/hunted-maze) */
-.m-top .m-hp .pips i { width: .6rem; height: .6rem; }
-.m-door { display: inline-flex; align-items: center; gap: .35rem; color: var(--rien); }
-.m-arrow { width: 1.1rem; height: 1.1rem; transition: transform .2s ease-out; }
-.mbtn.fire { color: var(--warn); }
-.mbtn.fire .icon { color: var(--warn); }
-/* hit: one red fade from the edges (once per hit, never a flash) */
-.m-hurt { position: absolute; inset: 0; pointer-events: none; z-index: 1; opacity: 0;
-  box-shadow: inset 0 0 90px 30px rgba(255, 59, 59, .55); }
-.m-hurt.on { animation: m-hurt .9s ease-out 1; }
-@keyframes m-hurt { from { opacity: 1; } to { opacity: 0; } }
-/* aimed at: a steady red band on that side of the screen while the aim lasts (s0 ahead, s1 right, s2 behind, s3 left) */
-.m-threat { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
-.m-threat.s0 { box-shadow: inset 0 26px 22px -16px rgba(255, 59, 59, .8); }
-.m-threat.s1 { box-shadow: inset -26px 0 22px -16px rgba(255, 59, 59, .8); }
-.m-threat.s2 { box-shadow: inset 0 -26px 22px -16px rgba(255, 59, 59, .8); }
-.m-threat.s3 { box-shadow: inset 26px 0 22px -16px rgba(255, 59, 59, .8); }
-@media (prefers-reduced-motion: reduce) { .m-arrow { transition: none; } }
+/* ---------------------------------------------------------------- Analyse */
+.an textarea { font: inherit; font-size: 1.2rem; line-height: 1.3; min-height: 12rem; resize: vertical; }
+.an-row { display: flex; align-items: center; gap: .7rem; flex-wrap: wrap; margin: .6rem 0; }
+.an-row .primary { margin-left: auto; }
+.an-count { color: var(--dim); font-size: 1.05rem; }
+.an-count.over { color: var(--rien); }
+.an-file-input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; opacity: 0; }
+.an-file { cursor: pointer; }
+.an-row:has(.an-file-input:focus-visible) .an-file { outline: 2px solid var(--me); outline-offset: 2px; }
+.an-note { display: flex; gap: .5rem; align-items: flex-start; color: var(--dim); font-size: 1.05rem; }
+.an-note svg { flex: none; width: 1.1rem; height: 1.1rem; margin-top: .15rem; }
+.an-out { margin-top: 1rem; }
+.an-h { font-size: 1.5rem; margin: 1.2rem 0 .5rem; }
+.an-sum { font-size: 1.2rem; }
+.an-find { background: var(--surface); border-radius: var(--r-sm); padding: .6rem .9rem; margin: .6rem 0; }
+.an-find p { margin: .3rem 0; }
+.an-label { display: flex; gap: .6rem; align-items: baseline; flex-wrap: wrap; }
+.an-tag { background: var(--rien-bg); color: var(--rien); border-radius: 999px; padding: 0 .6rem; }
+.an-who { color: var(--dim); }
+.an-other { color: var(--dim); }
 
-/* ================================================================ arcade levels (2026-11-18): five per game, the cheating never fades */
-.end .badge { font-size: .95rem; letter-spacing: .06em; color: var(--dim); }
-.item[aria-current="page"] .end .badge { color: var(--accent); }
-.g-title .g-level { margin-left: .8rem; color: var(--dim); letter-spacing: .14em; font-size: .9em; }
-.lv-pick { display: grid; grid-template-columns: 3rem 1fr 3rem; align-items: center; gap: .4rem; max-width: 20rem; margin: .8rem auto .2rem; }
-.lv-pick .iconbtn { min-height: 3rem; }
-.lv-pick .iconbtn:disabled { opacity: .25; }
-.lv-name { margin: 0; font-size: 1.3rem; letter-spacing: .2em; color: var(--accent); }
-.lv-rule { margin: 0 auto 1rem; max-width: 24rem; color: var(--dim); font-size: 1.05rem; }
-.endcard .level-note { margin: 0 0 .5rem; color: var(--accent); letter-spacing: .12em; text-transform: uppercase; font-size: .95rem; }
+/* ---------------------------------------------------------------- reveal: engine v2 pages (what it weighed, its notes, its guesses) */
+.v2-card { background: var(--surface); border-radius: var(--r-sm); padding: .7rem .9rem; margin: .7rem 0; }
+.v2-turn { color: var(--dim); font-size: 1.05rem; margin: 0 0 .2rem; }
+.v2-sum { margin: 0 0 .5rem; }
+.opts { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.opt { border-left: 3px solid var(--line); padding: .3rem 0 .3rem .7rem; }
+.opt.chosen { border-left-color: var(--rien); }
+.opt.barred { opacity: .75; }
+.opt p { margin: .15rem 0; }
+.opt-h { display: flex; gap: .5rem; align-items: baseline; flex-wrap: wrap; }
+.opt-tag { background: var(--rien-bg); color: var(--rien); border-radius: 999px; padding: 0 .55rem; font-size: .95rem; }
+.opt-tag.no { background: var(--surface-2, var(--line)); color: var(--dim); }
+.opt-point { font-size: 1.15rem; }
+.opt-pred, .opt-why { color: var(--dim); font-size: 1.05rem; }
+.meters { display: grid; gap: .3rem; margin: .3rem 0 .6rem; }
+.meter { display: grid; grid-template-columns: minmax(7rem, auto) 1fr 3rem; gap: .6rem; align-items: center; font-size: 1rem; color: var(--dim); }
+.meter-bar { height: .45rem; border-radius: 999px; background: var(--line); overflow: hidden; }
+.meter-fill { display: block; height: 100%; width: var(--v, 0%); background: var(--me); }
+.meter.risk .meter-fill { background: var(--rien); }
+.meter-n { text-align: right; }
+.notes { display: grid; gap: .5rem; }
+.note-h { color: var(--dim); font-size: 1rem; margin: 0 0 .2rem; }
+.chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .35rem; }
+.chip.note { background: var(--me-bg); color: var(--text); border-radius: var(--r-sm); font-size: 1.05rem; }
+.pred-big { display: flex; align-items: baseline; gap: .8rem; flex-wrap: wrap; margin-bottom: .5rem; }
+.vs { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
+.vs blockquote { margin: 0; }
+.vs-col.you blockquote { border-left-color: var(--me); }
+@media (max-width: 520px) { .vs { grid-template-columns: 1fr; } .meter { grid-template-columns: 6.5rem 1fr 2.6rem; } }

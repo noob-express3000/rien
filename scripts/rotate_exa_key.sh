@@ -5,7 +5,7 @@
 #   scripts/rotate_exa_key.sh                      # prompts, input hidden
 #   pbpaste | scripts/rotate_exa_key.sh            # or pipe it in
 #
-# Afterwards: revoke the OLD key in the Exa dashboard (this script cannot), then run `python scripts/simulate.py --turns 5`
+# Afterwards: revoke the OLD key in the Exa dashboard (this script cannot), then run `python scripts/live_full_check.py`
 # and check that a topic-research source shows up in a reveal.
 set -euo pipefail
 SECRET="${EXA_SECRET_NAME:-RIEN_EXA}"

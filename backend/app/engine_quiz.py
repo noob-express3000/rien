@@ -1,4 +1,4 @@
-"""Quiz and games activity inside a session: live rounds, card results, and game results, all as recorded events.
+"""Study activity inside a session: live quiz rounds and card results, as recorded events.
 
 A mixin like the others: it relies on the attributes Engine sets in __init__. Nothing here changes how the chat works.
 """
@@ -7,32 +7,38 @@ from __future__ import annotations
 
 import random
 
-from . import games, quiz, safety
+from . import library, quiz, safety
 from .engine_common import EngineError
 from .folding import fold_events
 from .models import EventType, SessionState, SessionStatus, Speaker, Tactic, TacticChoice
 from .providers import GuardrailBlocked, ProviderError
 
-QUIZ_LIMIT = 40  # live quiz rounds per session: each is a writer-model call, and arcade sessions need no agreement
+QUIZ_LIMIT = 40  # live quiz rounds per session: each is a writer-model call, and study sessions need no agreement
+TUTOR_LIMIT = 40  # tutor answers per session, for the same reason
+TUTOR_WORDS = 220  # an answer longer than this is cut at a sentence
+TUTOR_REFUSED = ("I won't go there. Ask me how a tactic works, why a bias catches people, or how to spot a scam, "
+                 "and I'll explain.")
 
 
 class QuizMixin:
     _rng = random.Random()
 
     def _play_session(self, session_id: str):
-        """Games and training run under a consented chat (results go into its reveal) or under an arcade-only session."""
+        """Study runs under a study-only session (or, as before, a consented live chat, whose reveal then counts the results)."""
         session = self.get_session(session_id)
-        if session.status == SessionStatus.ARCADE or (session.status == SessionStatus.ACTIVE and session.consent_at):
+        if session.status in (SessionStatus.STUDY, SessionStatus.ARCADE) or (session.status == SessionStatus.ACTIVE and session.consent_at):
             return session
         raise EngineError(409, "session_not_active", "this needs an active session")
 
     def quiz_round(self, session_id: str) -> dict:
-        """A live round: RIEN writes a short message with a secret tactic; the participant names it. Under an arcade-only
+        """A live round: RIEN writes a short message with a secret tactic; the participant names it. Under a study-only
         session there is no chat, so the writer gets a blank stand-in context: nothing about the person is sent."""
         session = self._play_session(session_id)
         events = self.store.list_events(session_id)
         if sum(1 for e in events if e.event_type == EventType.QUIZ_ROUND) >= QUIZ_LIMIT:
             raise EngineError(429, "quiz_limit", "that is enough rounds for one session")
+        self.require_budget(session)
+        self.charge(session.participant_code_hash, "quiz")
         topic_item = self._rng.choice(self.catalogue.items) if self.catalogue.items else None
         topic = topic_item.probe if topic_item else "how people spend their evenings"
         turns = self.store.list_turns(session_id)
@@ -77,42 +83,69 @@ class QuizMixin:
                            {"round_id": round_id, "guess": guess, "answer": answer, "correct": correct})
         return {"correct": correct, "answer": answer, "explanation": explain(answer)}
 
-    def game_params(self, session_id: str, game: str) -> dict:
-        """A game's fixed settings. Plain code; the AI never runs per frame. The odds come from the level, in the browser."""
-        self._play_session(session_id)
-        if game not in games.GAMES:
-            raise EngineError(404, "no_such_game", "unknown game")
-        return games.director_params(game)
-
-    def game_move(self, session_id: str, game: str, body) -> dict:
-        """One live move from the game model, from the game state only (never the chat). The browser asks ahead of time, so
-        nobody waits on it; on any failure, or past the per-session cap, it answers source="code" and the plain code plays."""
-        self._play_session(session_id)
-        if game not in games.GAMES:
-            raise EngineError(404, "no_such_game", "unknown game")
-        if not games.uses_model(game):  # a code-only game: nothing to ask
-            return {"source": "code"}
+    def tutor(self, session_id: str, text: str, history: list[dict]) -> dict:
+        """Study's tutor: Rien with the persuasion engine off, answering from the library. Nothing about any chat is sent, and the
+        question and answer are not stored: only their sizes, the topics used and the cost (for the session cap)."""
+        session = self._play_session(session_id)
         events = self.store.list_events(session_id)
-        if sum(1 for e in events if e.event_type == EventType.GAME_MOVE) >= games.MOVE_LIMIT:
-            return {"source": "code"}
-        state = body.model_dump()
+        if sum(1 for e in events if e.event_type == EventType.TUTOR) >= TUTOR_LIMIT:
+            raise EngineError(429, "tutor_limit", "that is enough questions for one session")
+        text = safety.strip_emoji(" ".join(text.split()))[:600]
+        if not text:
+            raise EngineError(422, "empty", "ask something")
+        self.require_budget(session)
+        self.charge(session.participant_code_hash, "tutor")
+        usages = []
         try:
-            raw, usage = self.provider.play_game(game, state)
-        except ProviderError:
-            return {"source": "code"}
-        move = games.clean_move(game, raw if isinstance(raw, dict) else {}, state)
-        self.events.append(session_id, EventType.GAME_MOVE,
-                           {"game": game, "state": state, "move": move, "usage": self._usage_payload([usage])})
-        return {"source": "model", **move}
+            blocked, u = self.provider.check_input(text)
+            if u:
+                usages.append(u)
+        except ProviderError as e:
+            raise EngineError(503, "tutor_unavailable", "the tutor is not available just now; try again") from e
+        notes, out = [], TUTOR_REFUSED
+        if not blocked:
+            recent = " ".join(t["text"] for t in history[-2:])
+            notes = library.search(self.s.knowledge_dir, f"{text} {text} {recent}")  # the question counts double
+            try:
+                out, u = self.provider.tutor(text, history[-6:], notes)
+                usages.append(u)
+                out = _trim(safety.strip_emoji(out.strip()), TUTOR_WORDS) or TUTOR_REFUSED
+            except GuardrailBlocked:
+                out = TUTOR_REFUSED
+            except ProviderError as e:
+                raise EngineError(503, "tutor_unavailable", "the tutor is not available just now; try again") from e
+        topics = [n["id"] for n in notes]
+        self.events.append(session_id, EventType.TUTOR, {"chars_in": len(text), "chars_out": len(out), "blocked": blocked,
+                                                         "topics": topics, "usage": self._usage_payload(usages)})
+        return {"text": out, "topics": topics}
 
-    def game_result(self, session_id: str, body) -> dict:
-        self._play_session(session_id)
-        if body.game not in games.GAMES:
-            raise EngineError(404, "no_such_game", "unknown game")
-        params = self.game_params(session_id, body.game)
-        payload = {**body.model_dump(), "params": params, "ticker": [t[:80] for t in body.ticker]}
-        ev = self.events.append(session_id, EventType.GAME, payload)
-        return {"recorded": True, "event_id": ev.event_id}
+    def analyse(self, session_id: str, text: str) -> dict:
+        """Analyse a pasted chat. Nothing is stored: the log keeps sizes, the labels found, what code dropped, and the cost."""
+        from . import analyse as an
+
+        session = self._play_session(session_id)
+        events = self.store.list_events(session_id)
+        if sum(1 for e in events if e.event_type == EventType.ANALYSIS) >= an.ANALYSE_LIMIT:
+            raise EngineError(429, "analyse_limit", "that is enough analyses for one session")
+        text = text.replace("\r\n", "\n").strip()
+        if not text:
+            raise EngineError(422, "empty", "paste a chat first")
+        if len(text) > an.MAX_CHARS:
+            raise EngineError(413, "too_long", f"that is {len(text):,} characters; trim it to {an.MAX_CHARS:,} and try again")
+        self.require_budget(session)
+        self.charge(session.participant_code_hash, "analyse")
+        masked = an.mask(text)
+        chat, aliases = an.pseudonymise(masked)  # names never reach the model; they are put back below, in memory only
+        try:
+            raw, u = self.provider.analyse_chat(chat, an.labels_for_prompt())
+        except ProviderError as e:
+            raise EngineError(503, "analyse_unavailable", "the analysis is not available just now; try again") from e
+        result, dropped = an.clean(raw, chat)
+        result = an.restore(result, aliases)
+        self.events.append(session_id, EventType.ANALYSIS, {
+            "chars_in": len(text), "masked": masked != text, "findings": len(result["findings"]),
+            "labels": [f["label"] for f in result["findings"]], "dropped": dropped, "usage": self._usage_payload([u])})
+        return {**result, "masked": masked != text}
 
     def quiz_cards(self, session_id: str, results: list[dict]) -> dict:
         """Card results (fixed cards, answered in the browser) recorded so the reveal and the rating can use them."""
@@ -129,6 +162,16 @@ class QuizMixin:
         if rows:
             self.events.append(session_id, EventType.QUIZ_CARDS, {"results": rows})
         return {"recorded": len(rows)}
+
+
+def _trim(text: str, words: int) -> str:
+    """At most `words` words, cut after the last full sentence that fits."""
+    parts = text.split()
+    if len(parts) <= words:
+        return text
+    cut = " ".join(parts[:words])
+    end = max(cut.rfind(". "), cut.rfind("? "), cut.rfind("! "))
+    return cut[: end + 1] if end > 0 else cut + "…"
 
 
 def explain(tactic: str) -> str:

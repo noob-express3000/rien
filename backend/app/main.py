@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import os
+import re
 from pathlib import Path
 
 from fastapi import FastAPI, Request
@@ -12,6 +14,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from mangum import Mangum
 
+from . import invites
 from .config import Settings
 from .engine import Engine, EngineError
 from .providers import FakeProvider, Provider
@@ -44,9 +47,9 @@ def build_store(s: Settings) -> Store:
 
         return DynamoS3Store(s)
     store = InMemoryStore()
-    # Local demo only: pre-seed invite codes, e.g. DEV_INVITE_CODES=demo-1,demo-2
+    # Local demo only: pre-seed reusable tester codes, e.g. DEV_INVITE_CODES=demo-1,demo-2
     for code in filter(None, os.environ.get("DEV_INVITE_CODES", "").split(",")):
-        store.add_invite(hash_code(code, s.invite_pepper))
+        store.add_pass(hash_code(invites.canonical(code), s.invite_pepper), "pass")
     return store
 
 
@@ -62,12 +65,40 @@ def build_provider(s: Settings) -> Provider:
     return FakeProvider()
 
 
+def build_invoker(s: Settings, engine: Engine):
+    """How a background turn is started: another invocation of this same Lambda in AWS, a thread everywhere else."""
+    fn_name = os.environ.get("AWS_LAMBDA_FUNCTION_NAME")
+    if s.storage == "aws" and fn_name:
+        import boto3
+
+        client = boto3.client("lambda", region_name=s.aws_region)
+
+        def invoke(session_id: str, turn_id: str, text: str) -> None:
+            client.invoke(FunctionName=fn_name, InvocationType="Event",  # asynchronous: returns at once
+                          Payload=json.dumps({"rien_worker": "turn", "session_id": session_id, "turn_id": turn_id, "text": text}).encode())
+
+        return invoke
+    import threading
+
+    def run_in_thread(session_id: str, turn_id: str, text: str) -> None:
+        threading.Thread(target=engine.run_turn_job, args=(session_id, turn_id, text), daemon=True).start()
+
+    return run_in_thread
+
+
 def create_app(
     settings: Settings | None = None, store: Store | None = None, provider: Provider | None = None
 ) -> FastAPI:
     s = settings or Settings.from_env()
     app = FastAPI(title="rien", docs_url=None, redoc_url=None, openapi_url=None)
-    app.state.engine = Engine(s, store or build_store(s), provider or build_provider(s))
+    engine_cls = Engine
+    if s.engine == "v2":
+        from .engine_v2 import EngineV2
+
+        engine_cls = EngineV2
+    app.state.engine = engine_cls(s, store or build_store(s), provider or build_provider(s))
+    if s.async_turns:
+        app.state.engine.invoker = build_invoker(s, app.state.engine)
 
     if s.allowed_origins:
         app.add_middleware(
@@ -94,6 +125,8 @@ def create_app(
         resp.headers.setdefault("Content-Security-Policy", API_CSP if path.startswith("/v1/") else APP_CSP)
         if path.startswith("/v1/"):
             resp.headers.setdefault("Cache-Control", "no-store")
+            if build:  # the page compares this with its own script name and offers a reload after a deploy (api.ts)
+                resp.headers.setdefault("X-Rien-Build", build)
         elif path.startswith("/assets/"):  # Vite names these by content hash, so they never change
             resp.headers.setdefault("Cache-Control", "public, max-age=31536000, immutable")
         else:  # index.html and the rest: always revalidate (the Lambda zip stamps files 1980, which browsers cache for years)
@@ -108,6 +141,9 @@ def create_app(
         here.parents[1] / "frontend" / "dist",  # Lambda bundle layout: app/main.py
     ]
     dist = next((c for c in candidates if c.is_dir()), candidates[0])
+    index = dist / "index.html"
+    found = re.search(r"assets/(index-[\w-]+\.js)", index.read_text()) if index.is_file() else None
+    build = found.group(1) if found else ""  # the hashed name of the page's script: it changes with every frontend build
     intro = dist / "intro.mp4"  # optional: the owner's Dr. Nefarious intro, dropped into frontend/public/
 
     @app.get("/v1/intro")
@@ -145,6 +181,9 @@ def handler(event, context):  # AWS Lambda entry point: app.main.handler
     if _handler is None:
         app = app or _lambda_app()
         _handler = Mangum(app, lifespan="off")
+    if isinstance(event, dict) and event.get("rien_worker") == "turn":  # a background turn started by the API function
+        app.state.engine.run_turn_job(event["session_id"], event["turn_id"], event["text"])
+        return {"worker": "done"}
     if _is_scheduled_purge(event):
         from datetime import timedelta
 

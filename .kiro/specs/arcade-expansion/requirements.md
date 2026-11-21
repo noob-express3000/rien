@@ -1,3 +1,5 @@
+> **Superseded (2026-11-19).** The arcade was removed at the owner's request, so this spec no longer describes the code. It is kept as a record; see `DECISIONS.md` ("Final batch").
+
 # Requirements — Arcade expansion
 
 > **Superseded in part (2026-11-18):** the Seven Rooms campaign (Requirement 4), the director's cut and hard mode were removed; the hunted maze replaces them and now unlocks the themes. See `.kiro/specs/hunted-maze/`.

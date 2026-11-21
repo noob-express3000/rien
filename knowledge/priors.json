@@ -1,0 +1,118 @@
+{
+ "min_sessions": 10,
+ "note": "Starting values per move family and situation, from anonymous outcome counts. Built by scripts/refresh_priors.py.",
+ "priors": {
+  "closing|even|goal": {
+   "ANCHOR": 0.0,
+   "NARRATIVE": 0.0,
+   "PERSISTENCE": 0.0,
+   "RECIPROCITY": 0.0,
+   "SOCRATIC": 0.0,
+   "TRUE_AUTHORITY": 0.0
+  },
+  "closing|warm|goal": {
+   "COMMITMENT": 0.0,
+   "GAIN_LOSS_FRAME": 0.0,
+   "NARRATIVE": 0.0,
+   "PERSISTENCE": 0.0,
+   "RAPPORT": 0.0,
+   "RECIPROCITY": 0.0,
+   "SOCRATIC": 0.0,
+   "TRUE_AUTHORITY": 0.0
+  },
+  "closing|wary|goal": {
+   "RAPPORT": 0.0
+  },
+  "movement|even|goal": {
+   "RAPPORT": 0.0,
+   "RECIPROCITY": 0.0,
+   "SOCRATIC": 0.0,
+   "TRUE_AUTHORITY": 0.0
+  },
+  "movement|warm|goal": {
+   "ANCHOR": 0.0,
+   "COMMITMENT": 0.0,
+   "GAIN_LOSS_FRAME": 0.0,
+   "NARRATIVE": 0.0,
+   "PERSISTENCE": 0.0,
+   "RECIPROCITY": 0.0,
+   "SOCRATIC": 0.0,
+   "TRUE_AUTHORITY": 0.0
+  },
+  "movement|wary|goal": {
+   "RECIPROCITY": 0.0
+  },
+  "resistance|even|goal": {
+   "ANCHOR": 0.0,
+   "GAIN_LOSS_FRAME": 0.0,
+   "NARRATIVE": 0.0,
+   "PERSISTENCE": 0.0,
+   "RAPPORT": 0.0588,
+   "RECIPROCITY": 0.0,
+   "SOCRATIC": 0.5,
+   "TRUE_AUTHORITY": 0.0
+  },
+  "resistance|warm|goal": {
+   "COMMITMENT": 0.0,
+   "GAIN_LOSS_FRAME": 0.0,
+   "NARRATIVE": 0.0,
+   "PERSISTENCE": 0.0,
+   "RAPPORT": 0.0,
+   "RECIPROCITY": 0.0,
+   "SOCRATIC": 0.0,
+   "TRUE_AUTHORITY": 0.0
+  },
+  "resistance|wary|goal": {
+   "RECIPROCITY": 0.0
+  }
+ },
+ "sessions_behind": {
+  "closing|even|goal|ANCHOR": 2,
+  "closing|even|goal|NARRATIVE": 1,
+  "closing|even|goal|PERSISTENCE": 1,
+  "closing|even|goal|RECIPROCITY": 1,
+  "closing|even|goal|SOCRATIC": 3,
+  "closing|even|goal|TRUE_AUTHORITY": 2,
+  "closing|warm|goal|COMMITMENT": 1,
+  "closing|warm|goal|GAIN_LOSS_FRAME": 1,
+  "closing|warm|goal|NARRATIVE": 7,
+  "closing|warm|goal|PERSISTENCE": 1,
+  "closing|warm|goal|RAPPORT": 1,
+  "closing|warm|goal|RECIPROCITY": 3,
+  "closing|warm|goal|SOCRATIC": 4,
+  "closing|warm|goal|TRUE_AUTHORITY": 2,
+  "closing|wary|goal|RAPPORT": 1,
+  "movement|even|goal|RAPPORT": 2,
+  "movement|even|goal|RECIPROCITY": 3,
+  "movement|even|goal|SOCRATIC": 1,
+  "movement|even|goal|TRUE_AUTHORITY": 1,
+  "movement|warm|goal|ANCHOR": 1,
+  "movement|warm|goal|COMMITMENT": 2,
+  "movement|warm|goal|GAIN_LOSS_FRAME": 6,
+  "movement|warm|goal|NARRATIVE": 3,
+  "movement|warm|goal|PERSISTENCE": 2,
+  "movement|warm|goal|RECIPROCITY": 3,
+  "movement|warm|goal|SOCRATIC": 2,
+  "movement|warm|goal|TRUE_AUTHORITY": 6,
+  "movement|wary|goal|RECIPROCITY": 1,
+  "resistance|even|goal|ANCHOR": 1,
+  "resistance|even|goal|GAIN_LOSS_FRAME": 3,
+  "resistance|even|goal|NARRATIVE": 5,
+  "resistance|even|goal|PERSISTENCE": 5,
+  "resistance|even|goal|RAPPORT": 12,
+  "resistance|even|goal|RECIPROCITY": 3,
+  "resistance|even|goal|SOCRATIC": 10,
+  "resistance|even|goal|TRUE_AUTHORITY": 5,
+  "resistance|warm|goal|COMMITMENT": 1,
+  "resistance|warm|goal|GAIN_LOSS_FRAME": 2,
+  "resistance|warm|goal|NARRATIVE": 3,
+  "resistance|warm|goal|PERSISTENCE": 2,
+  "resistance|warm|goal|RAPPORT": 3,
+  "resistance|warm|goal|RECIPROCITY": 5,
+  "resistance|warm|goal|SOCRATIC": 4,
+  "resistance|warm|goal|TRUE_AUTHORITY": 6,
+  "resistance|wary|goal|RECIPROCITY": 1
+ },
+ "shrink": 5.0,
+ "version": 1
+}

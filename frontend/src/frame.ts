@@ -1,9 +1,12 @@
 // The permanent frame: a full-screen canvas under one quiet top bar (the menu button, the view's own label, and Exit in the
-// chat). The menu is the only navigation: every place in the app is one item in it, so no view carries its own back button.
-import { api, ApiError, saved, type Saved, type Status } from "./api";
+// chat). The menu is the only navigation. It is one path, in order (owner, 2026-11-18): Chat, then The reveal, then Study.
+// The reveal opens once a chat has ended; Study opens once you have been through a reveal. Opening either during a live chat
+// asks first, because it ends the chat.
+import { ApiError, api, saved, type Saved, type Status } from "./api";
 import { clear, el } from "./dom";
 import { icon, type IconName } from "./icon";
 import { sound } from "./sound";
+import { DEFAULT_THEME, THEMES, type Theme } from "./themes";
 
 const root = document.getElementById("app") as HTMLElement;
 export const ENDED: Status[] = ["DEBRIEFING", "EXITED", "COMPLETED"];
@@ -11,18 +14,11 @@ export const ENDED: Status[] = ["DEBRIEFING", "EXITED", "COMPLETED"];
 /** Set by main.ts, so the frame's menus can open views without importing them (no import cycle). */
 export const routes: {
   consent: () => Promise<void>;
-  reveal: (s: Saved, anchor?: string) => Promise<void>;
-  quiz: (mode: "study" | "cards" | "chat") => Promise<void>;
+  reveal: (s: Saved) => Promise<void>;
+  study: () => Promise<void>;
+  analyse: () => Promise<void>;
   resume: () => Promise<void>;
-  game: (id: string) => Promise<void>;
-  /** The arcade's games, found by arcade/index.ts; the frame only lists them. */
-  games: () => ReadonlyArray<{ id: string; title: string }>;
-  /** A game's level badge for the menu ("L2", "5/5"), or "" for a game without levels. */
-  badge: (id: string) => string;
-  /** True once the maze is cleared: unlocks the colour themes. */
-  unlocked: () => boolean;
-} = { consent: async () => {}, reveal: async () => {}, quiz: async () => {}, resume: async () => {}, game: async () => {},
-  games: () => [], badge: () => "", unlocked: () => false };
+} = { consent: async () => {}, reveal: async () => {}, study: async () => {}, analyse: async () => {}, resume: async () => {} };
 
 // Browsers only allow audio after a gesture; any click (e.g. after a reload) unlocks it.
 document.addEventListener("pointerdown", () => sound.unlock(), { once: false, passive: true });
@@ -32,58 +28,102 @@ document.addEventListener("click", (ev) => {
   if (b && !(b as HTMLButtonElement).disabled) sound.click();
 }, true);
 
-type Group = "CONVERSE" | "ARCADE" | "TRAINING" | "INTEL";
-const GROUP_ICON: Record<Group, IconName> = { CONVERSE: "chat", ARCADE: "arcade", TRAINING: "training", INTEL: "intel" };
-/** A menu row. `icon` sits in the row's icon column (left empty when there is none, so every name starts at the same edge);
- *  `locked` shows a lock at the end of the row. No notes under names: they made the rows uneven. */
-interface Item { key: string; label: string; icon?: IconName; locked?: boolean; badge?: string; run?: () => void }
-/** Menu names in sentence case ("Rock paper scissors"); views keep their own headings. */
-const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
+export type Place = "chat" | "reveal" | "study" | "analyse";
 
-const ui: { s: Saved | null; status: Status | null; group: Group; here: string; exit: (() => void) | null } =
-  { s: null, status: null, group: "CONVERSE", here: "chat", exit: null };
+const ui: { s: Saved | null; status: Status | null; here: Place; exit: ((then?: () => void) => Promise<void>) | null } =
+  { s: null, status: null, here: "chat", exit: null };
 
 const canvas = el("section", { class: "pane canvas" });
 
-/** Views say where they are, so the menu can mark it and open on the right group. */
-export function at(group: Group, here: string): void { ui.group = group; ui.here = here; }
+/** Views say where they are, so the menu can mark it. */
+export function at(here: Place): void { ui.here = here; }
 
-function items(g: Group): Item[] {
-  const s = ui.s;
-  const ended = !!ui.status && ENDED.includes(ui.status);
-  switch (g) {
-    case "CONVERSE": return [
-      { key: "chat", label: "Chat", icon: "chat", run: openChat },
-      { key: "new", label: "New chat", icon: "plus", run: () => void newChat() }];  // its confirm says what it erases
-    case "ARCADE": return [  // one flat list: every game
-      ...routes.games().map((game) => ({ key: `game:${game.id}`, label: sentence(game.title), badge: routes.badge(game.id), run: () => void routes.game(game.id) }))];
-    case "TRAINING": return [
-      { key: "quiz:chat", label: "Chat quiz", run: () => void routes.quiz("chat") },
-      { key: "quiz:cards", label: "Cards", run: () => void routes.quiz("cards") },
-      { key: "quiz:study", label: "Study", run: () => void routes.quiz("study") }];
-    case "INTEL": {  // opens after a chat has ended
-      const go = (anchor: string) => (s && ended ? () => void routes.reveal(s, anchor) : undefined);
-      const locked = !(s && ended);
-      return [{ key: "intel:", label: "Debrief", locked, run: go("") }, { key: "intel:rewind", label: "Replay", locked, run: go("rewind") },
-        { key: "intel:graph", label: "Measure", locked, run: go("graph") }, { key: "intel:logs", label: "Logs", locked, run: go("logs") }];
-    }
-  }
-}
-
-function openChat(): void {
-  at("CONVERSE", "chat");
-  if (!document.querySelector(".canvas .log")) void routes.resume();  // from anywhere else: restore the chat
-}
-
-/** Nothing on screen yet (for example "Arcade only"): the wordmark, with the menu open over it. */
-export function homeView(group: Group = "ARCADE"): void {
-  shell(el("div", { class: "home" }, el("p", { class: "home-mark" }, "RIEN")));
-  openMenu(group);
-}
-
-export function setSession(s: Saved | null, status: Status | null, exit: (() => void) | null = null): void {
+/** The chat registers itself (and its Exit) here; `exit(then)` ends it and runs `then` instead of opening the reveal. */
+export function setSession(s: Saved | null, status: Status | null, exit: ((then?: () => void) => Promise<void>) | null = null): void {
   ui.s = s; ui.status = status; ui.exit = exit;
 }
+
+// ------------------------------------------------------------------ Study opens after a reveal
+
+const STUDY_KEY = "rien.study-open";
+const studyOpen = (): boolean => localStorage.getItem(STUDY_KEY) === "1";
+/** Called when someone reaches the end of a reveal. Remembered in this browser. */
+export function unlockStudy(): void { localStorage.setItem(STUDY_KEY, "1"); }
+
+const live = () => !!ui.s && ui.status === "ACTIVE" && !!ui.exit;
+const ended = () => !!ui.s && !!ui.status && ENDED.includes(ui.status);
+
+/** A small in-voice question with two answers. Resolves true for yes. Esc or a tap outside is no. */
+export function ask(question: string, yes: string, no = "Stay"): Promise<boolean> {
+  return new Promise((resolve) => {
+    const done = (v: boolean) => { overlay.remove(); document.removeEventListener("keydown", onKey, true); resolve(v); };
+    const onKey = (ev: KeyboardEvent) => { if (ev.key === "Escape") { ev.stopPropagation(); done(false); } };
+    const yesB = el("button", { class: "primary", type: "button", onclick: () => done(true) }, yes);
+    const noB = el("button", { class: "ghost", type: "button", onclick: () => done(false) }, no);
+    const overlay = el("div", { class: "overlay ask", role: "alertdialog", "aria-modal": "true", "aria-labelledby": "ask-q",
+      onclick: (ev: Event) => { if (ev.target === ev.currentTarget) done(false); } },
+      el("div", { class: "ask-box" }, el("p", { id: "ask-q" }, question), el("div", { class: "row" }, noB, yesB)));
+    document.body.append(overlay);
+    document.addEventListener("keydown", onKey, true);
+    noB.focus();
+  });
+}
+
+// ------------------------------------------------------------------ the three places
+
+async function goChat(): Promise<void> {
+  if (live()) { at("chat"); if (!document.querySelector(".canvas .log")) await routes.resume(); return; }
+  if (ended()) {
+    if (await ask("Start a new chat? The last one, its reveal and everything recorded about it will be erased.", "Start again")) await newChat();
+    return;
+  }
+  at("chat");
+  await routes.resume();  // no chat yet, or one this tab has not loaded: the agreement, the chat, or its reveal
+}
+
+async function goReveal(): Promise<void> {
+  if (live()) {
+    if (await ask("See the reveal? This ends the chat. It cannot be resumed.", "End it")) await ui.exit?.();
+    return;
+  }
+  const s = ui.s ?? saved.get();
+  if (!s) return;
+  at("reveal");
+  if (ended()) await routes.reveal(s); else await routes.resume();  // a chat this tab has not loaded: resume knows where it is
+}
+
+async function goStudy(): Promise<void> {
+  if (!studyOpen()) return;
+  if (live()) {
+    if (await ask("Go to Study? This ends the chat. It cannot be resumed.", "End it")) await ui.exit?.(() => { at("study"); void routes.study(); });
+    return;
+  }
+  at("study");
+  await routes.study();
+}
+
+/** Analyse is open from the start: it needs no chat. Leaving a live chat for it ends the chat, like the other places. */
+async function goAnalyse(): Promise<void> {
+  if (live()) {
+    if (await ask("Go to Analyse? This ends the chat. It cannot be resumed.", "End it")) await ui.exit?.(() => { at("analyse"); void routes.analyse(); });
+    return;
+  }
+  at("analyse");
+  await routes.analyse();
+}
+
+interface Item { key: Place; label: string; icon: IconName; locked: string | null; go: () => Promise<void> }
+function items(): Item[] {
+  const any = !!(ui.s ?? saved.get());
+  return [
+    { key: "chat", label: "Chat", icon: "chat", locked: null, go: goChat },
+    { key: "reveal", label: "The reveal", icon: "intel", locked: any ? null : "Opens when a chat ends.", go: goReveal },
+    { key: "study", label: "Study", icon: "training", locked: studyOpen() ? null : "Opens after your first reveal.", go: goStudy },
+    { key: "analyse", label: "Analyse", icon: "analyse", locked: null, go: goAnalyse },
+  ];
+}
+
+// ------------------------------------------------------------------ the frame
 
 function mountFrame(): void {
   if (root.querySelector(".crt")) return;
@@ -112,31 +152,71 @@ const motionButton = () => toggle("mute", "Motion",
   () => (document.documentElement.classList.contains("reduce-motion") ? ["still", "MOTION OFF"] : ["motion", "MOTION ON"]),
   () => { const off = document.documentElement.classList.toggle("reduce-motion"); localStorage.setItem(MOTION_KEY, off ? "1" : "0"); });
 
-// Colour themes, unlocked by clearing the maze. Remembered in this browser. Contrast is tested like the default theme.
-const THEMES = ["green", "ice", "white"] as const;  // your phosphor; Rien stays amber
+// Colour themes change YOUR colour and the room's tint only; Rien's colour never changes (owner, 2026-11-18). Remembered in
+// this browser. Every theme's pairs are contrast-tested (backend/tests/test_theme.py).
 const THEME_KEY = "rien.theme";
-const currentTheme = () => localStorage.getItem(THEME_KEY) ?? "green";
-const applyTheme = (name: string) => {
-  THEMES.forEach((t) => document.documentElement.classList.toggle(`theme-${t}`, t === name && t !== "green"));
+const currentTheme = (): Theme => {
+  const id = localStorage.getItem(THEME_KEY);
+  return THEMES.find((t) => t.id === id) ?? DEFAULT_THEME;
+};
+// Set through the style object, not a stylesheet rule, so a new theme is one line of data (themes.ts) and the strict content
+// security policy (no inline styles in markup) is untouched: the CSSOM is allowed. The default is the value in styles.css.
+const applyTheme = (t: Theme) => {
+  const root = document.documentElement.style;
+  if (t.id === DEFAULT_THEME.id) root.removeProperty("--me"); else root.setProperty("--me", t.me);
 };
 applyTheme(currentTheme());
-const themeButton = () => toggle("theme", "Colour theme", () => ["theme", currentTheme().toUpperCase()], () => {
-  const next = THEMES[(THEMES.indexOf(currentTheme() as typeof THEMES[number]) + 1) % THEMES.length];
-  localStorage.setItem(THEME_KEY, next); applyTheme(next);
-});
+
+/** The theme picker: a small popover over the theme button, like the flag (owner, 2026-11-21). One row per theme, your colour as a dot. */
+function themeButton(): HTMLElement {
+  const wrap = el("div", { class: "sys-wrap" });
+  const btn = el("button", { class: "sys theme", type: "button", "aria-label": "Colour theme", "aria-haspopup": "dialog", "aria-expanded": "false" });
+  const draw = () => btn.replaceChildren(icon("theme"), el("span", { class: "sys-cap" }, currentTheme().name.toUpperCase()));
+  let pop: HTMLElement | null = null;
+  const close = () => {
+    pop?.remove(); pop = null;
+    btn.setAttribute("aria-expanded", "false");
+    document.removeEventListener("keydown", onKey, true);
+    document.removeEventListener("pointerdown", onOutside, true);
+  };
+  const onKey = (ev: KeyboardEvent) => { if (ev.key === "Escape") { ev.stopPropagation(); close(); btn.focus(); } };
+  const onOutside = (ev: Event) => { if (pop && !pop.contains(ev.target as Node) && !btn.contains(ev.target as Node)) close(); };
+  const open = () => {
+    const now = currentTheme();
+    pop = el("div", { class: "flagpop up themepop", role: "dialog", "aria-label": "Colour theme" },
+      el("div", { class: "fp-list" }, ...THEMES.map((t) => {
+        const row = el("button", { type: "button", class: `fp-row theme-row${t.id === now.id ? " on" : ""}`, "aria-pressed": String(t.id === now.id) },
+          el("i", { class: "swatch", "aria-hidden": "true" }), t.name);
+        (row.querySelector(".swatch") as HTMLElement).style.setProperty("background", t.me);  // the dot is the colour itself
+        row.addEventListener("click", () => { localStorage.setItem(THEME_KEY, t.id); applyTheme(t); draw(); close(); btn.focus(); });
+        return row;
+      })));
+    wrap.append(pop);
+    btn.setAttribute("aria-expanded", "true");
+    document.addEventListener("keydown", onKey, true);
+    document.addEventListener("pointerdown", onOutside, true);
+    pop.querySelector<HTMLElement>(".on")?.focus({ preventScroll: true });
+  };
+  btn.addEventListener("click", () => (pop ? close() : open()));
+  draw();
+  wrap.append(btn);
+  return wrap;
+}
 const keysButton = () => toggle("", "Keys and help", () => ["keys", "KEYS"], toggleHelp);
 
-// Keyboard: F1 help, Alt+M the menu, Alt+1 the chat, Alt+2..4 the menu on ARCADE, TRAINING or INTEL, Alt+X Exit, Esc closes.
-const JUMP: Group[] = ["CONVERSE", "ARCADE", "TRAINING", "INTEL"];
+// Keyboard: F1 help, Alt+M the menu, Alt+1..3 the three places, Alt+X Exit, Esc closes.
 function toggleHelp(): void {
   const open = document.querySelector(".help-overlay");
   if (open) { open.remove(); return; }
-  const rows = [["F1", "this help"], ["Alt+M", "the menu"], ["Alt+1", "the chat"], ["Alt+2 .. Alt+4", "ARCADE, TRAINING, INTEL"],
-    ["Alt+X", "Exit"], ["Esc", "close this"], ["Enter / Shift+Enter", "send / new line"]];
-  document.body.append(el("div", { class: "overlay help-overlay", role: "dialog", "aria-label": "Keyboard help",
+  const rows: [string, string][] = [["Alt+M", "open or close the menu"], ["Alt+1", "Chat"], ["Alt+2", "The reveal"], ["Alt+3", "Study"], ["Alt+4", "Analyse"],
+    ["Alt+X", "Exit the chat"], ["Enter", "send"], ["Shift+Enter", "new line"], ["Left, Right", "move through the reveal"],
+    ["Esc", "close whatever is open"], ["F1", "this list"]];
+  const close = el("button", { class: "ghost", type: "button", onclick: toggleHelp }, "Close");
+  document.body.append(el("div", { class: "overlay help-overlay", role: "dialog", "aria-modal": "true", "aria-labelledby": "keys-h",
     onclick: (ev: Event) => { if (ev.target === ev.currentTarget) (ev.currentTarget as HTMLElement).remove(); } },
-    el("div", { class: "eula" }, el("h2", {}, "Keys"), ...rows.map(([k, v]) => el("p", {}, el("b", {}, k), `  ${v}`)),
-      el("button", { class: "ghost", type: "button", onclick: toggleHelp }, "Close"))));
+    el("div", { class: "keys-box" }, el("h2", { id: "keys-h" }, "Keys"),
+      el("dl", { class: "keys" }, ...rows.flatMap(([k, v]) => [el("dt", {}, el("kbd", {}, k)), el("dd", {}, v)])), close)));
+  close.focus();
 }
 let shortcutsOn = false;
 function installShortcuts(): void {
@@ -146,71 +226,58 @@ function installShortcuts(): void {
     if (ev.key === "F1") { ev.preventDefault(); toggleHelp(); return; }
     if (ev.key === "Escape") { document.querySelector(".help-overlay")?.remove(); closeMenu(); return; }
     if (!ev.altKey) return;
-    const n = Number(ev.key);
-    if (n === 1) { ev.preventDefault(); closeMenu(); openChat(); }
-    else if (n >= 2 && n <= 4) { ev.preventDefault(); openMenu(JUMP[n - 1]); }
+    const go = { "1": goChat, "2": goReveal, "3": goStudy, "4": goAnalyse }[ev.key];
+    if (go) { ev.preventDefault(); closeMenu(); void go(); }
     else if (ev.key.toLowerCase() === "m") { ev.preventDefault(); if (document.querySelector(".drawer")) closeMenu(); else openMenu(); }
     else if (ev.key.toLowerCase() === "x") { ev.preventDefault(); document.querySelector<HTMLButtonElement>(".exit")?.click(); }
   });
 }
 
-// ------------------------------------------------------------------ the menu: every place in the app, in five groups
+// ------------------------------------------------------------------ the menu: three places in order, settings at the foot
 
 function closeMenu(): void { document.querySelector(".drawer")?.remove(); }
 
-/** Open the menu, with one group open (the one you are in, unless told otherwise). Only one group is open at a time. */
-export function openMenu(open: Group = ui.group): void {
+function openMenu(): void {
   closeMenu();
-  const choose = (g: Group, it: Item) => () => { closeMenu(); at(g, it.key); it.run?.(); };
-  // every row is the same grid: [icon column][name][end], so all names start at one edge and every row is one height
-  const row = (g: Group, it: Item) => {
-    const b = el("button", { type: "button", class: `item${g === "ARCADE" && !it.icon ? " game" : ""}`, disabled: !it.run,
+  const why = el("p", { class: "menu-why", "aria-live": "polite" });
+  // every row is the same grid: [icon column][name][end]; a locked row still answers a tap, with the reason, instead of doing nothing
+  const row = (it: Item, n: number) => {
+    const b = el("button", { type: "button", class: `item${it.locked ? " locked" : ""}`, "aria-disabled": it.locked ? "true" : null,
       "aria-current": ui.here === it.key ? "page" : null },
-      el("span", { class: "slot" }, it.icon ? icon(it.icon) : null),
+      el("span", { class: "slot" }, icon(it.icon)),
       el("span", { class: "item-t" }, it.label),
-      el("span", { class: "end" }, it.locked ? icon("lock") : it.badge ? el("span", { class: "badge", "aria-label": `level ${it.badge}` }, it.badge) : null));
-    if (it.run) b.addEventListener("click", choose(g, it));
+      el("span", { class: "end" }, it.locked ? icon("lock") : el("span", { class: "item-n", "aria-hidden": "true" }, String(n + 1))));
+    b.addEventListener("click", () => {
+      if (it.locked) { why.textContent = it.locked; return; }
+      closeMenu();
+      void it.go();
+    });
     return b;
   };
-  const group = (g: Group) => {
-    const summary = el("summary", {}, el("span", { class: "slot" }, icon(GROUP_ICON[g])), el("span", { class: "g-name" }, g),
-      el("span", { class: "end" }, icon("chevron", "g-chev")));
-    const d = el("details", { class: "group", open: g === open, "data-group": g }, summary,
-      el("div", { class: "items" }, ...items(g).map((it) => row(g, it))));
-    // an accordion: opening one closes the others, so the menu stays short. On the tap itself, not on the "toggle" event: that
-    // event also fires (late) for the group the menu opens with, and would close a group opened just after.
-    summary.addEventListener("click", () => {
-      if (!d.open) panel.querySelectorAll("details.group").forEach((o) => { if (o !== d) (o as HTMLDetailsElement).open = false; });
-    });
-    return d;
-  };
-  // the settings sit pinned at the bottom, always in reach; only the middle scrolls when the arcade list is open
   const panel: HTMLElement = el("nav", { class: "drawer-panel", "aria-label": "Menu" },
     el("div", { class: "drawer-head" }, el("span", { class: "wordmark" }, "RIEN"),
       el("button", { type: "button", class: "iconbtn close", "aria-label": "Close the menu", onclick: closeMenu }, icon("close"))),
-    el("div", { class: "menu-scroll" }, group("CONVERSE"), group("ARCADE"), group("TRAINING"), group("INTEL")),
+    el("div", { class: "menu-scroll" }, el("div", { class: "items" }, ...items().map(row)), why),
     el("div", { class: "menu-foot", role: "group", "aria-label": "Settings" },
-      muteButton(), motionButton(), ...(routes.unlocked() ? [themeButton()] : []), keysButton()));
+      muteButton(), motionButton(), themeButton(), keysButton()));
   const overlay = el("div", { class: "drawer", role: "dialog", "aria-modal": "true", "aria-label": "Menu",
     onclick: (ev: Event) => { if (ev.target === ev.currentTarget) closeMenu(); } }, panel);
-  document.body.append(overlay);
-  (panel.querySelector(`details[data-group="${open}"] summary`) as HTMLElement | null)?.focus();
-  panel.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest" });
+  // inside the glass, not over the whole page: the menu is the TV's on-screen display (owner, 2026-11-20), so the bezel stays put
+  (document.querySelector(".screen") ?? document.body).append(overlay);
+  (panel.querySelector<HTMLElement>('[aria-current="page"]') ?? panel.querySelector<HTMLElement>(".item"))?.focus();
 }
 
 /** Replace the canvas. `left` sits next to the menu button (a view's own label), `right` on the right (the chat's Exit). */
 export function shellWith(head: { left?: Node | null; right?: Node | null }, ...children: (Node | null)[]): HTMLElement {
   mountFrame();
   const body = el("div", { class: "canvas-body" }, ...children);
-  canvas.className = "pane canvas";  // a full-bleed view (the maze) sets its own class; the next view starts clean
+  canvas.className = "pane canvas";
   clear(canvas);
-  // Exit belongs to the chat (the chat passes it in as `right`). Shown in other views it read as "leave this screen" and ended
-  // the chat by surprise (owner: "game opens Intel"); persuasion only happens in the chat, so that is where Exit lives.
-  const right = head.right ?? null;
+  // Exit belongs to the chat (the chat passes it in as `right`): persuasion only happens in the chat, so that is where Exit lives.
   canvas.append(el("header", { class: "bar" },
     el("button", { type: "button", class: "mark iconbtn", "aria-label": "Menu", "aria-haspopup": "dialog", onclick: () => openMenu() }, icon("menu")),
     el("span", { class: "bar-mid" }, head.left ?? null),
-    el("span", { class: "bar-r" }, right)), body);
+    el("span", { class: "bar-r" }, head.right ?? null)), body);
   body.scrollTop = 0;
   return body;
 }
@@ -223,18 +290,17 @@ export function errorText(e: unknown): string {
 
 export const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
-// ------------------------------------------------------------------ chat menu actions
+// ------------------------------------------------------------------ a new chat
 
-/** New chat replaces the old one: the old session and everything recorded about it are erased first. This is also how you
- *  delete your data (the agreement promises you can, at any time). If the erase fails, nothing else happens. */
-export async function newChat(): Promise<void> {
-  const s = ui.s;
+/** A new chat replaces the old one: the old session and everything recorded about it are erased first. This is also how you
+ *  delete your data (the agreement promises you can, at any time). If the erase fails, nothing else happens. The caller asks. */
+async function newChat(): Promise<void> {
+  const s = ui.s ?? saved.get();
   if (s) {
-    if (!confirm("Start a new chat? This one, and everything recorded about it, will be erased.")) return;
     try { await api.remove(s); }
     catch (e) {
       if (!(e instanceof ApiError && (e.status === 404 || e.status === 410))) {  // already gone is fine
-        alert(`Could not erase this chat: ${errorText(e)} Nothing was changed. Try again.`);
+        await ask(`Could not erase the last chat: ${errorText(e)} Nothing was changed.`, "OK", "Close");
         return;
       }
     }
@@ -242,6 +308,6 @@ export async function newChat(): Promise<void> {
   saved.clear();
   sound.stopDrone();
   setSession(null, null);
-  at("CONVERSE", "chat");
-  void routes.consent();
+  at("chat");
+  await routes.consent();
 }

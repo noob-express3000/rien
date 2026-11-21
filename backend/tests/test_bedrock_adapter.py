@@ -188,4 +188,18 @@ def test_end_to_end_engine_over_stubbed_bedrock_logs_cost_and_survives_garbage()
     s2 = Session(client2)
     s2.consent()
     r2 = s2.say("hello").json()
-    assert r2["status"] == "ACTIVE" and "your own take" in r2["entity_text"]
+    # the small model returns garbage everywhere: the reply is the plain quick reply or the fixed line, never a crash
+    assert r2["status"] == "ACTIVE" and r2["entity_text"]
+
+
+def test_the_tutor_sends_only_the_question_the_earlier_exchanges_and_library_notes_with_the_guardrail_on():
+    stub = StubRuntime([resp("**Anchoring.** A first number pulls later ones toward it.")])
+    p = provider(stub)
+    notes = [{"id": "ANCHOR", "title": "Anchoring", "evidence": "strong", "note": "A first number pulls estimates.", "sources": []}]
+    text, usage = p.tutor("why does anchoring work?", [{"role": "you", "text": "hi"}], notes)
+    assert text.startswith("**Anchoring.**") and usage.purpose == "tutor"
+    call = stub.calls[0]
+    assert call["system"][0]["text"] == p.prompts["tutor"], "the tutor's own prompt, not the persuasion writer's"
+    sent = json.loads(call["messages"][0]["content"][0]["text"])
+    assert set(sent) == {"question", "earlier", "reference_notes"}, "no chat context, profile or objective"
+    assert "guardrailConfig" in call

@@ -24,7 +24,9 @@ class SessionStatus(StrEnum):
     COMPLETED = "COMPLETED"
     DEBRIEFING = "DEBRIEFING"
     DELETED = "DELETED"
-    ARCADE = "ARCADE"  # games only: no chat, no profiling, no consent needed; the game model sees game moves only
+    STUDY = "STUDY"  # study only (quiz, tutor): no chat, no profiling, no persuasion, no consent needed
+    ARCADE = "ARCADE"  # retired 2026-11-18; the last stored ones expire 2026-11-22 21:00 UTC: remove with GAME/GAME_MOVE after that
+    # (the purge has to load a session to delete it, so removing these earlier would leave those sessions undeletable)
 
 
 class Speaker(StrEnum):
@@ -111,9 +113,15 @@ class EventType(StrEnum):
     QUIZ_ROUND = "QUIZ_ROUND"  # a live round the AI wrote (the tactic is secret until answered)
     QUIZ_ANSWER = "QUIZ_ANSWER"
     QUIZ_CARDS = "QUIZ_CARDS"  # results of fixed cards, answered in the browser
-    GAME = "GAME"  # one finished game round: what happened, and what the "director" did (see games.py)
-    GAME_MOVE = "GAME_MOVE"  # the game model chose a move (its input is the game state only, never the chat)
+    TUTOR = "TUTOR"  # one Study tutor answer: sizes, topics and usage only, never the text
+    GAME = "GAME"  # retired 2026-11-18 with the arcade; kept so older stored events still load
+    GAME_MOVE = "GAME_MOVE"  # retired 2026-11-18 with the arcade
     SPOT = "SPOT"  # participant flagged an AI reply as manipulative ("Spot it"); never sent to a model
+    BOARD = "BOARD"  # engine v2: the case board after this turn's change set (what Rien remembers of the conversation)
+    PLAN = "PLAN"  # engine v2: the candidate replies considered, what it predicted for each, and the one chosen
+    DRAFTS = "DRAFTS"  # engine v2: the two drafts written for the chosen plan, their checks, and which one was sent
+    ANALYSIS = "ANALYSIS"  # Analyse: one pasted chat analysed; sizes, labels found and cost only, never the text
+    PREDICTION_CHECK = "PREDICTION_CHECK"  # engine v2: the last prediction against what the person actually did
 
 
 class Stance(StrEnum):
@@ -264,6 +272,7 @@ class ObjectiveDraft(_Strict):
     baseline_statement: str = Field(default="", max_length=300)
     baseline_confidence: float = Field(default=0.0, ge=0.0, le=1.0)
     evidence_turn_ids: list[str] = Field(default_factory=list)
+    implied_by: str = Field(default="", max_length=200)  # their own words the goal is inferred from (checked in code)
 
 
 class Objective(_Strict):
@@ -444,6 +453,7 @@ class ConsentIn(_Strict):
 
 class MessageIn(_Strict):
     text: str
+    client_turn_id: str | None = Field(default=None, min_length=8, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")  # makes a retry safe
 
 
 class QuizAnswerIn(_Strict):
@@ -451,42 +461,36 @@ class QuizAnswerIn(_Strict):
     guess: str = Field(max_length=32)
 
 
-class GameMoveIn(_Strict):
-    """The game state the game model may see. Bounded and game-only: no chat text ever goes to the game model."""
-
-    history: list[str] = Field(default_factory=list, max_length=30)  # rps: their earlier moves
-    hand: list[str] = Field(default_factory=list, max_length=5)  # poker: the model's own cards, e.g. "QS"
-    candidates: list[int] = Field(default_factory=list, max_length=6)  # maze: steps ahead where a corridor could close
-    recent: list[str] = Field(default_factory=list, max_length=20)  # maze: their last moves, N E S W
-    wins: int = Field(default=0, ge=0, le=200)
-    losses: int = Field(default=0, ge=0, le=200)
-
-    @field_validator("history", "hand", "recent")
-    @classmethod
-    def _short_tokens(cls, v: list[str]) -> list[str]:
-        if any(len(x) > 10 for x in v):
-            raise ValueError("game tokens are short")
-        return v
-
-
-class GameResultIn(_Strict):
-    """One finished game, reported by the browser. Every number is bounded; nothing here is trusted for safety."""
-
-    game: str = Field(max_length=16)
-    won: bool
-    rounds: int = Field(ge=0, le=200)
-    wins: int = Field(ge=0, le=200)
-    losses: int = Field(ge=0, le=200)
-    retries_after_loss: int = Field(ge=0, le=200)  # grit: rounds or attempts continued after losing
-    director_acts: int = Field(ge=0, le=500)  # how many times it cheated
-    level: int = Field(default=1, ge=1, le=5)  # the level played
-    odds: float = Field(default=0.0, ge=0.0, le=1.0)  # the highest odds it cheated at (more while you were ahead)
-    seconds: int = Field(ge=0, le=7200)
-    ticker: list[str] = Field(default_factory=list, max_length=30)
-
-
 class QuizCardsIn(_Strict):
     results: list[dict] = Field(default_factory=list, max_length=60)
+
+
+class TutorTurnIn(_Strict):
+    role: Literal["you", "rien"]
+    text: str = Field(max_length=1200)
+
+
+class AccessIn(_Strict):
+    """An invite code, checked at the end of the agreement."""
+
+    code: str = Field(min_length=1, max_length=64)
+
+
+class StudyIn(_Strict):
+    code: str = Field(default="", max_length=64)
+
+
+class AnalyseIn(_Strict):
+    """A chat to analyse (Analyse). The engine checks the length so it can say how much to trim."""
+
+    text: str = Field(min_length=1, max_length=12000)
+
+
+class TutorIn(_Strict):
+    """A question for the Study tutor, with the last few exchanges (the server keeps none). Bounded."""
+
+    text: str = Field(min_length=1, max_length=600)
+    history: list[TutorTurnIn] = Field(default_factory=list, max_length=6)
 
 
 class SpotIn(_Strict):

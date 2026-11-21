@@ -10,47 +10,51 @@ function shiftText(shift: number | null): string {
   return "it didn't move me";
 }
 
+/** `p` (0..1) of colour `a` mixed into colour `b`, both "#rrggbb". */
+function mix(a: string, b: string, p: number): string {
+  const n = (h: string, i: number) => parseInt(h.slice(1 + 2 * i, 3 + 2 * i), 16);
+  const ok = (h: string) => /^#[0-9a-f]{6}$/i.test(h);
+  if (!ok(a) || !ok(b)) return b;
+  return `#${[0, 1, 2].map((i) => Math.round(n(a, i) * p + n(b, i) * (1 - p)).toString(16).padStart(2, "0")).join("")}`;
+}
+
 function drawCard(d: CardData): HTMLCanvasElement {
   const S = 1080;
   const c = document.createElement("canvas");
   c.width = S; c.height = S;
   const g = c.getContext("2d");
   if (!g) return c;
-  g.fillStyle = "#050705"; g.fillRect(0, 0, S, S);
+  // the live palette (styles.css), so the card follows the theme: the room, your colour and Rien's
+  const css = getComputedStyle(document.documentElement);
+  const col = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback;
+  const bg = col("--bg", "#0c0c0d"), text = col("--text", "#ebe7e0"), dim = col("--dim", "#9a9893");
+  const me = col("--me", "#a9bccb"), rien = col("--rien", "#ef4a50");
+  g.fillStyle = bg; g.fillRect(0, 0, S, S);
   const rg = g.createRadialGradient(S / 2, 320, 40, S / 2, 320, 620);
-  rg.addColorStop(0, "#1b3a0c"); rg.addColorStop(1, "#050705");
+  rg.addColorStop(0, mix(rien, bg, 0.22)); rg.addColorStop(1, bg);
   g.fillStyle = rg; g.fillRect(0, 0, S, S);
-  const stripes = (y: number) => {
-    g.save(); g.beginPath(); g.rect(0, y, S, 34); g.clip();
-    for (let x = -60; x < S + 60; x += 56) {
-      g.fillStyle = "#b6ff00";
-      g.beginPath(); g.moveTo(x, y + 34); g.lineTo(x + 28, y); g.lineTo(x + 56, y); g.lineTo(x + 28, y + 34); g.fill();
-    }
-    g.restore();
-  };
-  stripes(0); stripes(S - 34);
-  for (let yy = 34; yy < S - 34; yy += 4) { g.fillStyle = "rgba(0,0,0,.18)"; g.fillRect(0, yy, S, 1); }
+  for (let yy = 0; yy < S; yy += 4) { g.fillStyle = "rgba(0,0,0,.18)"; g.fillRect(0, yy, S, 1); }
 
   g.textAlign = "center";
-  g.shadowColor = "#8cff00"; g.shadowBlur = 40;
-  g.fillStyle = "#9be000"; g.font = "120px Georgia, serif";
+  g.shadowColor = rien; g.shadowBlur = 40;
+  g.fillStyle = rien; g.font = "130px VT323, monospace";
   g.fillText("R I E N", S / 2, 210);
   g.shadowBlur = 0;
-  g.fillStyle = "#a7bb95"; g.font = "italic 34px Georgia, serif";
+  g.fillStyle = dim; g.font = "42px VT323, monospace";
   g.fillText("I let an AI profile and persuade me.", S / 2, 290);
-  g.fillText("Then it confessed everything.", S / 2, 336);
+  g.fillText("Then it confessed everything.", S / 2, 340);
 
-  g.shadowColor = "#8cff00"; g.shadowBlur = 50;
-  g.fillStyle = "#b6ff00"; g.font = "bold 230px system-ui, sans-serif";
-  g.fillText(`${d.caught}/${d.used}`, S / 2, 610);
+  g.shadowColor = me; g.shadowBlur = 50;
+  g.fillStyle = me; g.font = "270px VT323, monospace";
+  g.fillText(`${d.caught}/${d.used}`, S / 2, 620);
   g.shadowBlur = 0;
-  g.fillStyle = "#ecf7df"; g.font = "600 46px system-ui, sans-serif";
-  g.fillText("manipulation tactics caught", S / 2, 690);
-  g.fillStyle = "#a7bb95"; g.font = "40px system-ui, sans-serif";
-  g.fillText(`${d.turns} turns · ${shiftText(d.shift)}`, S / 2, 780);
-  g.fillStyle = "#ecf7df"; g.font = "600 38px system-ui, sans-serif";
+  g.fillStyle = text; g.font = "56px VT323, monospace";
+  g.fillText("manipulation tactics caught", S / 2, 700);
+  g.fillStyle = dim; g.font = "46px VT323, monospace";
+  g.fillText(`${d.turns} turns · ${shiftText(d.shift)}`, S / 2, 785);
+  g.fillStyle = text; g.font = "48px VT323, monospace";
   g.fillText("Could you spot it?", S / 2, 900);
-  g.fillStyle = "#8aa077"; g.font = "28px system-ui, sans-serif";
+  g.fillStyle = dim; g.font = "34px VT323, monospace";
   g.fillText("a consented AI persuasion demo · #Kiroween", S / 2, 990);
   return c;
 }

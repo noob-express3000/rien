@@ -1,40 +1,46 @@
 import "./styles.css";
+import { analyseView } from "./analyse";
 import { api, saved } from "./api";
 import { bootSequence, maybeIntro } from "./boot";
-import { chatView } from "./chat";
+import { chatSnapshot, chatView } from "./chat";
 import { consentView } from "./consent";
 import { ensureEula } from "./eula";
 import { el } from "./dom";
-import { ENDED, routes } from "./frame";
-import { GAMES, gameView } from "./arcade";
-import { levelBadge } from "./arcade/kit";
-import { mazeCleared } from "./arcade/games/maze";
-import { quizView } from "./quiz";
+import { ENDED, at, routes } from "./frame";
 import { revealView } from "./reveal";
+import { studyView } from "./study";
 
 routes.consent = consentView;
 routes.reveal = revealView;
-routes.quiz = quizView;
-routes.game = (id) => gameView(id);
-routes.games = () => GAMES;
-routes.badge = (id) => (GAMES.find((g) => g.id === id)?.fair ? "" : levelBadge(id));
-// the colour themes: unlocked by clearing the maze (or, for anyone who already had them, by the retired campaign)
-routes.unlocked = () => mazeCleared() || JSON.parse(localStorage.getItem("rien.campaign") ?? "{}")?.done === true;
+routes.study = studyView;
+routes.analyse = analyseView;
 routes.resume = resume;
 
 /** Put the right view on the canvas for this browser's session: the chat, the reveal, or the invite screen. */
 async function resume(): Promise<void> {
   const s = saved.get();
   if (!s) { await ensureEula(); return consentView(); }
+  const known = chatSnapshot(s.id);  // back from the menu to a live chat: draw it at once, no round trip
+  if (known && known.status === "ACTIVE") { at("chat"); chatView(s, known.turns, known.count, known.status, known.spotted); return; }
   try {
     const cur = await api.session(s);
-    if (ENDED.includes(cur.status)) return revealView(s);
+    if (ENDED.includes(cur.status)) { at("reveal"); return revealView(s); }
+    at("chat");
     chatView(s, cur.turns, cur.turn_count, cur.status, cur.spotted_turn_ids ?? []);
   } catch {
     saved.clear();
     return consentView();
   }
 }
+
+/** After a deploy, an open tab is running the old page: say so once and offer a reload (the chat is safe on the server). */
+window.addEventListener("rien:stale", () => {
+  const t = el("div", { class: "toast", role: "status" },
+    el("span", {}, "A new version of this page is out. Reload to get it; your chat is safe on the server."),
+    el("button", { type: "button", class: "small", onclick: () => location.reload() }, "RELOAD"),
+    el("button", { type: "button", class: "ghost small", onclick: () => t.remove() }, "LATER"));
+  document.body.append(t);
+});
 
 /** If something unexpected throws, say so once and offer a reload. The chat lives on the server, so a reload loses nothing. */
 let toastUp = false;
@@ -57,6 +63,7 @@ async function boot(): Promise<void> {
   safetyNet();
   await bootSequence();
   await maybeIntro();
+  await ensureEula();  // also asks a browser that signed before invite codes existed for its code
   await resume();
 }
 

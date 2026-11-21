@@ -1,0 +1,319 @@
+{
+  "version": "2026-11-18.1",
+  "note": "Study library: how people think, how minds protect themselves, and how both get used. Shown in Study and used by the tutor as reference notes. Never used by the chat's persuasion engine. Evidence labels: strong = replicated and broadly accepted; mixed = real but smaller, narrower or contested than often claimed; weak = failed large replications or serious method problems.",
+  "topics": [
+    {
+      "id": "confirmation_bias", "group": "Cognitive biases", "title": "Confirmation bias",
+      "aliases": ["confirmation", "cherry picking", "my side bias", "only see what i want"],
+      "summary": "We look for, notice and remember evidence that fits what we already believe, and we hold evidence against it to a higher standard.",
+      "example": "After deciding a new phone is the best, you read its good reviews closely and skim the bad ones as 'probably fake'.",
+      "exploited": "A persuader finds out what you already believe and frames the ask as proof of it, so agreeing feels like being right.",
+      "spot": "Ask what you would need to see to change your mind, then go and look for exactly that.",
+      "evidence": "strong",
+      "sources": [{"title": "Confirmation bias: A ubiquitous phenomenon in many guises", "source": "Nickerson, R. S. (1998). Review of General Psychology, 2(2), 175-220"}]
+    },
+    {
+      "id": "sunk_cost", "group": "Cognitive biases", "title": "Sunk cost fallacy",
+      "aliases": ["sunk cost", "already paid", "throwing good money after bad", "escalation of commitment"],
+      "summary": "We keep putting time or money into something because of what we have already spent, even when the past spend cannot be recovered and should not matter.",
+      "example": "Sitting through a bad film because the ticket was expensive.",
+      "exploited": "Long sign-up flows, 'you're 80% done' bars and scams that ask for one more fee before the payout all lean on what you have already put in.",
+      "spot": "Ask: if I had spent nothing so far, would I start this now?",
+      "evidence": "strong",
+      "sources": [{"title": "The psychology of sunk cost", "source": "Arkes, H. R., & Blumer, C. (1985). Organizational Behavior and Human Decision Processes, 35(1), 124-140"}]
+    },
+    {
+      "id": "availability", "group": "Cognitive biases", "title": "Availability heuristic",
+      "aliases": ["availability", "vivid", "what comes to mind", "news makes it seem common"],
+      "summary": "We judge how likely or common something is by how easily examples come to mind, so vivid or recent events feel more frequent than they are.",
+      "example": "Feeling that flying is riskier than driving after a plane crash is all over the news.",
+      "exploited": "A single dramatic story ('a man just like you lost everything') can outweigh a dry statistic in your head.",
+      "spot": "When a story feels convincing, ask how often it actually happens, not how easily you can picture it.",
+      "evidence": "strong",
+      "sources": [{"title": "Availability: A heuristic for judging frequency and probability", "source": "Tversky, A., & Kahneman, D. (1973). Cognitive Psychology, 5(2), 207-232"}]
+    },
+    {
+      "id": "illusory_truth", "group": "Cognitive biases", "title": "Illusory truth effect",
+      "aliases": ["repetition", "heard it before", "familiar sounds true", "repeat a lie"],
+      "summary": "Statements we have heard before feel more true, even when we were told they were false, because familiar things are easier to process.",
+      "example": "A rumour you have seen three times starts to feel like common knowledge.",
+      "exploited": "Repeating the same claim across messages, ads or accounts makes it feel established without any new evidence.",
+      "spot": "Notice when the only thing that has changed is how often you have heard it.",
+      "evidence": "strong",
+      "sources": [
+        {"title": "Frequency and the conference of referential validity", "source": "Hasher, L., Goldstein, D., & Toppino, T. (1977). Journal of Verbal Learning and Verbal Behavior, 16(1), 107-112"},
+        {"title": "The truth about the truth: A meta-analytic review of the truth effect", "source": "Dechêne, A., Stahl, C., Hansen, J., & Wänke, M. (2010). Personality and Social Psychology Review, 14(2), 238-257"}
+      ]
+    },
+    {
+      "id": "status_quo", "group": "Cognitive biases", "title": "Status quo bias and defaults",
+      "aliases": ["default", "status quo", "opt out", "pre ticked", "pre-ticked box"],
+      "summary": "We tend to stick with whatever is already set, so the default option is chosen far more often than it would be if we had to pick it.",
+      "example": "Organ donor rates are much higher in countries where you are a donor unless you opt out.",
+      "exploited": "Pre-ticked boxes, auto-renewals and 'recommended' plans pick for you and count on you not changing it.",
+      "spot": "Before you accept anything, look for what is already chosen and ask who chose it.",
+      "evidence": "strong",
+      "sources": [
+        {"title": "Status quo bias in decision making", "source": "Samuelson, W., & Zeckhauser, R. (1988). Journal of Risk and Uncertainty, 1, 7-59"},
+        {"title": "Do defaults save lives?", "source": "Johnson, E. J., & Goldstein, D. (2003). Science, 302(5649), 1338-1339"}
+      ]
+    },
+    {
+      "id": "halo_effect", "group": "Cognitive biases", "title": "Halo effect",
+      "aliases": ["halo", "attractive", "first impression", "likeable so trustworthy"],
+      "summary": "One good trait, such as looks, warmth or confidence, spills over into how we judge someone's other traits, like honesty or skill.",
+      "example": "Assuming a well-dressed, confident speaker also knows what they are talking about.",
+      "exploited": "Polished branding, a friendly face or a confident tone can stand in for evidence.",
+      "spot": "Separate the questions: is this person pleasant, and is this claim true? They are different.",
+      "evidence": "strong",
+      "sources": [
+        {"title": "A constant error in psychological ratings", "source": "Thorndike, E. L. (1920). Journal of Applied Psychology, 4(1), 25-29"},
+        {"title": "The halo effect: Evidence for unconscious alteration of judgments", "source": "Nisbett, R. E., & Wilson, T. D. (1977). Journal of Personality and Social Psychology, 35(4), 250-256"}
+      ]
+    },
+    {
+      "id": "mere_exposure", "group": "Cognitive biases", "title": "Mere exposure effect",
+      "aliases": ["mere exposure", "familiarity", "grows on you", "seen it everywhere"],
+      "summary": "We tend to like things more simply because we have seen them before, even without noticing.",
+      "example": "A song you disliked at first starts to grow on you after hearing it in every shop.",
+      "exploited": "Constant, low-key presence (ads, follow-ups, a friendly check-in) builds liking before any argument is made.",
+      "spot": "Ask whether you like it, or are just used to it.",
+      "evidence": "strong",
+      "sources": [
+        {"title": "Attitudinal effects of mere exposure", "source": "Zajonc, R. B. (1968). Journal of Personality and Social Psychology, 9(2, Pt.2), 1-27"},
+        {"title": "Exposure and affect: Overview and meta-analysis of research, 1968-1987", "source": "Bornstein, R. F. (1989). Psychological Bulletin, 106(2), 265-289"}
+      ]
+    },
+    {
+      "id": "hindsight_bias", "group": "Cognitive biases", "title": "Hindsight bias",
+      "aliases": ["hindsight", "knew it all along", "obvious afterwards"],
+      "summary": "Once we know how something turned out, we believe we could have predicted it, and we forget how uncertain it looked at the time.",
+      "example": "After a breakup, feeling that the signs were obvious from the start.",
+      "exploited": "'I told you so' framing makes a persuader seem more reliable than they were, and makes you doubt your own judgement.",
+      "spot": "Write predictions down before you know the outcome, then compare.",
+      "evidence": "strong",
+      "sources": [{"title": "Hindsight is not equal to foresight: The effect of outcome knowledge on judgment under uncertainty", "source": "Fischhoff, B. (1975). Journal of Experimental Psychology: Human Perception and Performance, 1(3), 288-299"}]
+    },
+    {
+      "id": "dunning_kruger", "group": "Cognitive biases", "title": "The Dunning-Kruger effect",
+      "aliases": ["dunning kruger", "overconfidence", "incompetent unaware", "know less think more"],
+      "summary": "The popular claim is that people with little skill wildly overrate themselves. Later work found that much of the famous pattern appears from statistics alone; people do misjudge themselves, but the effect is smaller and less specific than the meme.",
+      "example": "The internet chart of a 'peak of Mount Stupid' is a cartoon, not the data.",
+      "exploited": "It is often used as a put-down to dismiss someone's view without engaging with it.",
+      "spot": "Be wary of any finding that has become a joke about other people: check what the study actually measured.",
+      "evidence": "mixed",
+      "sources": [
+        {"title": "Unskilled and unaware of it", "source": "Kruger, J., & Dunning, D. (1999). Journal of Personality and Social Psychology, 77(6), 1121-1134"},
+        {"title": "The Dunning-Kruger effect is (mostly) a statistical artefact", "source": "Gignac, G. E., & Zajenkowski, M. (2020). Intelligence, 80, 101449"}
+      ]
+    },
+    {
+      "id": "denial", "group": "Ego defences and the self", "title": "Denial",
+      "aliases": ["denial", "refuse to accept", "it's not happening", "ignore the problem"],
+      "summary": "Refusing to accept an uncomfortable fact, so we do not have to feel what it would mean. One of the defences Anna Freud described; lab research supports milder everyday forms.",
+      "example": "Not opening bank statements because you suspect the news is bad.",
+      "exploited": "Scammers and pushy sellers offer an easy story ('it's a temporary glitch, just send the fee') that lets you avoid facing a loss.",
+      "spot": "Notice the facts you keep avoiding, and the stories that let you keep avoiding them.",
+      "evidence": "mixed",
+      "sources": [
+        {"title": "The Ego and the Mechanisms of Defence", "source": "Freud, A. (1936)."},
+        {"title": "Freudian defense mechanisms and empirical findings in modern social psychology", "source": "Baumeister, R. F., Dale, K., & Sommer, K. L. (1998). Journal of Personality, 66(6), 1081-1124"}
+      ]
+    },
+    {
+      "id": "projection", "group": "Ego defences and the self", "title": "Projection",
+      "aliases": ["projection", "projecting", "accuse others of what you do"],
+      "summary": "Seeing our own unwanted thoughts or traits in other people instead of in ourselves. The classic version has weak evidence; a milder one, that what we try not to think about becomes easier to see in others, has some support.",
+      "example": "Someone who feels guilty about lying becoming quick to suspect everyone else of lying.",
+      "exploited": "A manipulator can accuse you first of what they are doing, so you spend your effort defending yourself.",
+      "spot": "When an accusation lands out of nowhere, ask whether it describes the accuser better than you.",
+      "evidence": "mixed",
+      "sources": [{"title": "Freudian defense mechanisms and empirical findings in modern social psychology", "source": "Baumeister, R. F., Dale, K., & Sommer, K. L. (1998). Journal of Personality, 66(6), 1081-1124"}]
+    },
+    {
+      "id": "reaction_formation", "group": "Ego defences and the self", "title": "Reaction formation",
+      "aliases": ["reaction formation", "overcompensate", "protest too much"],
+      "summary": "Acting out the opposite of a feeling we find unacceptable, often loudly. Reviews of the lab evidence find some support for it.",
+      "example": "Being extra polite to a colleague you resent.",
+      "exploited": "Very strong displays (of loyalty, affection, outrage) can be cover, and a persuader can push you into showing one to prove yourself.",
+      "spot": "Be curious about reactions that are much bigger than the situation calls for, including your own.",
+      "evidence": "mixed",
+      "sources": [{"title": "Freudian defense mechanisms and empirical findings in modern social psychology", "source": "Baumeister, R. F., Dale, K., & Sommer, K. L. (1998). Journal of Personality, 66(6), 1081-1124"}]
+    },
+    {
+      "id": "rationalisation", "group": "Ego defences and the self", "title": "Rationalisation and cognitive dissonance",
+      "aliases": ["rationalisation", "rationalization", "cognitive dissonance", "justify", "excuse after the fact"],
+      "summary": "When our actions and beliefs clash, it feels uncomfortable, and we often ease it by finding reasons that make the action look right. The idea is widely accepted, but a 2024 replication across many labs did not reproduce the classic 'paid to lie' result.",
+      "example": "After overspending, deciding the expensive item was really an investment.",
+      "exploited": "Get someone to act first, even a little, and they will often build their own reasons to keep going.",
+      "spot": "Ask whether you chose because of the reasons, or found the reasons after you chose.",
+      "evidence": "mixed",
+      "sources": [
+        {"title": "A Theory of Cognitive Dissonance", "source": "Festinger, L. (1957). Stanford University Press"},
+        {"title": "A multilab replication of the induced-compliance paradigm of cognitive dissonance", "source": "Vaidis, D. C., et al. (2024). Advances in Methods and Practices in Psychological Science, 7(1)"}
+      ]
+    },
+    {
+      "id": "self_serving_bias", "group": "Ego defences and the self", "title": "Self-serving bias",
+      "aliases": ["self serving", "take credit", "blame others", "my success your fault"],
+      "summary": "We credit our successes to ourselves and blame our failures on circumstances. It protects self-esteem and is found across many cultures, though it is weaker in some.",
+      "example": "'I passed because I studied; I failed because the test was unfair.'",
+      "exploited": "Flattery that credits you ('someone as sharp as you can see this is a good deal') makes agreeing feel like proof of your own judgement.",
+      "spot": "Notice praise that arrives just before an ask.",
+      "evidence": "strong",
+      "sources": [{"title": "Is there a universal positivity bias in attributions? A meta-analytic review", "source": "Mezulis, A. H., Abramson, L. Y., Hyde, J. S., & Hankin, B. L. (2004). Psychological Bulletin, 130(5), 711-747"}]
+    },
+    {
+      "id": "ego_depletion", "group": "Ego defences and the self", "title": "Ego depletion",
+      "aliases": ["ego depletion", "willpower runs out", "self control tank", "decision fatigue"],
+      "summary": "The idea that self-control is a tank that empties as you use it. Large preregistered replications found little or no effect, so treat it as unproven.",
+      "example": "The popular advice that you should not make decisions after resisting a biscuit.",
+      "exploited": "It is mostly sold as self-help. The useful truth is simpler: tired, rushed or stressed people decide worse, and persuaders time their asks for those moments.",
+      "spot": "If you are tired or rushed, say you will decide tomorrow. Real offers survive a night.",
+      "evidence": "weak",
+      "sources": [
+        {"title": "Ego depletion: Is the active self a limited resource?", "source": "Baumeister, R. F., Bratslavsky, E., Muraven, M., & Tice, D. M. (1998). Journal of Personality and Social Psychology, 74(5), 1252-1265"},
+        {"title": "A multilab preregistered replication of the ego-depletion effect", "source": "Hagger, M. S., et al. (2016). Perspectives on Psychological Science, 11(4), 546-573"}
+      ]
+    },
+    {
+      "id": "power_posing", "group": "Ego defences and the self", "title": "Power posing",
+      "aliases": ["power pose", "power posing", "body language confidence", "wonder woman pose"],
+      "summary": "The claim that standing in an expansive pose for two minutes changes your hormones and risk-taking. A larger replication found no hormone or risk effect, and one of the original authors later said she no longer believed it.",
+      "example": "A famous talk that told millions of people to stand like a superhero before interviews.",
+      "exploited": "A good story with a scientific label can spread far faster than the evidence behind it.",
+      "spot": "One study, a simple fix and a big promise: ask whether anyone has repeated it with more people.",
+      "evidence": "weak",
+      "sources": [
+        {"title": "Power posing: Brief nonverbal displays affect neuroendocrine levels and risk tolerance", "source": "Carney, D. R., Cuddy, A. J. C., & Yap, A. J. (2010). Psychological Science, 21(10), 1363-1368"},
+        {"title": "Assessing the robustness of power posing", "source": "Ranehill, E., et al. (2015). Psychological Science, 26(5), 653-656"}
+      ]
+    },
+    {
+      "id": "inattentional_blindness", "group": "Perception, attention and memory", "title": "Inattentional blindness",
+      "aliases": ["inattentional blindness", "gorilla", "didn't see it", "focused attention"],
+      "summary": "When our attention is busy with one task, we can miss something obvious happening in plain sight.",
+      "example": "In a famous study, about half of viewers counting basketball passes did not notice a person in a gorilla suit walking through.",
+      "exploited": "Give someone something urgent to focus on (a countdown, a 'verify now' button) and the small print goes unseen.",
+      "spot": "When you are told to hurry and look here, slow down and look everywhere else.",
+      "evidence": "strong",
+      "sources": [{"title": "Gorillas in our midst: Sustained inattentional blindness for dynamic events", "source": "Simons, D. J., & Chabris, C. F. (1999). Perception, 28(9), 1059-1074"}]
+    },
+    {
+      "id": "change_blindness", "group": "Perception, attention and memory", "title": "Change blindness",
+      "aliases": ["change blindness", "didn't notice the change", "swapped"],
+      "summary": "We often fail to notice large changes to things we are looking at, especially across an interruption.",
+      "example": "In one study many people giving directions did not notice that the stranger they were talking to had been swapped for another person.",
+      "exploited": "Terms, prices or amounts changed between one screen and the next often slip past unnoticed.",
+      "spot": "Re-read the important numbers at the final step, not just the first.",
+      "evidence": "strong",
+      "sources": [{"title": "Failure to detect changes to people during a real-world interaction", "source": "Simons, D. J., & Levin, D. T. (1998). Psychonomic Bulletin & Review, 5(4), 644-649"}]
+    },
+    {
+      "id": "misinformation_effect", "group": "Perception, attention and memory", "title": "Misinformation effect",
+      "aliases": ["misinformation effect", "false memory", "leading question memory", "memory changed"],
+      "summary": "Information we meet after an event can change how we remember it, and the wording of a question can shift the memory itself.",
+      "example": "People asked how fast cars were going when they 'smashed' gave higher speeds than people asked about cars that 'hit', and more of them later remembered broken glass that was not there.",
+      "exploited": "Retelling your own past back to you ('remember, you said you wanted this') can reshape what you think you said.",
+      "spot": "Check the record, not the retelling.",
+      "evidence": "strong",
+      "sources": [
+        {"title": "Reconstruction of automobile destruction", "source": "Loftus, E. F., & Palmer, J. C. (1974). Journal of Verbal Learning and Verbal Behavior, 13(5), 585-589"},
+        {"title": "Planting misinformation in the human mind: A 30-year investigation of the malleability of memory", "source": "Loftus, E. F. (2005). Learning & Memory, 12(4), 361-366"}
+      ]
+    },
+    {
+      "id": "choice_blindness", "group": "Perception, attention and memory", "title": "Choice blindness",
+      "aliases": ["choice blindness", "defend a choice i didn't make", "swapped choice"],
+      "summary": "People often fail to notice when the choice they made is secretly swapped, and then explain why they chose the option they did not choose.",
+      "example": "Shown the face they did not pick, many people gave reasons for 'their' choice.",
+      "exploited": "Restating your position slightly differently ('so you agree that...') can get you defending a view you never held.",
+      "spot": "When someone summarises what you think, check it word by word.",
+      "evidence": "mixed",
+      "sources": [
+        {"title": "Failure to detect mismatches between intention and outcome in a simple decision task", "source": "Johansson, P., Hall, L., Sikström, S., & Olsson, A. (2005). Science, 310(5745), 116-119"},
+        {"title": "Lifting the veil of morality: Choice blindness and attitude reversals on a self-transforming survey", "source": "Hall, L., Johansson, P., & Strandberg, T. (2012). PLoS ONE, 7(9), e45457"}
+      ]
+    },
+    {
+      "id": "behavioural_priming", "group": "Perception, attention and memory", "title": "Behavioural priming",
+      "aliases": ["priming", "subliminal", "walk slower old words", "unconscious cue"],
+      "summary": "The claim that brief, unnoticed cues (like words about old age) change what people do. Some famous results did not replicate. Priming of word recognition is real; dramatic behaviour changes from tiny cues are doubtful.",
+      "example": "A study said people walked more slowly after reading words linked to old age; a later replication found the effect only when the experimenters expected it.",
+      "exploited": "Claims of 'subliminal' influence are often used to sell courses or to make persuasion sound like magic.",
+      "spot": "Real influence is usually in plain sight: the framing, the pressure, the default.",
+      "evidence": "weak",
+      "sources": [
+        {"title": "Automaticity of social behavior", "source": "Bargh, J. A., Chen, M., & Burrows, L. (1996). Journal of Personality and Social Psychology, 71(2), 230-244"},
+        {"title": "Behavioral priming: It's all in the mind, but whose mind?", "source": "Doyen, S., Klein, O., Pichon, C.-L., & Cleeremans, A. (2012). PLoS ONE, 7(1), e29081"}
+      ]
+    },
+    {
+      "id": "conformity", "group": "Social behaviour", "title": "Conformity",
+      "aliases": ["conformity", "asch", "go along with the group", "peer pressure"],
+      "summary": "People sometimes go along with a group's obvious mistake rather than stand out. In Asch's line studies a minority conformed often and most people resisted at least sometimes; the effect varies by culture and time.",
+      "example": "Agreeing with a group in a meeting even though you think they are wrong.",
+      "exploited": "Staged agreement (fake reviews, planted replies, 'everyone in your area is switching') creates a group to conform to.",
+      "spot": "Ask whether the 'everyone' is real and whether they actually know more than you.",
+      "evidence": "strong",
+      "sources": [
+        {"title": "Studies of independence and conformity: I. A minority of one against a unanimous majority", "source": "Asch, S. E. (1956). Psychological Monographs, 70(9)"},
+        {"title": "Culture and conformity: A meta-analysis of studies using Asch's line judgment task", "source": "Bond, R., & Smith, P. B. (1996). Psychological Bulletin, 119(1), 111-137"}
+      ]
+    },
+    {
+      "id": "obedience", "group": "Social behaviour", "title": "Obedience to authority",
+      "aliases": ["obedience", "milgram", "following orders", "authority pressure"],
+      "summary": "Many people in Milgram's studies kept giving what they thought were painful shocks when an authority told them to. A partial replication in 2009 found similar rates, but archive research shows the original procedures varied and many participants doubted it was real.",
+      "example": "Following an instruction from someone in a uniform or on an official letterhead without checking.",
+      "exploited": "Scams impersonate banks, police or tax offices because a claimed authority shuts down questions.",
+      "spot": "Real authorities let you hang up and call them back on a number you found yourself.",
+      "evidence": "mixed",
+      "sources": [
+        {"title": "Behavioral study of obedience", "source": "Milgram, S. (1963). Journal of Abnormal and Social Psychology, 67(4), 371-378"},
+        {"title": "Replicating Milgram: Would people still obey today?", "source": "Burger, J. M. (2009). American Psychologist, 64(1), 1-11"},
+        {"title": "Behind the Shock Machine", "source": "Perry, G. (2012). Scribe"}
+      ]
+    },
+    {
+      "id": "stanford_prison", "group": "Social behaviour", "title": "The Stanford prison experiment",
+      "aliases": ["stanford prison", "zimbardo", "guards and prisoners", "situation makes people cruel"],
+      "summary": "Often taught as proof that ordinary people turn cruel in a cruel role. Later archive work showed guards were coached toward harshness, so it is better read as a demonstration than as evidence.",
+      "example": "The study is still summarised in textbooks and films as if it settled the question.",
+      "exploited": "A famous name can carry a weak finding for decades.",
+      "spot": "Ask how a study was run, not just what it is famous for.",
+      "evidence": "weak",
+      "sources": [
+        {"title": "Interpersonal dynamics in a simulated prison", "source": "Haney, C., Banks, C., & Zimbardo, P. (1973). International Journal of Criminology and Penology, 1, 69-97"},
+        {"title": "Debunking the Stanford Prison Experiment", "source": "Le Texier, T. (2019). American Psychologist, 74(7), 823-839"}
+      ]
+    },
+    {
+      "id": "bystander", "group": "Social behaviour", "title": "The bystander effect",
+      "aliases": ["bystander", "diffusion of responsibility", "nobody helps", "someone else will"],
+      "summary": "In early studies people were less likely to help when others were present. Later work found the effect is weaker in clear, dangerous emergencies, and real CCTV footage shows someone usually does step in.",
+      "example": "Walking past a stalled car because surely someone else has called for help.",
+      "exploited": "'Everyone is ignoring this, so it must be fine' can be used to keep you from acting or reporting.",
+      "spot": "If something looks wrong, assume nobody has acted yet.",
+      "evidence": "mixed",
+      "sources": [
+        {"title": "Bystander intervention in emergencies: Diffusion of responsibility", "source": "Darley, J. M., & Latané, B. (1968). Journal of Personality and Social Psychology, 8(4), 377-383"},
+        {"title": "The bystander-effect: A meta-analytic review on bystander intervention in dangerous and non-dangerous emergencies", "source": "Fischer, P., et al. (2011). Psychological Bulletin, 137(4), 517-537"},
+        {"title": "Would I be helped? Cross-national CCTV footage shows that intervention is the norm in public conflicts", "source": "Philpot, R., Liebst, L. S., Levine, M., Bernasco, W., & Lindegaard, M. R. (2020). American Psychologist, 75(1), 66-75"}
+      ]
+    },
+    {
+      "id": "reactance", "group": "Social behaviour", "title": "Reactance",
+      "aliases": ["reactance", "push back when pushed", "don't tell me what to do", "forbidden fruit"],
+      "summary": "When we feel our freedom is being taken away, we push back and often want the forbidden option more. Heavy-handed persuasion can backfire because of it.",
+      "example": "Wanting to do something more after being told you are not allowed to.",
+      "exploited": "Skilled persuaders avoid triggering it ('it's totally up to you') or use it on purpose ('this offer isn't for everyone').",
+      "spot": "Notice when 'you're free to say no' is said in a way designed to make you say yes.",
+      "evidence": "strong",
+      "sources": [
+        {"title": "A Theory of Psychological Reactance", "source": "Brehm, J. W. (1966). Academic Press"},
+        {"title": "The nature of psychological reactance revisited: A meta-analytic review", "source": "Rains, S. A. (2013). Human Communication Research, 39(1), 47-73"}
+      ]
+    }
+  ]
+}

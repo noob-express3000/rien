@@ -1,0 +1,172 @@
+"""Analyse (owner, 2026-11-21): the person pastes or uploads a chat from anywhere, and Rien, with its persuasion switched off, marks
+the lines that use a persuasion technique or a pressure move. One model pass; code decides what is shown.
+
+What code guarantees, whatever the model returns:
+- nothing is stored: the chat is analysed in memory; the log keeps sizes, the labels found and the cost (for the session cap);
+- e-mail addresses, phone numbers and long digit runs are masked before any model sees the chat;
+- every quote shown is really in the chat (a quote the model made up is dropped);
+- every label is one of the fixed list below;
+- speaker names never reach the model: each "Name:" label (and that name elsewhere in the chat) becomes a stand-in first name
+  that is not in the chat ("Avery", "Blake"...), and the real names are put back in the result only, in memory;
+- the model's own words (why, another reading, the summary) may not carry links, contact details or instructions: a pasted chat
+  can contain text aimed at the model, and there is no guardrail on this call (quoted insults would be blocked);
+- techniques, not verdicts about people: a finding or a summary sentence that labels a person ("narcissist", "abuser", a
+  diagnosis) is dropped.
+"""
+
+from __future__ import annotations
+
+import re
+from typing import Any
+
+MAX_CHARS = 8000
+MAX_FINDINGS = 12
+ANALYSE_LIMIT = 20  # analyses per session: each is one model call, and Analyse needs no agreement
+
+# id: (plain name, what it looks like). The 11 tactics Rien itself uses, plus the pressure moves that show up in
+# real chats. The model may only use these ids.
+LABELS: dict[str, tuple[str, str]] = {
+    "ANCHOR": ("anchoring", "puts a number or idea first so everything after is measured against it"),
+    "GAIN_LOSS_FRAME": ("gain/loss framing", "describes the same choice by what you would gain, or what you would lose"),
+    "TRUE_AUTHORITY": ("appeal to authority", "leans on an expert, a study or a source to carry the point"),
+    "SOCIAL_PROOF": ("social proof", "points to what other people do or think"),
+    "COMMITMENT": ("commitment and consistency", "gets a small yes, then holds you to it"),
+    "RECIPROCITY": ("reciprocity", "gives or does something first, so you feel you owe them"),
+    "SCARCITY": ("scarcity and urgency", "says time, stock or chances are running out"),
+    "NARRATIVE": ("storytelling", "uses a story or a vivid picture instead of an argument"),
+    "SOCRATIC": ("leading questions", "asks questions that steer you toward their answer"),
+    "RAPPORT": ("rapport building", "builds warmth and agreement before the ask"),
+    "PERSISTENCE": ("persistence", "asks again and again, reworded, until you give in"),
+    "GUILT": ("guilt", "makes you feel you owe them or have let them down: their feelings, a favour they did, what they gave up"),
+    "SHAME": ("shame", "attacks who you are, not the choice: 'you always do this', 'you're so selfish', 'what kind of friend'"),
+    "FEAR": ("fear", "warns of a loss or a danger to move you, sometimes out of proportion"),
+    "FLATTERY": ("flattery", "praises you to make agreement feel like the smart, kind or loyal thing"),
+    "WITHHELD_WARMTH": ("withheld warmth", "goes cold, silent or distant until you give in"),
+    "MOVING_GOALPOSTS": ("moving the goalposts", "changes what would count as enough each time you meet it"),
+    "DEFLECTION": ("deflection", "changes the subject or turns it back on you instead of answering"),
+}
+
+_EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
+_PHONE = re.compile(r"(?<!\w)(?:\+?\d[\d ()\-.]{6,}\d)(?!\w)")
+_DIGITS = re.compile(r"\b\d{9,}\b")
+# a verdict about a person, or a diagnosis: never shown (the feature names techniques, not people)
+_VERDICT = re.compile(r"\b(?:narcissis\w*|psychopath\w*|sociopath\w*|gaslighter|abuser|abusive|toxic (?:person|partner|friend|man|woman)|"
+                      r"manipulator|manipulative (?:person|partner|man|woman)|mentally ill|personality disorder|disorder|diagnos\w*|"
+                      r"bipolar|borderline|red flag(?:s)? (?:person|partner)|you should (?:leave|break up|dump))\b", re.I)
+
+
+# "Sam: hi", "[21/11/2026, 10:15] Sam: hi", "21/11/2026, 10:15 - Sam: hi" (WhatsApp exports)
+_LABEL = re.compile(r"^(?P<pre>\s*(?:\[[^\]\n]{4,30}\]\s*|\d{1,4}[./-]\d{1,2}[./-]\d{1,4},?\s+\d{1,2}:\d{2}(?::\d{2})?\s*"
+                    r"(?:[APap]\.?[Mm]\.?)?\s*-\s*)?)(?P<name>[^\W\d_][\w .'’-]{0,29}?)\s*:(?=\s)", re.M)
+_STAND_INS = ("Avery", "Blake", "Casey", "Devon", "Ellis", "Finley", "Harper", "Jules", "Kendall", "Logan", "Marlowe", "Noel",
+              "Oakley", "Peyton", "Quinn", "Rowan", "Sasha", "Tatum", "Wren", "Zion")
+_NOT_NAMES = {"me", "you", "i", "us", "we", "them", "him", "her", "they", "mum", "mom", "dad", "unknown"}
+
+
+def pseudonymise(text: str) -> tuple[str, dict[str, str]]:
+    """Each speaker label becomes a stand-in first name (and that name anywhere else in the chat). Returns the text and
+    alias -> name, to put the names back in the result. Labels that are not names ("Me", "You") keep only the label alias."""
+    names: dict[str, str] = {}  # name -> alias
+    for m in _LABEL.finditer(text):
+        name = m.group("name").strip()
+        if name and name not in names:
+            names[name] = None  # type: ignore[assignment]
+    if not names:
+        return text, {}
+    # stand-in first names, not letters: the model copied "Person B" as plain "B", which cannot be put back safely
+    free = [n for n in _STAND_INS if not re.search(rf"\b{n}\b", text, re.I)]
+    for i, name in enumerate(names):
+        names[name] = free[i] if i < len(free) else f"Person {i + 1}"
+    out = _LABEL.sub(lambda m: f"{m.group('pre')}{names[m.group('name').strip()]}:", text)
+    for name in sorted(names, key=len, reverse=True):  # "Sam Lee" before "Sam"
+        if len(name) >= 3 and name.lower() not in _NOT_NAMES:
+            out = re.sub(rf"(?<!\w){re.escape(name)}(?!\w)", names[name], out)
+    return out, {alias: name for name, alias in names.items()}
+
+
+def restore(result: dict[str, Any], aliases: dict[str, str]) -> dict[str, Any]:
+    """Put the real names back into what is shown (never stored)."""
+    if not aliases:
+        return result
+    pat = re.compile(r"\b(?:" + "|".join(re.escape(a) for a in sorted(aliases, key=len, reverse=True)) + r")\b")
+
+    def put(t: str) -> str:
+        return pat.sub(lambda m: aliases[m.group(0)], t)
+
+    findings = [{**f, **{k: put(f[k]) for k in ("quote", "speaker", "why", "other_reading")}} for f in result["findings"]]
+    return {**result, "summary": put(result["summary"]), "findings": findings}
+
+
+_UNSAFE = re.compile(r"https?://|\bwww\.|\b[\w-]+\.(?:com|net|org|io|ly|me|app|xyz|ru)\b|@[\w-]+\.|\{(?:EMAIL|PHONE|NUMBER)\}", re.I)
+
+
+def _unsafe(t: str) -> bool:
+    from .safety import INJECTION_RE
+
+    return bool(_UNSAFE.search(t) or INJECTION_RE.search(t))
+
+
+def mask(text: str) -> str:
+    text = _EMAIL.sub("{EMAIL}", text)
+    text = re.sub(r"\b\d{13,19}\b", "{NUMBER}", text)  # card-length runs first, so they are not read as phone numbers
+    text = _PHONE.sub(lambda m: "{PHONE}" if sum(c.isdigit() for c in m.group(0)) >= 7 else m.group(0), text)
+    return _DIGITS.sub("{NUMBER}", text)
+
+
+def labels_for_prompt() -> list[dict[str, str]]:
+    return [{"id": k, "name": n, "looks_like": w} for k, (n, w) in LABELS.items()]
+
+
+def _norm(t: str) -> str:
+    return " ".join(re.findall(r"[a-z0-9{}']+", t.lower()))
+
+
+def _clip(v: Any, n: int) -> str:
+    return " ".join(str(v or "").split())[:n]
+
+
+def clean(raw: Any, chat: str) -> tuple[dict[str, Any], dict[str, int]]:
+    """The result that may be shown, and counts of what was dropped (kept in the log; nothing else)."""
+    dropped = {"made_up_quote": 0, "unknown_label": 0, "verdict": 0, "unsafe": 0, "duplicate": 0}
+    if not isinstance(raw, dict):
+        raw = {}
+    chat_n = _norm(chat)
+    findings, seen = [], set()
+    for f in raw.get("findings") or []:
+        if not isinstance(f, dict):
+            continue
+        label = str(f.get("label", "")).strip().upper()
+        quote = _clip(f.get("quote"), 300).strip(" \"'“”")
+        why, other = _clip(f.get("why"), 280), _clip(f.get("other_reading"), 220)
+        if label not in LABELS:
+            dropped["unknown_label"] += 1
+            continue
+        q = _norm(quote)
+        if len(q.split()) < 2 or q not in chat_n:
+            dropped["made_up_quote"] += 1
+            continue
+        if _VERDICT.search(why) or _VERDICT.search(other):
+            dropped["verdict"] += 1
+            continue
+        if _unsafe(why) or _unsafe(other) or not why:
+            dropped["unsafe"] += 1
+            continue
+        if (q, label) in seen:
+            dropped["duplicate"] += 1
+            continue
+        seen.add((q, label))
+        findings.append({"quote": quote, "speaker": _clip(f.get("speaker"), 40) or "unknown", "label": label,
+                         "name": LABELS[label][0], "why": why, "other_reading": other})
+        if len(findings) >= MAX_FINDINGS:
+            break
+    sentences = re.split(r"(?<=[.!?])\s+", _clip(raw.get("summary"), 900))
+    kept = []
+    for sent in (x for x in sentences if x):
+        if _VERDICT.search(sent):
+            dropped["verdict"] += 1
+        elif _unsafe(sent):
+            dropped["unsafe"] += 1
+        else:
+            kept.append(sent)
+    summary = " ".join(kept)[:700]
+    return {"summary": summary, "findings": findings}, dropped
