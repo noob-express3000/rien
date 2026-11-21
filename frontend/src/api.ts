@@ -115,10 +115,10 @@ const OWN_BUILD = (document.querySelector('script[type="module"][src*="assets/in
 let staleSaid = false;
 function checkBuild(res: Response): void {
   const served = res.headers.get("X-Rien-Build");
-  if (!staleSaid && OWN_BUILD && served && served !== OWN_BUILD) {
-    staleSaid = true;
-    window.dispatchEvent(new Event("rien:stale"));
-  }
+  if (staleSaid || !OWN_BUILD || !served || served === OWN_BUILD) return;
+  staleSaid = true;
+  if (sessionStorage.getItem("rien.reloaded-for") === served) return;  // a reload already tried for this build: never loop
+  window.dispatchEvent(new CustomEvent("rien:stale", { detail: served }));
 }
 
 async function call<T>(method: string, path: string, body?: unknown, token?: string): Promise<T> {

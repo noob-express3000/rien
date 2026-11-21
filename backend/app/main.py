@@ -116,8 +116,15 @@ def create_app(
 
     @app.middleware("http")
     async def _headers(request: Request, call_next):
-        resp = await call_next(request)
         path = request.url.path
+        page = not path.startswith(("/v1/", "/assets/")) and (path == "/" or path.endswith(".html"))
+        if page:
+            # The page must never be served from a browser's cache. Its ETag comes from the file's time and size, and the Lambda
+            # zip stamps every file 1980 while every build's index.html is the same size: the tag never changed, so "reload" got a
+            # 304 and the old page forever. Drop the browser's conditional headers and send the page fresh (it is about 0.5 KB).
+            request.scope["headers"] = [(k, v) for k, v in request.scope["headers"]
+                                        if k not in (b"if-none-match", b"if-modified-since")]
+        resp = await call_next(request)
         for k, v in SECURITY_HEADERS.items():
             resp.headers.setdefault(k, v)
         # the page may load only its own files; the API answers JSON and may load nothing. A response that sets its own policy
@@ -129,7 +136,12 @@ def create_app(
                 resp.headers.setdefault("X-Rien-Build", build)
         elif path.startswith("/assets/"):  # Vite names these by content hash, so they never change
             resp.headers.setdefault("Cache-Control", "public, max-age=31536000, immutable")
-        else:  # index.html and the rest: always revalidate (the Lambda zip stamps files 1980, which browsers cache for years)
+        elif page:
+            resp.headers["Cache-Control"] = "no-store"
+            for h in ("etag", "last-modified"):
+                if h in resp.headers:
+                    del resp.headers[h]
+        else:  # fonts, the intro video: revalidate (they change size when they change)
             resp.headers.setdefault("Cache-Control", "no-cache")
         return resp
 

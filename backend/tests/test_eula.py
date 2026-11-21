@@ -56,3 +56,14 @@ def test_the_intro_endpoint_reports_the_shipped_video_and_says_no_without_one(mo
 def test_the_shipped_intro_fits_the_size_limit():
     video = ROOT / "frontend" / "public" / "intro.mp4"
     assert not video.exists() or video.stat().st_size <= 3_000_000, "the player skips anything over 3 MB"
+
+
+def test_the_page_is_never_served_from_cache_so_a_reload_gets_the_new_build(client):
+    """The Lambda zip stamps files 1980 and every build's index.html is the same size, so a time-and-size ETag never changed and
+    a reload got 304 and the old page. The page is sent fresh every time; hashed assets stay cacheable."""
+    r = client.get("/")
+    if r.status_code == 404:  # no built frontend in this checkout
+        return
+    assert r.status_code == 200 and r.headers["cache-control"] == "no-store" and "etag" not in r.headers
+    r = client.get("/", headers={"If-None-Match": '"b4d26eb81c0b7f51d65044faebf176d7"', "If-Modified-Since": "Tue, 01 Jan 1980 00:00:00 GMT"})
+    assert r.status_code == 200 and r.text

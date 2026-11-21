@@ -34,12 +34,16 @@ async function resume(): Promise<void> {
 }
 
 /** After a deploy, an open tab is running the old page: say so once and offer a reload (the chat is safe on the server). */
-window.addEventListener("rien:stale", () => {
+window.addEventListener("rien:stale", (ev) => {
+  const served = (ev as CustomEvent<string>).detail;
+  const reload = () => { sessionStorage.setItem("rien.reloaded-for", served); location.reload(); };
   const t = el("div", { class: "toast", role: "status" },
     el("span", {}, "A new version of this page is out. Reload to get it; your chat is safe on the server."),
-    el("button", { type: "button", class: "small", onclick: () => location.reload() }, "RELOAD"),
+    el("button", { type: "button", class: "small", onclick: reload }, "RELOAD"),
     el("button", { type: "button", class: "ghost small", onclick: () => t.remove() }, "LATER"));
-  document.body.append(t);
+  // never over the boot screen or the intro: wait until they are gone
+  const show = () => { if (document.querySelector(".boot-overlay, .intro-screen")) window.setTimeout(show, 500); else document.body.append(t); };
+  show();
 });
 
 /** If something unexpected throws, say so once and offer a reload. The chat lives on the server, so a reload loses nothing. */
