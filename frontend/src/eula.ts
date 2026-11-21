@@ -45,13 +45,10 @@ export async function ensureEula(): Promise<void> {
       "I am 18 or over, I understand this AI will profile me and try to persuade me, and I agree to what actually happens.");
     const agree = el("button", { class: "primary", type: "button", disabled: true }, "I AGREE");
     const code = el("input", { id: "code", type: "text", autocomplete: "off", spellcheck: false, placeholder: "RIEN-XXXX-XXXX",
-      "aria-describedby": "code-note" });
+      "aria-label": "Invite code" });
     code.value = invite.get();
     const err = el("p", { class: "error", role: "alert" });
-    const codeBox = needCode ? el("div", { class: "eula-code" },
-      el("label", { for: "code" }, "Invite code"), code,
-      el("p", { class: "eula-code-note", id: "code-note" }, "Each code has a daily limit on chats, analyses and tutor questions."),
-      err) : null;
+    const codeBox = needCode ? el("div", { class: "eula-code" }, code, err) : null;  // owner: no text around it, it is intuitive
     const end = el("div", { class: "eula-end", hidden: true }, ok, codeBox, el("div", { class: "row" }, agree));
     const sentinel = el("div", { class: "eula-sentinel", "aria-hidden": "true" });
     const skip = el("a", { class: "skip", href: "#eula-terms" }, "Skip to what actually happens");
