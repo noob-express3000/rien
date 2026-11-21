@@ -194,12 +194,15 @@ class RienStack(Stack):
             "POST /v1/sessions/{session_id}/tutor": (2, 4),
             "POST /v1/sessions/{session_id}/quiz/round": (2, 4),
         }
+        tight_routes = []
         for i, key in enumerate(tight):
             method, path = key.split(" ", 1)
-            api.add_routes(path=path, methods=[apigw.HttpMethod(method)],
-                           integration=integrations.HttpLambdaIntegration(f"LambdaTight{i}", fn))
+            tight_routes += api.add_routes(path=path, methods=[apigw.HttpMethod(method)],
+                                           integration=integrations.HttpLambdaIntegration(f"LambdaTight{i}", fn))
         stage = apigw.HttpStage(self, "Stage", http_api=api, stage_name="$default", auto_deploy=True,
                                 throttle=apigw.ThrottleSettings(rate_limit=50, burst_limit=100))
+        for r in tight_routes:  # route settings name routes by key, so the routes must exist before the stage is updated
+            stage.node.add_dependency(r)
         stage.node.default_child.add_property_override("RouteSettings", {
             key: {"ThrottlingRateLimit": rate, "ThrottlingBurstLimit": burst} for key, (rate, burst) in tight.items()})
         fn.add_environment("PUBLIC_BASE_URL", stage.url or "")
