@@ -53,14 +53,26 @@ export async function maybeIntro(): Promise<void> {
     if (!info.available || info.bytes > 3_000_000) return;
   } catch { return; }
   sessionStorage.setItem("rien.intro", "1");
-  const video = el("video", { src: "/intro.mp4", playsinline: true, autoplay: true });
+  // Full screen on black, the whole frame shown (the red CRT sits at the right edge, so cropping to a phone would lose it).
+  const video = el("video", { src: "/intro.mp4", playsinline: true, preload: "auto" }) as HTMLVideoElement;
+  video.muted = sound.muted();
   const skip = el("button", { class: "ghost skip", type: "button" }, "SKIP");
-  const overlay = overlayWith(el("div", { class: "intro" }, video, skip));
+  const unmute = el("button", { class: "ghost intro-sound", type: "button", hidden: true }, "SOUND ON");
+  const overlay = el("div", { class: "intro-screen", role: "dialog", "aria-label": "Intro" }, video, unmute, skip);
+  document.body.append(overlay);
   await new Promise<void>((resolve) => {
-    const done = () => { overlay.remove(); resolve(); };
+    let finished = false;
+    const done = () => { if (finished) return; finished = true; video.pause(); overlay.remove(); document.removeEventListener("keydown", onKey); resolve(); };
+    const onKey = (ev: KeyboardEvent) => { if (ev.key === "Escape") done(); };
+    document.addEventListener("keydown", onKey);
     video.addEventListener("ended", done);
     video.addEventListener("error", done);
     skip.addEventListener("click", done);
-    void (video as HTMLVideoElement).play().catch(done);  // blocked autoplay: skip rather than hang
+    unmute.addEventListener("click", () => { video.muted = false; unmute.hidden = true; });
+    // With sound if the browser allows it; if it blocks sound before a tap, play muted with a SOUND ON button, never skip.
+    video.play().catch(() => {
+      video.muted = true;
+      video.play().then(() => { if (!sound.muted()) unmute.hidden = false; }).catch(done);
+    });
   });
 }

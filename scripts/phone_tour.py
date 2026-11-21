@@ -8,6 +8,7 @@ For design review; it asserts little. Output: .local/tour/<size>-*.png
 
 from __future__ import annotations
 
+import contextlib
 import os
 import re
 import sys
@@ -32,6 +33,12 @@ from playwright.sync_api import sync_playwright  # noqa: E402
 OUT = ROOT / ".local" / "tour"
 
 
+
+def skip_intro(pg, timeout=4000):
+    """The intro video plays once per session after the boot screen; tap SKIP if it shows (headless Chromium may lack H.264)."""
+    with contextlib.suppress(Exception):  # no intro this time
+        pg.locator(".intro-screen .skip").click(timeout=timeout)
+
 def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     store = InMemoryStore()
@@ -55,6 +62,11 @@ def main() -> int:
             shot = lambda name, pg=page, sz=size: pg.screenshot(path=str(OUT / f"{sz}-{name}.png"))  # noqa: E731
             page.goto(base)
             page.keyboard.press("Space")
+            with contextlib.suppress(Exception):  # the intro, three seconds in
+                page.locator(".intro-screen").wait_for(timeout=3000)
+                page.wait_for_timeout(3000)
+                shot("00-intro")
+            skip_intro(page)
             d = page.get_by_role("dialog", name="User agreement")
             d.wait_for()
             shot("01-agreement-top")

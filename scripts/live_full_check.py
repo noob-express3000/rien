@@ -10,6 +10,7 @@ is not okay. Phone size, then desktop. Screenshots and a timing log go to .local
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import re
@@ -32,6 +33,12 @@ from app import safety  # noqa: E402
 LOG: list[dict] = []
 ISSUES: list[str] = []
 
+
+
+def skip_intro(pg, timeout=4000):
+    """The intro video plays once per session after the boot screen; tap SKIP if it shows (headless Chromium may lack H.264)."""
+    with contextlib.suppress(Exception):  # no intro this time
+        pg.locator(".intro-screen .skip").click(timeout=timeout)
 
 def note(step: str, **kw) -> None:
     LOG.append({"step": step, **kw})
@@ -82,6 +89,7 @@ def walk(b, size: str, w: int, h: int, full: bool) -> None:
     # --- agreement and invite code
     page.goto(URL + "/?live-full")
     page.keyboard.press("Space")
+    skip_intro(page)
     d = page.get_by_role("dialog", name="User agreement")
     expect(d).to_be_visible(timeout=20000)
     shot("agreement")

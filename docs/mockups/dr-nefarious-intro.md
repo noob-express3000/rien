@@ -40,6 +40,8 @@ If tags are not supported, generate these as separate clips and stitch them: lin
 5. "Old computer boot beeps, short", 1 s
 
 ## Video
+**Superseded:** use the three clip prompts in `intro-video.md` (no green, written for weak video models). The prompt below is the old one.
+
 ElevenLabs is audio-first. Check whether your plan has video; otherwise use any video generator with this prompt, then lay the audio over it:
 "Dark mad scientist laboratory, green glow, bubbling flasks, cables, a CRT monitor, lightning flash, silhouette of a doctor in goggles raising his arms, then laughing and doubling over coughing. Retro horror-comedy, 8 seconds, 16:9, no text."
 Alternative: I draw the intro in code (pixel-art lab, lightning, silhouette animation) and you supply only the audio. That is smaller, sharper on the CRT, and works offline.
