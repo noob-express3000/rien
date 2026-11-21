@@ -116,6 +116,19 @@ def main() -> int:
             page.goto(base)
             expect(page.locator(".boot")).to_be_visible()
             page.keyboard.press("Space")
+            # the intro: full screen, SKIP and (when sound is blocked) SOUND ON; headless Chromium may not decode H.264, and then
+            # the player gives up at once by design, so only check it if it showed
+            intro = page.locator(".intro-screen")
+            try:
+                intro.wait_for(timeout=3000)
+                box, vp = intro.bounding_box(), page.viewport_size
+                assert box and abs(box["width"] - vp["width"]) < 2 and abs(box["height"] - vp["height"]) < 2, f"intro not full screen: {box}"
+                page.screenshot(path=str(SHOTS / "0-intro.png"))
+                intro.get_by_role("button", name="SKIP").click()
+            except Exception as e:  # noqa: BLE001
+                if intro.count():
+                    raise e
+            expect(page.locator(".intro-screen")).to_have_count(0)
             d = page.get_by_role("dialog", name="User agreement")
             expect(d).to_be_visible()
             first = d.locator(".eula-scroll h2").first.bounding_box()

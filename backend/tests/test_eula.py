@@ -37,5 +37,22 @@ def test_the_theatre_never_promises_what_the_plain_part_denies(engine):
     assert served.count("what actually happens") == 1 and "section 99" not in served
 
 
-def test_the_intro_endpoint_says_no_when_no_video_was_shipped(client):
-    assert client.get("/v1/intro").json() == {"available": False, "bytes": 0}
+def test_the_intro_endpoint_reports_the_shipped_video_and_says_no_without_one(monkeypatch, tmp_path, store, provider):
+    from app.main import create_app
+    from conftest import make_settings
+    from fastapi.testclient import TestClient
+
+    (tmp_path / "index.html").write_text("<!doctype html>")
+    monkeypatch.setenv("FRONTEND_DIR", str(tmp_path))
+    c = TestClient(create_app(make_settings(), store, provider))
+    assert c.get("/v1/intro").json() == {"available": False, "bytes": 0}
+    (tmp_path / "intro.mp4").write_bytes(b"\0" * 1234)
+    c = TestClient(create_app(make_settings(), store, provider))
+    assert c.get("/v1/intro").json() == {"available": True, "bytes": 1234}
+    r = c.get("/intro.mp4", headers={"Range": "bytes=0-99"})  # phones (Safari) play video only from servers that answer ranges
+    assert r.status_code == 206 and r.headers["content-range"] == "bytes 0-99/1234"
+
+
+def test_the_shipped_intro_fits_the_size_limit():
+    video = ROOT / "frontend" / "public" / "intro.mp4"
+    assert not video.exists() or video.stat().st_size <= 3_000_000, "the player skips anything over 3 MB"

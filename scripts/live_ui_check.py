@@ -8,6 +8,7 @@ chat turn and one tutor answer.
 
 from __future__ import annotations
 
+import contextlib
 import os
 import sys
 import tempfile
@@ -21,6 +22,12 @@ _CODE_FILE = Path(__file__).resolve().parents[1] / ".local" / "check_code"  # th
 CODE = os.environ.get("RIEN_CODE") or (_CODE_FILE.read_text().strip() if _CODE_FILE.exists() else "")
 CHROMIUM = os.environ.get("CHROMIUM", "/inner_container/opt/playwright/chromium-1232/chrome-linux64/chrome")
 
+
+
+def skip_intro(pg, timeout=4000):
+    """The intro video plays once per session after the boot screen; tap SKIP if it shows (headless Chromium may lack H.264)."""
+    with contextlib.suppress(Exception):  # no intro this time
+        pg.locator(".intro-screen .skip").click(timeout=timeout)
 
 def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
@@ -36,6 +43,7 @@ def main() -> int:
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.goto(URL + "/?live-check")
         page.keyboard.press("Space")
+        skip_intro(page)
         d = page.get_by_role("dialog", name="User agreement")
         expect(d).to_be_visible()
         page.screenshot(path=str(OUT / "1-agreement.png"))

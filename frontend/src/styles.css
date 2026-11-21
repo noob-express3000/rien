@@ -233,9 +233,11 @@ select { width: auto; }
 .overlay { position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; padding: 1rem; background: rgba(0, 0, 0, .82); }
 .boot-overlay { background: #000; }
 .boot { margin: 0; color: var(--me); font: inherit; line-height: 1.4; min-width: min(80vw, 34rem); }
-.intro { position: relative; width: min(60rem, 96vw); }
-.intro video { width: 100%; border-radius: 10px; background: #000; }
-.intro .skip { position: absolute; left: auto; right: .6rem; bottom: .6rem; top: auto; }
+.intro-screen { position: fixed; inset: 0; z-index: 200; background: var(--bg); display: grid; place-items: center; }
+.intro-screen video { width: 100%; height: 100%; object-fit: contain; background: var(--bg); }
+.intro-screen .skip, .intro-screen .intro-sound { position: absolute; bottom: max(1rem, env(safe-area-inset-bottom)); z-index: 1; }
+.intro-screen .skip { left: auto; top: auto; right: 1rem; color: var(--text); background: none; padding: .45rem 1rem; font-size: 1.1rem; }
+.intro-screen .intro-sound { left: 1rem; }
 .ask-box, .keys-box { width: min(26rem, 92vw); background: var(--bg); border-radius: var(--r); padding: 1.2rem 1.3rem;
   box-shadow: inset 0 0 0 2px var(--line), 0 20px 60px #000; }
 .ask-box p { font-size: 1.3rem; margin: 0; }
