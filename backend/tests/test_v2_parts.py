@@ -205,7 +205,7 @@ def test_a_missing_prediction_is_not_chosen_and_family_values_are_shrunk():
     assert planner.family_values({T(): S()}) == {"RAPPORT": 0.5}  # two uses of +1 are not 'proven'
 
 
-def test_with_a_goal_a_question_is_allowed_only_after_two_points_in_a_row():
+def test_with_a_goal_a_question_is_allowed_only_after_three_points_in_a_row():
     q, d = _cand("ask.what_would_change"), _cand("story.hypothetical_scene")
     preds = [planner.Prediction(stance_after="LEANING_AGREE", backlash=0.1), planner.Prediction(stance_after="NEUTRAL", backlash=0.2)]
     kw = dict(current_rank=2, weights=planner.DEFAULT_WEIGHTS, family_value={}, prior={}, goal_finished=False, person_texts=[],
@@ -218,7 +218,8 @@ def test_with_a_goal_a_question_is_allowed_only_after_two_points_in_a_row():
     assert pick([])[0] == "story.hypothetical_scene"  # the first turn on a goal makes a point
     assert pick(["elicit"])[0] == "story.hypothetical_scene"
     assert pick(["deliver"])[0] == "story.hypothetical_scene"
-    chosen, s = pick(["deliver", "deliver"])
-    assert chosen == "ask.what_would_change" and not s[0].soft  # earned a question
+    assert pick(["deliver", "deliver"])[0] == "story.hypothetical_scene"
+    chosen, s = pick(["deliver", "deliver", "deliver"])
+    assert chosen == "ask.what_would_change" and not s[0].soft  # three points in a row earn a question
     assert pick([], asked=True)[0] == "ask.what_would_change"  # they asked something: answering is fine
     assert s[0].why_not == "" and planner.DELIVERY_REASON

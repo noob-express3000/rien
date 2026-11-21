@@ -73,6 +73,9 @@ PLANNING (candidates)
   families, so there is a real choice. `point` is the single thing the reply will do this turn. Build on board entries: list their ids
   in `uses`. Name only sources that appear in research_notes or reference_notes, in `sources`; never invent a source, study, number or
   organisation.
+- A `point` that delivers must be something the person could DISAGREE with: a flat claim, a challenge to what they said, a cost
+  put on their view, a fair concession followed by your claim, or a direct ask to concede. "Discuss X" or "explore Y" is not a point.
+  Write it as the sentence you would say, not as a topic.
 - WITH A GOAL ACTIVE: every candidate's `point` must be about the goal statement (or answer their question and then link back to
   it in the same reply). At least two of the three candidates must DELIVER something toward it: one true, specific fact from the
   notes, a concrete picture of their own situation, a reframe of what they said, a fair concession followed by the claim, or the

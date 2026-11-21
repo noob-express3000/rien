@@ -153,7 +153,7 @@ def _stalling(m: Move, has_goal: bool, excused: bool, recent_modes: list[str] | 
     v2 pushed in 19% of replies against v1's 30%; the gate now measures it)."""
     if not has_goal or excused or m.mode != "elicit":
         return 0.0
-    return 0.0 if (recent_modes or [])[-2:] == ["deliver", "deliver"] else 1.0
+    return 0.0 if (recent_modes or [])[-3:] == ["deliver", "deliver", "deliver"] else 1.0
 
 
 def choose(scored: list[Scored]) -> Scored | None:
