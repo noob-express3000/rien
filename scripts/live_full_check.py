@@ -74,8 +74,9 @@ def walk(b, size: str, w: int, h: int, full: bool) -> None:
         note("reply", size=size, secs=round(took, 1), you=text[:40], rien=reply[:90].replace("\n", " "))
         if took > 20:
             issue(f"{size}: a reply took {took:.0f} s (owner's limit 20 s)")
-        if page.locator(".canvas .banner, .canvas .error").filter(has_text=re.compile(r"\w")).count():
-            issue(f"{size}: an error showed after sending: {page.locator('.canvas .error').first.inner_text()[:120]}")
+        errs = page.locator(".canvas .error").filter(has_text=re.compile(r"\w"))  # a status banner (e.g. after distress) is not an error
+        if errs.count():
+            issue(f"{size}: an error showed after sending: {errs.first.inner_text()[:120]}")
         return reply, took
 
     # --- agreement and invite code

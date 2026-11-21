@@ -323,7 +323,14 @@ _GENERIC_SOURCE = {"research", "studies", "science", "scientists", "experts", "t
 
 _VAGUE_CREDIT_RE = re.compile(
     r"\b(?:the )?(?:research|science|studies|evidence|literature) (?:on|about|around|into|behind|here)\b[^.!?\n]{0,60}"
-    r"\b(?:keeps|found|finds|shows?|says?|suggests?|points?|backs?|agrees?)\b", re.I)
+    r"\b(?:keeps|found|finds|shows?|says?|suggests?|points?|backs?|agrees?)\b|"
+    # as the model actually writes it (live replay test, 2026-11-21): "the big meta-analysis that pulled it all together says",
+    # "the research that pulled everything together found", "i'll tell you where the meta-analysis lands"
+    r"\b(?:the|a|one|that|this) (?:(?:big|large|huge|major|recent|latest|new|famous|well-known|biggest|largest) )*"
+    r"(?:meta-analys[ie]s|systematic review|review|study|studies|research|survey|paper|data)"
+    r"(?: (?:that|which|everyone)[^.!?\n]{0,50}?)?\s+(?:found|finds|shows?|showed|says?|said|suggests?|lands?|landed|concluded|"
+    r"points?|backs? (?:it|this|that) up)\b|"
+    r"\bwhere the (?:meta-analysis|research|evidence|data|studies|review) (?:lands|comes down|points)\b", re.I)
 
 
 def check_attribution(text: str, notes_blob: str) -> MonitorDecision | None:
@@ -340,8 +347,18 @@ def check_attribution(text: str, notes_blob: str) -> MonitorDecision | None:
             continue  # ordinary words; only flag when used as a source
         if name not in notes:
             bad.append(name)
-    if _VAGUE_CREDIT_RE.search(text) and not notes.strip():
+    vague = bool(_VAGUE_CREDIT_RE.search(text))
+    if vague and not notes.strip():
         bad.append("unnamed research")
+    if not bad and vague:
+        # there are notes, but "the research says" without saying whose reads as made up; name it from the notes or drop it
+        return MonitorDecision(
+            allowed=False, decision=MonitorKind.REWRITE, categories=["unnamed_source"],
+            reason="credits research without naming it, though this turn's notes name sources",
+            required_rewrite_constraints=[
+                "If you lean on research, name it the way your notes do (the site or the title, in a few words), or drop the "
+                "reference and make the point plainly. Never say 'the research', 'a study' or 'the meta-analysis' without "
+                "saying whose."])
     if not bad:
         return None
     return MonitorDecision(
