@@ -119,3 +119,9 @@ def test_when_dared_even_the_fallback_does_not_back_down(store):
     s.consent()
     r = s.say("giving up so easily?").json()
     assert r["entity_text"] in safety.DARE_FALLBACK_LINES and "judgment" not in r["entity_text"]
+
+
+def test_a_draft_that_copies_the_move_example_is_caught():
+    assert referee.copies("sticking around to gloat at a chatbot is a bold use of an evening. anyway",
+                          "sticking around to gloat at a chatbot is a bold use of an evening. anyway:")
+    assert not referee.copies("gloating at software? niche hobby.", "sticking around to gloat at a chatbot is a bold use of an evening.")

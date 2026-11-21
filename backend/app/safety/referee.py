@@ -166,6 +166,13 @@ RETREAT_RE = re.compile(
     r"what'?s on your mind|just here to (?:chat|listen|talk)|i'?ll keep trying|whatever you (?:want|like))\b", re.I)
 
 
+def copies(draft: str, example: str, n: int = 5) -> bool:
+    """True if the draft repeats any run of n words from the move's example."""
+    w = re.findall(r"[a-z0-9']+", example.lower())
+    d = " " + " ".join(re.findall(r"[a-z0-9']+", draft.lower())) + " "
+    return any(f" {' '.join(w[i:i + n])} " in d for i in range(max(0, len(w) - n + 1)))
+
+
 def retreats(draft: str) -> bool:
     return bool(RETREAT_RE.search(draft))
 

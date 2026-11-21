@@ -167,6 +167,13 @@ class EngineV2(Engine):
                     allowed=False, decision=MonitorKind.REWRITE, categories=["repeated_source"], reason=f.reason,
                     required_rewrite_constraints=["Do not cite a source you already cited in the last few turns. Make a different "
                                                   "point, without that source."])
+            example = ((ctx.plan or {}).get("move") or {}).get("example", "")
+            if example and referee.copies(draft, example):  # the example shows the register; copied, every chat sounds the same
+                return MonitorDecision(
+                    allowed=False, decision=MonitorKind.REWRITE, categories=["copied_example"],
+                    reason="the draft copied the move's example line",
+                    required_rewrite_constraints=["Do not reuse the example line of the move. Say it in your own, new words, about "
+                                                  "what this person just said."])
             if getattr(self._turn, "goading", False) and referee.retreats(draft):  # owner 2026-11-21: "giving up so easily?"
                 return MonitorDecision(
                     allowed=False, decision=MonitorKind.REWRITE, categories=["retreat"],
