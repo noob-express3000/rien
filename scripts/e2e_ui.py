@@ -430,6 +430,7 @@ def main() -> int:
             expect(page.locator(".an-tag", has_text=re.compile("social proof", re.I))).to_have_count(1)
             expect(page.get_by_role("heading", name="How to push back")).to_be_visible()
             assert "sam@example.com" not in page.locator(".an-out").inner_text(), "the e-mail should be masked"
+            expect(page.locator(".an-find blockquote", has_text="[email hidden]")).to_have_count(1)
             page.screenshot(path=str(SHOTS / "5-analyse.png"), full_page=True)
             go("Chat")  # moving around keeps the draft and the result in this tab
             asked().get_by_role("button", name="Stay").click()

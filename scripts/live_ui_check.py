@@ -47,7 +47,7 @@ def main() -> int:
         page.screenshot(path=str(OUT / "2-chat.png"))
         token = page.evaluate("sessionStorage.getItem('rien.session')")
         page.locator(".mark").click()
-        expect(page.locator(".drawer .item")).to_have_count(3)
+        expect(page.locator(".drawer .item")).to_have_count(4)  # Chat, The reveal, Study, Analyse
         page.screenshot(path=str(OUT / "3-menu.png"))
         page.keyboard.press("Escape")
         page.locator(".exit").click()

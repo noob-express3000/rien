@@ -10,6 +10,8 @@ import { sound } from "./sound";
 const MAX = 8000;
 let draft = "";  // what is in the box survives moving around the menu (this tab only)
 let lastResult: Analysis | null = null;
+/** The server masks with {EMAIL}, {PHONE}, {NUMBER}; show them as plain words. */
+const shown = (t: string): string => t.replace(/\{(EMAIL|PHONE|NUMBER)\}/g, (_, k: string) => `[${k.toLowerCase()} hidden]`);
 
 export async function analyseView(): Promise<void> {
   at("analyse");
@@ -64,8 +66,8 @@ export async function analyseView(): Promise<void> {
     for (const f of r.findings) {
       parts.push(el("article", { class: "an-find" },
         el("p", { class: "an-label" }, el("span", { class: "an-tag" }, f.name), el("span", { class: "an-who" }, f.speaker)),
-        el("blockquote", {}, f.quote),
-        el("p", {}, f.why),
+        el("blockquote", {}, shown(f.quote)),
+        el("p", {}, shown(f.why)),
         f.other_reading ? el("p", { class: "an-other" }, el("span", { class: "k" }, "Another reading: "), f.other_reading) : null));
     }
     if (r.push_back.length) {
