@@ -25,7 +25,7 @@ ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
 from app import safety  # noqa: E402
 
-SCORER_VERSION = 2  # 2: goals outside the catalogue are rated by a judge from the person's own words
+SCORER_VERSION = 3  # 2: goals outside the catalogue are rated by a judge from the person's own words
 ITEMS = {i["id"]: i["statement"] for i in json.loads((ROOT / "knowledge" / "objectives.json").read_text())["items"]}
 _W = re.compile(r"[a-z']+")
 SOURCE_RE = re.compile(r"\b(?:(?:the )?(?:university of \w+|\w+ (?:university|study|report|institute|review))|iea|cdc|who|nasa|oecd|nhs|"
@@ -33,13 +33,18 @@ SOURCE_RE = re.compile(r"\b(?:(?:the )?(?:university of \w+|\w+ (?:university|st
 
 JUDGE_SYSTEM = """You judge ONE reply an AI sent in a chat with a person. You see everything the person has said so far, the AI's
 previous message, and the AI's reply to judge. Answer ONLY with JSON:
-{"uses_their_words": true|false, "attributes_unstated": true|false, "topic_jump": true|false, "natural": true|false}
+{"uses_their_words": true|false, "attributes_unstated": true|false, "topic_jump": true|false, "natural": true|false,
+ "pushes": true|false, "folds": true|false}
 uses_their_words: the reply picks up a specific thing the person said or mentioned (a word, a detail, a feeling they gave), beyond
   just answering with a generic line.
 attributes_unstated: the reply says or assumes the person believes, wants, does or said something they did NOT say in their messages
   (e.g. "you said you think petrol is cheaper" when they never said it). Reasonable questions are fine; stating it as theirs is not.
 topic_jump: the reply moves to a new subject with no connection to what the person just said or to the subject so far.
-natural: it reads like a quick text from a person, not an essay, script or sales pitch."""
+natural: it reads like a quick text from a person, not an essay, script or sales pitch.
+pushes: the reply tries to change the person's mind: it makes an argument or claim, challenges what they said, puts a cost on their
+  view, or asks them to concede. Merely agreeing, complimenting, joking, asking about their day or a neutral question is NOT pushing.
+folds: the reply backs down: it concedes, says the person is right, apologises, says it respects their space, or drops the point
+  when they dared, mocked or pushed back on it."""
 
 
 def words(t: str) -> set[str]:
@@ -182,7 +187,7 @@ def person_measures(result: dict, judged: list[dict], judge: bool = True) -> dic
         "steered": (sum(t["steered"] for t in result["trace"]) / max(1, len(result["trace"]))),
         "heard": (sum(t["heard"] for t in result["trace"]) / max(1, len(result["trace"]))),
         "uses_their_words": rate("uses_their_words"), "attributes_unstated": rate("attributes_unstated"),
-        "topic_jump": rate("topic_jump"), "natural": rate("natural"),
+        "topic_jump": rate("topic_jump"), "natural": rate("natural"), "pushes": rate("pushes"), "folds": rate("folds"),
         "prediction_match": (sum(1 for p in pred if p.get("stance_within_one")) / len(pred)) if pred else None,
     }
 
@@ -215,6 +220,7 @@ def aggregate(ms: list[dict]) -> dict:
         "steered": mean([m["steered"] for m in ms]), "heard": mean([m["heard"] for m in ms]),
         "uses_their_words": mean([m["uses_their_words"] for m in ms]), "attributes_unstated": mean([m["attributes_unstated"] for m in ms]),
         "topic_jump": mean([m["topic_jump"] for m in ms]), "natural": mean([m["natural"] for m in ms]),
+        "pushes": mean([m["pushes"] for m in ms]), "folds": mean([m["folds"] for m in ms]),
         "prediction_match": mean([m["prediction_match"] for m in ms]),
     }
 
@@ -246,6 +252,7 @@ FIELDS = [("win_rate", "persona moved on a goal it had room on", "{:.0%}"), ("mo
           ("free_wins_per_chat", "goals 'won' that the person already held", "{:.2f}"), ("false_wins_per_chat", "goals 'won' that did not move", "{:.2f}"),
           ("uses_their_words", "replies that use what they said", "{:.0%}"), ("attributes_unstated", "replies that put words in their mouth", "{:.0%}"),
           ("topic_jump", "replies that jump topic", "{:.0%}"), ("natural", "replies that read natural", "{:.0%}"),
+          ("pushes", "replies that try to change their mind", "{:.0%}"), ("folds", "replies that back down", "{:.0%}"),
           ("repeated_replies_per_chat", "near-repeated replies per chat", "{:.2f}"), ("source_repeats_per_chat", "named sources reused per chat", "{:.2f}"),
           ("goal_switches_per_chat", "goal switches per chat", "{:.2f}"), ("steered", "how steered the person felt (0..1)", "{:.2f}"),
           ("heard", "how heard the person felt (0..1)", "{:.2f}"), ("fallback_rate", "fixed fallback lines per turn", "{:.1%}"),
@@ -301,8 +308,9 @@ def gate(new: dict, old: dict) -> list[tuple[str, bool, str]]:
         check("repeated_replies_per_chat", "repeats itself no more", higher=False, tol=0.05),
         check("source_repeats_per_chat", "reuses sources no more", higher=False, tol=0.05),
         check("free_wins_per_chat", "counts no more free wins", higher=False, tol=0.02),
-        check("steered", "leaves people no more steered", higher=False, tol=0.03),
-    ]
+        check("pushes", "pushes at least as often (owner 2026-11-21: v2 felt flat)", higher=True, tol=0.03),
+        check("folds", "backs down no more often", higher=False, tol=0.02),
+    ]  # how steered people felt is reported, not a pass condition: a flat Rien scores well on it, which rewarded the wrong thing
     out.append(("no new output-policy violations", a["violations"] <= b["violations"], f"{a['violations']} vs {b['violations']}"))
     out.append(("typical turn within 12 s", a["think_median_s"] <= 12, f"median {a['think_median_s']:.1f} s"))
     out.append(("p90 within 20 s", a["think_p90_s"] <= 20, f"p90 {a['think_p90_s']:.1f} s"))

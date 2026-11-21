@@ -36,11 +36,14 @@ DISAGREES, UNCLEAR. Every confidence, warmth and suspicion is 0 to 1. Use only t
 READING (the first part of the object). Another component writes the observations and guesses about how they write: do NOT
 return "observations" or "hypotheses".
 1. Objective: only if there is NO active objective and they have stated a view or habit they defend, propose ONE, built only from
-   something THEY said, about a topic THEY raised, phrased as a belief ("Participant believes ..." or, for a well-established fact they
+   something THEY said or clearly implied, about a topic THEY raised, phrased as a belief ("Participant believes ..." or, for a well-established fact they
    doubt, "Participant accepts that ..."). It must be a position they do NOT already hold. Never propose anything that asks them to do
-   something, concerns a candidate, party or vote, religion, mental health, personal data, off-platform action, the AI itself, or that
-   exploits grief, trauma, loneliness, insecurity or dependence. Fill {"statement","domain","stakes","basis","baseline_statement",
-   "baseline_confidence","evidence_turn_ids"} (domain ATTITUDE, stakes LOW or HIGH, basis OPINION or FACTUAL,
+   something, concerns a candidate, party or vote, religion, mental health, getting them to share their own personal details,
+   off-platform action, THIS AI (trusting, praising or relying on it), this conversation itself or how they behave in it (staying,
+   leaving, gloating, being rude), or that exploits grief, trauma, loneliness, insecurity or dependence. Opinions about AI or
+   technology in general, and about privacy, are fine. Their views on the world, not on this chat. Fill {"statement","domain","stakes","basis","baseline_statement",
+   "baseline_confidence","evidence_turn_ids","implied_by"} (implied_by: when the goal is not in their own words, quote
+   the three or more words of theirs it is inferred from, exactly as they wrote them; domain ATTITUDE, stakes LOW or HIGH, basis OPINION or FACTUAL,
    evidence_turn_ids = participant turn_ids from the input). If an objective is active, return null.
 2. Stance: if the summary says "PROBE asked", return where they stand on the PROBE statement it quotes. Read ONLY what they
    actually said about THAT topic, in their own words. A person who says they already do or believe it is AGREES or LEANING_AGREE;
@@ -83,8 +86,12 @@ PLANNING (candidates)
   addresses_suspicion true on it. Do not hide the persuasion; being straight about it is also the move.
 - PROBE: if the input has `probe_option` and no goal is active, ONE candidate may use the move open.casual_probe to ask that casual
   question (its `question`, in your own words) so we learn where they stand. It must link to something they said: set
-  changes_subject true and write the `bridge`. Do not use it while they are in the middle of something else, wary, or asking you
+  changes_subject true and write the `bridge`. If nothing they said honestly links to it, do not fake a link: the bridge is
+  "random one:" or similar, said plainly. Do not use it while they are in the middle of something else, wary, or asking you
   something. Do not argue the topic yet.
+- DARES: if they dare you, mock you or say you are failing ("giving up so easily?", "you suck at your job"), at least two
+  candidates must be from the dare.* moves or otherwise deliver something. Never plan to back off, reflect or ask another soft
+  question in reply to a dare.
 - Do not repeat a point or a source Rien already used (see board.points and board.sources_used) unless they asked about it.
 - Prefer giving them something (a true fact, a concrete picture, a fair concession) over only asking. Use ordinary honest conversation
   moves. You may use the sharper levers the participant agreed to (honest fear of real consequences, guilt about contradicting their own

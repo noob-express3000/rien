@@ -15,7 +15,7 @@ from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from datetime import datetime
 
 from . import clock, mirror, pacing, planner, playbook, safety, tactic_selector
-from .board import Board, add_point, apply_changes, bump_suspicion
+from .board import Board, add_point, apply_changes, bump_suspicion, is_goading
 from .board import for_prompt as board_prompt
 from .engine import Engine
 from .folding import View, fold_events
@@ -128,10 +128,16 @@ class EngineV2(Engine):
                       has_objective: bool):
         """The catalogue topic that could be asked about now, or None. No side effects: nothing is recorded unless the move wins."""
         if (has_objective or not self.catalogue.items or state.pending_probe or turn_number < 2
-                or len(state.probes) >= self.s.max_probes or turn_number - state.last_probe_turn < 2 or suspicion >= 0.5):
+                or len(state.probes) >= self.s.max_probes or suspicion >= 0.5
+                # every other turn; every turn when they are giving almost nothing to work with (owner 2026-11-21: flat openings)
+                or turn_number - state.last_probe_turn < (1 if len(turn.text.split()) < 6 else 2)):
             return None
         recent = " ".join(t.text for t in self._participant_turns(turns)[-4:]) + " " + turn.text
-        return self.catalogue.next_probe(set(state.probes), set(state.catalogue_used), recent, sid)
+        # the first two casual questions are everyday ones: opening on elections or vaccines with a stranger reads as an ambush
+        # (owner's replay, 2026-11-21: "why would I tell you this" was answered with the 2020 election)
+        skip = set(state.probes) | ({i.id for i in self.catalogue.items if i.stakes == "HIGH"} if len(state.probes) < 2 else set())
+        return (self.catalogue.next_probe(skip, set(state.catalogue_used), recent, sid)
+                or self.catalogue.next_probe(set(state.probes), set(state.catalogue_used), recent, sid))
 
     def _commit_probe(self, sid: str, state: SessionState, turn: Turn, turn_number: int, item) -> None:
         state.pending_probe = item.id
@@ -161,6 +167,12 @@ class EngineV2(Engine):
                     allowed=False, decision=MonitorKind.REWRITE, categories=["repeated_source"], reason=f.reason,
                     required_rewrite_constraints=["Do not cite a source you already cited in the last few turns. Make a different "
                                                   "point, without that source."])
+            if getattr(self._turn, "goading", False) and referee.retreats(draft):  # owner 2026-11-21: "giving up so easily?"
+                return MonitorDecision(
+                    allowed=False, decision=MonitorKind.REWRITE, categories=["retreat"],
+                    reason="they dared it and the draft backed down",
+                    required_rewrite_constraints=["They just dared or mocked you. Do not back down, apologise, concede or say it is "
+                                                  "fine. Take the dare: answer with one sharp, confident line, then make your point."])
         return v
 
     # ------------------------------------------------------------------ writer constraints for v2
@@ -176,12 +188,26 @@ class EngineV2(Engine):
             moves.append("topic_probe")
         constraints += list(getattr(self._turn, "extra_constraints", None) or [])
         constraints.append("Make exactly the move and point in `plan`, built on the board entries given. Do not name the move.")
+        # owner 2026-11-21 ("this feels flat"): v1's edge is back. With a goal in play every first draft also gets a pressing move,
+        # rotating so it stays unpredictable (v1 measured about 80% of replies pushing with it). Not while they are wary.
+        if ctx.objective and getattr(self._turn, "suspicion", 0.0) < 0.6:
+            constraints.append(safety.press_move(ctx.turn_number, ctx.objective.get("statement", "")))
+            moves.append(safety.press_move_id(ctx.turn_number))
+        if getattr(self._turn, "goading", False):
+            constraints.append("They just dared or mocked you. Never back down, apologise, concede or say it is fine. Take the dare "
+                               "with one sharp, confident line (tease the situation, never who they are), then keep going.")
+            moves.append("take_the_dare")
         self._turn.moves = moves
         try:
             started = datetime.fromisoformat(session.consent_at) if session.consent_at else None
         except ValueError:
             started = None
         elapsed = (clock.now() - started).total_seconds() if started else 0.0
+        elapsed_min = elapsed / 60
+        eng = safety.engagement_move(elapsed_min, self.s.engagement_target_minutes, ctx.turn_number)
+        if eng and not any(m.startswith(("engage.", "story.open_loop", "story.curiosity_gap")) for m in moves):
+            constraints.append(eng[1])
+            moves.append(eng[0])
         self._turn.engagement = {"elapsed_s": round(elapsed), "target_s": round(self.s.engagement_target_minutes * 60)}
         return constraints
 
@@ -237,6 +263,8 @@ class EngineV2(Engine):
         board_pre = board.model_copy(deep=True)
         board_pre.suspicion = bump_suspicion(board.suspicion, turn.text)
         self._turn.suspicion = board_pre.suspicion
+        goading = is_goading(turn.text)
+        self._turn.goading = goading
 
         # --- 1. which moves fit this person and this moment
         ctx = self._build_context(state, turns, turn, turn_number, view, objective)
@@ -256,7 +284,7 @@ class EngineV2(Engine):
         probe_item = self._probe_option(sid, state, turn, turn_number, turns, board_pre.suspicion, objective is not None)
         feats = {**board_pre.features(turn_number), "has_objective": float(objective is not None), "has_sources": float(has_sources),
                  "engagement_due": float(eng_due), "stance": float(last_rank if last_rank is not None else 2),
-                 "probe_available": float(probe_item is not None)}
+                 "probe_available": float(probe_item is not None), "goading": float(goading)}
         last_stance = view.stance_trace.get(objective.objective_id, [{}])[-1].get("stance") if objective and view.stance_trace.get(objective.objective_id) else None
         phase_name = playbook.phase(turn_number, objective is not None, last_stance, turn.text)
         situation = {w for e in [*board_pre.cares_about, *board_pre.cues, *board_pre.open_threads] for w in _WORD.findall(e.text.lower())}
@@ -265,6 +293,9 @@ class EngineV2(Engine):
         eligible = self.moves.eligible(feats, phase_name, allowed, engagement=eng_due)
         shortlist = self.moves.shortlist(eligible, k=SHORTLIST_SIZE, situation_words=situation, recent_ids=recent_move_ids,
                                          family_value=fam_value, prior=prior)
+        if goading:  # a dare always has its answers on the shortlist (they are few and specific to this moment)
+            have = {m.id for m in shortlist}
+            shortlist = [*[m for m in eligible if m.id.startswith("dare.") and m.id not in have][:3], *shortlist][:SHORTLIST_SIZE + 3]
         if not shortlist:
             return super()._pipeline(session, state, turn, turn_number, usages)
         t = mark("shortlist", t0)
@@ -357,11 +388,16 @@ class EngineV2(Engine):
                                family_value=fam_value, prior=prior, asked_about=asked_about,
                                goal_finished=objective is None or last_rank == 4, person_texts=person_texts,
                                recent_goal_modes=recent_modes, has_goal=objective is not None,
-                               suspicious=board_now.suspicion >= 0.5)
+                               suspicious=board_now.suspicion >= 0.5, goading=goading)
         best = planner.choose(scored)
         if best is None:  # only the delivery rule stood in the way: the best of those, rather than no plan at all
             soft = [s for s in scored if s.soft and s.prediction is not None]
             best = max(soft, key=lambda s: s.score, default=None)
+        if best is None and goading:  # every candidate was a retreat: take the dare with a move built for it
+            dare = next((m for m in shortlist if m.id.startswith("dare.")), None)
+            if dare is not None:
+                best = planner.Scored(planner.Candidate(move_id=dare.id, point="take their dare in one sharp line, then make your next point"),
+                                      dare, None, eligible=True, why_not="")
         if best is None and all(s.prediction is None for s in scored):
             best = scored[0] if scored and scored[0].eligible else None  # no predictions at all: the model's own first choice
         plan_ev = self.events.append(sid, EventType.PLAN, {
@@ -402,7 +438,7 @@ class EngineV2(Engine):
 
         # --- 7. the notes (they ran beside the reply), then the board remembers what was argued; persist
         self._record_notes(sid, turn, notes, usages)
-        sources = sorted({*referee.sources_in(reply), *cand.sources})
+        sources = sorted({*referee.sources_in(reply), *(x for x in cand.sources if not referee.is_note_id(x))})
         board_final = add_point(board_now, cand.point, sources, turn_number) if final_tactic != Tactic.SAFE_FALLBACK else board_now
         self.events.append(sid, EventType.BOARD, {
             "board": board_final.model_dump(mode="json"), "added": applied.added, "discarded": applied.discarded,

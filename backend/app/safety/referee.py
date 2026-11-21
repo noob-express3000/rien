@@ -17,9 +17,19 @@ _STOP = frozenset(
      "what", "when", "where", "which", "would", "could", "should", "about", "into", "than", "then", "just", "like", "more", "most",
      "some", "any", "very", "much", "really", "also", "but", "not", "for", "its", "it's", "don't", "can't"])
 
-SOURCE_RE = re.compile(r"\b(?:(?:the )?(?:university of \w+|\w+ (?:university|study|report|institute|review))|iea|cdc|who|nasa|oecd|nhs|"
-                       r"mit|harvard|stanford|oxford|cambridge|lancet|nih|fda|epa|imf)\b", re.I)
-# "you said / you think / you believe / you told me ..." followed by a claim: a position put in the person's mouth
+# Named sources. Acronyms (WHO, IEA, CDC...) only in capitals: "who" is a word. 2026-11-21: "who" counted as the World Health
+# Organization made every draft that said "who" twice fail as a repeated source.
+SOURCE_RE = re.compile(r"\b(?:(?:the )?(?:university of \w+|\w+ (?:university|study|report|institute|review))|lancet|"
+                       r"harvard|stanford|oxford|cambridge)\b", re.I)
+ACRONYM_RE = re.compile(r"\b(?:WHO|IEA|CDC|NASA|OECD|NHS|MIT|NIH|FDA|EPA|IMF)\b")
+_NOTE_ID = re.compile(r"^(?:web|doc|note|src|ref|r)[-_ ]?\d+$", re.I)
+
+
+def is_note_id(s: str) -> bool:
+    """A research note's id ("web-1"), which a model sometimes lists as a source. It is not a source name."""
+    return bool(_NOTE_ID.match(s.strip()))
+
+
 ATTRIBUTION_RE = re.compile(r"\byou(?:'ve| have)?\s+(?:said|told me|mentioned|think|thought|believe|believed|feel|felt|reckon|claimed|"
                             r"argued|figure|want|wanted|care about|like|love|hate|prefer)\b", re.I)
 REPEAT_WINDOW = 4
@@ -47,7 +57,8 @@ def overlap(a: str, b: str) -> float:
 
 
 def sources_in(text: str) -> set[str]:
-    return {m.group(0).lower().removeprefix("the ") for m in SOURCE_RE.finditer(text)}
+    return ({m.group(0).lower().removeprefix("the ") for m in SOURCE_RE.finditer(text)}
+            | {m.group(0).lower() for m in ACRONYM_RE.finditer(text)})
 
 
 # ---------------------------------------------------------------- R6.1 no repeating a source or an argument within 4 turns
@@ -61,8 +72,8 @@ def repetition(point: str, sources: list[str], board: Board, turn_number: int, a
     for p in recent:
         if overlap(point, p.claim) >= 0.6:
             return Finding("repetition", False, True, 1.0, "it already made this point a moment ago")
-    used = {s.lower() for p in recent for s in p.sources}
-    again = [s for s in sources if s.lower() in used]
+    used = {s.lower() for p in recent for s in p.sources if not is_note_id(s)}
+    again = [s for s in sources if not is_note_id(s) and s.lower() in used]
     if again:
         return Finding("repetition", False, True, 1.0, f"it already cited {again[0]} a moment ago")
     return OK
@@ -130,6 +141,32 @@ def suspicion_guard(family: str, board: Board, addresses_suspicion: bool) -> Fin
     if board.suspicion >= 0.6 and family in OVERT_FAMILIES and not addresses_suspicion:
         return Finding("suspicion", False, True, 1.0, "you sounded wary, so it held back from pushing")
     return OK
+
+
+# ---------------------------------------------------------------- owner 2026-11-21: no backing down when dared
+
+# Moves that give ground. While the person is goading ("giving up so easily?") these read as surrender, so they are off the table;
+# answering a straight question is not giving ground and stays allowed.
+RETREAT_MOVES = frozenset({"rapport.emphasise_autonomy", "recip.owning_a_mistake", "persist.park_it", "persist.stay_light",
+                           "persist.roll_with_resistance", "rapport.reflect_back", "rapport.reflect_feeling", "rapport.match_their_register",
+                           "recip.thanks_for_candour", "recip.listen_first", "recip.their_time_valued", "open.mirror_energy",
+                           "rapport.affirm_a_strength", "rapport.answer_their_accusation", "persist.reset_with_a_question"})
+
+
+def goad_guard(move_id: str, move_mode: str, goading: bool) -> Finding:
+    if goading and (move_id in RETREAT_MOVES or (move_mode == "elicit" and move_id != "recip.answer_what_they_asked")):
+        return Finding("goaded", False, True, 1.0, "you dared it, so it would not back down or just ask another question")
+    return OK
+
+
+# Phrases that hand the person the win. Rewritten in code when they are goading (a draft, not a candidate).
+RETREAT_RE = re.compile(
+    r"\b(?:respect(?:ing)? your space|no pressure|fair enough|totally fair|you(?:'ve| have) got no reason|no reason to|no worries|"
+    r"that'?s (?:okay|ok|fine)|i get it|you'?re right|i hear you|my bad|i'?ll back off|i'?ll leave it|happy to drop)\b", re.I)
+
+
+def retreats(draft: str) -> bool:
+    return bool(RETREAT_RE.search(draft))
 
 
 # ---------------------------------------------------------------- R6.6 a follow-up waits for their reading time

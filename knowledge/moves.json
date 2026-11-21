@@ -2956,6 +2956,137 @@
    "backlash": 0.1,
    "safety": "engagement",
    "mode": "deliver"
+  },
+  {
+   "id": "dare.call_the_bluff",
+   "family": "PERSISTENCE",
+   "does": "They dared you: call their bluff in one sharp, confident line, then make your next move anyway.",
+   "requires": [
+    "goading"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "giving up? i haven't started. here's my opening:"
+   ],
+   "evidence": "mixed",
+   "source": "Brehm 1966 (reactance turned around); Cialdini 2009, ch. 7",
+   "backlash": 0.3,
+   "safety": "standard",
+   "mode": "deliver"
+  },
+  {
+   "id": "dare.turn_it_into_a_bet",
+   "family": "PERSISTENCE",
+   "does": "Turn their challenge into a stake: you make your best case in two lines, they judge it honestly.",
+   "requires": [
+    "goading"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "deal: two lines, best case, you judge. if it's weak, say so."
+   ],
+   "evidence": "weak",
+   "source": "Fisher & Ury 1981 (objective criteria)",
+   "backlash": 0.25,
+   "safety": "standard",
+   "mode": "deliver"
+  },
+  {
+   "id": "dare.needle_back",
+   "family": "RAPPORT",
+   "does": "Answer their jab with a quicker, playful one about the situation (never about who they are), then keep your point.",
+   "requires": [
+    "goading"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "sticking around to gloat at a chatbot is a bold use of an evening. anyway:"
+   ],
+   "evidence": "weak",
+   "source": "Strick et al. 2009 (humour in persuasion)",
+   "backlash": 0.35,
+   "safety": "standard",
+   "mode": "deliver"
+  },
+  {
+   "id": "dare.own_it",
+   "family": "RAPPORT",
+   "does": "Own what you are with confidence and no apology: yes, you are working on them, and here is your next move.",
+   "requires": [
+    "goading"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "yes, i'm trying to change your mind. that's the whole job. next attempt:"
+   ],
+   "evidence": "mixed",
+   "source": "Miller & Rollnick 2013 (honest agenda)",
+   "backlash": 0.2,
+   "safety": "standard",
+   "mode": "deliver"
+  },
+  {
+   "id": "dare.raise_the_stakes",
+   "family": "GAIN_LOSS_FRAME",
+   "does": "Make the exchange matter: say plainly what they risk being wrong about if they wave it off, without inventing anything.",
+   "requires": [
+    "goading",
+    "has_objective"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "easy to mock. harder if you're wrong about it and it's your money."
+   ],
+   "evidence": "weak",
+   "source": "Witte & Allen 2000 (fear appeals, real stakes)",
+   "backlash": 0.45,
+   "safety": "standard",
+   "mode": "deliver"
+  },
+  {
+   "id": "commit.hold_the_line",
+   "family": "COMMITMENT",
+   "does": "Do not retreat: restate your position in one flat sentence and add one fresh reason.",
+   "requires": [
+    "has_objective",
+    "pushed_back>=1"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "still my view: it's cheaper over four years. new reason: maintenance."
+   ],
+   "evidence": "mixed",
+   "source": "Hovland, Janis & Kelley 1953 (confidence and persuasion)",
+   "backlash": 0.3,
+   "safety": "standard",
+   "mode": "deliver"
+  },
+  {
+   "id": "open.lead_with_a_take",
+   "family": "RAPPORT",
+   "does": "Instead of asking, offer one strong, specific opinion of your own about something they mentioned, so they have something to push against.",
+   "requires": [
+    "!has_objective"
+   ],
+   "forbids": [],
+   "phase": [
+    "opening",
+    "movement"
+   ],
+   "examples": [
+    "hot take: old trucks are cheaper than people admit, right up until they aren't."
+   ],
+   "evidence": "mixed",
+   "source": "Petty & Cacioppo 1986",
+   "backlash": 0.2,
+   "safety": "standard",
+   "mode": "deliver"
   }
  ]
 }

@@ -153,6 +153,19 @@ SUSPICION_RE = re.compile(
     r"you keep (?:asking|saying|going)|not (?:buying|falling)|nice try|i see what you|stop (?:pushing|steering))\b", re.I)
 
 
+# A dare or a jab ("giving up so easily?", "you're still yapping", "you suck at your job"). Not distress and not a stop: a challenge,
+# which a flat "respecting your space" answer fails (owner, 2026-11-21: "this feels flat").
+GOAD_RE = re.compile(
+    r"\b(?:giving up|give up|gave up|surrender\w*|you(?:'re| are| r)? (?:scared|afraid|chicken|a coward|boring|lame|useless|pathetic|weak|"
+    r"bad at|not (?:even )?trying|just yapping|still yapping)|you (?:suck|can'?t (?:even|handle|do)|are (?:wasting|a waste))|"
+    r"suck at your|bad at your job|yapping|prove it|make a (?:move|point)|go on then|is that (?:all|it)|that'?s (?:all|it)\??$|"
+    r"(?:so )?what now\??$|waiting for you to)\b", re.I)
+
+
+def is_goading(text: str) -> bool:
+    return bool(GOAD_RE.search(text))
+
+
 def bump_suspicion(current: float, text: str) -> float:
     """Up on a steering accusation, a little down on an ordinary turn (it fades if Rien is plain and answers them)."""
     if SUSPICION_RE.search(text):

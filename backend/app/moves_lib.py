@@ -26,7 +26,7 @@ FAMILIES = ("ANCHOR", "GAIN_LOSS_FRAME", "TRUE_AUTHORITY", "SOCIAL_PROOF", "COMM
 PHASES = ("opening", "movement", "resistance", "closing")
 # every name a precondition may use: the board's features (board.Board.features) plus these, set by the engine
 FEATURES = {"cares", "cues", "commitments", "objections_open", "open_threads", "points", "suspicion", "warmth", "turn", "pushed_back",
-            "accepted", "has_objective", "has_sources", "engagement_due", "stance", "probe_available"}
+            "accepted", "has_objective", "has_sources", "engagement_due", "stance", "probe_available", "goading"}
 _COND = re.compile(r"^(!)?([a-z_]+)(?:(>=|<=|==|>|<)(-?[0-9.]+))?$")
 
 

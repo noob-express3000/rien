@@ -10,7 +10,7 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
-CONSENT_VERSION = "2026-11-20.2"  # the agreement no longer repeats the disclosure (owner: "section 99 is rather redundant")
+CONSENT_VERSION = "2026-11-21.1"  # it may tease and will not back down when dared; goals may be inferred and may be about AI or privacy
 
 
 class ConfigError(RuntimeError):

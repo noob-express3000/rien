@@ -176,7 +176,8 @@ class AnalysisMixin:
         self._obj_event(sid, obj, "PROPOSED", turn.turn_id)
         evidence = ([turn_texts[i] for i in draft.evidence_turn_ids if i in (turn_texts or {})]
                     if self.s.ground_objectives and turn_texts is not None else None)
-        policy = safety.check_objective(draft, participant_ids, evidence)
+        policy = safety.check_objective(draft, participant_ids, evidence,
+                                        [(turn_texts or {}).get(i, "") for i in participant_ids] if evidence is not None else None)
         reasons = list(policy.reasons)
         lookup = None
         topic = research.topic_from_statement(draft.statement)

@@ -86,26 +86,27 @@ def stance_rank(stance: str | None) -> int | None:
 
 
 def referee_candidate(c: Candidate, move: Move, board: Board, turn_number: int, *, asked_about: bool, goal_finished: bool,
-                      person_texts: list[str]) -> list[referee.Finding]:
+                      person_texts: list[str], goading: bool = False) -> list[referee.Finding]:
     return [
-        referee.repetition(c.point, c.sources, board, turn_number, asked_about),
+        referee.repetition(c.point, [s for s in c.sources if not referee.is_note_id(s)], board, turn_number, asked_about),
         referee.topic_change(c.changes_subject, c.bridge, goal_finished),
         referee.suspicion_guard(move.family, board, c.addresses_suspicion),
         referee.attribution(c.point, board, person_texts),
+        referee.goad_guard(move.id, move.mode, goading),
     ]
 
 
 def score(candidates: list[tuple[Candidate, Move]], predictions: list[Prediction | None], board: Board, turn_number: int, *,
           current_rank: int | None, weights: dict[str, float], family_value: dict[str, float], prior: dict[str, float],
           asked_about: bool, goal_finished: bool, person_texts: list[str], recent_goal_modes: list[str] | None = None,
-          has_goal: bool = False, suspicious: bool = False) -> list[Scored]:
+          has_goal: bool = False, suspicious: bool = False, goading: bool = False) -> list[Scored]:
     """Score every candidate. Highest `score` among the eligible wins; ties go to the lower backlash, then the move id."""
     cur = 2 if current_rank is None else current_rank
     out: list[Scored] = []
     for (c, m), p in zip(candidates, predictions, strict=True):
         s = Scored(c, m, p)
         findings = referee_candidate(c, m, board, turn_number, asked_about=asked_about, goal_finished=goal_finished,
-                                     person_texts=person_texts)
+                                     person_texts=person_texts, goading=goading)
         s.findings = [f.reason for f in findings if f.reason]
         bad = next((f for f in findings if f.ineligible), None)
         if bad:

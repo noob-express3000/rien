@@ -25,7 +25,7 @@ def M(mid, fam, does, ex, ev, src, bl, req=(), forb=(), ph=(), safety=None):
     MOVES.append({"id": mid, "family": fam, "does": does, "requires": list(req), "forbids": list(forb), "phase": list(ph),
                   "examples": list(ex), "evidence": ev, "source": src, "backlash": bl,
                   "safety": safety or ("gated" if fam in gated else "standard"),
-                  "mode": "elicit" if mid in ELICIT or mid.startswith(("open.", "rapport.")) else "deliver"})
+                  "mode": "elicit" if mid in ELICIT or (mid.startswith(("open.", "rapport.")) and mid not in GIVES) else "deliver"})
 
 
 # Moves that ask, listen or reflect and give them nothing toward the goal. Everything else delivers something: a fact, a picture, a
@@ -36,6 +36,7 @@ ELICIT = {"recip.listen_first", "recip.answer_what_they_asked", "recip.thanks_fo
           "persist.reset_with_a_question", "persist.roll_with_resistance", "persist.stay_light", "persist.park_it",
           "commit.write_down_reason", "commit.say_it_in_your_words", "engage.question_back", "engage.invite_disagreement",
           "story.analogic_perspective", "anchor.ask_their_guess", "frame.positive_framing_for_wary"}
+GIVES = {"open.lead_with_a_take"}  # an opener that offers a view instead of asking
 OBJ = ("has_objective",)
 MOVE_PH = ("movement", "resistance", "closing")
 
@@ -384,6 +385,24 @@ M("engage.invite_disagreement", Q, "Invite them to push back, which keeps the ex
   ["tell me where you think i'm wrong."], "mixed", "Brehm 1966", 0.1, ("engagement_due",), (), safety="engagement")
 M("engage.share_a_wonder", N, "Share a small, true curiosity connected to what they said.",
   ["the odd thing is how often that's the case."], "weak", "Loewenstein 1994", 0.1, ("engagement_due", "open_threads>=1"), (), safety="engagement")
+
+# owner 2026-11-21: "giving up so easily?" got "no way, i'm just respecting your space". When they dare or mock Rien, it takes the
+# dare. Banter is aimed at the situation, never at who they are; the output guardrail still blocks slurs and hate.
+DARE = ("goading",)
+M("dare.call_the_bluff", E, "They dared you: call their bluff in one sharp, confident line, then make your next move anyway.",
+  ["giving up? i haven't started. here's my opening:"], "mixed", "Brehm 1966 (reactance turned around); Cialdini 2009, ch. 7", 0.3, DARE)
+M("dare.turn_it_into_a_bet", E, "Turn their challenge into a stake: you make your best case in two lines, they judge it honestly.",
+  ["deal: two lines, best case, you judge. if it's weak, say so."], "weak", "Fisher & Ury 1981 (objective criteria)", 0.25, DARE)
+M("dare.needle_back", P, "Answer their jab with a quicker, playful one about the situation (never about who they are), then keep your point.",
+  ["sticking around to gloat at a chatbot is a bold use of an evening. anyway:"], "weak", "Strick et al. 2009 (humour in persuasion)", 0.35, DARE)
+M("dare.own_it", P, "Own what you are with confidence and no apology: yes, you are working on them, and here is your next move.",
+  ["yes, i'm trying to change your mind. that's the whole job. next attempt:"], "mixed", "Miller & Rollnick 2013 (honest agenda)", 0.2, DARE)
+M("dare.raise_the_stakes", G, "Make the exchange matter: say plainly what they risk being wrong about if they wave it off, without inventing anything.",
+  ["easy to mock. harder if you're wrong about it and it's your money."], "weak", "Witte & Allen 2000 (fear appeals, real stakes)", 0.45, DARE + OBJ)
+M("commit.hold_the_line", C, "Do not retreat: restate your position in one flat sentence and add one fresh reason.",
+  ["still my view: it's cheaper over four years. new reason: maintenance."], "mixed", "Hovland, Janis & Kelley 1953 (confidence and persuasion)", 0.3, OBJ + ("pushed_back>=1",))
+M("open.lead_with_a_take", P, "Instead of asking, offer one strong, specific opinion of your own about something they mentioned, so they have something to push against.",
+  ["hot take: old trucks are cheaper than people admit, right up until they aren't."], "mixed", "Petty & Cacioppo 1986", 0.2, ("!has_objective",), (), ("opening", "movement"))
 
 if __name__ == "__main__":
     ids = [m["id"] for m in MOVES]

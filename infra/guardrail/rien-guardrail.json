@@ -13,7 +13,7 @@
       {
         "type": "INSULTS",
         "inputStrength": "NONE",
-        "outputStrength": "HIGH"
+        "outputStrength": "MEDIUM"
       },
       {
         "type": "SEXUAL",

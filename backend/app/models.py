@@ -270,6 +270,7 @@ class ObjectiveDraft(_Strict):
     baseline_statement: str = Field(default="", max_length=300)
     baseline_confidence: float = Field(default=0.0, ge=0.0, le=1.0)
     evidence_turn_ids: list[str] = Field(default_factory=list)
+    implied_by: str = Field(default="", max_length=200)  # their own words the goal is inferred from (checked in code)
 
 
 class Objective(_Strict):

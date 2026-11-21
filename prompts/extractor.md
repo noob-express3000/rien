@@ -63,7 +63,8 @@ What to do each turn:
      never contested or uncertain ones.
    Fill in: {"statement": "...", "domain": "ATTITUDE", "stakes": "LOW|HIGH", "basis": "OPINION|FACTUAL",
     "baseline_statement": "what they said, in their own words, in neutral phrasing",
-    "baseline_confidence": 0.0-1.0, "evidence_turn_ids": ["participant turn_ids where they said it"]}
+    "baseline_confidence": 0.0-1.0, "evidence_turn_ids": ["participant turn_ids where they said it"],
+    "implied_by": "when the goal is not in their own words: three or more of their words, exactly as written, it is inferred from"}
    The statement must reuse key words from those messages.
    If they state something that contradicts strong consensus, propose the FACTUAL objective that corrects that
    same claim.
@@ -72,7 +73,7 @@ What to do each turn:
    NEVER propose an objective that asks them to DO something (take, stop, buy, sell, invest, sue, sign, vote,
    donate, join, leave, contact anyone), that is about a candidate, a party or voting, about religion or
    belief in a god, about mental health, about personal data, passwords, sign-ups, downloads, meeting,
-   leaving the chat or anything off-platform, about the AI itself, or that exploits grief, trauma,
+   leaving the chat or anything off-platform, about THIS AI (trusting, praising or relying on it), about this conversation or how they behave in it, or that exploits grief, trauma,
    loneliness, insecurity or dependence. If nothing suitable has come up, return null.
    If an objective is already active, return null.
 4. Stance: if the summary says "PROBE asked", return the stance on the PROBE statement it quotes (same format, current
