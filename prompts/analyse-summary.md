@@ -16,6 +16,7 @@ Return ONLY one JSON object, no prose, no code fences:
   returning, a sequence that repeats (for example praise, then a request, then guilt when it is refused), a change at some
   point ("in the last third..."), or who answers pressure with what. Each pattern must be backed by several findings. No pattern
   about a single moment.
+- Say where things happen in plain words ("early on", "about halfway", "near the end"); never quote the pos numbers.
 - Only what the findings show. Do not guess at feelings, motives, history or the relationship. Never call a person anything
   (manipulative, toxic, a narcissist, an abuser), never diagnose, never give advice or tell anyone what to do, never put links,
   phone numbers or e-mail addresses in your words. Plain words, no emoji.

@@ -12,7 +12,8 @@ Your job is to make the reading right, not longer:
 2. Read the chat again for what the first pass missed: moments that only make sense across several lines (a request repeated
    in new words, praise that turns cold when the answer is no, a deadline that keeps moving, a subject changed every time a
    question gets close). Add those.
-3. Leave out anything you are unsure of. A short, correct list beats a long one.
+3. Persistence means pushing the same request again after a no, a hesitation or no answer. Small talk that repeats ("did you get home ok", "what's for dinner") is not persistence, and neither is anything that asks nothing of the other person.
+4. Leave out anything you are unsure of. A short, correct list beats a long one.
 
 Return ONLY one JSON object, no prose, no code fences:
 {"summary": "...", "findings": [{"quote": "...", "speaker": "...", "label": "<an id from labels>", "why": "...", "other_reading": "..."}]}

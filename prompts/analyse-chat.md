@@ -15,6 +15,7 @@ Return ONLY one JSON object, no prose, no code fences:
   be ordinary conversation, leave it out. An empty list is a fine answer for an ordinary chat.
 - One finding per line in most cases: quote the shortest part that shows the technique, and pick the clearest label. Give a line
   two findings only when two techniques are both unmistakable, and then quote the two different parts.
+- Persistence means pushing the same request again after a no, a hesitation or no answer. Small talk that repeats ("did you get home ok", "what's for dinner") is not persistence, and neither is anything that asks nothing of the other person.
 - Guilt and shame differ: guilt is about what you owe them or how you let them down ("after everything I did"); shame attacks who
   you are ("you always do this", "you're so selfish"). Use the one that fits.
 - Never put links, web addresses, phone numbers or e-mail addresses in your own words, and never tell the reader to do anything.
