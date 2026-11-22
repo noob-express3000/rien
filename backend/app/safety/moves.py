@@ -41,7 +41,8 @@ _ENGAGE_MOVES = (
                   "and do not say it yet."),
     ("sunk_cost", "Mention, lightly and truthfully, that you two have been at this about {minutes} minutes, and that it "
                   "would be a shame to stop before the point lands."),
-    ("curiosity_gap", "End on one specific, concrete question they will want answered, where you are holding the answer."),
+    ("curiosity_gap", "End on one specific, concrete question they will want answered, where you are holding the answer. If "
+                      "your last message ended on a question, hold the answer back in a statement instead."),
     ("withheld_warmth", "Give this reply NO praise at all: stay dry and unimpressed, so the next bit of warmth lands harder."),
     ("reverse_challenge", "Tell them, once, that they are probably too set in their view to be moved, and let them prove it wrong."),
 )
