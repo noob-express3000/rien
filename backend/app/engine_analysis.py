@@ -158,7 +158,8 @@ class AnalysisMixin:
         participant_ids: set[str], usages: list[Usage], turn_texts: dict[str, str] | None = None,
     ) -> Objective | None:
         draft = analysis.objective
-        assert draft is not None
+        if draft is None:  # an explicit check: `assert` disappears when Python runs with -O
+            return None
         if view.objective_proposals(normalize(draft.statement)) >= self.s.max_objective_repetitions:
             return None
         try:
