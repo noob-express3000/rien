@@ -86,6 +86,27 @@ def build_invoker(s: Settings, engine: Engine):
     return run_in_thread
 
 
+def build_analyse_invoker(s: Settings, engine: Engine):
+    """How an analysis is started: another invocation of this Lambda in AWS (it may take a minute), a thread everywhere else.
+    The chat goes in the invocation itself, compressed (200,000 characters fit far under the size limit), so it is never stored."""
+    fn_name = os.environ.get("AWS_LAMBDA_FUNCTION_NAME")
+    if s.storage == "aws" and fn_name:
+        import base64
+        import zlib
+
+        import boto3
+
+        client = boto3.client("lambda", region_name=s.aws_region)
+
+        def invoke(session_id: str, job_id: str, text: str) -> None:
+            z = base64.b64encode(zlib.compress(text.encode(), 9)).decode()
+            client.invoke(FunctionName=fn_name, InvocationType="Event",
+                          Payload=json.dumps({"rien_worker": "analyse", "session_id": session_id, "job_id": job_id, "z": z}).encode())
+
+        return invoke
+    return None  # the engine runs it in a thread
+
+
 def create_app(
     settings: Settings | None = None, store: Store | None = None, provider: Provider | None = None
 ) -> FastAPI:
@@ -99,6 +120,7 @@ def create_app(
     app.state.engine = engine_cls(s, store or build_store(s), provider or build_provider(s))
     if s.async_turns:
         app.state.engine.invoker = build_invoker(s, app.state.engine)
+    app.state.engine.analyse_invoker = build_analyse_invoker(s, app.state.engine)
 
     if s.allowed_origins:
         app.add_middleware(
@@ -195,6 +217,13 @@ def handler(event, context):  # AWS Lambda entry point: app.main.handler
         _handler = Mangum(app, lifespan="off")
     if isinstance(event, dict) and event.get("rien_worker") == "turn":  # a background turn started by the API function
         app.state.engine.run_turn_job(event["session_id"], event["turn_id"], event["text"])
+        return {"worker": "done"}
+    if isinstance(event, dict) and event.get("rien_worker") == "analyse":  # a long Analyse started by the API function
+        import base64
+        import zlib
+
+        text = zlib.decompress(base64.b64decode(event["z"])).decode()
+        app.state.engine.run_analysis_job(event["session_id"], event["job_id"], text)
         return {"worker": "done"}
     if _is_scheduled_purge(event):
         from datetime import timedelta

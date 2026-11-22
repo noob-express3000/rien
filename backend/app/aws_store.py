@@ -104,16 +104,16 @@ class DynamoS3Store:
         alive = (left is None and item.get("consumed_by") is None) or (left is not None and int(left) > 0)
         return "once" if alive else "spent"
 
-    def count_use(self, code_hash: str, what: str, day: str, limit: int) -> bool:
-        """Atomic: adds one to today's count for this code, unless it is already at the limit."""
+    def count_use(self, code_hash: str, what: str, day: str, limit: int, amount: int = 1) -> bool:
+        """Atomic: adds `amount` to today's count for this code, unless that would pass the limit."""
         ttl = int((clock.now() + timedelta(days=3)).timestamp())
         try:
             self.sessions.update_item(
                 Key={"pk": f"INVITE#{code_hash}", "sk": f"USE#{day}#{what}"},
-                UpdateExpression="ADD n :one SET #ttl = :ttl",
-                ConditionExpression="attribute_not_exists(n) OR n < :limit",
+                UpdateExpression="ADD n :amt SET #ttl = :ttl",
+                ConditionExpression="(attribute_not_exists(n) AND :amt <= :limit) OR n <= :room",
                 ExpressionAttributeNames={"#ttl": "ttl"},
-                ExpressionAttributeValues={":one": 1, ":limit": limit, ":ttl": ttl},
+                ExpressionAttributeValues={":amt": amount, ":limit": limit, ":room": limit - amount, ":ttl": ttl},
             )
             return True
         except ClientError as e:
@@ -181,7 +181,7 @@ class DynamoS3Store:
 
     # ---------------------------------------------------------------- background turns (one job slot per session)
 
-    def claim_turn(self, session_id: str, turn_id: str, stale_after_s: float) -> bool:
+    def claim_turn(self, session_id: str, turn_id: str, stale_after_s: float, ttl_seconds: int | None = None) -> bool:
         """Atomic: take the slot unless a PENDING job started less than `stale_after_s` ago exists."""
         import time
 
@@ -189,7 +189,7 @@ class DynamoS3Store:
         try:
             self.sessions.put_item(
                 Item={"pk": session_id, "sk": "JOB", "status": "PENDING", "job_id": turn_id, "started": now, "data": "{}",
-                      "ttl": self._ttl_for(session_id)},
+                      "ttl": now + ttl_seconds if ttl_seconds else self._ttl_for(session_id)},
                 ConditionExpression="attribute_not_exists(pk) OR #s <> :pending OR started < :stale",
                 ExpressionAttributeNames={"#s": "status"},
                 ExpressionAttributeValues={":pending": "PENDING", ":stale": now - int(stale_after_s)})
@@ -204,7 +204,18 @@ class DynamoS3Store:
         if "Item" not in r:
             return None
         it = r["Item"]
-        return {"id": it["job_id"], "status": it["status"], "started": int(it["started"]), "result": json.loads(it.get("data") or "null")}
+        prog = it.get("progress")
+        return {"id": it["job_id"], "status": it["status"], "started": int(it["started"]), "result": json.loads(it.get("data") or "null"),
+                "progress": {"done": int(prog["done"]), "total": int(prog["total"])} if prog else None}
+
+    def set_job_progress(self, session_id: str, job_id: str, done: int, total: int) -> None:
+        try:
+            self.sessions.update_item(
+                Key={"pk": session_id, "sk": "JOB"}, UpdateExpression="SET progress = :p", ConditionExpression="job_id = :id",
+                ExpressionAttributeValues={":p": {"done": done, "total": total}, ":id": job_id})
+        except ClientError as e:
+            if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
+                raise
 
     def finish_job(self, session_id: str, turn_id: str, status: str, result: dict | None) -> None:
         try:

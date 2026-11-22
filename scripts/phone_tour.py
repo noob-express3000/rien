@@ -136,6 +136,24 @@ def main() -> int:
             page.locator(".an-find").first.wait_for()
             page.wait_for_timeout(700)
             shot("51-analyse-found")
+            rows = []
+            for i in range(1000):
+                if i % 97 == 13:
+                    rows.append(f"Jordan: everyone from the team is going, number {i}, you'll be the only one not there")
+                elif i % 89 == 40:
+                    rows.append(f"Jordan: after everything I did for you, message {i}, honestly")
+                elif i % 71 == 5:
+                    rows.append(f"Jordan: i'll ask again, line {i}: are you coming or not")
+                else:
+                    rows.append(f"Mia: sure, sounds fine, see you around {i % 12} o'clock" if i % 2 else f"Jordan: did you see the plans, number {i}")
+            page.fill("#analyse-text", "\n".join(rows))
+            page.locator(".an").get_by_role("button", name="Analyse", exact=True).click()
+            page.get_by_role("heading", name="Who used what").wait_for(timeout=30000)
+            for name, tag in (("What it found", "53-analyse-long-top"), ("Who used what", "54-analyse-long-who"),
+                              ("Every moment", "55-analyse-long-list")):
+                page.locator(".an-out h3", has_text=name).first.evaluate("e => e.scrollIntoView({block: 'start'})")
+                page.wait_for_timeout(300)
+                shot(tag)
             page.context.close()
         b.close()
     server.should_exit = True

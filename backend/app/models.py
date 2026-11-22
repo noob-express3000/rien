@@ -483,7 +483,7 @@ class StudyIn(_Strict):
 class AnalyseIn(_Strict):
     """A chat to analyse (Analyse). The engine checks the length so it can say how much to trim."""
 
-    text: str = Field(min_length=1, max_length=12000)
+    text: str = Field(min_length=1, max_length=210_000)  # analyse.LONG_MAX_CHARS, with room for line endings
 
 
 class TutorIn(_Strict):

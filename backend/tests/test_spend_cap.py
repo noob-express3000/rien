@@ -47,7 +47,7 @@ def test_under_the_cap_everything_works():
     c, st = _app()
     _spent(st, 0.99)
     a, h = _study(c)
-    assert c.post(f"/v1/sessions/{a}/analyse", json={"text": CHAT}, headers=h).status_code == 200
+    assert c.post(f"/v1/sessions/{a}/analyse", json={"text": CHAT}, headers=h).status_code == 202
     assert _chat(c)[1].status_code == 200
 
 
@@ -81,7 +81,7 @@ def test_the_master_code_is_never_stopped():
     c, st = _app()
     _spent(st, 10.0)
     a, h = _study(c, MASTER)
-    assert c.post(f"/v1/sessions/{a}/analyse", json={"text": CHAT}, headers=h).status_code == 200
+    assert c.post(f"/v1/sessions/{a}/analyse", json={"text": CHAT}, headers=h).status_code == 202
     sid, r = _chat(c, MASTER)
     assert r.status_code == 200
     h = {"Authorization": f"Bearer {r.json()['token']}"}

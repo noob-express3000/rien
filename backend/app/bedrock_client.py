@@ -78,7 +78,7 @@ def _ctx_json(ctx: Context, **extra: Any) -> str:
     return json.dumps(payload, ensure_ascii=False)
 
 
-ANALYSE_TIMEOUT = 25.0  # one call over up to 8,000 characters; API Gateway cuts the request at 30 s
+ANALYSE_TIMEOUT = 25.0  # one call over one part of up to 8,000 characters (Analyse runs in the background, not in the request)
 READ_PLAN_TIMEOUT = 16.0  # the reading and planning call writes a long JSON object; it gets longer than an ordinary read
 
 
@@ -266,8 +266,22 @@ class BedrockProvider:
     def analyse_chat(self, chat: str, labels: list[dict]):
         """Analyse: one pass of the analysis model over a pasted chat (persuasion off). Code cleans the result (analyse.clean)."""
         user = json.dumps({"chat": chat, "labels": labels}, ensure_ascii=False)
-        text, usage, _ = self._converse(self.s.analysis_model_id or self.s.entity_model_id, self.prompts["analyse-chat"], user,
-                                        "analyse_chat", 2200, 0.2, timeout=ANALYSE_TIMEOUT)
+        text, usage, _ = self._converse(self.s.analyse_model_id or self.s.analysis_model_id or self.s.entity_model_id,
+                                        self.prompts["analyse-chat"], user, "analyse_chat", 2200, 0.2, timeout=ANALYSE_TIMEOUT)
+        return extract_json(text), usage
+
+    def review_chat(self, chat: str, labels: list[dict], first: list[dict]):
+        """Analyse, second pass on one part (see prompts/analyse-review.md)."""
+        user = json.dumps({"chat": chat, "labels": labels, "first_reading": first}, ensure_ascii=False)
+        text, usage, _ = self._converse(self.s.analyse_model_id or self.s.analysis_model_id or self.s.entity_model_id,
+                                        self.prompts["analyse-review"], user, "analyse_review", 2400, 0.1, timeout=ANALYSE_TIMEOUT)
+        return extract_json(text), usage
+
+    def summarise_chat(self, digest: dict):
+        """Analyse, the patterns across a long chat, from the cleaned findings only (see prompts/analyse-summary.md)."""
+        user = json.dumps(digest, ensure_ascii=False)
+        text, usage, _ = self._converse(self.s.analyse_model_id or self.s.analysis_model_id or self.s.entity_model_id,
+                                        self.prompts["analyse-summary"], user, "analyse_summary", 1200, 0.2, timeout=ANALYSE_TIMEOUT)
         return extract_json(text), usage
 
     def read_plan(self, ctx: Context, board: dict, shortlist: list[dict], extras: dict):

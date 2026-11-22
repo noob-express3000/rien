@@ -78,6 +78,10 @@ class Settings:
     invite_pepper: str = ""
     require_invite: bool = True  # False: anyone who signs the agreement may start (public demo)
     # per tester code per day (UTC); the master code has none. Owner, 2026-11-21: codes never expire, but have quotas.
+    analyse_model_id: str = ""  # Analyse's model; empty = the analysis model (gpt-oss-120b on the stack)
+    analyse_budget_seconds: float = 100.0  # a long Analyse in the background stops starting second passes after this (Lambda: 120 s)
+    analyse_inline: bool = False  # tests: run the worker inside the request (deterministic); never on the stack
+    analyse_workers: int = 6  # parts read at the same time, inside one background invocation
     daily_cap_usd: float = 0.0  # site-wide estimated model spend per UTC day; 0 = no cap (spend.py)
     invite_quota: dict[str, int] = field(default_factory=lambda: {"chat": 10, "tutor": 40, "quiz": 40, "analyse": 30})
     allowed_origins: tuple[str, ...] = ()
@@ -143,6 +147,8 @@ class Settings:
             purge_interval_minutes=_int("PURGE_INTERVAL_MINUTES", 30),
             invite_pepper=pepper,
             require_invite=os.environ.get("REQUIRE_INVITE", "1").strip().lower() not in ("0", "false", "no"),
+            analyse_model_id=os.environ.get("ANALYSE_MODEL_ID", ""),
+            analyse_budget_seconds=float(os.environ.get("ANALYSE_BUDGET_SECONDS", "100")),
             daily_cap_usd=float(os.environ.get("DAILY_CAP_USD", "0") or 0),
             invite_quota={**cls.__dataclass_fields__["invite_quota"].default_factory(),
                           **json.loads(os.environ.get("INVITE_QUOTA", "{}") or "{}")},

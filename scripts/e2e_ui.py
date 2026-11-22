@@ -428,7 +428,7 @@ def main() -> int:
             expect(page.get_by_role("heading", name="Analyse", exact=True)).to_be_visible()
             an_go = page.locator(".an").get_by_role("button", name="Analyse", exact=True)
             expect(an_go).to_be_disabled()
-            page.fill("#analyse-text", "x" * 8001)
+            page.fill("#analyse-text", "x" * 200_001)
             expect(page.locator(".an-count")).to_have_class(re.compile(r"\bover\b"))
             expect(an_go).to_be_disabled()
             txt = SHOTS / "chat.txt"
@@ -448,6 +448,37 @@ def main() -> int:
             asked().get_by_role("button", name="Stay").click()
             go("Analyse")
             expect(page.locator(".an-find").first).to_be_visible()
+
+            # --- a long chat (about 45,000 characters): read in parts in the background, then the whole-chat view
+            rows = []
+            for i in range(1000):
+                if i % 97 == 13:
+                    rows.append(f"Jordan: everyone from the team is going, number {i}, you'll be the only one not there")
+                elif i % 89 == 40:
+                    rows.append(f"Jordan: after everything I did for you, message {i}, honestly")
+                elif i % 71 == 5:
+                    rows.append(f"Jordan: i'll ask again, line {i}: are you coming or not")
+                else:
+                    rows.append(f"Mia: sure, sounds fine, see you at the usual place around {i % 12} o'clock" if i % 2
+                                else f"Jordan: did you see the thing I sent about the weekend plans, it was number {i}")
+            long_txt = SHOTS / "long-chat.txt"
+            long_txt.write_text("\n".join(rows), encoding="utf-8")
+            page.set_input_files("#analyse-file", str(long_txt))
+            expect(page.locator(".an-count")).to_contain_text("parts")
+            an_go.click()
+            expect(page.get_by_role("heading", name="Who used what")).to_be_visible(timeout=30000)
+            expect(page.get_by_role("heading", name="Across the whole chat")).to_be_visible()
+            expect(page.locator(".an-meta")).to_contain_text("parts")
+            n_marks = page.locator(".an-mark").count()
+            assert n_marks > 10, f"the timeline should mark every moment: {n_marks}"
+            assert "Avery" not in page.locator(".an-out").inner_text(), "stand-in names must never show"
+            expect(page.locator(".an-who-h", has_text="Jordan")).to_have_count(1)
+            total = page.locator(".an-find").count()
+            page.locator(".an-filter").get_by_role("button", name=re.compile(r"^guilt", re.I)).click()
+            expect(page.locator(".an-find .an-tag", has_text=re.compile(r"^(?!guilt).*$", re.I))).to_have_count(0)
+            assert page.locator(".an-find").count() < total
+            page.locator(".an-mark").last.click()  # a mark jumps to its moment, showing all
+            page.screenshot(path=str(SHOTS / "5-analyse-long.png"), full_page=True)
 
             # --- after a deploy, an open tab offers a reload (never forces one)
             def newer(route):

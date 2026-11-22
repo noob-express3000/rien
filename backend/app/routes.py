@@ -182,8 +182,14 @@ def quiz_cards(
 
 
 @router.post("/v1/sessions/{session_id}/analyse")
-def analyse(body: AnalyseIn, session: Session = Depends(auth_session), engine: Engine = Depends(get_engine)) -> dict[str, Any]:
-    return engine.analyse(session.session_id, body.text)
+def analyse(body: AnalyseIn, session: Session = Depends(auth_session), engine: Engine = Depends(get_engine)):
+    """Starts an analysis in the background (202); the page asks for it at /analyse/{job_id}."""
+    return JSONResponse(status_code=202, content=engine.submit_analysis(session.session_id, body.text))
+
+
+@router.get("/v1/sessions/{session_id}/analyse/{job_id}")
+def analysis_status(job_id: str, session: Session = Depends(auth_session), engine: Engine = Depends(get_engine)) -> dict[str, Any]:
+    return engine.get_analysis(session.session_id, job_id)
 
 
 @router.post("/v1/sessions/{session_id}/tutor")

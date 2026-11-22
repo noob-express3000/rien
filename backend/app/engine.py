@@ -185,8 +185,9 @@ class Engine(AnalysisMixin, ReplyMixin, QuizMixin):
             raise EngineError(403, "invalid_code", "That invite code is not valid.")
         return h
 
-    def charge(self, code_hash: str | None, what: str) -> None:
-        """Count one model-backed use against a tester code's daily quota. The master code and older one-time codes have none."""
+    def charge(self, code_hash: str | None, what: str, amount: int = 1) -> None:
+        """Count model-backed use (`amount` units, all or nothing) against a tester code's daily quota. The master code and older
+        one-time codes have none."""
         if not code_hash or not self.s.require_invite:
             return
         kind = self.store.invite_kind(code_hash)
@@ -195,8 +196,11 @@ class Engine(AnalysisMixin, ReplyMixin, QuizMixin):
         limit = self.s.invite_quota.get(what)
         if kind != "pass" or limit is None:
             return
-        if not self.store.count_use(code_hash, what, clock.now().date().isoformat(), limit):
-            raise EngineError(429, "code_quota", invites.QUOTA_MESSAGES[what].format(n=limit))
+        if not self.store.count_use(code_hash, what, clock.now().date().isoformat(), limit, amount):
+            msg = invites.QUOTA_MESSAGES[what].format(n=limit)
+            if amount > 1:
+                msg += f" This chat needs {amount}."
+            raise EngineError(429, "code_quota", msg)
 
     def create_study(self, code: str = "") -> tuple[Session, str]:
         """A study-only session (the quiz, the tutor, Analyse). Nothing about the person is collected and nothing persuades them:

@@ -444,6 +444,26 @@ kbd { font: inherit; font-family: ui-monospace, "DejaVu Sans Mono", monospace; f
 .an-tag { background: var(--rien-bg); color: var(--rien); border-radius: 999px; padding: 0 .6rem; }
 .an-who { color: var(--dim); }
 .an-other { color: var(--dim); }
+.an-prog { display: grid; gap: .5rem; margin: 1rem 0; color: var(--dim); }
+.an-prog .meter-bar { height: .5rem; }
+.an-meta { color: var(--dim); font-size: 1.05rem; margin-top: -.2rem; }
+.an-pos { color: var(--dim); margin-left: auto; font-size: 1rem; }
+.an-patterns { margin: .2rem 0 .4rem 1.1rem; padding: 0; }
+.an-patterns li { margin: .35rem 0; }
+.an-who-list { display: grid; gap: .6rem; }
+.an-who-row { background: var(--surface); border-radius: var(--r-sm); padding: .5rem .8rem; }
+.an-who-h { display: flex; gap: .6rem; align-items: baseline; margin: 0 0 .35rem; }
+.an-who-n { color: var(--dim); font-size: 1rem; }
+.chip.an-chip { background: var(--rien-bg); color: var(--text); font-size: 1rem; }
+.an-timeline { position: relative; height: 2.2rem; margin: .4rem .4rem 0; border-radius: 999px; background: var(--surface); }
+.an-timeline::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 2px; background: var(--line); }
+.an-mark { position: absolute; top: 50%; left: var(--x, 0%); width: .75rem; height: .75rem; min-height: 0; padding: 0;
+  transform: translate(-50%, -50%); border-radius: 50%; background: var(--rien); border: 0; }
+.an-mark:hover, .an-mark:focus-visible { transform: translate(-50%, -50%) scale(1.5); }
+.an-tl-ends { display: flex; justify-content: space-between; color: var(--dim); font-size: .95rem; margin: .2rem .4rem 0; }
+.an-filter { margin: .2rem 0 .4rem; }
+.an-filter .chip[aria-pressed="true"] { background: var(--me); color: var(--bg); }
+.an-more { margin: .4rem 0 1rem; }
 
 /* ---------------------------------------------------------------- reveal: engine v2 pages (what it weighed, its notes, its guesses) */
 .v2-card { background: var(--surface); border-radius: var(--r-sm); padding: .7rem .9rem; margin: .7rem 0; }
