@@ -135,3 +135,32 @@ def test_page_is_never_cached_but_hashed_assets_are(tmp_path, monkeypatch):
     assert page.status_code == 200 and page.headers["cache-control"] == "no-store" and "etag" not in page.headers
     assert "immutable" in c.get("/assets/app-abc123.js").headers["cache-control"]
     assert c.post("/v1/sessions").headers["cache-control"] == "no-store"
+
+
+def test_text_and_fonts_are_sent_compressed_but_video_and_ranges_are_not(tmp_path, monkeypatch):
+    """Owner, 2026-11-22: the site was slow on a desktop; script, styles and font went out uncompressed."""
+    import gzip
+
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "fonts").mkdir()
+    (tmp_path / "index.html").write_text("<html></html>")
+    (tmp_path / "assets" / "app-abc123.js").write_text("console.log('rien');\n" * 400)
+    (tmp_path / "fonts" / "f.ttf").write_bytes(b"\0\1\0\0" + b"glyphs" * 800)
+    (tmp_path / "intro.mp4").write_bytes(b"\0" * 5000)
+    monkeypatch.setenv("FRONTEND_DIR", str(tmp_path))
+    c = TestClient(create_app(make_settings(), fresh_store(), FakeProvider()))
+    gz = {"Accept-Encoding": "gzip, br"}
+    js = c.get("/assets/app-abc123.js", headers=gz)
+    assert js.headers["content-encoding"] == "gzip" and "Accept-Encoding" in js.headers["vary"]
+    assert int(js.headers["content-length"]) < len(js.content) // 5  # the wire size, far below the file
+    font = c.get("/fonts/f.ttf", headers=gz)
+    assert font.headers["content-type"] == "font/ttf" and font.headers["content-encoding"] == "gzip"
+    assert c.get("/fonts/f.ttf", headers={**gz, "If-None-Match": font.headers["etag"]}).status_code == 304
+    assert c.get("/fonts/f.ttf", headers={"Accept-Encoding": "identity"}).headers.get("content-encoding") is None
+    video = c.get("/intro.mp4", headers=gz)
+    assert "content-encoding" not in video.headers
+    part = c.get("/intro.mp4", headers={**gz, "Range": "bytes=0-99"})
+    assert part.status_code == 206 and len(part.content) == 100
+    api = c.get("/v1/eula", headers=gz)
+    assert api.headers["content-encoding"] == "gzip" and api.json()["version"]
+    assert gzip.decompress(gzip.compress(b"x")) == b"x"
