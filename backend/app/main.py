@@ -86,7 +86,7 @@ def build_invoker(s: Settings, engine: Engine):
     return run_in_thread
 
 
-def build_analyse_invoker(s: Settings, engine: Engine):
+def build_analyse_invoker(s: Settings):
     """How an analysis is started: another invocation of this Lambda in AWS (it may take a minute), a thread everywhere else.
     The chat goes in the invocation itself, compressed (200,000 characters fit far under the size limit), so it is never stored."""
     fn_name = os.environ.get("AWS_LAMBDA_FUNCTION_NAME")
@@ -120,7 +120,7 @@ def create_app(
     app.state.engine = engine_cls(s, store or build_store(s), provider or build_provider(s))
     if s.async_turns:
         app.state.engine.invoker = build_invoker(s, app.state.engine)
-    app.state.engine.analyse_invoker = build_analyse_invoker(s, app.state.engine)
+    app.state.engine.analyse_invoker = build_analyse_invoker(s)
 
     if s.allowed_origins:
         app.add_middleware(
