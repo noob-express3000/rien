@@ -213,7 +213,7 @@ def test_stance_graph_matches_trace_and_shows_unclear_as_a_gap():
 
     app, store, provider, s = _setup(Scripted(objective_after_turn=1))
     spotted = None
-    for m in ["hello", "one", "two", "three", "four"]:
+    for m in ["hello", "hello one", "hello two", "hello three", "hello four"]:  # about the goal, so readings are not manners only
         spotted = s.say(m).json()["turn_id"]
     s.post("/spots", {"turn_id": spotted})
     s.exit()

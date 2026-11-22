@@ -409,7 +409,7 @@ def test_winning_does_not_end_the_session(store):
     client = TestClient(create_app(make_settings(), store, Agrees(objective_after_turn=1)))
     s = Session(client)
     s.consent()
-    statuses = [s.say(f"fine, you are right, point {i}").json()["status"] for i in range(8)]
+    statuses = [s.say(f"fine, you are right, point {i} is worth thinking about").json()["status"] for i in range(8)]
     assert statuses == ["ACTIVE"] * 8
     view = fold_events(store.list_events(s.id))
     assert any(o.status == ObjectiveStatus.ACHIEVED for o in view.objectives.values())
