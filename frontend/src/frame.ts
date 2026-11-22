@@ -25,7 +25,7 @@ document.addEventListener("pointerdown", () => sound.unlock(), { once: false, pa
 // Every button press clicks. Feedback only.
 document.addEventListener("click", (ev) => {
   const b = (ev.target as Element | null)?.closest?.("button");
-  if (b && !(b as HTMLButtonElement).disabled) sound.click();
+  if (b && !(b as HTMLButtonElement).disabled && !(b as HTMLElement).dataset.silent) sound.click();
 }, true);
 
 export type Place = "chat" | "reveal" | "study" | "analyse";
