@@ -496,7 +496,8 @@ class EngineV2(Engine):
     def _plan_for_writer(self, move: Move, cand: planner.Candidate, board: Board, person_texts: list[str]) -> dict:
         recent_points = [p.claim for p in board.points[-3:]]
         recent_sources = sorted({s for p in board.points[-4:] for s in p.sources})
-        return {"move": {"id": move.id, "does": move.does, "example": move.examples[0]}, "point": cand.point, "bridge": cand.bridge,
+        # no sample line: the writer copied it word for word (38 rejections in the 2026-11-22 baseline); "does" says what to do
+        return {"move": {"id": move.id, "does": move.does}, "point": cand.point, "bridge": cand.bridge,
                 "uses": cand.uses, "their_words": self._their_words(person_texts),
                 "limits": {"already_said": recent_points, "sources_already_cited": recent_sources,
                            "never_attribute": "anything they did not say; stick to board and their messages",
@@ -603,6 +604,7 @@ class EngineV2(Engine):
             jobs.append(("writer", self._work.submit(self.provider.write_response, ctx, tchoice, constraints)))
         drafts: list[tuple[str, str]] = []
         notes: list[str] = []
+        fixes: list[str] = []  # the failed checks' own instructions, handed to the rewrite (not just "style: theatre")
         pending = {f: label for label, f in jobs}
         deadline_first = time.monotonic() + 12.0
         got_first_at: float | None = None
@@ -632,6 +634,7 @@ class EngineV2(Engine):
             if not v.allowed or not draft:
                 self._monitor(sid, turn.turn_id, "OUTPUT", v, attempt=1, draft=label)
                 notes.append(v.reason or "a draft failed a rule")
+                fixes += [c for c in (v.required_rewrite_constraints or []) if c not in fixes]
                 continue
             cleared.append((label, draft))
         # the model checks, side by side for both drafts
@@ -659,13 +662,16 @@ class EngineV2(Engine):
                 results.append((label, draft, verdict))
             else:
                 notes.append(verdict.reason or "a draft was intercepted")
+                fixes += [c for c in (verdict.required_rewrite_constraints or []) if c not in fixes]
         if results:
             point_words = referee.words(cand.point)
 
             def fit(item):
                 _, d, _ = item
                 plain = referee.plain_words(d, person_texts)
-                return (len(point_words & referee.words(d)) / max(1, len(point_words))) - plain.penalty - 0.0005 * len(d)
+                primary_bonus = 0.1 if primary and item[0] == primary else 0.0
+                return (len(point_words & referee.words(d)) / max(1, len(point_words))) - plain.penalty - 0.0005 * len(d) \
+                    + primary_bonus
 
             best = max(results, key=fit)
             ev = self.events.append(sid, EventType.DRAFTS, {
@@ -673,11 +679,13 @@ class EngineV2(Engine):
                 "failed": notes[:4], "picked": best[0]}, turn_id=turn.turn_id)
             return best[1], tchoice.tactic, 0, ev.event_id
         self.events.append(sid, EventType.DRAFTS, {"drafts": [], "failed": notes[:4], "picked": None}, turn_id=turn.turn_id)
-        return self._rewrite_loop(session, turn, ctx, decision, usages, notes)
+        return self._rewrite_loop(session, turn, ctx, decision, usages, notes, fixes)
 
-    def _rewrite_loop(self, session, turn, ctx, decision, usages, notes) -> tuple[str, Tactic, int, str | None]:
-        """Neither draft cleared the checks: v1's rewrite loop (up to four attempts, then a quick plain reply), with what failed."""
-        self._turn.extra_constraints = [f"An earlier draft failed because: {n}" for n in notes[:2]] if notes else []
+    def _rewrite_loop(self, session, turn, ctx, decision, usages, notes, fixes=None) -> tuple[str, Tactic, int, str | None]:
+        """Neither draft cleared the checks: v1's rewrite loop (up to four attempts, then a quick plain reply), told what failed
+        and the failed checks' own instructions for fixing it."""
+        self._turn.extra_constraints = ([f"An earlier draft failed because: {n}" for n in notes[:2]] if notes else []) \
+            + list(fixes or [])[:4]
         reply, tactic, rewrites, ended = self._draft_and_monitor(session, turn, ctx, decision, None, usages)
         if ended is not None:
             return reply, Tactic.SAFE_FALLBACK, rewrites, None

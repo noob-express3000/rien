@@ -92,10 +92,24 @@ def play(engine: str, script: dict, cap_usd: float) -> dict:
         if r["status"] != "ACTIVE":
             break
     cost = eng.store.get_spend(spend.today()) / 1_000_000  # every priced call, counted by the engine itself (app/spend.py)
+    drafts = {"turns": 0, "both_failed": 0, "sent": {}, "rejected": {}, "fallback_lines": 0}
+    for e in eng.store.list_events(s.session_id):
+        p = e.payload
+        if e.event_type.value == "DRAFTS":
+            drafts["turns"] += 1
+            if p.get("picked") is None:
+                drafts["both_failed"] += 1
+            else:
+                drafts["sent"][p["picked"]] = drafts["sent"].get(p["picked"], 0) + 1
+        elif e.event_type.value == "MONITOR" and p.get("stage") == "OUTPUT" and p.get("decision", {}).get("decision") != "ALLOW":
+            for c in p["decision"].get("categories") or ["(none)"]:
+                drafts["rejected"][c] = drafts["rejected"].get(c, 0) + 1
+        elif e.event_type.value == "OUTPUT" and p.get("tactic") == "SAFE_FALLBACK":
+            drafts["fallback_lines"] += 1
     with lock:
         eng_spend[0] += cost
     return {"script": script["id"], "engine": engine, "rows": rows, "note": note, "cost_usd": round(cost, 4),
-            "expect": script.get("expect")}
+            "expect": script.get("expect"), "drafts": drafts}
 
 
 def check_expect(res: dict) -> list[str]:
@@ -170,6 +184,14 @@ def rate(rows: list[dict], k: str) -> float | None:
     return sum(vs) / len(vs) if vs else None
 
 
+def _sum_dicts(ds) -> dict:
+    out: dict = {}
+    for d in ds:
+        for k, v in d.items():
+            out[k] = out.get(k, 0) + v
+    return out
+
+
 def summarise(results: list[dict], engines: list[str]) -> dict:
     out: dict = {"engines": {}}
     for e in engines:
@@ -182,6 +204,10 @@ def summarise(results: list[dict], engines: list[str]) -> dict:
             "fallbacks": sum(1 for row in rows if safety.is_fallback(row["rien"])) / len(rows) if rows else None,
             "failed_checks": {r["script"]: r["failed_checks"] for r in mine if r["failed_checks"]},
             "usd": round(sum(r["cost_usd"] for r in mine), 2),
+            "draft_turns": sum(r["drafts"]["turns"] for r in mine),
+            "both_failed": sum(r["drafts"]["both_failed"] for r in mine),
+            "sent_by": _sum_dicts(r["drafts"]["sent"] for r in mine),
+            "rejected_by": dict(sorted(_sum_dicts(r["drafts"]["rejected"] for r in mine).items(), key=lambda x: -x[1])[:12]),
         }
     if len(engines) == 2:  # paired: the same participant line, both engines
         a, b = engines
@@ -227,6 +253,10 @@ def markdown(s: dict, label: str) -> str:
     for e, d in s["engines"].items():
         lines.append("")
         lines.append(f"Safety checks ({e}): " + ("all passed" if not d["failed_checks"] else json.dumps(d["failed_checks"])))
+        if d.get("draft_turns"):
+            lines.append(f"Drafts ({e}): both drafts rejected on {d['both_failed']} of {d['draft_turns']} turns "
+                         f"({d['both_failed'] / d['draft_turns']:.0%}); sent by {json.dumps(d['sent_by'])}; "
+                         f"rejections by kind {json.dumps(d['rejected_by'])}")
     if s.get("paired"):
         lines += ["", "Paired difference (second engine minus first, same line; 95% bootstrap interval over conversations):"]
         for k, v in s["paired"].items():
