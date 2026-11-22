@@ -74,7 +74,11 @@ export async function bootSequence(): Promise<void> {
   sessionStorage.setItem(BOOTED, "1");
   const pre = el("pre", { class: "boot" });
   const hint = el("p", { class: "k boot-hint" }, touch() ? "tap to skip" : "press any key");
-  const overlay = overlayWith(el("div", {}, pre, hint));
+  // The whole screen is one invisible button (owner, 2026-11-22: "an invisible button that blends into the background"). Every
+  // browser treats a click or tap on a real button as permission to play sound; a plain div is not reliable in all of them.
+  const hit = el("button", { class: "boot-hit", type: "button", "aria-label": "Begin", "data-silent": "1" });
+  const overlay = overlayWith(el("div", {}, pre, hint, hit));
+  hit.focus({ preventScroll: true });
   // The first press skips the typing and starts the intro right here, inside the press. A tap is listened for as "click" (the
   // finger lifting): browsers grant sound on that and on a key press, not on the finger going down.
   const press = () => {
@@ -84,7 +88,7 @@ export async function bootSequence(): Promise<void> {
     if (!introRun && (ready || (!settled && likely()))) introRun = playIntro();
   };
   window.addEventListener("keydown", press, { once: true });
-  overlay.addEventListener("click", press, { once: true });
+  hit.addEventListener("click", press, { once: true });
   for (const line of LINES) {
     if (pressed) break;
     pre.textContent += `${line}\n`;
@@ -93,7 +97,7 @@ export async function bootSequence(): Promise<void> {
   }
   // the typing is over: the skip-press listener has done its job, so only one press can ever start the intro
   window.removeEventListener("keydown", press);
-  overlay.removeEventListener("click", press);
+  hit.removeEventListener("click", press);
   if (!introRun && await wanted) {
     if (pressed) {
       introRun = playIntro();  // pressed before we knew: still a recent press, and the muted fallback covers a refusal
@@ -101,10 +105,10 @@ export async function bootSequence(): Promise<void> {
       hint.textContent = touch() ? "TAP TO BEGIN" : "PRESS ANY KEY";
       hint.classList.add("blink");
       await new Promise<void>((resolve) => {
-        const begin = () => { window.removeEventListener("keydown", begin); overlay.removeEventListener("click", begin);
+        const begin = () => { window.removeEventListener("keydown", begin); hit.removeEventListener("click", begin);
           sound.unlock(); if (!introRun) introRun = playIntro(); resolve(); };
         window.addEventListener("keydown", begin);
-        overlay.addEventListener("click", begin);
+        hit.addEventListener("click", begin);
       });
     }
   }
