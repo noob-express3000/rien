@@ -497,6 +497,15 @@ def main() -> int:
             expect(toast).to_have_count(0)
             page.unroute("**/v1/**")
 
+            # --- a reload before the intro played still gets the press screen (an intro started with no press plays muted)
+            rl = browser.new_context(viewport={"width": 1000, "height": 900})
+            rl.add_init_script("sessionStorage.setItem('rien.booted', '1')")
+            p3 = rl.new_page()
+            p3.goto(base)
+            expect(p3.locator(".boot-hint.blink")).to_be_visible(timeout=8000)
+            expect(p3.locator(".intro-screen")).to_have_count(0)
+            rl.close()
+
             # --- reduced motion: the Rewind is complete, with no controls or typing; Exit answers at once
             rm = browser.new_context(viewport={"width": 1000, "height": 900}, reduced_motion="reduce")
             p2 = rm.new_page()
