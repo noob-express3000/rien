@@ -28,7 +28,7 @@
 * { box-sizing: border-box; }
 /* `hidden` must win over component display rules */
 [hidden] { display: none !important; }
-html { background: var(--bg); }
+html { background: var(--bg); -webkit-tap-highlight-color: transparent; }  /* no grey flash on every tap */
 @font-face { font-family: "VT323"; src: url("/fonts/VT323.ttf") format("truetype"); font-display: swap; }
 body {
   margin: 0; height: 100vh; height: 100dvh; overflow: hidden; color: var(--text); background: var(--bg);
@@ -63,6 +63,8 @@ button:hover:not(:disabled) { background: var(--surface-2); }
 button:disabled { opacity: .45; cursor: not-allowed; }
 input:focus-visible, textarea:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
   outline: 2px solid var(--me); outline-offset: 2px; }
+/* a title or box that only takes focus so screen readers land there gets no ring: it is not a control */
+[tabindex="-1"]:focus, [tabindex="-1"]:focus-visible { outline: 0; }
 .primary { background: var(--me); color: var(--bg); }
 .primary:hover:not(:disabled) { background: color-mix(in srgb, var(--me) 85%, var(--text)); }
 .ghost { background: var(--surface); color: var(--text); }

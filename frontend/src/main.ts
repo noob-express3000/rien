@@ -7,9 +7,11 @@ import { consentView } from "./consent";
 import { ensureEula } from "./eula";
 import { el } from "./dom";
 import { ENDED, at, routes } from "./frame";
+import { installKeyScroll } from "./keyscroll";
 import { revealView } from "./reveal";
 import { studyView } from "./study";
 
+installKeyScroll();  // Up/Down/Page keys scroll every view
 routes.consent = consentView;
 routes.reveal = revealView;
 routes.study = studyView;
