@@ -170,3 +170,123 @@ def clean(raw: Any, chat: str) -> tuple[dict[str, Any], dict[str, int]]:
             kept.append(sent)
     summary = " ".join(kept)[:700]
     return {"summary": summary, "findings": findings}, dropped
+
+
+# ---------------------------------------------------------------- long chats (owner, 2026-11-22: "Build it and do it well")
+# A chat of any length up to LONG_MAX_CHARS is masked and given stand-in names ONCE, so a speaker keeps the same stand-in in every
+# part; then it is cut into overlapping parts on line boundaries. Each part gets the first pass (find) and, while there is time, a
+# second pass (check what was found and add what was missed). Code cleans every part exactly as before (quotes must be in that
+# part, fixed labels, no verdicts, no links), merges the parts, drops the duplicates the overlap creates, and counts who used what
+# and where. A last call reads only the cleaned findings, never the chat, and describes the patterns across the whole chat.
+
+LONG_MAX_CHARS = 200_000
+PART_CHARS = 8000  # each part is at most this long, the same size the one-pass Analyse always took
+PART_OVERLAP = 1000  # shared between neighbouring parts, so a moment on a boundary is seen whole by one of them
+UNIT_CHARS = 8000  # quota and session limits count one unit per this many characters
+SESSION_UNITS = 60  # per study session; the per-code daily quota (Settings.invite_quota["analyse"]) also counts units
+MAX_TOTAL_FINDINGS = 80
+MAX_PATTERNS = 6
+
+
+def units(n_chars: int) -> int:
+    return max(1, -(-n_chars // UNIT_CHARS))
+
+
+def split_parts(chat: str, size: int = PART_CHARS, overlap: int = PART_OVERLAP) -> list[tuple[int, str]]:
+    """(offset, text) parts of at most `size` characters that end on a line break where one is near, each starting `overlap`
+    characters before the previous one ended. One part if the chat fits."""
+    if len(chat) <= size:
+        return [(0, chat)]
+    parts, start = [], 0
+    while start < len(chat):
+        end = min(len(chat), start + size)
+        if end < len(chat):
+            cut = chat.rfind("\n", start + size // 2, end)
+            end = cut + 1 if cut > 0 else end
+        parts.append((start, chat[start:end]))
+        if end >= len(chat):
+            break
+        nxt = end - overlap
+        line = chat.rfind("\n", start + 1, nxt)  # start the next part at a line too
+        start = line + 1 if line > start else max(nxt, start + 1)
+    return parts
+
+
+def merge_parts(cleaned: list[tuple[int, str, dict]], chat: str) -> list[dict]:
+    """Findings from every part, in the order they occur in the whole chat, each with its position (0 to 100), duplicates from
+    the overlap removed (same quote and label)."""
+    out, seen = [], set()
+    for offset, part, result in cleaned:
+        for f in result["findings"]:
+            key = (_norm(f["quote"]), f["label"])
+            if key in seen:
+                continue
+            seen.add(key)
+            i = part.find(f["quote"])
+            at = offset + (i if i >= 0 else 0)
+            out.append({**f, "at": at, "pos": round(100 * at / max(1, len(chat)))})
+    out.sort(key=lambda f: f["at"])
+    for f in out:
+        del f["at"]
+    return out[:MAX_TOTAL_FINDINGS]
+
+
+def by_speaker(findings: list[dict]) -> list[dict]:
+    """Who used which technique how often, most first. Counted in code from the cleaned findings."""
+    counts: dict[str, dict[str, int]] = {}
+    for f in findings:
+        counts.setdefault(f["speaker"], {}).setdefault(f["label"], 0)
+        counts[f["speaker"]][f["label"]] += 1
+    rows = [{"speaker": s, "total": sum(c.values()),
+             "labels": [{"label": k, "name": LABELS[k][0], "count": n} for k, n in sorted(c.items(), key=lambda x: -x[1])]}
+            for s, c in counts.items()]
+    return sorted(rows, key=lambda r: -r["total"])
+
+
+def digest(findings: list[dict], part_summaries: list[str]) -> dict:
+    """What the synthesis call sees: the cleaned findings, short, and the parts' own summaries. Never the chat itself."""
+    return {"findings": [{"pos": f["pos"], "speaker": f["speaker"], "label": f["label"], "quote": f["quote"][:140]}
+                         for f in findings],
+            "part_summaries": [s for s in part_summaries if s][:30],
+            "labels": labels_for_prompt()}
+
+
+def clean_patterns(raw: Any) -> tuple[dict[str, Any], int]:
+    """The synthesis result, through the same filters as a summary: no verdicts about people, no links or contact details."""
+    dropped = 0
+    raw = raw if isinstance(raw, dict) else {}
+    summary = []
+    for sent in re.split(r"(?<=[.!?])\s+", _clip(raw.get("summary"), 1200)):
+        if not sent:
+            continue
+        if _VERDICT.search(sent) or _unsafe(sent):
+            dropped += 1
+        else:
+            summary.append(sent)
+    patterns = []
+    for p in (raw.get("patterns") or [])[:MAX_PATTERNS * 2]:
+        text = _clip(p.get("text") if isinstance(p, dict) else p, 300)
+        if not text:
+            continue
+        if _VERDICT.search(text) or _unsafe(text):
+            dropped += 1
+            continue
+        patterns.append(text)
+        if len(patterns) >= MAX_PATTERNS:
+            break
+    return {"summary": " ".join(summary)[:900], "patterns": patterns}, dropped
+
+
+def restore_all(result: dict[str, Any], aliases: dict[str, str]) -> dict[str, Any]:
+    """`restore` for the long result: findings, the summary, the patterns and the speaker table."""
+    if not aliases:
+        return result
+    out = restore({**result, "findings": result["findings"], "summary": result.get("summary", "")}, aliases)
+    pat = re.compile(r"\b(?:" + "|".join(re.escape(a) for a in sorted(aliases, key=len, reverse=True)) + r")\b")
+
+    def put(t: str) -> str:
+        return pat.sub(lambda m: aliases[m.group(0)], t)
+
+    out["patterns"] = [put(p) for p in result.get("patterns", [])]
+    out["by_speaker"] = [{**r, "speaker": put(r["speaker"])} for r in result.get("by_speaker", [])]
+    return out

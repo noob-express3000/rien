@@ -46,8 +46,14 @@ export interface QuizContent {
 }
 /** One exchange with the Study tutor. The tutor keeps nothing: the browser sends the last few exchanges each time. */
 export interface TutorTurn { role: "you" | "rien"; text: string }
-export interface Finding { quote: string; speaker: string; label: string; name: string; why: string; other_reading: string }
-export interface Analysis { summary: string; findings: Finding[]; masked: boolean }
+export interface Finding { quote: string; speaker: string; label: string; name: string; why: string; other_reading: string; pos?: number }
+export interface SpeakerRow { speaker: string; total: number; labels: { label: string; name: string; count: number }[] }
+export interface Analysis {
+  summary: string; findings: Finding[]; masked: boolean;
+  patterns?: string[]; by_speaker?: SpeakerRow[]; parts?: number; read?: number; checked?: number;
+}
+export interface AnalysisJob { job_id: string; status: string; parts: number; units: number }
+export interface AnalysisStatus { status: "PENDING" | "DONE" | "FAILED"; progress?: { done: number; total: number } | null; result?: Analysis; error?: string }
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string) { super(message); }
@@ -184,7 +190,8 @@ export const api = {
     call<{ recorded: number }>("POST", `/v1/sessions/${s.id}/quiz/cards`, { results }, s.token),
   study: (code: string) => call<{ session_id: string; token: string }>("POST", "/v1/study", { code }),
   access: (code: string) => call<{ ok: boolean }>("POST", "/v1/access", { code }),
-  analyse: (s: Saved, text: string) => call<Analysis>("POST", `/v1/sessions/${s.id}/analyse`, { text }, s.token),
+  analyse: (s: Saved, text: string) => call<AnalysisJob>("POST", `/v1/sessions/${s.id}/analyse`, { text }, s.token),
+  analysis: (s: Saved, jobId: string) => call<AnalysisStatus>("GET", `/v1/sessions/${s.id}/analyse/${jobId}`, undefined, s.token),
   tutor: (s: Saved, text: string, history: TutorTurn[]) =>
     call<{ text: string; topics: string[] }>("POST", `/v1/sessions/${s.id}/tutor`, { text, history }, s.token),
   eula: () => call<{ version: string; text: string; invite_required?: boolean }>("GET", "/v1/eula"),

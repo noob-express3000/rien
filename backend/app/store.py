@@ -27,7 +27,7 @@ class Store(Protocol):
     def consume_invite(self, code_hash: str, session_id: str) -> bool: ...
     def add_pass(self, code_hash: str, kind: str) -> None: ...
     def invite_kind(self, code_hash: str) -> str | None: ...
-    def count_use(self, code_hash: str, what: str, day: str, limit: int) -> bool: ...
+    def count_use(self, code_hash: str, what: str, day: str, limit: int, amount: int = 1) -> bool: ...
     def revoke_invite(self, code_hash: str) -> bool: ...
     # the daily spending cap (spend.py), in micro-dollars
     def add_spend(self, day: str, micros: int) -> None: ...
@@ -44,7 +44,8 @@ class Store(Protocol):
     def put_event(self, event: Event) -> None: ...
     def list_events(self, session_id: str) -> list[Event]: ...
     # background turns: one job slot per session (the latest turn), claimed atomically
-    def claim_turn(self, session_id: str, turn_id: str, stale_after_s: float) -> bool: ...
+    def claim_turn(self, session_id: str, turn_id: str, stale_after_s: float, ttl_seconds: int | None = None) -> bool: ...
+    def set_job_progress(self, session_id: str, job_id: str, done: int, total: int) -> None: ...
     def get_job(self, session_id: str) -> dict | None: ...
     def finish_job(self, session_id: str, turn_id: str, status: str, result: dict | None) -> None: ...
     # learning across chats: anonymous counts only (backend/app/learning.py)
@@ -102,12 +103,12 @@ class InMemoryStore:
                 return "once" if self._invites[code_hash] > 0 else "spent"
             return None
 
-    def count_use(self, code_hash: str, what: str, day: str, limit: int) -> bool:
+    def count_use(self, code_hash: str, what: str, day: str, limit: int, amount: int = 1) -> bool:
         with self._lock:
             k = (code_hash, what, day)
-            if self._uses.get(k, 0) >= limit:
+            if self._uses.get(k, 0) + amount > limit:
                 return False
-            self._uses[k] = self._uses.get(k, 0) + 1
+            self._uses[k] = self._uses.get(k, 0) + amount
             return True
 
     def add_spend(self, day: str, micros: int) -> None:
@@ -198,7 +199,7 @@ class InMemoryStore:
         with self._lock:
             self._learning = {k: dict(v) for k, v in counts.items()}
 
-    def claim_turn(self, session_id: str, turn_id: str, stale_after_s: float) -> bool:
+    def claim_turn(self, session_id: str, turn_id: str, stale_after_s: float, ttl_seconds: int | None = None) -> bool:
         """Take the session's job slot unless a turn is still running (a PENDING job older than `stale_after_s` is dead)."""
         import time
 
@@ -206,8 +207,14 @@ class InMemoryStore:
             cur = self._jobs.get(session_id)
             if cur and cur["status"] == "PENDING" and time.time() - cur["started"] < stale_after_s:
                 return False
-            self._jobs[session_id] = {"id": turn_id, "status": "PENDING", "started": time.time(), "result": None}
+            self._jobs[session_id] = {"id": turn_id, "status": "PENDING", "started": time.time(), "result": None, "progress": None}
             return True
+
+    def set_job_progress(self, session_id: str, job_id: str, done: int, total: int) -> None:
+        with self._lock:
+            cur = self._jobs.get(session_id)
+            if cur and cur["id"] == job_id:
+                cur["progress"] = {"done": done, "total": total}
 
     def get_job(self, session_id: str) -> dict | None:
         with self._lock:

@@ -55,22 +55,22 @@ def test_a_tester_code_is_reusable_but_stops_at_its_daily_quota_across_sessions_
     c, _ = _app(quota={"chat": 2, "tutor": 40, "quiz": 40, "analyse": 3})
     a, ha = _study(c, "RIEN-TEST-PASS")
     b, hb = _study(c, "rien test pass")  # another browser, same code
-    assert [c.post(f"/v1/sessions/{a}/analyse", json={"text": CHAT}, headers=ha).status_code for _ in range(2)] == [200, 200]
-    assert c.post(f"/v1/sessions/{b}/analyse", json={"text": CHAT}, headers=hb).status_code == 200
+    assert [c.post(f"/v1/sessions/{a}/analyse", json={"text": CHAT}, headers=ha).status_code for _ in range(2)] == [202, 202]
+    assert c.post(f"/v1/sessions/{b}/analyse", json={"text": CHAT}, headers=hb).status_code == 202
     r = c.post(f"/v1/sessions/{b}/analyse", json={"text": CHAT}, headers=hb)
     assert r.status_code == 429 and r.json()["error"]["code"] == "code_quota" and "midnight UTC" in r.json()["error"]["message"]
     assert [_chat(c, "RIEN-TEST-PASS").status_code for _ in range(3)] == [200, 200, 429]
     tomorrow = datetime.now(UTC) + timedelta(days=1)
     clock.set_now(lambda: tomorrow)
-    assert c.post(f"/v1/sessions/{b}/analyse", json={"text": CHAT}, headers=hb).status_code == 200
+    assert c.post(f"/v1/sessions/{b}/analyse", json={"text": CHAT}, headers=hb).status_code == 202
     assert _chat(c, "RIEN-TEST-PASS").status_code == 200
 
 
 def test_a_bad_request_does_not_use_up_quota():
     c, st = _app(quota={"chat": 1, "tutor": 40, "quiz": 40, "analyse": 1})
     a, h = _study(c, "RIEN-TEST-PASS")
-    assert c.post(f"/v1/sessions/{a}/analyse", json={"text": "x" * 8001}, headers=h).status_code == 413
-    assert c.post(f"/v1/sessions/{a}/analyse", json={"text": CHAT}, headers=h).status_code == 200
+    assert c.post(f"/v1/sessions/{a}/analyse", json={"text": "x" * 200_001}, headers=h).status_code == 413
+    assert c.post(f"/v1/sessions/{a}/analyse", json={"text": CHAT}, headers=h).status_code == 202
     sid = c.post("/v1/sessions").json()["session_id"]
     assert c.post(f"/v1/sessions/{sid}/consent", json={"participant_code": "RIEN-TEST-PASS", "consent": False,
                                                        "age_confirmed": True, "understood_ai_role": True}).status_code == 422
@@ -80,7 +80,7 @@ def test_a_bad_request_does_not_use_up_quota():
 def test_the_master_code_has_no_quota():
     c, st = _app(quota={"chat": 1, "tutor": 1, "quiz": 1, "analyse": 1})
     a, h = _study(c, "RIEN-MAST-ER22")
-    assert all(c.post(f"/v1/sessions/{a}/analyse", json={"text": CHAT}, headers=h).status_code == 200 for _ in range(4))
+    assert all(c.post(f"/v1/sessions/{a}/analyse", json={"text": CHAT}, headers=h).status_code == 202 for _ in range(4))
     assert all(_chat(c, "RIEN-MAST-ER22").status_code == 200 for _ in range(3))
     assert not st._uses
 
@@ -134,5 +134,5 @@ def test_open_mode_needs_no_code_and_counts_nothing():
     c = TestClient(create_app(make_settings(require_invite=False), st, FakeProvider()))
     j = c.post("/v1/study").json()
     h = {"Authorization": f"Bearer {j['token']}"}
-    assert c.post(f"/v1/sessions/{j['session_id']}/analyse", json={"text": CHAT}, headers=h).status_code == 200
+    assert c.post(f"/v1/sessions/{j['session_id']}/analyse", json={"text": CHAT}, headers=h).status_code == 202
     assert not st._uses

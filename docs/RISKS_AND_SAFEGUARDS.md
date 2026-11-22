@@ -105,7 +105,7 @@ The arcade (and its game model) was removed on 2026-11-18.
 Analyse reads a conversation the person pastes or loads from a `.txt` file, so it contains other people's messages, who never
 agreed to anything. The safeguards: the page says to use only chats you are part of; e-mail addresses, phone numbers and long
 digit runs are masked before the model sees the text; the chat is analysed in memory and never stored (the `ANALYSIS` event keeps
-sizes, label ids and token usage only); input is capped at 8,000 characters and 20 analyses per study session.
+sizes, label ids and token usage only); input is capped at 200,000 characters, counted one unit per 8,000 against the code's daily quota and 60 per study session. A long chat is read in the background; the chat itself is passed to the worker in memory and never written, and the result (which quotes it) is kept only until the page collects it, at most 15 minutes.
 
 It names techniques, never people. Code drops any finding whose quote is not in the chat, whose label is not one of the 18 known
 ones, or that calls someone a narcissist, abuser, manipulator or gives a diagnosis, and every finding carries "another reading" of

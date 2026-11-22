@@ -5,13 +5,19 @@ A mixin like the others: it relies on the attributes Engine sets in __init__. No
 
 from __future__ import annotations
 
+import logging
 import random
+import secrets
+import threading
+import time
 
 from . import library, quiz, safety
 from .engine_common import EngineError
 from .folding import fold_events
 from .models import EventType, SessionState, SessionStatus, Speaker, Tactic, TacticChoice
 from .providers import GuardrailBlocked, ProviderError
+
+log = logging.getLogger(__name__)
 
 QUIZ_LIMIT = 40  # live quiz rounds per session: each is a writer-model call, and study sessions need no agreement
 TUTOR_LIMIT = 40  # tutor answers per session, for the same reason
@@ -119,33 +125,160 @@ class QuizMixin:
                                                          "topics": topics, "usage": self._usage_payload(usages)})
         return {"text": out, "topics": topics}
 
-    def analyse(self, session_id: str, text: str) -> dict:
-        """Analyse a pasted chat. Nothing is stored: the log keeps sizes, the labels found, what code dropped, and the cost."""
+    # ---------------------------------------------------------------- Analyse (analyse.py has what code guarantees)
+
+    analyse_invoker = None  # callable(session_id, job_id, text): runs run_analysis_job elsewhere (Lambda, or a thread)
+
+    def submit_analysis(self, session_id: str, text: str) -> dict:
+        """Check, count and start an analysis; it runs in the background and the page asks for it with get_analysis. Up to
+        LONG_MAX_CHARS characters; quotas count one unit per UNIT_CHARS characters."""
         from . import analyse as an
 
         session = self._play_session(session_id)
-        events = self.store.list_events(session_id)
-        if sum(1 for e in events if e.event_type == EventType.ANALYSIS) >= an.ANALYSE_LIMIT:
-            raise EngineError(429, "analyse_limit", "that is enough analyses for one session")
         text = text.replace("\r\n", "\n").strip()
         if not text:
             raise EngineError(422, "empty", "paste a chat first")
-        if len(text) > an.MAX_CHARS:
-            raise EngineError(413, "too_long", f"that is {len(text):,} characters; trim it to {an.MAX_CHARS:,} and try again")
+        if len(text) > an.LONG_MAX_CHARS:
+            raise EngineError(413, "too_long", f"that is {len(text):,} characters; trim it to {an.LONG_MAX_CHARS:,} and try again")
+        need = an.units(len(text))
+        events = self.store.list_events(session_id)
+        used = sum(int(e.payload.get("units", 1)) for e in events if e.event_type == EventType.ANALYSIS)
+        if sum(1 for e in events if e.event_type == EventType.ANALYSIS) >= an.ANALYSE_LIMIT or used + need > an.SESSION_UNITS:
+            raise EngineError(429, "analyse_limit", "that is enough analysing for one session; reload the page to start a new one")
+        job = self.store.get_job(session_id)
+        if job and job["status"] == "PENDING" and time.time() - job["started"] < self.s.analyse_budget_seconds + 30:
+            raise EngineError(409, "analyse_running", "an analysis is still running; wait for it to finish")
         self.require_budget(session)
-        self.charge(session.participant_code_hash, "analyse")
-        masked = an.mask(text)
-        chat, aliases = an.pseudonymise(masked)  # names never reach the model; they are put back below, in memory only
+        self.charge(session.participant_code_hash, "analyse", need)
+        job_id = secrets.token_urlsafe(12)
+        # the result holds quotes from the chat, so it lives only until the page collects it (and at most 15 minutes)
+        if not self.store.claim_turn(session_id, job_id, self.s.analyse_budget_seconds + 30, ttl_seconds=900):
+            raise EngineError(409, "analyse_running", "an analysis is still running; wait for it to finish")
+        parts = len(an.split_parts(an.pseudonymise(an.mask(text))[0]))
+        self.store.set_job_progress(session_id, job_id, 0, parts)
         try:
-            raw, u = self.provider.analyse_chat(chat, an.labels_for_prompt())
-        except ProviderError as e:
-            raise EngineError(503, "analyse_unavailable", "the analysis is not available just now; try again") from e
-        result, dropped = an.clean(raw, chat)
-        result = an.restore(result, aliases)
-        self.events.append(session_id, EventType.ANALYSIS, {
-            "chars_in": len(text), "masked": masked != text, "findings": len(result["findings"]),
-            "labels": [f["label"] for f in result["findings"]], "dropped": dropped, "usage": self._usage_payload([u])})
-        return {**result, "masked": masked != text}
+            start = self.analyse_invoker or (self.run_analysis_job if self.s.analyse_inline else self._analyse_in_thread)
+            start(session_id, job_id, text)
+        except Exception as e:  # noqa: BLE001 - never leave the slot taken by a job that did not start
+            self.store.finish_job(session_id, job_id, "FAILED", {"error": "could not start the analysis"})
+            log.warning("could not start the analysis worker: %s", type(e).__name__)
+            raise EngineError(503, "analyse_unavailable", "could not start the analysis; try again") from e
+        return {"job_id": job_id, "status": "PENDING", "parts": parts, "units": need}
+
+    def _analyse_in_thread(self, session_id: str, job_id: str, text: str) -> None:
+        threading.Thread(target=self.run_analysis_job, args=(session_id, job_id, text), daemon=True).start()
+
+    def run_analysis_job(self, session_id: str, job_id: str, text: str) -> None:
+        """The worker: read every part (two passes while there is time), clean, merge, describe the patterns, record sizes only."""
+        try:
+            result, payload = self._analyse_all(session_id, job_id, text)
+        except Exception as e:  # noqa: BLE001 - a failed job is reported to the page, never left PENDING
+            log.warning("analysis failed: %s", type(e).__name__)
+            self.store.finish_job(session_id, job_id, "FAILED", {"error": "the analysis is not available just now; try again"})
+            return
+        self.events.append(session_id, EventType.ANALYSIS, payload)
+        self.store.finish_job(session_id, job_id, "DONE", result)
+
+    def _analyse_all(self, session_id: str, job_id: str, text: str) -> tuple[dict, dict]:
+        from . import analyse as an
+
+        deadline = time.monotonic() + self.s.analyse_budget_seconds
+        masked = an.mask(text)
+        chat, aliases = an.pseudonymise(masked)  # once, for the whole chat: the same person has the same stand-in in every part
+        parts = an.split_parts(chat)
+        labels = an.labels_for_prompt()
+        usages: list = []
+        dropped_total: dict[str, int] = {}
+        lock = threading.Lock()
+        done = [0]
+        checked = [0]
+
+        def add_dropped(d: dict[str, int]) -> None:
+            for k, v in d.items():
+                dropped_total[k] = dropped_total.get(k, 0) + v
+
+        def read(part: tuple[int, str]) -> tuple[int, str, dict] | None:
+            offset, body = part
+            first = None
+            for _ in range(2):  # one retry: a single slow or garbled answer should not lose a part
+                if time.monotonic() > deadline - 15:
+                    break
+                try:
+                    raw, u = self.provider.analyse_chat(body, labels)
+                    with lock:
+                        usages.append(u)
+                    first, d = an.clean(raw, body)
+                    with lock:
+                        add_dropped(d)
+                    break
+                except ProviderError:
+                    continue
+            if first is None:
+                with lock:
+                    done[0] += 1
+                    self.store.set_job_progress(session_id, job_id, done[0], len(parts))
+                return None
+            final = first
+            if time.monotonic() < deadline - 30:  # the second pass only while there is clearly time for it
+                try:
+                    raw, u = self.provider.review_chat(body, labels, first["findings"])
+                    reviewed, d = an.clean(raw, body)
+                    with lock:
+                        usages.append(u)
+                        add_dropped(d)
+                        checked[0] += 1
+                    final = reviewed
+                except ProviderError:
+                    pass
+            with lock:
+                done[0] += 1
+                self.store.set_job_progress(session_id, job_id, done[0], len(parts))
+            return offset, body, final
+
+        from concurrent.futures import ThreadPoolExecutor
+
+        with ThreadPoolExecutor(max(1, min(self.s.analyse_workers, len(parts)))) as pool:
+            read_parts = [r for r in pool.map(read, parts) if r is not None]
+        if not read_parts:
+            raise ProviderError("no part could be read")
+        findings = an.merge_parts(read_parts, chat)
+        summaries = [r[2]["summary"] for r in read_parts]
+        patterns: list[str] = []
+        summary = summaries[0] if len(parts) == 1 else ""
+        if len(parts) > 1:
+            try:
+                raw, u = self.provider.summarise_chat(an.digest(findings, summaries))
+                usages.append(u)
+                cleaned, n = an.clean_patterns(raw)
+                add_dropped({"verdict_or_unsafe_pattern": n})
+                summary, patterns = cleaned["summary"], cleaned["patterns"]
+            except ProviderError:
+                summary = " ".join(s for s in summaries[:3] if s)[:700]  # the parts' own words, if the last step fails
+        result = an.restore_all({"summary": summary, "findings": findings, "patterns": patterns,
+                                 "by_speaker": an.by_speaker(findings)}, aliases)
+        result.update(parts=len(parts), read=len(read_parts), checked=checked[0], masked=masked != text)
+        payload = {"chars_in": len(text), "units": an.units(len(text)), "parts": len(parts), "read": len(read_parts),
+                   "checked": checked[0], "masked": masked != text, "findings": len(findings),
+                   "labels": [f["label"] for f in findings], "patterns": len(patterns), "dropped": dropped_total,
+                   "usage": self._usage_payload(usages)}
+        return result, payload
+
+    def get_analysis(self, session_id: str, job_id: str) -> dict:
+        """Progress while it runs; the result once, after which it is wiped (it holds quotes from the chat)."""
+        self._play_session(session_id)
+        job = self.store.get_job(session_id)
+        if job is None or job["id"] != job_id:
+            raise EngineError(404, "analysis_not_found", "no such analysis; run it again")
+        if job["status"] == "PENDING":
+            if time.time() - job["started"] > self.s.analyse_budget_seconds + 60:
+                return {"status": "FAILED", "error": "the analysis took too long; try again"}
+            return {"status": "PENDING", "progress": job.get("progress")}
+        if job["status"] == "DONE":
+            self.store.finish_job(session_id, job_id, "COLLECTED", None)
+            return {"status": "DONE", "result": job["result"]}
+        if job["status"] == "COLLECTED":
+            raise EngineError(410, "analysis_collected", "that result was already shown and is not kept; run it again")
+        return {"status": "FAILED", "error": (job["result"] or {}).get("error", "the analysis failed; try again")}
 
     def quiz_cards(self, session_id: str, results: list[dict]) -> dict:
         """Card results (fixed cards, answered in the browser) recorded so the reveal and the rating can use them."""

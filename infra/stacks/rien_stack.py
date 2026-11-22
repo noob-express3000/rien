@@ -117,7 +117,9 @@ class RienStack(Stack):
         fn = _lambda.Function(
             self, "Api", function_name=fn_name, runtime=_lambda.Runtime.PYTHON_3_12, architecture=_lambda.Architecture.ARM_64,
             handler="app.main.handler", code=_lambda.Code.from_asset(str(bundle)),
-            memory_size=1024, timeout=Duration.seconds(60 if async_turns == "1" else 29), log_group=log_group,
+            # 120 s: a long Analyse runs in a background invocation of this function (ANALYSE_BUDGET_SECONDS 100 + the last step).
+            # API requests are still cut at 30 s by API Gateway, and every turn keeps its own 22 to 26 s budget.
+            memory_size=1024, timeout=Duration.seconds(120), log_group=log_group,
             environment={
                 "ENGINE": engine, "ASYNC_TURNS": async_turns, "CANDIDATES": ctx("candidates") or "3",
                 **({"TURN_BUDGET_SECONDS": "22", "MIN_CALL_SECONDS": "6"} if engine == "v2" else {}),
@@ -143,10 +145,10 @@ class RienStack(Stack):
                 # site-wide estimated model spend per UTC day (backend/app/spend.py); the master code is never stopped
                 "DAILY_CAP_USD": str(ctx("daily_cap_usd") or "3"),
             })
-        if async_turns == "1":  # least privilege: invoke exactly this function, asynchronously
-            fn.add_to_role_policy(iam.PolicyStatement(
-                actions=["lambda:InvokeFunction"],
-                resources=[f"arn:{self.partition}:lambda:{self.region}:{self.account}:function:{fn_name}"]))
+        # least privilege: invoke exactly this function, asynchronously (background turns and Analyse)
+        fn.add_to_role_policy(iam.PolicyStatement(
+            actions=["lambda:InvokeFunction"],
+            resources=[f"arn:{self.partition}:lambda:{self.region}:{self.account}:function:{fn_name}"]))
         session_table.grant_read_write_data(fn)
         event_table.grant_read_write_data(fn)
         report_bucket.grant_read_write(fn)
@@ -227,7 +229,9 @@ class RienStack(Stack):
             ("LambdaErrors", fn.metric_errors(period=five, statistic="Sum"), 3, "the API function raised 3 or more errors in 5 minutes"),
             ("Api5xx", api.metric_server_error(period=five, statistic="Sum"), 5, "the API returned 5 or more server errors in 5 minutes"),
             ("Throttled", fn.metric_throttles(period=five, statistic="Sum"), 1, "requests were throttled (the account runs out of concurrency)"),
-            ("SlowTurns", fn.metric_duration(period=five, statistic="p99"), 27000, "the slowest turns are within 3 s of the 30 s API limit"),
+            # API requests only: background turns and analyses run in their own invocations and are allowed to take longer
+            ("SlowTurns", api.metric_integration_latency(period=five, statistic="p99"), 27000,
+             "the slowest API requests are within 3 s of the 30 s API limit"),
         ]:
             alarm = cw.Alarm(self, alarm_id, metric=metric, threshold=threshold, evaluation_periods=1,
                              comparison_operator=cw.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,

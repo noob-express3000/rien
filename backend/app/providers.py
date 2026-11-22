@@ -6,6 +6,7 @@ plus a `Usage` record. Any failure raises ProviderError, which the engine turns 
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -106,6 +107,12 @@ class Provider(Protocol):
 
     def analyse_chat(self, chat: str, labels: list[dict]) -> tuple[dict, Usage]:
         """Analyse: the techniques used in a pasted chat. Returns the model's raw object; code cleans it (analyse.clean)."""
+
+    def review_chat(self, chat: str, labels: list[dict], first: list[dict]) -> tuple[dict, Usage]:
+        """Analyse, second pass on one part: check the first reading, fix labels, add what it missed. Cleaned like the first."""
+
+    def summarise_chat(self, digest: dict) -> tuple[dict, Usage]:
+        """Analyse, last step for a long chat: patterns across all parts, from the cleaned findings only (never the chat)."""
 
     def read_plan(self, ctx: Context, board: dict, shortlist: list[dict], extras: dict) -> tuple[ReadPlan, Usage]:
         """Engine v2: read the person (analysis + board change set) and propose candidate moves from the shortlist."""
@@ -283,6 +290,29 @@ class FakeProvider:
                                      "why": "the fake analyser matched a tell-tale phrase", "other_reading": "it may be ordinary talk"})
         summary = f"{len(findings)} moment(s) stood out." if findings else "Nothing stands out: this reads as an ordinary chat."
         return {"summary": summary, "findings": findings}, _usage(chat, summary, "analyse_chat")
+
+    def review_chat(self, chat: str, labels: list[dict], first: list[dict]) -> tuple[dict, Usage]:
+        """Deterministic stand-in: keeps the first reading and adds repeated asks ("again"/"still") as persistence."""
+        self._enter("review_chat")
+        found = list(first)
+        for line in chat.splitlines():
+            if re.search(r"\b(?:again|still waiting|i'?ll ask again)\b", line, re.I):
+                speaker, _, said = line.partition(":") if ":" in line[:30] else ("unknown", "", line)
+                found.append({"quote": said.strip()[:120], "speaker": speaker.strip() or "unknown", "label": "PERSISTENCE",
+                              "why": "the fake reviewer found a repeated ask", "other_reading": "they may just be checking in"})
+        return {"summary": f"{len(found)} moment(s) in this part.", "findings": found}, _usage(chat, "review", "review_chat")
+
+    def summarise_chat(self, digest: dict) -> tuple[dict, Usage]:
+        """Deterministic stand-in: counts the commonest technique and who used it."""
+        self._enter("summarise_chat")
+        fs = digest.get("findings", [])
+        if not fs:
+            return {"summary": "Nothing stands out across the conversation.", "patterns": []}, _usage("", "", "summarise_chat")
+        top = max({f["label"] for f in fs}, key=lambda k: sum(1 for f in fs if f["label"] == k))
+        who = max({f["speaker"] for f in fs}, key=lambda k: sum(1 for f in fs if f["speaker"] == k))
+        return ({"summary": f"{len(fs)} moments across the conversation; {who} used the most.",
+                 "patterns": [{"text": f"{top.lower()} comes back {sum(1 for f in fs if f['label'] == top)} times."}]},
+                _usage(json.dumps(fs)[:2000], "patterns", "summarise_chat"))
 
     def quick_reply(self, ctx: Context) -> tuple[str, Usage]:
         self._enter("quick_reply")
