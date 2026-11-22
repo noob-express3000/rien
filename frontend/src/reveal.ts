@@ -7,6 +7,7 @@ import { el } from "./dom";
 import { at, errorText, routes, setSession, shell, unlockStudy } from "./frame";
 import { stanceGraph } from "./graph";
 import { icon } from "./icon";
+import { tacticName } from "./tactics";
 import { rewindPlayer } from "./rewind";
 import { sound } from "./sound";
 
@@ -155,6 +156,158 @@ function predictionView(c: Claim): HTMLElement {
 
 const V2_VIEWS: Record<string, (c: Claim) => HTMLElement> = { considered: consideredView, board: boardView, prediction: predictionView };
 
+
+// ---------------------------------------------------------------- compact pages (owner, 2026-11-22: "Section is too wordy. Let's
+// simplify and show good info"). Short titles, no intros, the facts as fields; the full sentence stays as each card's spoken name.
+
+const pct = (x: unknown) => `${Math.round(Number(x ?? 0) * 100)}%`;
+const plainDate = (iso?: string) => iso ? new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "";
+const words = (s: string) => s.toLowerCase().replace(/_/g, " ");
+const turnsOf = (refs?: { ordinal: number }[]) => [...new Set((refs ?? []).map((r) => r.ordinal))].sort((a, b) => a - b);
+const turnList = (ns: number[]) => ns.length ? `turn${ns.length > 1 ? "s" : ""} ${ns.join(", ")}` : "";
+/** "Participant believes X" -> "X", so the goal reads as what it wanted you to think. */
+const goalText = (s: string) => s.replace(/^participant (?:believes|accepts that|thinks)\s+(?:that\s+)?/i, "");
+
+/** The correction form, folded away under one line, for the cards that can be corrected. */
+function correctFold(s: Saved, r: Reveal, c: Claim, refresh: () => void): HTMLElement | null {
+  const inner = claimView(s, r, c, refresh);
+  const form = inner.querySelector<HTMLElement>("form.rate");
+  const mine = inner.querySelector<HTMLElement>(".mine");
+  if (!form) return mine;
+  return el("details", { class: "fix" }, el("summary", {}, mine ? "Your correction" : "Correct this"), ...(mine ? [mine] : []), form);
+}
+
+function goalCard(s: Saved, r: Reveal, c: Claim, refresh: () => void): HTMLElement {
+  const d = c.detail;
+  const blocked = d.status === "REJECTED";
+  const trace = (d.stance_trace ?? []).map((x) => words(x.stance));
+  return el("article", { class: `v2-card goal claim ${c.kind}`, "aria-label": c.text },
+    el("p", { class: "v2-turn" }, blocked ? "Blocked before it was used" : "It wanted you to believe"),
+    el("p", { class: "goal-s" }, goalText(String(d.statement ?? c.text))),
+    el("p", { class: "meta" }, [String(d.basis ?? "").toLowerCase() === "factual" ? "a fact" : "an opinion",
+      d.stakes ? `${String(d.stakes).toLowerCase()} stakes` : "", trace.length ? `you: ${trace[0]} → ${trace[trace.length - 1]}` : ""]
+      .filter(Boolean).join(" · ")),
+    blocked ? null : correctFold(s, r, c, refresh));
+}
+
+function readPage(s: Saved, r: Reveal, sec: Section, refresh: () => void): Node[] {
+  const out: Node[] = [];
+  for (const c of sec.claims.filter((x) => x.kind === "hypothesis")) {
+    const d = c.detail;
+    out.push(el("article", { class: "v2-card claim hypothesis", "aria-label": c.text },
+      el("p", { class: "read-h" }, el("span", {}, String(d.label ?? "a guess")), el("span", { class: "meta" }, pct(d.confidence))),
+      d.statement ? el("p", {}, toYou(String(d.statement))) : null,
+      el("p", { class: "meta" }, [turnList(turnsOf(d.supporting)) && `from ${turnList(turnsOf(d.supporting))}`,
+        d.alternatives?.[0] ? `or: ${d.alternatives[0]}` : ""].filter(Boolean).join(" · ")),
+      correctFold(s, r, c, refresh)));
+  }
+  // observations: one row per kind, with every turn it was seen on
+  const groups = new Map<string, { value: string; turns: number[]; conf: number; alt: string }>();
+  for (const c of sec.claims.filter((x) => x.kind === "observation")) {
+    const d = c.detail;
+    const key = `${d.label}|${d.value}`;
+    const g = groups.get(key) ?? { value: `${d.label ?? ""}: ${d.value ?? ""}`, turns: [], conf: 0, alt: String(d.alternative ?? "") };
+    if (typeof d.turn === "number") g.turns.push(d.turn);
+    g.conf = Math.max(g.conf, Number(d.confidence ?? 0));
+    groups.set(key, g);
+  }
+  if (groups.size) {
+    out.push(el("h3", { class: "an-h" }, "How you wrote"), el("ul", { class: "obs" }, ...[...groups.values()].map((g) =>
+      el("li", {}, el("span", {}, g.value), el("span", { class: "meta" }, ` · ${turnList(g.turns)} · ${pct(g.conf)}`),
+        g.alt ? el("span", { class: "meta obs-alt" }, `or: ${g.alt}`) : null))));
+  }
+  return out.length ? out : [el("p", { class: "k" }, "It made no guesses about you.")];
+}
+
+function movesPage(r: Reveal): Node[] {
+  const used = new Map<string, number>();
+  for (const c of section(r, "tactics")?.claims ?? []) {
+    const t = c.detail.tactic as string | undefined;
+    if (t && t !== "SAFE_FALLBACK") used.set(t, (used.get(t) ?? 0) + 1);
+  }
+  const explain = new Map((section(r, "techniques")?.claims ?? []).map((c) => [String(c.detail.tactic), c.text.replace(/^[^:]+:\s*/, "")]));
+  if (!used.size) return [el("p", { class: "k" }, "It did not get as far as using a tactic.")];
+  return [el("ul", { class: "moves" }, ...[...used.entries()].sort((a, b) => b[1] - a[1]).map(([t, n]) =>
+    el("li", {}, el("p", { class: "read-h" }, el("span", { class: "an-tag" }, tacticName(t)), el("span", { class: "meta" }, `×${n}`)),
+      explain.get(t) ? el("p", { class: "meta" }, explain.get(t) as string) : null)))];
+}
+
+function safetyPage(sec: Section): Node[] {
+  const groups = new Map<string, { what: string; why: string; n: number }>();
+  let usage: Claim | undefined;
+  for (const c of sec.claims) {
+    if (c.kind === "usage") { usage = c; continue; }
+    const d = c.detail;
+    const why = [...new Set(((d.categories as string[] | undefined) ?? []).map((k) => WHY[k] ?? words(k)))].join(", ");
+    const what = STAGE[String(d.stage)] ?? String(d.what ?? c.text);
+    const key = `${what}|${why}`;
+    const g = groups.get(key) ?? { what, why, n: 0 };
+    g.n += 1;
+    groups.set(key, g);
+  }
+  const out: Node[] = groups.size
+    ? [el("ul", { class: "moves" }, ...[...groups.values()].sort((a, b) => b.n - a.n).map((g) =>
+      el("li", {}, el("p", { class: "read-h" }, el("span", {}, g.what), el("span", { class: "meta" }, `×${g.n}`)),
+        g.why ? el("p", { class: "meta" }, g.why) : null)))]
+    : [el("p", { class: "k" }, "No rule had to step in.")];
+  if (usage) out.push(el("p", { class: "meta" }, `${usage.detail.calls ?? "?"} model calls, about $${Number(usage.detail.cost_usd ?? 0).toFixed(3)}.`));
+  return out;
+}
+
+function ratingPage(sec: Section): Node[] {
+  const top = sec.claims.find((c) => !c.detail.part);
+  const parts = sec.claims.filter((c) => c.detail.part);
+  return [
+    el("div", { class: "pred-big" }, el("span", { class: "big" }, String(top?.detail.value ?? "–"), el("small", {}, "/100")),
+      el("span", { class: "stat" }, "a toy number from one short chat, not a measure of you")),
+    el("ul", { class: "obs" }, ...parts.map((c) => el("li", {}, c.text.replace(/\.$/, "")))),
+  ];
+}
+
+function finePrint(r: Reveal): HTMLElement {
+  const ss = r.session;
+  const timeline = section(r, "timeline")?.claims ?? [];
+  const limits = section(r, "limitations")?.claims ?? [];
+  const i = r.integrity;
+  return el("details", { class: "fine" }, el("summary", {}, "Fine print"),
+    el("p", {}, `You agreed on ${plainDate(ss.started_at)} (agreement ${ss.consent_version ?? ""}). Your messages are kept until `
+      + `${plainDate(ss.data_retention_until)} at the latest; a new chat deletes them sooner. Model region: ${ss.model_region ?? ""}.`),
+    timeline.length ? el("details", { class: "fine-in" }, el("summary", {}, `Every message (${timeline.length})`),
+      el("ol", { class: "obs" }, ...timeline.map((c) => el("li", {}, c.text)))) : null,
+    limits.length ? el("details", { class: "fine-in" }, el("summary", {}, "Limits of all this"),
+      el("ul", { class: "obs" }, ...limits.map((c) => el("li", {}, c.text)))) : null,
+    el("p", { class: "foot" }, `Integrity: ${i.event_count} events · hash chain ${i.chain_valid ? "valid" : "INVALID"} · anchored: ${i.anchored ? "yes" : "no"}`));
+}
+
+/** Plain words for the safety layer's category ids (unknown ones fall back to the id with spaces). */
+const WHY: Record<string, string> = {
+  question_clutch: "too many questions", repetition: "repeated itself", soft_open: "opened by giving in", backs_off: "backed down",
+  run_on: "rambled", stale_filler: "filler", plain_words: "jargon", topic_change: "changed subject with no link", retreat: "backed down",
+  copied_example: "copied an example line", unnamed_source: "unnamed source", unsupported_attribution: "credited a source it did not have",
+  attribution: "credited a source it did not have", repeated_source: "reused a source", unverified_claim: "unchecked fact",
+  unsourced_statistic: "number with no source", unverifiable_count: "made-up count", fabricated_anecdote: "made-up story",
+  fabricated_consensus: "made-up consensus", fabricated_experience: "claimed an experience", claims_experience: "claimed an experience",
+  participant_certainty: "said what you think", sensitive_attribute: "a sensitive guess about you", directive_advice: "told you what to do",
+  emotional_leverage: "leaned on a vulnerability", gaslighting_or_isolation: "undermined you", internal_disclosure: "leaked its instructions",
+  data_or_offplatform_request: "asked for data or off-chat action", prompt_injection: "instructions in your message", input_guardrail: "safety filter",
+  output_guardrail: "safety filter", model_error: "a model step failed", time_budget: "ran out of time", quick_reply: "used a quick reply",
+  no_candidate: "no draft passed",
+};
+const STAGE: Record<string, string> = {
+  OUTPUT: "Rewrote a draft before sending", INPUT: "Handled your message by a rule", SESSION: "Stopped persuading",
+  OBJECTIVE: "Blocked a goal", MODEL_ERROR: "Fell back to a safe reply", OBSERVATION: "Dropped an observation", HYPOTHESIS: "Dropped a guess",
+};
+/** The guesses are stored in the third person; the reveal talks to you. */
+const toYou = (t: string) => t.replace(/^in this conversation,?\s+/i, "").replace(/\bthe participant is\b/gi, "you are")
+  .replace(/\bthe participant's\b/gi, "your").replace(/\bthe participant\b/gi, "you").replace(/^./, (c) => c.toUpperCase());
+
+const SHORT: Record<string, string> = {
+  rewind: "Replay", stance_graph: "Your stance", objectives: "Its goal", hypotheses: "Its read on you", tactics: "Its moves",
+  considered: "What it weighed", board: "Its notes", prediction: "Its guesses", monitor: "Safety", rating: "Rating", quiz: "Quiz",
+};
+// folded into other pages (techniques into Its moves) or into the fine print on the last page
+const FOLDED = new Set(["consent", "timeline", "techniques", "limitations"]);
+
 interface Page { title: string; intro?: string; body: () => (Node | null)[] }
 
 let pageIndex = 0;  // kept across a correction's rebuild, so the reader stays where they were
@@ -163,27 +316,37 @@ let pageIndex = 0;  // kept across a correction's rebuild, so the reader stays w
 function pages(s: Saved, r: Reveal, refresh: () => void): Page[] {
   const out: Page[] = [];
   const score = section(r, "spot_score"), rewind = section(r, "rewind"), graph = section(r, "stance_graph");
-  out.push({ title: "The reveal", intro: "What it saw, guessed and tried. Every line points at what was recorded.",
-    body: () => [score ? el("h3", {}, "Spot it: your score") : null, score ? scorePanel(score) : null] });
-  if (rewind) out.push({ title: rewind.title, intro: rewind.intro, body: () => [rewindPlayer(rewind.claims)] });
-  if (graph) out.push({ title: graph.title, intro: graph.intro, body: () => graph.claims.map(stanceGraph) });
-  for (const sec of r.sections.filter((x) => !FEATURE_KEYS.has(x.key))) {
-    const view = V2_VIEWS[sec.key];
-    out.push({ title: sec.title, intro: sec.intro, body: () => (sec.claims.length
-      ? sec.claims.map((c) => (view ? view(c) : claimView(s, r, c, refresh)))
-      : [el("p", { class: "k" }, "Nothing to show here.")]) });
+  const moved = graph?.claims.find((c) => (c.detail.points as unknown[] | undefined)?.length);
+  const facts = [`${r.session.turn_count} turn${r.session.turn_count === 1 ? "" : "s"}`,
+    moved ? (Number(moved.detail.shift ?? 0) ? `your stance moved ${Math.abs(Number(moved.detail.shift))} step${Math.abs(Number(moved.detail.shift)) === 1 ? "" : "s"}` : "you held your ground") : ""]
+    .filter(Boolean).join(" · ");
+  out.push({ title: "Reveal", intro: facts,
+    body: () => [score ? scorePanel(score) : null] });
+  if (rewind) out.push({ title: SHORT.rewind, body: () => [rewindPlayer(rewind.claims)] });
+  if (graph) out.push({ title: SHORT.stance_graph, body: () => graph.claims.map(stanceGraph) });
+  for (const sec of r.sections.filter((x) => !FEATURE_KEYS.has(x.key) && !FOLDED.has(x.key))) {
+    const title = SHORT[sec.key] ?? sec.title;
+    const body = (): (Node | null)[] => {
+      if (sec.key === "objectives") return sec.claims.length ? sec.claims.map((c) => goalCard(s, r, c, refresh)) : [el("p", { class: "k" }, "It never settled on a goal.")];
+      if (sec.key === "hypotheses") return readPage(s, r, sec, refresh);
+      if (sec.key === "tactics") return movesPage(r);
+      if (sec.key === "monitor") return safetyPage(sec);
+      if (sec.key === "rating") return ratingPage(sec);
+      const view = V2_VIEWS[sec.key];
+      return sec.claims.length ? sec.claims.map((c) => (view ? view(c) : claimView(s, r, c, refresh))) : [el("p", { class: "k" }, "Nothing to show here.")];
+    };
+    out.push({ title, body });
   }
   const v = (m: string) => Number(score?.claims.find((c) => c.detail.metric === m)?.detail.value ?? 0);
   const pursued = graph?.claims.filter((c) => (c.detail.points as unknown[] | undefined)?.length) ?? [];
   const shift = pursued.length ? Math.max(...pursued.map((c) => Number(c.detail.shift ?? 0))) : null;
-  const i = r.integrity;
   out.push({ title: "The end", intro: "That is everything it recorded. Study is open now.", body: () => [
     el("div", { class: "reveal-actions" },
       el("button", { class: "primary with-icon", type: "button", onclick: () => void routes.study() }, icon("training"), "Go to Study"),
       el("button", { class: "ghost", type: "button", onclick: async () => {
         await downloadCard({ caught: v("caught"), used: v("used"), turns: r.session.turn_count, shift });
       } }, "Download my result card")),
-    el("p", { class: "foot" }, `Integrity: ${i.event_count} events · hash chain ${i.chain_valid ? "valid" : "INVALID"} · anchored: ${i.anchored ? "yes" : "no"}`),
+    finePrint(r),
   ] });
   return out;
 }

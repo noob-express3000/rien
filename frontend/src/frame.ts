@@ -117,7 +117,7 @@ function items(): Item[] {
   const any = !!(ui.s ?? saved.get());
   return [
     { key: "chat", label: "Chat", icon: "chat", locked: null, go: goChat },
-    { key: "reveal", label: "The reveal", icon: "intel", locked: any ? null : "Opens when a chat ends.", go: goReveal },
+    { key: "reveal", label: "Reveal", icon: "intel", locked: any ? null : "Opens when a chat ends.", go: goReveal },
     { key: "study", label: "Study", icon: "training", locked: studyOpen() ? null : "Opens after your first reveal.", go: goStudy },
     { key: "analyse", label: "Analyse", icon: "analyse", locked: null, go: goAnalyse },
   ];
@@ -208,7 +208,7 @@ const keysButton = () => toggle("", "Keys and help", () => ["keys", "KEYS"], tog
 function toggleHelp(): void {
   const open = document.querySelector(".help-overlay");
   if (open) { open.remove(); return; }
-  const rows: [string, string][] = [["Alt+M", "open or close the menu"], ["Alt+1", "Chat"], ["Alt+2", "The reveal"], ["Alt+3", "Study"], ["Alt+4", "Analyse"],
+  const rows: [string, string][] = [["Alt+M", "open or close the menu"], ["Alt+1", "Chat"], ["Alt+2", "Reveal"], ["Alt+3", "Study"], ["Alt+4", "Analyse"],
     ["Alt+X", "Exit the chat"], ["Enter", "send"], ["Shift+Enter", "new line"], ["Left, Right", "move through the reveal"],
     ["Esc", "close whatever is open"], ["F1", "this list"]];
   const close = el("button", { class: "ghost", type: "button", onclick: toggleHelp }, "Close");
@@ -241,12 +241,12 @@ function openMenu(): void {
   closeMenu();
   const why = el("p", { class: "menu-why", "aria-live": "polite" });
   // every row is the same grid: [icon column][name][end]; a locked row still answers a tap, with the reason, instead of doing nothing
-  const row = (it: Item, n: number) => {
+  const row = (it: Item) => {
     const b = el("button", { type: "button", class: `item${it.locked ? " locked" : ""}`, "aria-disabled": it.locked ? "true" : null,
       "aria-current": ui.here === it.key ? "page" : null },
       el("span", { class: "slot" }, icon(it.icon)),
       el("span", { class: "item-t" }, it.label),
-      el("span", { class: "end" }, it.locked ? icon("lock") : el("span", { class: "item-n", "aria-hidden": "true" }, String(n + 1))));
+      el("span", { class: "end" }, it.locked ? icon("lock") : null));
     b.addEventListener("click", () => {
       if (it.locked) { why.textContent = it.locked; return; }
       closeMenu();

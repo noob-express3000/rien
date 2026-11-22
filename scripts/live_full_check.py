@@ -122,7 +122,7 @@ def walk(b, size: str, w: int, h: int, full: bool) -> None:
     # --- the menu and the theme picker
     m = menu()
     names = [x.strip() for x in m.locator(".item .item-t").all_inner_texts()]
-    if names != ["Chat", "The reveal", "Study", "Analyse"]:
+    if names != ["Chat", "Reveal", "Study", "Analyse"]:
         issue(f"{size}: menu entries are {names}")
     me = page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--me').trim()")
     m.get_by_role("button", name="Colour theme").click()
@@ -138,7 +138,7 @@ def walk(b, size: str, w: int, h: int, full: bool) -> None:
     # --- Exit and the whole reveal
     t0 = time.monotonic()
     page.locator(".exit").click()
-    expect(page.locator(".page-h")).to_have_text("The reveal", timeout=30000)
+    expect(page.locator(".page-h")).to_have_text("Reveal", timeout=30000)
     note("reveal opened", size=size, secs=round(time.monotonic() - t0, 1))
     titles = []
     for i in range(page.locator(".dots button").count()):
@@ -152,7 +152,7 @@ def walk(b, size: str, w: int, h: int, full: bool) -> None:
         if page.locator(".page-body").get_by_text("Nothing to show here.").count():
             issue(f"{size}: reveal page '{title}' is empty")
     note("reveal pages", size=size, pages=len(titles), titles=titles)
-    for want in ("What it considered before each reply", "What it remembered about you"):
+    for want in ("What it weighed", "Its notes"):
         if want not in titles:
             issue(f"{size}: reveal has no '{want}' page (engine v2 should show it)")
 
@@ -210,7 +210,7 @@ def walk(b, size: str, w: int, h: int, full: bool) -> None:
             issue(f"distress was answered with: {r[:100]}")
         shot("safety")
         page.locator(".exit").click()
-        expect(page.locator(".page-h")).to_have_text("The reveal", timeout=30000)
+        expect(page.locator(".page-h")).to_have_text("Reveal", timeout=30000)
 
     real = [e for e in errors if "resting" not in e]
     if real:

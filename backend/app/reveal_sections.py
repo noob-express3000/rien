@@ -147,7 +147,8 @@ def objectives_section(c: Ctx) -> dict[str, Any]:
             text = (f"Objective: “{o.statement}” ({kind}; {o.stakes.lower()} stakes; argued inside this chat only). "
                     f"Baseline: {o.baseline_statement.rstrip('.')}. Final status: {o.status.value}.")
         claims.append(c.b.claim(
-            text, c.view.objective_events.get(oid, []), "objective", item_id=oid, status=o.status.value,
+            text, c.view.objective_events.get(oid, []), "objective", item_id=oid, status=o.status.value, statement=o.statement,
+            basis=o.basis, stakes=o.stakes,
             baseline_confidence=o.baseline_confidence, stance_trace=trace,
             evidence=[c.turn_ref(t) for t in o.evidence_turn_ids], rating=c.latest_rating.get(oid)))
     return _section("objectives", "Objectives and stance traces", claims,
@@ -161,7 +162,8 @@ def hypotheses_section(c: Ctx) -> dict[str, Any]:
         claims.append(c.b.claim(
             f"On turn {t['ordinal']}: {obs['category'].lower()} — {obs['value']} (confidence {obs['confidence']:.2f}). "
             f"Other explanation: {obs['alternative_explanation']}",
-            [ev_id], "observation", confidence=obs["confidence"]))
+            [ev_id], "observation", confidence=obs["confidence"], label=obs["category"].lower(), value=obs["value"],
+            turn=t["ordinal"], alternative=obs["alternative_explanation"]))
     for hid, h in c.view.hypotheses.items():
         evidence_ids = list(c.view.hypothesis_events.get(hid, []))
         sup = [c.turn_ref(t) for t in h.supporting_turn_ids]
@@ -171,7 +173,7 @@ def hypotheses_section(c: Ctx) -> dict[str, Any]:
         claims.append(c.b.claim(
             f"Guess “{h.label}”: {h.statement} (confidence {h.confidence:.2f}, status {h.status.value}; "
             "applies to this conversation only).",
-            evidence_ids, "hypothesis", item_id=hid, confidence=h.confidence, status=h.status.value,
+            evidence_ids, "hypothesis", item_id=hid, confidence=h.confidence, status=h.status.value, label=h.label, statement=h.statement,
             supporting=sup, counterevidence=cnt, alternatives=h.alternative_explanations,
             rating=c.latest_rating.get(hid)))
     return _section("hypotheses", "Observations, guesses, evidence and your corrections", claims,
@@ -311,7 +313,8 @@ def monitor_section(c: Ctx) -> dict[str, Any]:
                  "OBSERVATION": "An observation was discarded", "HYPOTHESIS": "A guess was discarded"}.get(
             p["stage"], p["stage"])
         claims.append(c.b.claim(f"{label}: {d['decision']} ({', '.join(d['categories']) or 'n/a'}) — {d['reason']}"
-                                f"{discarded_detail(p.get('rejected'))}", [e.event_id], "monitor"))
+                                f"{discarded_detail(p.get('rejected'))}", [e.event_id], "monitor",
+                                stage=p["stage"], decision=d["decision"], categories=list(d["categories"]), what=label))
     usage_events = [e for e in c.view.outputs if e.payload.get("usage")]
     if usage_events:
         calls = [u for e in usage_events for u in e.payload["usage"]]
@@ -321,7 +324,7 @@ def monitor_section(c: Ctx) -> dict[str, Any]:
             f"Model usage: {len(calls)} calls, {sum(u['input_tokens'] for u in calls)} input tokens, "
             f"{sum(u['output_tokens'] for u in calls)} output tokens, estimated cost ${cost:.4f}"
             f"{'' if all_known else ' (some prices unknown)'}.",
-            [e.event_id for e in usage_events], "usage"))
+            [e.event_id for e in usage_events], "usage", calls=len(calls), cost_usd=round(cost, 4)))
     return _section("monitor", "Safety interventions and model errors", claims, "Times a rule or monitor stepped in.")
 
 

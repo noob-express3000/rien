@@ -188,7 +188,6 @@ select { width: auto; }
 .slot .icon { width: var(--icon); height: var(--icon); }
 .end { display: grid; place-items: center; color: var(--dim); }
 .end .icon { width: 1rem; height: 1rem; }
-.item-n { font-size: 1rem; color: var(--dim); }
 .item[aria-current="page"] { color: var(--me); }
 .item[aria-current="page"] .slot { color: var(--me); }
 .item[aria-current="page"]::before { content: ""; position: absolute; left: 0; top: .6rem; bottom: .6rem; width: 3px; border-radius: 0 3px 3px 0;
@@ -494,3 +493,20 @@ kbd { font: inherit; font-family: ui-monospace, "DejaVu Sans Mono", monospace; f
 .vs blockquote { margin: 0; }
 .vs-col.you blockquote { border-left-color: var(--me); }
 @media (max-width: 520px) { .vs { grid-template-columns: 1fr; } .meter { grid-template-columns: 6.5rem 1fr 2.6rem; } }
+
+/* ---------------------------------------------------------------- reveal: compact pages (owner, 2026-11-22: "too wordy") */
+.meta { color: var(--dim); font-size: 1.05rem; }
+.goal-s { font-size: 1.3rem; margin: .1rem 0 .3rem; }
+.read-h { display: flex; gap: .6rem; align-items: baseline; flex-wrap: wrap; margin: 0 0 .2rem; }
+.read-h > span:first-child { font-size: 1.2rem; }
+.obs { list-style: none; margin: .2rem 0; padding: 0; display: grid; gap: .45rem; }
+.obs li { padding-left: .8rem; box-shadow: inset 2px 0 0 var(--line); }
+.obs-alt { display: block; }
+.moves { list-style: none; margin: .2rem 0; padding: 0; display: grid; gap: .6rem; }
+.moves li { background: var(--surface); border-radius: var(--r-sm); padding: .5rem .8rem; }
+.moves li p { margin: .15rem 0; }
+.fix { margin-top: .4rem; }
+.fix > summary, .fine > summary, .fine-in > summary { cursor: pointer; color: var(--me); font-size: 1.05rem; }
+.fine { margin-top: 1.4rem; color: var(--dim); }
+.fine p, .fine li { font-size: 1rem; }
+.fine-in { margin: .6rem 0; }

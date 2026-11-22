@@ -26,7 +26,8 @@ export interface Claim {
 }
 export interface Section { key: string; title: string; intro: string; claims: Claim[] }
 export interface Reveal {
-  session: { session_id: string; status: Status; turn_count: number; max_turns: number };
+  session: { session_id: string; status: Status; turn_count: number; max_turns: number; started_at?: string;
+    data_retention_until?: string; model_region?: string; consent_version?: string };
   sections: Section[];
   items: { item_id: string; type: "HYPOTHESIS" | "OBJECTIVE"; label: string; rating: Rating | null }[];
   integrity: { chain_valid: boolean; event_count: number; head_hash: string | null; anchored: boolean };

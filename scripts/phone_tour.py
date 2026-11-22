@@ -94,7 +94,7 @@ def main() -> int:
             page.locator(".mark").click()
             page.wait_for_timeout(200)
             shot("12-menu")
-            page.locator(".drawer .item", has_text="The reveal").click()
+            page.locator(".drawer .item", has_text="Reveal").click()
             page.wait_for_timeout(200)
             shot("13-ask")
             page.get_by_role("alertdialog").get_by_role("button", name="Stay").click()
