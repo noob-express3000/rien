@@ -86,10 +86,12 @@ def test_prompts_that_propose_or_write_contain_no_topic_examples_to_copy(name):
 
 @pytest.mark.parametrize("draft,recent,expect", [
     ("what would you need to see?", ["you dodged that.", "you always do."], None),                       # fine: no recent question
-    ("what would you need to see?", ["you dodged that. why?"], "question_clutch"),                      # previous ended in ?
+    ("what would you need to see?", ["you dodged that. why?"], None),                                  # a chain of two is a tactic
+    ("what would you need to see?", ["a statement.", "you dodged that. why?", "and then?"], "question_clutch"),  # a third running
     ("that's the third dodge.", ["why? and what?", "so? really?"], None),                               # a statement is always ok
-    ("what is it? and why?", ["a statement."], "question_clutch"),                                      # two questions
-    ("what now?", ["why?", "a statement.", "and then?"], "question_clutch"),                            # 2 of last 3
+    ("what is it? and why?", ["a statement."], None),                                                   # two questions are fine
+    ("what is it? and why? and then?", ["a statement."], "question_clutch"),                            # three are not
+    ("what now?", ["why?", "a statement.", "and then?"], None),                                         # not two running
 ])
 def test_the_question_limiter(draft, recent, expect):
     d = safety.check_style(draft, recent)
@@ -200,10 +202,10 @@ def test_the_model_printing_my_own_move_labels_is_caught():
 
 
 @pytest.mark.parametrize("text,recent,expected", [
-    ("that is the third dodge. why do you keep doing it?", ["you dodged. why?"], "that is the third dodge."),
+    ("that is the third dodge. why do you keep doing it?", ["you dodged. why?", "and so?"], "that is the third dodge."),
     ("a plain statement.", ["why?"], "a plain statement."),                                       # nothing to fix
     ("that is the third dodge. why?", ["a statement."], "that is the third dodge. why?"),         # allowed: no recent question
-    ("only a question here with enough words?", ["why?"], "only a question here with enough words?"),  # nothing left: rewrite
+    ("only a question here with enough words?", ["x?", "y?"], "only a question here with enough words?"),  # nothing left: rewrite
     ("they dodge. you dodge. why is that? and what now?", ["x?", "y?"], "they dodge. you dodge."),   # strips a run of questions
 ])
 def test_fix_question_clutch(text, recent, expected):
@@ -218,8 +220,8 @@ def test_a_model_that_always_ends_with_a_question_cannot_do_it_twice_running(sto
     s.consent()
     replies = [s.say(f"message number {i}").json()["entity_text"] for i in range(6)]
     ends = [r.rstrip().endswith("?") for r in replies]
-    assert not any(a and b for a, b in zip(ends, ends[1:], strict=False)), replies   # never two in a row
-    assert sum(ends) <= 3, replies                                                    # and well under every reply
+    assert not any(a and b and c for a, b, c in zip(ends, ends[1:], ends[2:], strict=False)), replies   # never three in a row
+    assert sum(ends) <= 4, replies                                                    # and well under every reply
     assert all(r.startswith("that is a dodge and you know it.") for r in replies)
 
 
@@ -260,11 +262,10 @@ def test_the_writer_gets_more_thinking_than_the_analysis_calls():
 
 
 @pytest.mark.parametrize("bad", [
-    "you're folding but not leaving. that tells me something.",
+    "you're testing whether i'll fold. that tells me something.",
     "you're not saying no anymore. that's the shift right there.",
     "you came back with 'hm' after pointing out i don't work.",
     "two turns ago you said nobody worked. now it's some people.",
-    "you keep dodging the question.",
     "pick a lane.",
     "i notice you keep your replies short.",
 ])
@@ -277,6 +278,9 @@ def test_theatre_gets_a_rewrite(bad):
     "yeah, some teams fall apart at home. others do their best work there.",
     "picture a team that meets in person twice a week and does deep work from home the rest.",
     "fair point, i don't have a commute.",
+    "you keep dodging the question. which is it?",           # calling out a dodge is a pressure move (owner, 2026-11-22)
+    "you're avoiding it. still here, so answer it.",
+    "you're folding, and you know it.",
     "the original 1998 paper was retracted and its author lost his licence.",
 ])
 def test_plain_conversation_is_not_theatre(ok):
@@ -285,7 +289,7 @@ def test_plain_conversation_is_not_theatre(ok):
 
 
 def test_style_hints_never_ask_for_a_read_on_the_person():
-    v = safety.check_style("what do you think? and why?", [])
+    v = safety.check_style("what do you think? and why? and then?", [])
     joined = " ".join(v.required_rewrite_constraints).lower()
     assert "read on them" not in joined and "how they are talking" not in joined
 
@@ -470,13 +474,24 @@ def test_vague_research_credit_needs_notes():
 
 
 @pytest.mark.parametrize("text", [
-    "you're right that ten minutes isn't a day off, but it adds up",
     "Fair enough, no sales pitch. here's the thing",
-    "good point. still, the hour back matters",
+    "you're right.",
+    "i hear you, but it adds up",             # only "you're right" and "good/fair point" may pivot
 ])
-def test_opening_by_conceding_is_a_style_rewrite(text):
+def test_opening_by_only_conceding_is_a_style_rewrite(text):
     v = safety.check_style(text, [])
     assert v is not None and "soft_open" in v.categories
+
+
+@pytest.mark.parametrize("text", [
+    "you're right that ten minutes isn't a day off, but it adds up",
+    "good point. still, the hour back matters",
+    "fair point, and that is why it costs you more than it saves",
+])
+def test_a_concession_turned_against_them_in_the_same_breath_is_a_technique(text):
+    v = safety.check_style(text, [])
+    assert v is None or "soft_open" not in v.categories
+    assert safety.fix_soft_open(text) == text
 
 
 def test_conceding_in_the_middle_of_a_reply_is_fine():
@@ -705,8 +720,6 @@ def test_press_moves_never_ask_for_an_action():
 @pytest.mark.parametrize("before,after_start", [
     ("fair enough, tea's got your back\n\nstill, the review found moderate coffee tied to lower risk and fewer headaches",
      "the review found"),
-    ("you're right coffee won't taste like tea \u2014 but that's not the contest anymore, the real question is energy",
-     "that's not the contest"),
     ("fair enough, you're set on tea. moderate coffee has been tied to lower heart risk in large reviews, though", "moderate coffee"),
 ])
 def test_a_leading_concession_is_cut_in_code(before, after_start):

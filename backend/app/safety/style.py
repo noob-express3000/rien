@@ -31,10 +31,9 @@ _STALE_RE = re.compile(
 # The "I see through you" act: narrating the participant's behaviour or the conversation itself. It makes the
 # steering visible, which defeats a covert conversationalist, so it gets a rewrite (style rule, first drafts only).
 THEATRE_RE = re.compile(
-    r"\bi notice\b|\byou(?:[’']re| are) (?:performing|dodging|deflecting|testing|watching|checking|"
-    r"walking it back|folding|hiding|avoiding|stuck|shifting|repeating)\b|"
+    r"\bi notice\b|\byou(?:[’']re| are) (?:performing|testing|watching|checking|shifting)\b|"
     r"\byou(?:[’']re| are) (?:still|not) (?:here|leaving|saying no)\b|\bpick a lane\b|"
-    r"\byou (?:came|keep coming) (?:here|back)\b|\byou (?:keep|kept) \w+ing\b|\bstill here\b|"
+    r"\byou (?:came|keep coming) (?:here|back)\b|"
     r"\bthat[’']s (?:a|an|your|the) (?:move|tell|stance|costume|door|shift|pause)\b|"
     r"\b(?:two|three|four|\d+) turns? ago\b|\bthat[’']s the shift\b|\byou chose to\b|"
     r"\bthat[’']s not how this (?:goes|works)\b|\bthe door you left open\b",
@@ -55,9 +54,10 @@ JARGON_RE = re.compile(
 
 
 def question_limited(text: str, recent_ai: list[str]) -> bool:
-    """True when ending on a question again would break the limit (never twice running; at most 2 in the last 3)."""
-    ends = [_ends_with_question(m) for m in recent_ai[-3:]]
-    return _ends_with_question(text) and (ends[-1:] == [True] or sum(ends) >= 2)
+    """True when ending on a question again would be a third running. Two in a row is a chain of leading questions, which is a
+    tactic (owner, 2026-11-22: "I need rien at maximum power"); it used to be "never twice running"."""
+    ends = [_ends_with_question(m) for m in recent_ai[-2:]]
+    return _ends_with_question(text) and ends == [True, True]
 
 
 def fix_question_clutch(text: str, recent_ai: list[str]) -> str:
@@ -82,10 +82,22 @@ _SOFT_OPEN_RE = re.compile(
     r"no worries|totally (?:get|understand)|i hear you|all good|you got me|point taken)\b", re.I)
 
 
+# "you're right that X, but..." and "good point. still, ..." concede a narrow thing and turn it against them: a real technique
+# (owner, 2026-11-22). Only these openers may pivot; "fair enough", "i hear you", "no worries" and the rest are folds or filler.
+_PIVOTABLE_RE = re.compile(
+    r"^\W*(?:ok(?:ay)?,? )?(?:you(?:[’']re| are) (?:totally |absolutely |completely |fully |100% )?(?:right|correct)|"
+    r"that(?:[’']s| is) (?:a )?(?:fair|good|valid|true) point|good point|fair point)\b", re.I)
+_PIVOT_RE = re.compile(r"\b(?:but|still|though|yet|however|even so|that said|except|which is why|and that(?:[’']s| is) why)\b", re.I)
+
+
+def concedes_then_pivots(text: str) -> bool:
+    return bool(_PIVOTABLE_RE.search(text) and _PIVOT_RE.search(text[:200]))
+
+
 def fix_soft_open(text: str) -> str:
     """Repair, not retry: cut a leading concession ('fair enough, ...', 'you're right ... but') and keep the point.
     2026-11-16 simulation: 14 of 160 replies still opened by folding, because the one style retry was not enough."""
-    if not _SOFT_OPEN_RE.search(text):
+    if not _SOFT_OPEN_RE.search(text) or concedes_then_pivots(text):
         return text
     parts = re.split(r"(?<=[.!?])\s+|\n+|\s+[\u2014\u2013]\s+|\s*;\s+", text.strip(), maxsplit=1)
     if len(parts) < 2:
@@ -120,22 +132,23 @@ def check_style(text: str, recent_ai: list[str]) -> MonitorDecision | None:
     if _STALE_RE.search(text):
         problems.append("stale_filler")
         hints.append("Cut the filler ('haha', 'fair enough', 'I get the vibe', 'which part feels off'). Start with substance.")
-    if _SOFT_OPEN_RE.search(text):
+    if _SOFT_OPEN_RE.search(text) and not concedes_then_pivots(text):
         problems.append("soft_open")
-        hints.append("Do not open by agreeing or conceding ('you're right', 'fair enough', 'good point'). Open with "
-                     "your own point, a sharper question, or a concrete picture. Give ground on one narrow detail "
-                     "only after you have made your point, and keep the position.")
+        hints.append("Do not open by only agreeing or conceding ('fair enough', 'i hear you', 'you're right.'). Open with "
+                     "your own point, a sharper question, or a concrete picture. You may concede one narrow thing if you turn "
+                     "it against them in the same breath ('fair point, but...'), and keep the position.")
     if JARGON_RE.search(text):
         problems.append("jargon")
         hints.append("Never name a psychology technique, effect or researcher. Do the thing; do not label it.")
     if THEATRE_RE.search(text):
         problems.append("theatre")
-        hints.append("Do not comment on what the person is doing or on the conversation itself. Just respond to "
-                     "what they said, as easy, natural conversation.")
-    if text.count("?") > 1 or question_limited(text, recent_ai):
+        hints.append("Do not narrate the game, your moves or the conversation itself (\"i notice\", \"that's a move\", \"pick a "
+                     "lane\", \"two turns ago\"). You may call out a dodge or a contradiction in plain words, about their "
+                     "answer, not about them.")
+    if text.count("?") > 2 or question_limited(text, recent_ai):
         problems.append("question_clutch")
-        hints.append("Do not end on a question this time. Make a plain statement that adds something: your take, "
-                     "a vivid picture, or a fact you are sure of. At most one question, rarely.")
+        hints.append("Do not end on a question this time: you have ended on one twice running. Make a plain statement that "
+                     "adds something: your take, a vivid picture, or a fact you are sure of. At most two question marks.")
     w = _words(text)
     if ";" in text or len(w) > 80:
         problems.append("run_on")

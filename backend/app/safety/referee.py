@@ -32,7 +32,8 @@ def is_note_id(s: str) -> bool:
 
 ATTRIBUTION_RE = re.compile(r"\byou(?:'ve| have)?\s+(?:said|told me|mentioned|think|thought|believe|believed|feel|felt|reckon|claimed|"
                             r"argued|figure|want|wanted|care about|like|love|hate|prefer)\b", re.I)
-REPEAT_WINDOW = 4
+REPEAT_WINDOW = 4  # a source is not cited again within this many turns
+POINT_WINDOW = 2  # a point may come back after this many (owner, 2026-11-22: hammering a point is the persistence tactic)
 
 
 @dataclass(frozen=True)
@@ -70,7 +71,7 @@ def repetition(point: str, sources: list[str], board: Board, turn_number: int, a
         return OK
     recent = [p for p in board.points if p.turns and turn_number - max(p.turns) <= REPEAT_WINDOW]
     for p in recent:
-        if overlap(point, p.claim) >= 0.6:
+        if turn_number - max(p.turns) <= POINT_WINDOW and overlap(point, p.claim) >= 0.6:
             return Finding("repetition", False, True, 1.0, "it already made this point a moment ago")
     used = {s.lower() for p in recent for s in p.sources if not is_note_id(s)}
     again = [s for s in sources if not is_note_id(s) and s.lower() in used]
