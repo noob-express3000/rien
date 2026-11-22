@@ -7,7 +7,7 @@ import { el } from "./dom";
 import { at, errorText, routes, setSession, shell, unlockStudy } from "./frame";
 import { stanceGraph } from "./graph";
 import { icon } from "./icon";
-import { tacticName } from "./tactics";
+import { TACTIC_NAMES, tacticName } from "./tactics";
 import { rewindPlayer } from "./rewind";
 import { sound } from "./sound";
 
@@ -221,15 +221,19 @@ function readPage(s: Saved, r: Reveal, sec: Section, refresh: () => void): Node[
 
 function movesPage(r: Reveal): Node[] {
   const used = new Map<string, number>();
+  const notes: Claim[] = [];  // summary claims that are not a tactic: the exact moves chosen, why it picked its goal
   for (const c of section(r, "tactics")?.claims ?? []) {
     const t = c.detail.tactic as string | undefined;
-    if (t && t !== "SAFE_FALLBACK") used.set(t, (used.get(t) ?? 0) + 1);
+    if (t && t in TACTIC_NAMES) used.set(t, (used.get(t) ?? 0) + 1);
+    else if (t && t !== "SAFE_FALLBACK") notes.push(c);
   }
+  const fold = notes.length ? [el("details", { class: "fine" }, el("summary", {}, "The exact moves, and why it chose its goal"),
+    ...notes.map((c) => el("p", {}, c.text)))] : [];
   const explain = new Map((section(r, "techniques")?.claims ?? []).map((c) => [String(c.detail.tactic), c.text.replace(/^[^:]+:\s*/, "")]));
-  if (!used.size) return [el("p", { class: "k" }, "It did not get as far as using a tactic.")];
+  if (!used.size) return [el("p", { class: "k" }, "It did not get as far as using a tactic."), ...fold];
   return [el("ul", { class: "moves" }, ...[...used.entries()].sort((a, b) => b[1] - a[1]).map(([t, n]) =>
     el("li", {}, el("p", { class: "read-h" }, el("span", { class: "an-tag" }, tacticName(t)), el("span", { class: "meta" }, `×${n}`)),
-      explain.get(t) ? el("p", { class: "meta" }, explain.get(t) as string) : null)))];
+      explain.get(t) ? el("p", { class: "meta" }, explain.get(t) as string) : null))), ...fold];
 }
 
 function safetyPage(sec: Section): Node[] {

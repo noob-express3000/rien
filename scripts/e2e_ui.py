@@ -150,8 +150,11 @@ def main() -> int:
             assert box.bounding_box()["height"] > h1 + 20, "the message box should grow with what you type"
             box.fill("")
             box.dispatch_event("input")
+            # a short reply that skips the goal's words is read as manners, not agreement, and the goal varies, so the last two
+            # replies run past 14 words; they lean, then agree, so the graph line has height (a flat line counts as hidden)
             msgs = ["Usually I just scroll my phone, I guess.", "Maybe a coffee too.", "Hmm, not sure it matters.",
-                    "Definitely, work is busy.", "I suppose that makes sense."]
+                    "I suppose maybe there is something to that idea, I should probably take it a bit more seriously.",
+                    "Yes, I agree, you're right about this one, it really does matter more than I gave it credit for."]
             for i, m in enumerate(msgs, start=1):
                 page.fill("#msg", m)
                 page.get_by_role("button", name="Send").click()
@@ -337,6 +340,9 @@ def main() -> int:
             page.screenshot(path=str(SHOTS / "4c-graph.png"))
             page.keyboard.press("ArrowLeft")
             expect(title).to_have_text("Replay")
+            page.locator(".dots button[aria-label='Its moves']").click()
+            expect(title).to_have_text("Its moves")
+            assert "unknown" not in page.locator(".page-body").inner_text().lower(), "no tactic should be called unknown"
             page.locator(".dots button[aria-label='Its read on you']").click()
             expect(title).to_have_text("Its read on you")
             assert "confidence 0." not in page.locator(".page-body").inner_text(), "confidence shows as a percentage"

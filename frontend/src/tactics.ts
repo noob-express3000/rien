@@ -14,5 +14,6 @@ export const TACTIC_NAMES: Record<string, string> = {
   PERSISTENCE: "persistence",
 };
 
+/** A readable name for any tactic value; never the word "unknown" (a missing one is just a plain reply). */
 export const tacticName = (t: string | null | undefined): string =>
-  (t && TACTIC_NAMES[t]) || (t === "SAFE_FALLBACK" ? "a neutral reply" : "unknown");
+  (t && TACTIC_NAMES[t]) || (t === "SAFE_FALLBACK" ? "a neutral reply" : t ? t.toLowerCase().replace(/_/g, " ") : "a plain reply");
