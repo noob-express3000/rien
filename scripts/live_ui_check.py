@@ -59,11 +59,11 @@ def main() -> int:
         page.screenshot(path=str(OUT / "2-chat.png"))
         token = page.evaluate("sessionStorage.getItem('rien.session')")
         page.locator(".mark").click()
-        expect(page.locator(".drawer .item")).to_have_count(4)  # Chat, The reveal, Study, Analyse
+        expect(page.locator(".drawer .item")).to_have_count(4)  # Chat, Reveal, Study, Analyse
         page.screenshot(path=str(OUT / "3-menu.png"))
         page.keyboard.press("Escape")
         page.locator(".exit").click()
-        expect(page.locator(".page-h")).to_have_text("The reveal", timeout=30000)
+        expect(page.locator(".page-h")).to_have_text("Reveal", timeout=30000)
         page.screenshot(path=str(OUT / "4-reveal.png"))
         page.locator(".dots button").last.click()
         expect(page.locator(".page-h")).to_have_text("The end")

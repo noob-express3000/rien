@@ -198,7 +198,8 @@ def main() -> int:
             # --- the menu: three places in order; Study is locked until a reveal, and says so; settings at the foot
             m = menu()
             names = [n.strip() for n in m.locator(".item .item-t").all_inner_texts()]
-            assert names == ["Chat", "The reveal", "Study", "Analyse"], names
+            assert names == ["Chat", "Reveal", "Study", "Analyse"], names
+            assert not m.locator(".item-n").count(), "no menu numbers (owner, 2026-11-22)"
             expect(m.locator(".item", has_text="Study")).to_have_attribute("aria-disabled", "true")
             m.locator(".item", has_text="Study").click(force=True)  # aria-disabled, yet a tap still answers with the reason
             expect(m.locator(".menu-why")).to_contain_text("Opens after your first reveal")
@@ -263,7 +264,7 @@ def main() -> int:
             assert page.locator(".bubble.me img").count() == 0
 
             # the reveal from a live chat asks first; staying keeps the chat
-            go("The reveal")
+            go("Reveal")
             expect(asked()).to_contain_text("This ends the chat")
             asked().get_by_role("button", name="Stay").click()
             expect(page.locator("#msg")).to_be_enabled()
@@ -301,22 +302,21 @@ def main() -> int:
             # --- the reveal: one section per screen, arrows to move, the end unlocks Study
             page.get_by_role("button", name="Show me what happened").click()
             title = page.locator(".page-h")
-            expect(title).to_have_text("The reveal")
+            expect(title).to_have_text("Reveal")
             expect(page.locator(".big")).to_contain_text("2/")
             # v1 picks the tactic by a fixed sequence, so the flag is "named correctly"; v2 picks a move by the board, so it need not be
             expect(page.locator(".score")).to_contain_text("named correctly: " + ("0" if mode == "v2" else "1") if mode != "v2" else "tactics caught")
             prev, nxt = page.get_by_role("button", name="Previous section"), page.get_by_role("button", name="Next section")
             expect(prev).to_be_disabled()
             labels = page.locator(".dots button").evaluate_all("bs => bs.map(b => b.getAttribute('aria-label'))")
-            for want in ("Rewind: the case notes", "Persuasion graph", "Consent and data controls", "Timeline",
-                         "Objectives and stance traces", "Observations, guesses, evidence and your corrections",
-                         "Tactics and persona changes", "Safety interventions and model errors", "Techniques in plain language",
-                         "Resistance Rating", "Limitations", "The end"):
+            for want in ("Replay", "Your stance", "Its goal", "Its read on you", "Its moves", "Safety", "Rating", "The end"):
                 assert want in labels, f"no '{want}' page in {labels}"
+            for gone in ("Timeline", "Consent and data controls", "Techniques in plain language", "Limitations"):
+                assert gone not in labels, f"'{gone}' should be folded away, not a page"
             assert not any("Games" in x for x in labels), "the games section is gone"
             page.screenshot(path=str(SHOTS / "4-reveal-score.png"))
             nxt.click()
-            expect(title).to_have_text("Rewind: the case notes")
+            expect(title).to_have_text("Replay")
             notes = page.locator(".rewind .note")
             expect(notes.first).to_be_hidden()
             page.get_by_role("button", name="Play", exact=True).click()
@@ -327,7 +327,7 @@ def main() -> int:
             page.screenshot(path=str(SHOTS / "4b-rewind.png"))
             page.locator(".page-h").focus()
             page.keyboard.press("ArrowRight")  # the arrow keys move too
-            expect(title).to_have_text("Persuasion graph")
+            expect(title).to_have_text("Your stance")
             expect(page.locator("svg.graph " + (".g-dot" if mode == "v2" else ".g-line")).first).to_be_visible()  # v2 may have one reading
             expect(page.locator("svg.graph .g-dot").first).to_be_visible()
             if mode != "v2":  # v2's goal can start late: a single reading, so no tactic ticks or axis in this short script
@@ -336,19 +336,24 @@ def main() -> int:
                 assert page.locator("svg.graph .g-label", has_text="turn").count() == 1
             page.screenshot(path=str(SHOTS / "4c-graph.png"))
             page.keyboard.press("ArrowLeft")
-            expect(title).to_have_text("Rewind: the case notes")
-            page.locator(".dots button[aria-label='Observations, guesses, evidence and your corrections']").click()
-            expect(title).to_have_text("Observations, guesses, evidence and your corrections")
+            expect(title).to_have_text("Replay")
+            page.locator(".dots button[aria-label='Its read on you']").click()
+            expect(title).to_have_text("Its read on you")
+            assert "confidence 0." not in page.locator(".page-body").inner_text(), "confidence shows as a percentage"
             hyp = page.locator(".claim.hypothesis").first
+            hyp.locator("details.fix > summary").click()  # the correction form is folded away
             hyp.locator("select").first.select_option("WRONG")
             hyp.locator("input[type=text]").fill("I was just being polite")
             hyp.get_by_role("button", name="Correct the record").click()
             expect(page.locator(".mine").first).to_contain_text("I was just being polite")
-            expect(title).to_have_text("Observations, guesses, evidence and your corrections")  # the reader keeps their place
+            expect(title).to_have_text("Its read on you")  # the reader keeps their place
             assert page.get_by_role("button", name=re.compile("case file|new chat", re.I)).count() == 0
             page.locator(".dots button[aria-label='The end']").click()
             expect(title).to_have_text("The end")
             expect(nxt).to_be_disabled()
+            page.locator("details.fine > summary").click()
+            expect(page.locator(".fine")).to_contain_text("You agreed on")
+            assert not re.search(r"\d{4}-\d{2}-\d{2}T\d", page.locator(".fine").inner_text()), "dates should be readable"
             expect(page.locator(".foot")).to_contain_text("hash chain valid")
             assert page.evaluate("localStorage.getItem('rien.study-open')") == "1", "the end of the reveal opens Study"
             with page.expect_download() as dl:
@@ -359,7 +364,7 @@ def main() -> int:
             assert data[:8] == b"\x89PNG\r\n\x1a\n" and int.from_bytes(data[16:20], "big") == 1080
             page.screenshot(path=str(SHOTS / "4d-reveal-end.png"))
             page.reload()  # a reload keeps the ended session
-            expect(title).to_have_text("The reveal")
+            expect(title).to_have_text("Reveal")
 
             # --- Study: the library, cards, quiz and the tutor
             go("Study")
@@ -420,8 +425,8 @@ def main() -> int:
             expect(asked()).to_contain_text("This ends the chat")
             asked().get_by_role("button", name="End it").click()
             expect(page.get_by_role("heading", name="Study", exact=True)).to_be_visible()
-            go("The reveal")
-            expect(page.locator(".page-h")).to_have_text("The reveal")  # that chat ended, so its reveal opens
+            go("Reveal")
+            expect(page.locator(".page-h")).to_have_text("Reveal")  # that chat ended, so its reveal opens
 
             # --- Analyse: paste or load a .txt chat; Rien marks the techniques; nothing of the chat is kept
             go("Analyse")
@@ -506,7 +511,7 @@ def main() -> int:
             anim = p2.evaluate("getComputedStyle(document.querySelector('.bubble.ai')).animationName")
             assert anim in ("none", ""), f"bubbles animate under reduced motion: {anim}"
             p2.locator(".exit").click()
-            expect(p2.locator(".page-h")).to_have_text("The reveal")
+            expect(p2.locator(".page-h")).to_have_text("Reveal")
             p2.get_by_role("button", name="Next section").click()
             expect(p2.locator(".rewind .note").last).to_be_visible()
             expect(p2.get_by_role("button", name="Play", exact=True)).to_be_hidden()
