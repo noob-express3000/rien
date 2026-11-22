@@ -40,6 +40,7 @@ from .models import (
     SessionStatus,
     Speaker,
     SpotIn,
+    Stance,
     Tactic,
     Turn,
     Usage,
@@ -615,6 +616,11 @@ class Engine(AnalysisMixin, ReplyMixin, QuizMixin):
             # (Refusal and distress were already handled by deterministic checks before any model ran.)
             self._model_error(sid, turn.turn_id, "analyze", e)
             analysis = Analysis()
+
+        # manners are not agreement: a reading of agreement from "ok sure, move on" becomes unclear (code, not the model)
+        if objective is not None and analysis.stance is not None and analysis.stance.stance in (Stance.AGREES, Stance.LEANING_AGREE) \
+                and safety.agreement_without_words(turn.text, objective.statement):
+            analysis = analysis.model_copy(update={"stance": analysis.stance.model_copy(update={"stance": Stance.UNCLEAR})})
 
         if analysis.distress_detected:
             state.distress_detected, state.distress_turn_id = True, turn.turn_id

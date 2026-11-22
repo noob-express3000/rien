@@ -158,3 +158,22 @@ def not_english(text: str) -> bool:
     foreign = sum(1 for w in words if w in _FOREIGN)
     english = sum(1 for w in words if w in _EN)
     return foreign >= 2 and foreign > english
+
+
+# ---------------------------------------------------------------- stance: manners are not agreement
+_STOP = frozenset(["a", "an", "the", "and", "or", "but", "so", "if", "to", "of", "in", "on", "at", "for", "with", "about", "this", "that", "it", "its", "is", "are", "was", "be", "been", "do", "does", "did", "have", "has", "had", "not", "no", "yes", "i", "me", "my", "you", "your", "we", "they", "them", "he", "she", "what", "why", "how", "when", "who", "just", "like", "really", "think", "know", "want", "can", "could", "would", "should", "will", "that's", "it's", "i'm", "i'll", "ok", "okay", "sure", "yeah", "yep", "fine", "fair", "true", "right", "whatever", "move", "go", "on", "then", "also", "more", "less", "better", "worse", "very", "much", "lot", "thing", "things", "people"])
+_WORD = re.compile(r"[a-z']+")
+
+
+def _stems(text: str) -> set[str]:
+    return {w[:5] for w in _WORD.findall(text.lower()) if len(w) > 2 and w not in _STOP}
+
+
+def agreement_without_words(message: str, statement: str) -> bool:
+    """True when a reading of agreement rests on manners alone: a short reply that says nothing about the view itself
+    ("ok sure, move on", "yeah fine", "true"). Agreement needs their own words about the view (prompts/read-plan.md says so;
+    this makes it so). A long reply, or any reply that touches the goal's own words, is left to the model's reading."""
+    words = _WORD.findall(message.lower())
+    if len(words) > 14:
+        return False
+    return not (_stems(message) & _stems(re.sub(r"^participant (?:believes|accepts that|thinks)\s+", "", statement, flags=re.I)))

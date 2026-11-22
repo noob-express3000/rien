@@ -466,9 +466,7 @@ def test_attribution_ignores_ordinary_words_and_plain_talk():
 def test_vague_research_credit_needs_notes():
     t = "the research on solitude and creativity keeps coming back to choice"
     assert safety.check_attribution(t, "") is not None
-    # with notes it must still say whose research (2026-11-21: unnamed credit read as made up in the live replay test)
-    d = safety.check_attribution(t, "some excerpt about solitude and creativity")
-    assert d is not None and d.categories == ["unnamed_source"]
+    assert safety.check_attribution(t, "some excerpt about solitude and creativity") is None  # real notes: allowed (owner, 2026-11-22)
 
 
 @pytest.mark.parametrize("text", [
