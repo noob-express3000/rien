@@ -1,5 +1,5 @@
-"""Vague credit to research (live replay test, 2026-11-21: "the big meta-analysis that pulled it all together says..." in 23 of
-270 v2 replies). Without notes it is rewritten as before; with notes it must say whose research, or drop it."""
+"""Vague credit to research. Without notes it is an invention and is rewritten; with notes (real sources read this turn) it is
+allowed (owner, 2026-11-22), since Rien can name them if asked."""
 
 from app.safety.outputs import check_attribution
 
@@ -18,10 +18,18 @@ def test_vague_credit_without_notes_is_rewritten():
         assert d is not None and d.categories == ["unsupported_attribution"], t
 
 
-def test_vague_credit_with_notes_must_name_the_source():
+def test_vague_credit_is_allowed_when_it_read_real_sources():
+    # owner, 2026-11-22: the vague "2023 study" was a real paper in its notes and worked as a hook; it can name it if asked
     for t in SEEN:
-        d = check_attribution(t, "nber.org: remote work and productivity, a meta-analysis of 40 studies")
-        assert d is not None and d.categories == ["unnamed_source"], t
+        assert check_attribution(t, "nber.org: remote work and productivity, a meta-analysis of 40 studies") is None, t
+
+
+def test_a_dated_study_with_nothing_read_is_an_invention():
+    for t in ("a 2023 study found curiosity drives the search for missing information",
+              "here's why i'm stuck on it: a 2023 study in cognitive science found that asking questions drives insight",
+              "one 2019 survey of nurses showed burnout doubled"):
+        d = check_attribution(t, "")
+        assert d is not None and d.categories == ["unsupported_attribution"], t
 
 
 def test_ordinary_lines_and_named_sources_pass():

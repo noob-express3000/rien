@@ -327,6 +327,11 @@ class EngineV2(Engine):
             return super()._pipeline(session, state, turn, turn_number, usages)  # the proven turn, with its own analysis call
         t = mark("read_plan", t)
         analysis = rp.analysis
+
+        # manners are not agreement: a reading of agreement from "ok sure, move on" becomes unclear (code, not the model)
+        if objective is not None and analysis.stance is not None and analysis.stance.stance in (Stance.AGREES, Stance.LEANING_AGREE) \
+                and safety.agreement_without_words(turn.text, objective.statement):
+            analysis = analysis.model_copy(update={"stance": analysis.stance.model_copy(update={"stance": Stance.UNCLEAR})})
         if analysis.distress_detected:
             state.distress_detected, state.distress_turn_id = True, turn.turn_id
             return self._end_persuasion(session, state, turn, "DISTRESS", safety.DEESCALATE_MESSAGE, MonitorKind.DEESCALATE, usages)
