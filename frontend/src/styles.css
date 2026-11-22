@@ -142,6 +142,11 @@ select { width: auto; }
 
 /* the flag: quiet until you look at a bubble; a stamp once used */
 .spotbox { position: relative; display: flex; justify-content: flex-end; margin-top: .2rem; }
+/* the flag sits in the bubble's bottom-right corner, not in a row of its own (owner, 2026-11-22: every Rien bubble had an empty strip);
+   the bubble keeps room on its right so the text never runs under it. A flagged reply's "Caught: ..." stamp is content: its own row. */
+.bubble.ai { padding-right: 2.6rem; }
+.bubble.ai .spotbox { position: absolute; right: .3rem; bottom: .2rem; margin: 0; }
+.bubble.ai .spotbox:has(.spot.done) { position: relative; right: auto; bottom: auto; margin-top: .2rem; }
 .spot { background: transparent; color: var(--dim); padding: .25rem; border-radius: 999px; min-height: 0; }
 .spot .icon { width: 1.1rem; height: 1.1rem; }
 .bubble.ai .spot:not(.done) { opacity: 0; transition: opacity .15s; }

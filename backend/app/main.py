@@ -2,15 +2,17 @@
 
 from __future__ import annotations
 
+import gzip
 import json
 import logging
+import mimetypes
 import os
 import re
 from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from mangum import Mangum
 
@@ -84,6 +86,34 @@ def build_invoker(s: Settings, engine: Engine):
         threading.Thread(target=engine.run_turn_job, args=(session_id, turn_id, text), daemon=True).start()
 
     return run_in_thread
+
+
+# Python does not know these, so the font went out as application/octet-stream
+mimetypes.add_type("font/ttf", ".ttf")
+mimetypes.add_type("font/woff2", ".woff2")
+
+# Sent gzip-compressed when the browser accepts it (owner, 2026-11-22: the site was slow on a desktop; the script, styles and font
+# went out uncompressed, about 260 KB where 80 KB would do). Never video or images: they are compressed already, and the video is
+# served in ranges.
+COMPRESSIBLE = ("text/", "application/javascript", "application/json", "image/svg+xml", "font/ttf")
+MIN_COMPRESS = 1024
+
+
+async def compressed(request: Request, resp):
+    """The same response, gzip-compressed if that is allowed and worth it; otherwise unchanged."""
+    ctype = resp.headers.get("content-type", "")
+    if (resp.status_code != 200 or "gzip" not in request.headers.get("accept-encoding", "").lower()
+            or "content-encoding" in resp.headers or not ctype.startswith(COMPRESSIBLE)):
+        return resp
+    body = b"".join([chunk async for chunk in resp.body_iterator])  # the middleware hands over a stream
+    headers = {k: v for k, v in resp.headers.items() if k != "content-length"}
+    headers["vary"] = "Accept-Encoding"
+    if len(body) < MIN_COMPRESS:
+        return Response(body, status_code=resp.status_code, headers=headers)
+    if "etag" in headers and not headers["etag"].startswith("W/"):
+        headers["etag"] = "W/" + headers["etag"]  # the compressed bytes are a different representation of the same file
+    headers["content-encoding"] = "gzip"
+    return Response(gzip.compress(body, 6), status_code=resp.status_code, headers=headers)
 
 
 def build_analyse_invoker(s: Settings):
@@ -165,7 +195,7 @@ def create_app(
                     del resp.headers[h]
         else:  # fonts, the intro video: revalidate (they change size when they change)
             resp.headers.setdefault("Cache-Control", "no-cache")
-        return resp
+        return await compressed(request, resp)
 
     app.include_router(router)
 
