@@ -209,7 +209,7 @@ function toggleHelp(): void {
   const open = document.querySelector(".help-overlay");
   if (open) { open.remove(); return; }
   const rows: [string, string][] = [["Alt+M", "open or close the menu"], ["Alt+1", "Chat"], ["Alt+2", "Reveal"], ["Alt+3", "Study"], ["Alt+4", "Analyse"],
-    ["Alt+X", "Exit the chat"], ["Enter", "send"], ["Shift+Enter", "new line"], ["Left, Right", "move through the reveal"],
+    ["Alt+X", "Exit the chat"], ["Enter", "send"], ["Shift+Enter", "new line"], ["Left, Right", "move through the reveal"], ["Up, Down", "scroll"],
     ["Esc", "close whatever is open"], ["F1", "this list"]];
   const close = el("button", { class: "ghost", type: "button", onclick: toggleHelp }, "Close");
   document.body.append(el("div", { class: "overlay help-overlay", role: "dialog", "aria-modal": "true", "aria-labelledby": "keys-h",

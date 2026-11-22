@@ -83,7 +83,7 @@ def main() -> int:
                 expect(d).to_be_visible()
                 expect(d.locator("#eula-ok")).to_be_hidden()
                 expect(d.get_by_role("button", name="I AGREE")).to_be_hidden()
-                d.locator(".eula-scroll").evaluate("e => { e.scrollTop = e.scrollHeight; }")
+                pg.keyboard.press("End")  # the keys scroll the agreement too
                 expect(d.locator("#eula-ok")).to_be_visible()
                 ok = d.get_by_role("button", name="I AGREE")
                 expect(ok).to_be_disabled()  # read to the end, but not ticked
@@ -331,6 +331,7 @@ def main() -> int:
             page.locator(".page-h").focus()
             page.keyboard.press("ArrowRight")  # the arrow keys move too
             expect(title).to_have_text("Your stance")
+            assert title.evaluate("e => getComputedStyle(e).outlineStyle") == "none", "the title gets no focus ring after an arrow key"
             expect(page.locator("svg.graph " + (".g-dot" if mode == "v2" else ".g-line")).first).to_be_visible()  # v2 may have one reading
             expect(page.locator("svg.graph .g-dot").first).to_be_visible()
             if mode != "v2":  # v2's goal can start late: a single reading, so no tactic ticks or axis in this short script
@@ -346,6 +347,20 @@ def main() -> int:
             page.locator(".dots button[aria-label='Its read on you']").click()
             expect(title).to_have_text("Its read on you")
             assert "confidence 0." not in page.locator(".page-body").inner_text(), "confidence shows as a percentage"
+            vp = page.viewport_size
+            page.set_viewport_size({"width": 390, "height": 420})  # short, so the section overflows
+            body = page.locator(".page-body")
+            page.locator(".page-h").focus()  # focus outside the scrolling box: the case the browser alone ignores
+            page.wait_for_timeout(200)
+            assert body.evaluate("e => e.scrollHeight > e.clientHeight + 10"), "Its read on you should overflow a short screen: " + body.evaluate(
+                "e => [e.scrollHeight, e.clientHeight, e.parentElement.scrollHeight, e.parentElement.clientHeight].join(',')")
+            page.keyboard.press("ArrowDown")
+            assert body.evaluate("e => e.scrollTop") > 0, "the down arrow should scroll the section"
+            page.keyboard.press("End")
+            assert body.evaluate("e => e.scrollTop + e.clientHeight >= e.scrollHeight - 2"), "End goes to the bottom"
+            page.keyboard.press("Home")
+            assert body.evaluate("e => e.scrollTop") == 0, "Home goes to the top"
+            page.set_viewport_size(vp)
             hyp = page.locator(".claim.hypothesis").first
             hyp.locator("details.fix > summary").click()  # the correction form is folded away
             hyp.locator("select").first.select_option("WRONG")
