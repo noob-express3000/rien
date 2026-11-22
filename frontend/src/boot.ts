@@ -70,9 +70,14 @@ export async function bootSequence(): Promise<void> {
   // checks that need no server: if these pass and the server has not answered yet, a press still starts the intro (a missing
   // file just closes the player at once). Waiting for the answer would play the intro outside the press, and phones then mute it.
   const likely = () => !sessionStorage.getItem(INTRO) && !reducedMotion();
-  if (sessionStorage.getItem(BOOTED) || reducedMotion()) { sessionStorage.setItem(BOOTED, "1"); return; }
+  // A tab that already saw the boot (a reload) skips the typing, but if the intro has not played yet it still gets the press
+  // screen: an intro started without a press is muted by the browser (found 2026-11-22: a reload during the boot did exactly that).
+  const booted = !!sessionStorage.getItem(BOOTED);
+  if (reducedMotion() || (booted && !likely())) { sessionStorage.setItem(BOOTED, "1"); return; }
+  if (booted && !(await wanted)) return;  // a reload with no intro to play: no screen at all
   sessionStorage.setItem(BOOTED, "1");
   const pre = el("pre", { class: "boot" });
+  if (booted) pre.textContent = `${LINES.join("\n")}\n`;
   const hint = el("p", { class: "k boot-hint" }, touch() ? "tap to skip" : "press any key");
   // The whole screen is one invisible button (owner, 2026-11-22: "an invisible button that blends into the background"). Every
   // browser treats a click or tap on a real button as permission to play sound; a plain div is not reliable in all of them.
@@ -89,7 +94,7 @@ export async function bootSequence(): Promise<void> {
   };
   window.addEventListener("keydown", press, { once: true });
   hit.addEventListener("click", press, { once: true });
-  for (const line of LINES) {
+  for (const line of booted ? [] : LINES) {
     if (pressed) break;
     pre.textContent += `${line}\n`;
     sound.tick();
