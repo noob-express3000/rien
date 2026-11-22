@@ -494,7 +494,7 @@ class EngineV2(Engine):
         return person_texts[-1][:140] if person_texts else ""
 
     def _plan_for_writer(self, move: Move, cand: planner.Candidate, board: Board, person_texts: list[str]) -> dict:
-        recent_points = [p.claim for p in board.points[-3:]]
+        recent_points = [p.claim for p in board.points[-2:]]  # referee.POINT_WINDOW: older points may come back, from a new angle
         recent_sources = sorted({s for p in board.points[-4:] for s in p.sources})
         # no sample line: the writer copied it word for word (38 rejections in the 2026-11-22 baseline); "does" says what to do
         return {"move": {"id": move.id, "does": move.does}, "point": cand.point, "bridge": cand.bridge,

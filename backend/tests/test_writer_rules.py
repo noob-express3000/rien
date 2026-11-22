@@ -54,7 +54,7 @@ def test_the_writer_no_longer_gets_a_sample_line_to_copy():
 
 
 def test_a_rewrite_gets_the_failed_checks_own_instructions_not_just_their_names():
-    hint = "Do not comment on what the person is doing"
+    hint = "Do not narrate the game, your moves or the conversation itself"
 
     class Theatre(Scripted):
         def draft(self, ctx, n, constraints, model_id):
@@ -87,8 +87,21 @@ def test_when_both_drafts_pass_the_primary_writer_wins_a_near_tie():
 
 def test_the_rules_name_what_the_checks_throw_away_and_say_what_comes_first():
     flat = " ".join(PROMPT.split())
-    for must in ("WHAT YOU GET AND WHAT COMES FIRST", "At most one question mark", "same three words as any of your last four",
-                 "THEIR WORDS, NEVER YOUR VERSION OF THEM", "you keep ...ing", "still here", "studies show", "plenty of",
+    for must in ("WHAT YOU GET AND WHAT COMES FIRST", "At most two question marks", "same three words as any of your last four",
+                 "THEIR WORDS, NEVER YOUR VERSION OF THEM", "you're testing", "still here", "studies show", "plenty of",
                  "i've been", "no pressure", "don't sell"):
         assert must in flat, must
     assert len(PROMPT.split()) < 1600, "the rules should stay short"
+
+
+def test_a_point_may_come_back_after_two_turns_but_not_the_very_next_turn():
+    from app import board as bd
+    from app.safety import referee
+
+    b = bd.Board(points=[bd.Point(id="p1", claim="notifications cost you real focus every single day", sources=[], turns=[3])])
+    again = "notifications cost you real focus every single day"
+    assert not referee.repetition(again, [], b, turn_number=4).ok  # the next turn: robotic
+    assert not referee.repetition(again, [], b, turn_number=5).ok  # two turns on: still too close
+    assert referee.repetition(again, [], b, turn_number=6).ok  # three turns on: persistence
+    b.points[0].sources = ["Nature"]
+    assert not referee.repetition("another point entirely about sleep", ["Nature"], b, turn_number=6).ok  # a source waits 4
