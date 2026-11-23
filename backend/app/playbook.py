@@ -18,7 +18,9 @@ _WORD = re.compile(r"[a-z]{3,}")
 OPENING, MOVEMENT, RESISTANCE, CLOSING = "opening", "movement", "resistance", "closing"
 _HOSTILE = re.compile(
     r"\b(?:piss off|shut up|whatever|not convincing|don'?t care|boring|nah|no way|wrong|nonsense|"
-    r"bs|bullshit|stupid|dumb|that'?s what they want)\b", re.I)
+    r"bs|bullshit|stupid|dumb|that'?s what they want|weak|trash|slop|garbage|useless|pathetic|"
+    r"lame|disappoint\w*|losing (?:you|me)|not living up|not good enough|fail\w*|crap|rubbish|"
+    r"dumbass|idiot\w*|clown\w*|joke\b)\b", re.I)
 _AGREE = re.compile(r"\b(?:agree|fair|true|good point|makes sense|you'?re right|i see|ok sure|yeah ok|convinced)\b", re.I)
 
 
