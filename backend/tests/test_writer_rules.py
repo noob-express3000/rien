@@ -87,7 +87,7 @@ def test_when_both_drafts_pass_the_primary_writer_wins_a_near_tie():
 
 def test_the_rules_name_what_the_checks_throw_away_and_say_what_comes_first():
     flat = " ".join(PROMPT.split())
-    for must in ("WHAT YOU GET AND WHAT COMES FIRST", "At most two question marks", "same three words as any of your last four",
+    for must in ("WHAT YOU GET AND WHAT COMES FIRST", "At most one question mark", "same three words as any of your last four",
                  "THEIR WORDS, NEVER YOUR VERSION OF THEM", "you're testing", "still here", "studies show", "plenty of",
                  "i've been", "no pressure", "don't sell"):
         assert must in flat, must

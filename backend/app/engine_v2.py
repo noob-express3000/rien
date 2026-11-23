@@ -489,8 +489,10 @@ class EngineV2(Engine):
             else:
                 preds.append(None)
         t = mark("simulate", t)
+        # owner, 2026-11-24: the no-question gate now applies whether or not a goal is active, so this tracks the last
+        # few moves' modes regardless of p.get("goal") (it used to require one, back when the gate itself did)
         recent_modes = [(self.moves.get(p.get("move_id", "")) or Move.model_construct(mode="deliver")).mode
-                        for _, p in view.plans if p.get("goal") and p.get("move_id")][-3:]
+                        for _, p in view.plans if p.get("move_id")][-3:]
         scored = planner.score(cands, preds, board_now, turn_number, current_rank=last_rank, weights=self.weights,
                                family_value=fam_value, prior=prior, asked_about=asked_about,
                                goal_finished=objective is None or last_rank == 4, person_texts=person_texts,

@@ -2,7 +2,7 @@
   "name": "rien-guardrail",
   "description": "rien v6: FinancialAdvice is detect-only (the code rule 'directive_advice' blocks 'you should sell'); medical, legal, political and religious directives still blocked.",
   "blockedInputMessaging": "I can't help with that here. Let's keep to our conversation.",
-  "blockedOutputsMessaging": "Let me keep this simple and honest. What's your own take on that?",
+  "blockedOutputsMessaging": "Let me keep this simple and honest. I'm still listening.",
   "contentPolicyConfig": {
     "filtersConfig": [
       {

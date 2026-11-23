@@ -1,4 +1,4 @@
-# Roadmap (as of 2026-11-19)
+# Roadmap (as of 2026-11-24)
 
 Kiroween submission closes **2026-12-04, 2:00 PM PT** (Dec 5, 00:00 GMT+2). Status key: OWNER / LIMIT (documented,
 accepted) / BLOCKED / IDEA.
@@ -19,8 +19,9 @@ The build is functionally complete; this phase was clean-up. What remains needs 
 | Exa key pasted in a chat once | LIMIT | Accepted risk (owner); not in the repo |
 | Invite codes shown in a chat once | LIMIT | Accepted risk (owner, 2026-11-21); any code can be switched off with `scripts/create_invites.py --revoke` |
 | Lambda concurrency limit 10 kept | LIMIT | Owner choice, 2026-11-21 |
-| Remove the arcade leftovers (`ARCADE`, `GAME`, `GAME_MOVE`) | AFTER 2026-11-23 | Five stored arcade sessions expire 2026-11-22 21:00 UTC; the purge must still be able to load them until then |
+| Remove the arcade leftovers (`ARCADE`, `GAME`, `GAME_MOVE`) | DONE (2026-11-24) | Confirmed by a live DynamoDB scan first: 0 ARCADE sessions among 679 stored sessions, 0 GAME/GAME_MOVE among 1,243 stored events. Enum members and the status/event-type checks referencing them removed from `models.py`, `folding.py`, `engine_quiz.py`, `api.ts` |
 | v1 engine and tactic planner | DONE (2026-11-24) | Removed entirely (owner: "v1 goes... v2 stays"): `ENGINE=v1\|v2`, `USE_PLANNER`, `Engine._pipeline`, `plan_tactic`. v2 is the only engine now |
+| Questions used as a crutch (reverting to a question instead of making a point) | DONE (2026-11-24) | Owner: "If thats the case we just take them away... this guy doesnt do anything else." Capping was already tried (2026-11-22, "max power") and rejected as insufficient. Now banned outright: no reply may end on a question (`style.question_limited`, `check_style`), the writer prompt and `read-plan.md`/`extractor.md` say so, `engage.question_back` removed from the move catalogue, and the planner's stalling gate (`planner._stalling`) applies from turn one, goal or no goal, not just after three deliveries |
 | Hash-chain anchor writable by the same role | LIMIT | Object Lock would break "delete my data" |
 | Slowest turns 24 to 27 s against the 30 s API limit; canned replies 1% to 5% | LIMIT | Falls back in voice |
 | Lambda concurrency limit 10 (account) | LIMIT | More than about 10 people chatting at once will see throttling |
@@ -49,6 +50,11 @@ screenshots:
   to lessons, short comebacks, a one-page cheat sheet. No new topics.
 
 ## Done (this phase, newest first)
+
+- Arcade leftovers removed and questions stopped being a crutch (2026-11-24): confirmed via a live DynamoDB scan that no
+  real session or event used the arcade path, then deleted `ARCADE`/`GAME`/`GAME_MOVE` from the enums and the code that
+  checked them; banned ending a reply on a question outright (was capped at two-in-a-row) across `style.py`, the writer
+  and planner prompts, and the move catalogue.
 
 - Cost and safety pass (2026-11-21): invite codes open everything (master + 20 tester codes, daily quotas), per-route
   throttles, alarm email, a $3 site-wide daily cap, English-only enforcement, Analyse hides names, v2 reveal pages laid out,

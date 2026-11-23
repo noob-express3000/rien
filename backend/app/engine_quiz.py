@@ -32,7 +32,7 @@ class QuizMixin:
     def _play_session(self, session_id: str):
         """Study runs under a study-only session (or, as before, a consented live chat, whose reveal then counts the results)."""
         session = self.get_session(session_id)
-        if session.status in (SessionStatus.STUDY, SessionStatus.ARCADE) or (session.status == SessionStatus.ACTIVE and session.consent_at):
+        if session.status == SessionStatus.STUDY or (session.status == SessionStatus.ACTIVE and session.consent_at):
             return session
         raise EngineError(409, "session_not_active", "this needs an active session")
 

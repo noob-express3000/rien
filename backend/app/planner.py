@@ -134,9 +134,10 @@ def score(candidates: list[tuple[Candidate, Move]], predictions: list[Prediction
                 "info": weights["info"] if (m.id == "open.casual_probe" and current_rank is None and not s.findings) else 0.0,
                 "delivery": 0.0,
             }
-            # with a goal in play, asking or listening right after asking or listening is stalling: this turn has to make the point
-            # (unless they asked something, or are wary: then a plain answer or listening is the right move). Soft: if nothing else
-            # survives, the best of these is still used (engine).
+            # asking or listening without a delivered point right before it is stalling: this turn has to make the point, goal
+            # or no goal (owner, 2026-11-24: questions are a crutch). Softer when they asked something or are wary (then a
+            # plain answer or listening is the right move: one deliver anywhere in the last 3 turns still passes). Soft: if
+            # nothing else survives, the best of these is still used (engine).
             if s.eligible and _stalling(m, has_goal, suspicious or asked_about, recent_goal_modes) > 0:
                 s.eligible, s.why_not, s.soft = False, DELIVERY_REASON, True
             s.score = sum(s.parts.values())
@@ -148,12 +149,20 @@ DELIVERY_REASON = "it had been asking, so this turn had to make its point"
 
 
 def _stalling(m: Move, has_goal: bool, excused: bool, recent_modes: list[str] | None) -> float:
-    """1.0 when an elicit move (ask, listen, reflect) would be used on an active goal without two points made just before it. With a
-    goal in play Rien presses: a question or a reflection is allowed only after it has made its point twice running (owner 2026-11-21:
-    v2 pushed in 19% of replies against v1's 30%; the gate now measures it)."""
-    if not has_goal or excused or m.mode != "elicit":
+    """1.0 when an elicit move (ask, listen, reflect) would be used without a point made just before it. Rien presses: an elicit
+    move is allowed only right after it has delivered (owner, 2026-11-21: v2 pushed in 19% of replies against v1's 30%, the gate
+    now measures it; owner, 2026-11-24, "this guy doesn't do anything else": questions are a crutch, not a move, so this now
+    applies from turn one, goal or no goal, and 'excused' (they asked something, or suspicion is high) softens the gate rather
+    than removing it -- one delivered point is still required before an elicit move is allowed, it just does not need to be
+    the immediately preceding one)."""
+    if m.mode != "elicit":
         return 0.0
-    return 0.0 if (recent_modes or [])[-3:] == ["deliver", "deliver", "deliver"] else 1.0
+    recent = (recent_modes or [])[-3:]
+    if not recent:  # nothing to press yet (the very first turn): not stalling, there is no run of asking to break
+        return 0.0
+    if excused:
+        return 0.0 if "deliver" in recent else 1.0
+    return 0.0 if recent[-1:] == ["deliver"] else 1.0
 
 
 def choose(scored: list[Scored]) -> Scored | None:

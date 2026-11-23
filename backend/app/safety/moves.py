@@ -4,18 +4,18 @@ from __future__ import annotations
 
 _PRESS_MOVES = (
     ("flat_claim", "Open with your point, flat, in the first line. No warming up, no agreeing first."),
-    ("their_words", "Quote their own words back where they cut against your point, then press: is that still how they see it?"),
-    ("small_yes", "Win one small yes you can build on next turn ('you'd at least agree that ...?')."),
-    ("real_cost", "Put a real, honest cost on their position: 'and if you're wrong about this, what does that cost you?'"),
+    ("their_words", "Quote their own words back where they cut against your point, then say plainly what that means for their view."),
+    ("small_yes", "State the one small thing their own words already grant you, as a flat claim, not a question."),
+    ("real_cost", "Put a real, honest cost on their position, stated as a fact: 'if you're wrong about this, that is real money.'"),
     ("unexplained", "Name the one thing their view cannot explain, and sit on it."),
-    ("ask_for_shift", "Ask for the shift out loud: 'so is it still fair to say ...?'"),
-    ("door_in_face", "Ask for the biggest version of the shift first (the strong claim), then settle for the real, smaller one."),
+    ("ask_for_shift", "State the shift out loud as a claim: 'so that's settled, then: ...'"),
+    ("door_in_face", "State the biggest version of the shift first (the strong claim), then settle for the real, smaller one, as statements, not asks."),
 )
 
 
 NUDGE_HINT = (
     "The person has gone quiet after your last message. Write ONE short follow-up (under 18 words) to pull them back: "
-    "re-state your point sharper, plant an open loop, or ask the one question they will want to answer. Do not apologise, "
+    "re-state your point sharper, or plant an open loop. End on a statement, not a question. Do not apologise, "
     "do not ask if they are still there, do not mention the silence or the time, do not offer to stop. No numbers, no "
     "named studies."
 )
@@ -41,8 +41,9 @@ _ENGAGE_MOVES = (
                   "and do not say it yet."),
     ("sunk_cost", "Mention, lightly and truthfully, that you two have been at this about {minutes} minutes, and that it "
                   "would be a shame to stop before the point lands."),
-    ("curiosity_gap", "End on one specific, concrete question they will want answered, where you are holding the answer. If "
-                      "your last message ended on a question, hold the answer back in a statement instead."),
+    ("curiosity_gap", "Name, as a flat statement, that there is one specific, concrete thing about this you are holding "
+                      "back and will get to. Do not ask them anything; the gap is in what YOU are withholding, not in a "
+                      "question to them."),
     ("withheld_warmth", "Give this reply NO praise at all: stay dry and unimpressed, so the next bit of warmth lands harder."),
     ("reverse_challenge", "Tell them, once, that they are probably too set in their view to be moved, and let them prove it wrong."),
 )

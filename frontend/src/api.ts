@@ -7,7 +7,7 @@ export interface MessageResponse {
   guard: number;           // 0..1, how guarded the participant has been recently (backend/app/pacing.py)
   reply_delay_ms: number;  // how long, from Send, the UI holds this reply
 }
-export type Status = "CONSENT_PENDING" | "ACTIVE" | "DEBRIEFING" | "EXITED" | "COMPLETED" | "DELETED" | "STUDY" | "ARCADE";
+export type Status = "CONSENT_PENDING" | "ACTIVE" | "DEBRIEFING" | "EXITED" | "COMPLETED" | "DELETED" | "STUDY";
 
 export interface Rating { accuracy: string; noticed_tactic: string; comment?: string }
 export interface Claim {

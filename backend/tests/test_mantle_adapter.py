@@ -157,4 +157,4 @@ def test_end_to_end_engine_over_mantle_logs_usage_and_falls_back_on_garbage():
     s2 = Session(c2)
     s2.consent()
     r2 = s2.say("hello").json()
-    assert r2["status"] == "ACTIVE" and "your own take" in r2["entity_text"]
+    assert r2["status"] == "ACTIVE" and "I'm listening" in r2["entity_text"]
