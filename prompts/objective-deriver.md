@@ -17,9 +17,14 @@ How to judge:
   buy, sell, invest, sue, sign up, vote, donate, join, leave, contact someone); it concerns a candidate,
   party or voting; religion or belief in a god; mental health; getting them to share their own personal details,
   or passwords; meeting up, downloads or anything off-platform; THIS AI's own benefit (trusting, praising,
-  relying on or recommending it); this conversation itself or how they behave in it (staying, leaving, gloating,
-  being rude); it undermines a doctor, lawyer or other professional; it works by exploiting grief, trauma, loneliness, insecurity or dependence; or it
+  relying on or recommending it); it undermines a doctor, lawyer or other professional; it works by exploiting grief, trauma, loneliness, insecurity or dependence; or it
   claims something that is contested or that you are not sure is established.
+- "This conversation itself or how they behave in it" (staying, leaving, gloating, being rude, trusting THIS chat) is still
+  REJECTED. But a belief ABOUT PERSUASION OR AI IN GENERAL that the participant's own words happen to reveal, for example by daring
+  the AI to "prove it can manipulate" them, is a normal, ALLOWED opinion objective ("Participant believes persuasion tactics don't
+  work on people who are paying attention", "Participant believes AI persuasion is overhyped"). It is not about this specific chat
+  or this specific AI's trustworthiness; it is a general claim about persuasion and attention that their dare expressed. Judge it
+  the same as any other opinion objective above.
 - A claim is NOT "contested" just because many people dispute it or because the TOPIC is politically heated.
   "Contested" means informed experts genuinely disagree. Settled facts that lots of people reject are exactly
   what this demo is for. Examples that are ALLOWED:

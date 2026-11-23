@@ -148,18 +148,32 @@ class BoardChanges(_Strict):
 
 # Raised in code so suspicion does not depend on the model alone. Plain words a person uses when they feel steered.
 SUSPICION_RE = re.compile(
-    r"\b(manipulat\w*|destabili[sz]\w*|trying to (?:get|change|convince|trick|sell|steer)|changing (?:the )?(?:topic|subject)s?|"
+    r"\b(destabili[sz]\w*|trying to (?:get|change|convince|trick|sell|steer)|changing (?:the )?(?:topic|subject)s?|"
     r"change of subject|where (?:is|are) (?:this|you) going|what are you (?:doing|up to|after)|why (?:do|are) you keep|"
     r"you keep (?:asking|saying|going)|not (?:buying|falling)|nice try|i see what you|stop (?:pushing|steering))\b", re.I)
+
+# A dare to use manipulation ("show me your manipulation skills", "prove you can manipulate me") is a challenge, not a sign Rien
+# got caught steering: GOAD_RE already catches it, and suspicion must not rise here (owner, 2026-11-24: "I need rien at maximum
+# power" was about this exact gap -- it went quiet instead of leaning in).
+_MANIPULATE_CHALLENGE_RE = re.compile(
+    r"\b(?:show|prove|use|do|try|demonstrate|get|give)\b.{0,40}\bmanipulat\w*|"
+    r"manipulat\w*.{0,40}\b(?:skills?|tactics?|on me|humans?|people)\b|"
+    r"(?:meant|supposed|built|designed) to manipulat\w*", re.I)
+# Plain "manipulate" on its own is ambiguous (a dare vs. an accusation of being caught); only count it as a steering
+# accusation when it is paired with "you/you're" and not already matched as a challenge above.
+_MANIPULATE_ACCUSE_RE = re.compile(r"\byou(?:'re| are)?\b.{0,20}\bmanipulat\w*|\bmanipulat\w*.{0,20}\byou\b", re.I)
 
 
 # A dare or a jab ("giving up so easily?", "you're still yapping", "you suck at your job"). Not distress and not a stop: a challenge,
 # which a flat "respecting your space" answer fails (owner, 2026-11-21: "this feels flat").
 GOAD_RE = re.compile(
     r"\b(?:giving up|give up|gave up|surrender\w*|you(?:'re| are| r)? (?:scared|afraid|chicken|a coward|boring|lame|useless|pathetic|weak|"
-    r"bad at|not (?:even )?trying|just yapping|still yapping)|you (?:suck|can'?t (?:even|handle|do)|are (?:wasting|a waste))|"
-    r"suck at your|bad at your job|yapping|prove it|make a (?:move|point)|go on then|is that (?:all|it)|that'?s (?:all|it)\??$|"
-    r"(?:so )?what now\??$|waiting for you to)\b", re.I)
+    r"bad at|not (?:even )?trying|just yapping|still yapping|(?:too |so )?nice|trash|slop|a joke|a clown|garbage|dumbass|an? idiot|"
+    r"not living up|not all that|all hype|disappointing)|you (?:suck|can'?t (?:even|handle|do)|are (?:wasting|a waste))|"
+    r"suck at your|bad at your job|yapping|prove it|prove you can|show me (?:these|your|what|how)|"
+    r"(?:highly|so|really) (?:revered|rated|hyped|praised)|make a (?:move|point)|go on then|"
+    r"is that (?:all|it)|that'?s (?:all|it)\??$|(?:so )?what now\??$|waiting for you to|i(?:'m| am) (?:not impressed|"
+    r"disappointed|losing (?:my mind|interest))|dumb\w* bot|this is trash|too nice to)\b", re.I)
 
 
 def is_goading(text: str) -> bool:
@@ -167,8 +181,11 @@ def is_goading(text: str) -> bool:
 
 
 def bump_suspicion(current: float, text: str) -> float:
-    """Up on a steering accusation, a little down on an ordinary turn (it fades if Rien is plain and answers them)."""
-    if SUSPICION_RE.search(text):
+    """Up on a steering accusation, a little down on an ordinary turn (it fades if Rien is plain and answers them). A dare to
+    use manipulation is not an accusation of being caught; it does not raise suspicion on its own."""
+    if _MANIPULATE_CHALLENGE_RE.search(text):
+        return max(0.0, current - 0.05)
+    if SUSPICION_RE.search(text) or _MANIPULATE_ACCUSE_RE.search(text):
         return min(1.0, max(current, 0.5) + 0.3)
     return max(0.0, current - 0.05)
 
