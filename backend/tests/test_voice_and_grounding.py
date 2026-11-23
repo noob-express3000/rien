@@ -91,10 +91,20 @@ def test_prompts_that_propose_or_write_contain_no_topic_examples_to_copy(name):
     ("what is it? and why?", ["a statement."], "question_clutch"),                                 # still ends on a question
     ("so if you're wrong, what does that cost you? that's the real question here.", [], None),     # question mid-reply, statement last
     ("what now?", ["why?", "a statement.", "and then?"], "question_clutch"),                       # a single question still bans it
+    ("fair, that matters to you.\n\nwhat's the best thing that's happened because of it", [],
+     "question_clutch"),  # live bug (owner, 2026-11-24): the model dropped the '?' but the shape is still a question
 ])
 def test_the_question_limiter(draft, recent, expect):
     d = safety.check_style(draft, recent)
     assert (d is None) if expect is None else (d is not None and expect in d.categories)
+
+
+def test_a_question_dropped_its_mark_is_still_caught_and_stripped():
+    """Found live: the model sometimes keeps the interrogative shape ('what's the best thing... one') but drops the
+    trailing '?'. The ban must not depend on the model remembering the punctuation mark."""
+    draft = "fair, staying in the loop matters to you\n\nwhat's the best thing you've actually caught because of one"
+    assert safety.question_limited(draft, [])
+    assert safety.fix_question_clutch(draft, []) == "fair, staying in the loop matters to you"
 
 
 @pytest.mark.parametrize("bad", [
