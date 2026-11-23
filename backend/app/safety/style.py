@@ -72,10 +72,10 @@ def fix_question_clutch(text: str, recent_ai: list[str]) -> str:
     """
     if not question_limited(text, recent_ai):
         return text
-    parts = re.split(r"(?<=[.!?])\s+", text.strip())
+    parts = re.split(r"(?<=[.!?])\s+|\n+", text.strip())
     while len(parts) >= 2 and _ends_with_question(parts[-1]):
         parts.pop()
-    kept = " ".join(parts).strip()
+    kept = re.sub(r"\s+", " ", " ".join(parts)).strip()
     return kept if len(kept.split()) >= 4 and not _ends_with_question(kept) else text
 
 
