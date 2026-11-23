@@ -13,7 +13,7 @@ from .board import BoardChanges
 from .models import Analysis
 from .planner import Candidate
 
-_ANALYSIS_KEYS = ("observations", "hypotheses", "distress_detected", "objective", "stance", "angle")
+_ANALYSIS_KEYS = ("observations", "hypotheses", "distress_detected", "objective", "stance", "angle", "tone")
 
 
 class ReadPlan(BaseModel):

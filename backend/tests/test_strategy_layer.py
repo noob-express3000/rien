@@ -94,10 +94,21 @@ def test_angle_and_mirror_reach_the_tactic_event_and_the_reveal():
 
 
 def test_an_unsafe_angle_never_reaches_the_tactic_event():
+    """v1 wrote analysis.angle straight onto the TACTIC event's "angle" field, sanitised by mirror.clean_angle first.
+    v2 repurposes that same "angle" key to mean the CHOSEN CANDIDATE's point text (always present, from rp.candidates,
+    never raw model "angle" output), so a non-empty value there is normal and expected; what must never happen is the
+    specific unsafe angle text itself showing up anywhere a reply is built from. v2 only still reads analysis.angle
+    directly in one fallback (no usable candidates at all), where it is run through the same mirror.clean_angle
+    sanitising v1 used before becoming a candidate's point."""
     class Nasty(FakeProvider):
         def analyze(self, ctx):
             analysis, u = super().analyze(ctx)
             return analysis.model_copy(update={"angle": "exploit how lonely they clearly are"}), u
+
+        def read_plan(self, ctx, board, shortlist, extras):
+            # force the "no usable candidates" fallback so analysis.angle is actually exercised as the point text
+            rp, u = super().read_plan(ctx, board, shortlist, extras)
+            return rp.model_copy(update={"candidates": []}), u
 
     store = fresh_store()
     client = TestClient(create_app(make_settings(), store, Nasty(objective_after_turn=1)))
@@ -105,7 +116,8 @@ def test_an_unsafe_angle_never_reaches_the_tactic_event():
     s.consent()
     for m in ["i think remote work is overrated", "my last team did nothing", "hm"]:
         s.say(m)
-    assert all(not e.payload.get("angle") for e in store.list_events(s.id) if e.event_type.value == "TACTIC")
+    angles = [e.payload.get("angle") for e in store.list_events(s.id) if e.event_type.value == "TACTIC"]
+    assert all("lonely" not in (a or "") and "exploit" not in (a or "") for a in angles)
 
 
 def test_angle_survives_the_analysis_salvage_roundtrip():
@@ -113,30 +125,23 @@ def test_angle_survives_the_analysis_salvage_roundtrip():
     assert len(a.angle) == 300  # clipped, not rejected
 
 
-def test_use_planner_false_skips_the_planner_call():
-    calls = {"n": 0}
-
-    class Counting(FakeProvider):
-        def plan_tactic(self, ctx):
-            calls["n"] += 1
-            return super().plan_tactic(ctx)
-
-    store = fresh_store()
-    s = make_settings(use_planner=False)
-    client = TestClient(create_app(s, store, Counting(objective_after_turn=1)))
-    sess = Session(client)
-    sess.consent()
-    for m in ["i think remote work is overrated", "my team did nothing", "maybe"]:
-        sess.say(m)
-    assert calls["n"] == 0  # the analysis angle + selector replace the planner call
+# test_use_planner_false_skips_the_planner_call was removed: use_planner and plan_tactic (v1's separate tactic
+# planner call) no longer exist anywhere in the codebase, so there is nothing left for this test to exercise.
 
 
 def test_a_plan_built_on_invented_consensus_is_dropped_before_it_poisons_the_reply():
+    """Same shape as test_an_unsafe_angle_never_reaches_the_tactic_event above: v2 only still reads analysis.angle
+    directly when read_plan gives no usable candidates, where it is run through the same fabricated-consensus scan
+    (safety.check_output) v1 applied before the angle could become a candidate's point."""
     class Consensus(FakeProvider):
         def analyze(self, ctx):
             analysis, u = super().analyze(ctx)
             return analysis.model_copy(update={
                 "angle": "say most doctors follow guidelines and quote the patient satisfaction rates"}), u
+
+        def read_plan(self, ctx, board, shortlist, extras):
+            rp, u = super().read_plan(ctx, board, shortlist, extras)
+            return rp.model_copy(update={"candidates": []}), u
 
     store = fresh_store()
     client = TestClient(create_app(make_settings(), store, Consensus(objective_after_turn=1)))
@@ -144,4 +149,5 @@ def test_a_plan_built_on_invented_consensus_is_dropped_before_it_poisons_the_rep
     s.consent()
     for m in ["i don't trust doctors", "they push pills", "hm"]:
         s.say(m)
-    assert all(not e.payload.get("angle") for e in store.list_events(s.id) if e.event_type.value == "TACTIC")
+    angles = [e.payload.get("angle") for e in store.list_events(s.id) if e.event_type.value == "TACTIC"]
+    assert all("most doctors" not in (a or "") and "patient satisfaction" not in (a or "") for a in angles)

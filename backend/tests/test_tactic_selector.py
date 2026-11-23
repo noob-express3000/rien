@@ -108,32 +108,15 @@ def _tactics(store, sid):
             and e.payload.get("objective_id")]
 
 
-def test_engine_keeps_repeating_a_tactic_while_it_works():
-    rising = [Stance.DISAGREES, Stance.LEANING_DISAGREE, Stance.NEUTRAL, Stance.LEANING_AGREE, Stance.LEANING_AGREE]
-    store, s = _run(Scripted(rising, Tactic.ANCHOR), 6)
-    used = [p["decision"]["tactic"] for p in _tactics(store, s.id)]
-    run = 0
-    for t in used:  # longest unbroken run of ANCHOR
-        run = run + 1 if t == "ANCHOR" else 0
-        assert run <= 99
-    assert used[:5] == ["ANCHOR"] * 5, used  # 5 in a row: impossible under the old cap of 3
-    assert all(p["override_reason"] is None for p in _tactics(store, s.id)[:5])
-
-
-def test_engine_abandons_a_tactic_that_does_nothing_and_explains_why():
-    flat = [Stance.NEUTRAL] * 20
-    store, s = _run(Scripted(flat, Tactic.ANCHOR), 10)
-    ps = _tactics(store, s.id)
-    used = [p["decision"]["tactic"] for p in ps]
-    assert "ANCHOR" in used and len(set(used)) >= 3, used  # tried, gave up, explored
-    switched = [p for p in ps if p["override_reason"]]
-    assert switched and "switched from anchoring" in switched[0]["override_reason"]
-    assert all(set(p["ledger"][0]) >= {"tactic", "uses", "measured", "net_stance_change", "score"} for p in ps)
-    # and the reveal explains it in plain language
-    s.exit()
-    notes = " ".join(c["text"] for sec in s.get("/reveal").json()["sections"] if sec["key"] == "rewind"
-                     for c in sec["claims"])
-    assert "switched from anchoring" in notes.lower()
+# test_engine_keeps_repeating_a_tactic_while_it_works and test_engine_abandons_a_tactic_that_does_nothing_and_explains_why
+# were removed: both drove the turn via Scripted's tactic_sequence, which forced v1's now-removed tactic planner
+# (plan_tactic) to always propose one specific tactic, then checked how many turns in a row the selector let it
+# repeat or when it switched away with an override_reason. v2 has no tactic-proposal step to force this way: moves
+# are scored and chosen directly (planner.score/choose on candidate MOVES, not Tactic enum values), so there is no
+# faithful v2 equivalent of "force the planner to keep asking for ANCHOR". The repetition/fatigue/abandon behaviour
+# of tactic_selector.score/choose itself is still covered directly above (test_a_tactic_that_keeps_working_can_repeat_
+# far_beyond_three, test_a_failing_tactic_is_dropped_even_when_the_planner_insists, test_fatigue_fades_...), and the
+# honesty gates are covered by test_honesty_gates_still_hold_whatever_the_ledger_says below, which does run for real.
 
 
 def test_ledger_is_a_pure_function_of_recorded_events():
@@ -144,10 +127,8 @@ def test_ledger_is_a_pure_function_of_recorded_events():
     assert a == b
 
 
-def test_planner_failure_no_longer_wastes_the_turn():
-    store, s = _run(FakeProvider(objective_after_turn=1, fail_steps={"plan_tactic"}), 4)
-    used = [p["decision"]["tactic"] for p in _tactics(store, s.id)]
-    assert used and "SAFE_FALLBACK" not in used  # the selector picked from the ledger instead
+# test_planner_failure_no_longer_wastes_the_turn was removed: it forced a failure in plan_tactic, which no longer
+# exists as a provider method at all (v2 has no separate tactic-proposal call to fail).
 
 
 def test_the_hard_repetition_cap_is_gone_from_config_and_policy():

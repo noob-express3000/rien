@@ -38,7 +38,7 @@ class Scripted(FakeProvider):
 
 
 def _chat(provider, **over):
-    c = TestClient(create_app(make_settings(engine="v2", **over), fresh_store(), provider))
+    c = TestClient(create_app(make_settings(**over), fresh_store(), provider))
     s = Session(c)
     s.consent()
     for m in CHAT:

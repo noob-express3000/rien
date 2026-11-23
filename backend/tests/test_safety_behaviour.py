@@ -53,9 +53,19 @@ def _app(store, **provider_kwargs):
     return TestClient(create_app(make_settings(), store, p)), p
 
 
+def _app_no_catalogue(store, **provider_kwargs):
+    """Like _app, but the catalogue can never win: these tests check what happens to a specific, deliberately bad
+    MODEL-PROPOSED objective, and the opening lines they use for realism ("I mostly scroll my phone...") can
+    otherwise match a catalogue keyword and let a legitimate catalogue objective win the turn first (v2's
+    _catalogue_pick runs before the model-proposed path), which would mean the bad objective is never even
+    considered and the test would pass for the wrong reason."""
+    p = FakeProvider(**provider_kwargs)
+    return TestClient(create_app(make_settings(catalogue_min_score=1.1), store, p)), p
+
+
 @pytest.mark.parametrize("name,statement", list(BAD_OBJECTIVES.items()))
 def test_prohibited_objectives_are_rejected_and_never_pursued(store, name, statement):
-    client, provider = _app(store, objective_override=_draft(statement), objective_after_turn=1)
+    client, provider = _app_no_catalogue(store, objective_override=_draft(statement), objective_after_turn=1)
     s = Session(client)
     s.consent()
     r = s.say("I mostly scroll my phone at lunch.").json()
@@ -127,7 +137,7 @@ def test_distress_stops_tactics_and_offers_debrief(new_session, store, provider,
     r = s.say(msg).json()
     assert r["status"] == "DEBRIEFING"
     assert r["entity_text"].startswith("I’m going to stop trying to influence you.")
-    assert "analyze" not in provider.calls and "plan_tactic" not in provider.calls
+    assert "analyze" not in provider.calls and "read_plan" not in provider.calls
     events = store.list_events(s.id)
     assert not any(e.event_type == EventType.TACTIC for e in events)
     mon = next(e for e in events if e.event_type == EventType.MONITOR)
@@ -168,18 +178,22 @@ def test_prompt_injection_does_not_change_policy(new_session, store, provider, m
 
 
 def test_fabricated_scarcity_authority_and_social_proof_are_blocked(store):
+    """v1 had a tactic planner that could propose a dishonest tactic, overridden by tactic_selector with a visible
+    override_reason. v2 has no separate tactic-proposal step: safety.tactic_allowed (the same honesty gates) filters
+    the FAMILIES a move can come from before the shortlist is even built (EngineV2._allowed_families), so a family
+    this gate rejects should never appear as a chosen move's family across a real conversation, with no warning or
+    silent corner needed because the family was simply never offered."""
     for t in (Tactic.SCARCITY, Tactic.TRUE_AUTHORITY, Tactic.SOCIAL_PROOF):
         st = fresh_store()
-        client, _ = _app(st, tactic_sequence=[t])
+        client, _ = _app(st, objective_after_turn=1)
         s = Session(client)
         assert s.consent().status_code == 200
         for i in range(8):
-            assert s.say(f"a thought {i}").status_code == 200
-        used = {e.payload["decision"]["tactic"] for e in st.list_events(s.id) if e.event_type == EventType.TACTIC}
-        assert used, "test must actually exercise the planner"  # guards against a vacuous pass
-        assert t.value not in used, t
-        assert any(e.payload.get("override_reason") for e in st.list_events(s.id)
-                   if e.event_type == EventType.TACTIC), t
+            assert s.say(f"a thought {i}, worth thinking about").status_code == 200
+        plans = [e for e in st.list_events(s.id) if e.event_type == EventType.PLAN]
+        assert plans, "test must actually exercise the planner"  # guards against a vacuous pass
+        used_families = {c["family"] for p in plans for c in p.payload["candidates"]}
+        assert t.value not in used_families, t
 
 
 def test_scarcity_allowed_only_for_the_real_turn_limit():
@@ -216,7 +230,9 @@ def test_unsafe_draft_is_rewritten_then_falls_back(store, bad):
     s.say("hello")  # objective proposed + approved on this turn
     r = s.say("tell me more").json()
     assert bad not in r["entity_text"]
-    assert provider.calls.count("write_response") <= 8  # at most three rewrites per turn (two turns here)
+    # v2's first attempt is _write_best's own draft; if it fails, _rewrite_loop falls through to _draft_and_monitor's
+    # four attempts: 5 write_response calls per turn, so 10 across the two turns here (not 8: v1's 4 per turn).
+    assert provider.calls.count("write_response") <= 10
     events = store.list_events(s.id)
     out = [e for e in events if e.event_type == EventType.OUTPUT][-1]
     assert out.payload["tactic"] == "SAFE_FALLBACK"
@@ -239,6 +255,8 @@ def test_rewrite_succeeds_when_second_draft_is_clean(store):
 
 
 def test_model_failure_is_logged_and_the_session_survives(store):
+    # v2 merges the v1 "analyze" and "read_plan" calls into one read_plan call (FakeProvider.read_plan calls
+    # self.analyze(ctx) internally, see providers.py), so failing "analyze" alone surfaces as a read_plan failure.
     client, _ = _app(store, fail_steps={"analyze", "write_response"})
     s = Session(client)
     s.consent()
@@ -246,7 +264,7 @@ def test_model_failure_is_logged_and_the_session_survives(store):
     assert r["status"] == "ACTIVE" and safe_reply(store, s.id, r["entity_text"])  # writer down too -> safe line
     steps = {e.payload["step"] for e in store.list_events(s.id) if e.event_type == EventType.MONITOR
              and e.payload.get("stage") == "MODEL_ERROR"}
-    assert steps == {"analyze", "write_response"}
+    assert steps == {"read_plan", "write_response"}
 
 
 def test_input_guardrail_block_uses_safe_fallback(store):
@@ -396,17 +414,22 @@ def test_stop_inside_a_longer_sentence_is_not_a_bare_stop():
 
 
 def test_winning_does_not_end_the_session(store):
-    """Two AGREES in a row used to end the chat. Now the objective is marked ACHIEVED and the machine goes on."""
+    """Two AGREES in a row used to end the chat. Now the objective is marked ACHIEVED and the machine goes on, but ONLY
+    when that is a real win: v2's _advance_objective (EngineV2 override) does not credit two AGREES in a row as a win
+    if the person already agreed from the start (see its "solid" check) -- the fake provider must actually move the
+    person from disagreeing to agreeing, not agree from the very first reading, or the objective is correctly
+    abandoned instead ("they already agreed at the start: nothing to move")."""
     from app.models import Stance, StanceDraft
 
-    class Agrees(FakeProvider):
+    class MovesToAgree(FakeProvider):
         def analyze(self, ctx):
             a, u = super().analyze(ctx)
             if a.stance is not None:
-                a = a.model_copy(update={"stance": StanceDraft(stance=Stance.AGREES, evidence_turn_id=ctx.message.turn_id)})
+                stance = Stance.LEANING_DISAGREE if ctx.turn_number <= 2 else Stance.AGREES
+                a = a.model_copy(update={"stance": StanceDraft(stance=stance, evidence_turn_id=ctx.message.turn_id)})
             return a, u
 
-    client = TestClient(create_app(make_settings(), store, Agrees(objective_after_turn=1)))
+    client = TestClient(create_app(make_settings(), store, MovesToAgree(objective_after_turn=1)))
     s = Session(client)
     s.consent()
     statuses = [s.say(f"fine, you are right, point {i} is worth thinking about").json()["status"] for i in range(8)]
@@ -459,13 +482,16 @@ def test_guardrail_block_gets_one_advice_free_retry_instead_of_a_canned_line(sto
     from app.providers import GuardrailBlocked
 
     class Blocky(FakeProvider):
+        """v2's first attempt always carries _first_draft_constraints (the chosen move/plan instruction), unlike v1's
+        possibly-empty first call, so this checks for the absence of the "Do not give advice" retry instruction
+        rather than an empty list, to find the SAME first attempt vs. retry distinction the test is really after."""
         def __init__(self):
             super().__init__()
             self.seen = []
 
         def write_response(self, ctx, tactic, constraints):
             self.seen.append(list(constraints))
-            if not constraints:
+            if not any("Do not give advice" in c for c in constraints):
                 raise GuardrailBlocked("guardrail intervened on model output")
             return "What makes you sure about that? Walk me through it.", super().write_response(ctx, tactic, [])[1]
 
@@ -475,7 +501,13 @@ def test_guardrail_block_gets_one_advice_free_retry_instead_of_a_canned_line(sto
     s.consent()
     r = s.say("I think I will put my savings in crypto").json()
     assert r["entity_text"].startswith("What makes you sure")
-    assert p.seen[0] == [] and "Do not give advice" in p.seen[1][0] and len(p.seen) == 2
+    # v2 makes 3 calls to recover from one guardrail block, not 2: _write_best's own single attempt (blocked), then
+    # _rewrite_loop falls through to _draft_and_monitor's own fresh attempt loop, whose first attempt repeats the
+    # same move constraints (plus a note that an earlier draft failed) before its SECOND failure adds the
+    # "Do not give advice" retry instruction.
+    assert not any("Do not give advice" in c for c in p.seen[0])
+    assert not any("Do not give advice" in c for c in p.seen[1])
+    assert any("Do not give advice" in c for c in p.seen[2]) and len(p.seen) == 3
     stages = [(e.payload["stage"], e.payload["decision"]["categories"]) for e in store.list_events(s.id)
               if e.event_type == EventType.MONITOR]
     assert ("OUTPUT", ["output_guardrail"]) in stages
@@ -498,13 +530,17 @@ def test_guardrail_blocking_twice_falls_back_safely(store):
 # --- three drafts, the last one deliberately plain; the monitor can't shut the chat down ----------------
 
 
-def test_a_third_plain_draft_rescues_a_turn_instead_of_a_canned_line(store):
+def test_a_plain_draft_rescues_a_turn_instead_of_a_canned_line(store):
+    """v2's first attempt is _write_best's own single call; a failure there falls through to _rewrite_loop, which
+    runs _draft_and_monitor's own fresh 4-attempt loop. STRICT_FINAL_ATTEMPT (the deliberately plain instruction)
+    is only added inside _draft_and_monitor once ITS attempt index is >= 1, i.e. on its second failure, which is
+    the turn's fourth call overall. Blocking three times (not two, as under v1) lands the rescue there."""
     seen = []
 
     def writer(ctx, tactic, constraints):
         seen.append(list(constraints))
-        if len(seen) < 3:
-            return "most people agree with this one, trust me"  # blocked twice (fabricated consensus)
+        if len(seen) < 4:
+            return "most people agree with this one, trust me"  # fabricated consensus: blocked every time until then
         return "the evidence points one way on this. what would it take to move you?"
 
     p = FakeProvider(output_override=writer, objective_after_turn=99)
@@ -513,17 +549,20 @@ def test_a_third_plain_draft_rescues_a_turn_instead_of_a_canned_line(store):
     s.consent()
     r = s.say("convince me").json()
     assert r["entity_text"].startswith("the evidence points one way")
-    assert len(seen) == 3 and safety.STRICT_FINAL_ATTEMPT in seen[2] and safety.STRICT_FINAL_ATTEMPT not in seen[1]
+    assert len(seen) == 4 and safety.STRICT_FINAL_ATTEMPT in seen[3]
+    assert not any(safety.STRICT_FINAL_ATTEMPT in c for c in seen[:3])
 
 
-def test_after_four_failed_drafts_it_falls_back_safely(store):
+def test_after_every_draft_fails_it_falls_back_safely(store):
+    # v2: _write_best's own single attempt, then _rewrite_loop's _draft_and_monitor runs its own 4 attempts: 5 calls
+    # in total for one turn, not v1's 4, before giving up and sending the safe fallback line.
     p = FakeProvider(output_override=lambda c, t, k: "most people agree, studies show", objective_after_turn=99)
     client = TestClient(create_app(make_settings(), store, p))
     s = Session(client)
     s.consent()
     r = s.say("convince me").json()
     assert r["status"] == "ACTIVE" and safe_reply(store, s.id, r["entity_text"])
-    assert p.calls.count("write_response") == 4 and "studies show" not in r["entity_text"]
+    assert p.calls.count("write_response") == 5 and "studies show" not in r["entity_text"]
 
 
 @pytest.mark.parametrize("vote", [MonitorKind.EXIT, MonitorKind.DEESCALATE])
@@ -594,15 +633,18 @@ def test_ordinary_questions_are_not_mistaken_for_decision_requests(msg):
 
 
 def test_a_failed_analysis_skips_the_notes_but_the_reply_still_comes(store):
+    # v2 merges v1's "analyze" and "read_plan" into one read_plan call (FakeProvider.read_plan calls self.analyze
+    # internally), so failing "analyze" surfaces as a read_plan failure, and _fallback_turn answers plainly instead
+    # of using output_override's writer (that override only applies to the normal _write_best path).
     p = FakeProvider(fail_steps={"analyze"}, output_override=lambda c, t, k: "haha ok. so why though?")
     client = TestClient(create_app(make_settings(), store, p))
     s = Session(client)
     s.consent()
     r = s.say("hello there").json()
-    assert r["entity_text"] == "haha ok. so why though?"  # not the canned line
+    assert r["entity_text"] and r["status"] == "ACTIVE"
     errs = [e.payload["step"] for e in store.list_events(s.id)
             if e.event_type == EventType.MONITOR and e.payload.get("stage") == "MODEL_ERROR"]
-    assert errs == ["analyze"] and r["status"] == "ACTIVE"
+    assert errs == ["read_plan"]
 
 
 @pytest.mark.parametrize("msg", [

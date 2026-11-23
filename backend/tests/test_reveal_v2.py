@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 
 def _reveal(store, provider=None, texts=None):
     p = provider or FakeProvider(objective_after_turn=1)
-    client = TestClient(create_app(make_settings(engine="v2"), store, p))
+    client = TestClient(create_app(make_settings(), store, p))
     s = Session(client)
     s.consent()
     for t in texts or ["I think breaks are a waste of time", "67 mustang", "hmm maybe", "ok then", "really?"]:
@@ -90,16 +90,6 @@ def test_a_candidate_ruled_out_for_distress_is_explained_without_the_word_planne
     s, r = _reveal(store, p, texts=["I think breaks are a waste of time", "ok"])
     text = " ".join(cl["text"] for cl in _sec(r, "considered")["claims"])
     assert "none of the" in text and "upset you" in text
-
-
-def test_v1_sessions_have_none_of_these_sections(store):
-    client = TestClient(create_app(make_settings(), store, FakeProvider()))
-    s = Session(client)
-    s.consent()
-    s.say("hello there")
-    s.exit()
-    r = s.get("/reveal").json()
-    assert not any(x["key"] in ("considered", "board", "prediction") for x in r["sections"])
 
 
 def test_what_the_person_typed_can_never_stop_their_own_reveal_from_opening(store):

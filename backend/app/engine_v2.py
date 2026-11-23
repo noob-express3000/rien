@@ -1,9 +1,10 @@
 """Engine v2 (spec rien-engine-v2): the same engine as v1, with the per-turn pipeline replaced.
 
-v1 picked a tactic by rotation and wrote one reply from seven separate hints. v2 keeps a case board of the conversation, reads the
-person and proposes candidate moves in one call, predicts how the person would answer each with a simulated version of them, scores
-the candidates in code, writes the chosen one twice in parallel, and sends the better passing draft. Every safety rule of v1 is
-untouched: this class only overrides the middle of the turn. Anything unexpected falls back to the v1 pipeline.
+v2 keeps a case board of the conversation, reads the person and proposes candidate moves in one call, predicts how the person
+would answer each with a simulated version of them, scores the candidates in code, writes the chosen one twice in parallel, and
+sends the better passing draft. Every safety rule still applies; this class only runs the middle of the turn differently.
+Anything unexpected (no move library, no eligible move, the reading call itself failing) falls back to `_fallback_turn`, a
+small v2-native plain answer, never to a separate engine.
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from datetime import datetime
 
 from . import clock, mirror, pacing, planner, playbook, research, safety, tactic_selector
-from .board import Board, add_point, apply_changes, bump_suspicion, is_goading
+from .board import Applied, Board, add_point, apply_changes, bump_suspicion, is_goading
 from .board import for_prompt as board_prompt
 from .engine import Engine
 from .folding import View, fold_events
@@ -123,6 +124,22 @@ class EngineV2(Engine):
         """v1 bolted a topic question onto the reply. In v2 a probe is a MOVE the planner chooses (with a bridge from something they
         said), so this does nothing; `_commit_probe` records it if that move wins."""
         return None
+
+    @staticmethod
+    def _resolve_tone(tone: str, text: str, regex_goading: bool) -> tuple[bool, float | None]:
+        """Combine the model's read of this message with the fast regex pre-read. The model is authoritative: it read the
+        whole message in context, not a word list. The regex is used only to fill in when the model's tone is the bare
+        default with nothing else corroborating it, which happens on a parse/validation miss, not on a real NEUTRAL read.
+        Returns (goading, a suspicion floor to raise the board to, or None to leave it as the regex already set it)."""
+        if tone == "GOADING":
+            return True, None  # is_goading() already ran pre-model and may have set this too; nothing to add
+        if tone == "HOSTILE":
+            return regex_goading, None  # hostile but not a dare: do not force dare.* moves, but do not soften either
+        if tone == "SUSPICIOUS":
+            return regex_goading, 0.6  # the model read this as "they think Rien is steering them": raise the floor
+        if tone == "WARMING":
+            return False, None  # a clear friendly read overrides a borderline regex goad-match (false positive)
+        return regex_goading, None  # NEUTRAL: trust the regex pre-read, since the model found nothing stronger to say
 
     def _refresh_research_if_stale(self, state: SessionState, objective, turn_number: int, board_pre: Board) -> None:
         """Research is fetched once, when an objective starts (`_consider_objective`/`_activate_catalogue`), then re-used turn
@@ -279,9 +296,30 @@ class EngineV2(Engine):
         trace = view.stance_trace.get(objective.objective_id, [])
         return STANCE_RANK.get(trace[-1]["stance"]) if trace else None
 
+    def _fallback_turn(self, session: Session, state: SessionState, turn: Turn, turn_number: int, usages: list[Usage],
+                      why: str, *, ctx: Context | None = None, board: Board | None = None,
+                      mirror_hints: list[str] | None = None, objective: Objective | None = None) -> dict:
+        """v2's own plain answer for the handful of things that can go wrong before a plan exists: no move library, no
+        eligible move, or the read_plan call itself failed (budget, throttling, a bad schema). This used to fall back to
+        v1's whole separate pipeline; now it is one small v2-native path, built on `_plain_turn`, so a v2 session never
+        drops into v1 machinery (owner, 2026-11-24: "v1 goes... v2 stays"). The caller logs the real model error, if
+        any, itself; this only builds whatever context is missing and answers plainly."""
+        sid = session.session_id
+        turns = self.store.list_turns(sid)
+        board = board if board is not None else self._board_from(fold_events(self.events.store.list_events(sid)))
+        if ctx is None:
+            view = fold_events(self.events.store.list_events(sid))
+            ctx = self._build_context(state, turns, turn, turn_number, view, objective)
+        mirror_hints = mirror_hints if mirror_hints is not None else mirror.style_hints(
+            [t.text for t in self._participant_turns(turns)])
+        ctx.mirror = mirror_hints
+        ctx.dared = False
+        applied = Applied(board=board)
+        return self._plain_turn(session, state, turn, turn_number, usages, ctx, objective, board, applied, mirror_hints, why)
+
     def _pipeline(self, session: Session, state: SessionState, turn: Turn, turn_number: int, usages: list[Usage]) -> dict:
-        if not len(self.moves):  # no library: the proven v1 turn
-            return super()._pipeline(session, state, turn, turn_number, usages)
+        if not len(self.moves):  # no move library loaded: nothing to shortlist from
+            return self._fallback_turn(session, state, turn, turn_number, usages, "no move library loaded")
         sid = session.session_id
         t0 = time.monotonic()
         stage: dict[str, int] = {}
@@ -337,7 +375,8 @@ class EngineV2(Engine):
             have = {m.id for m in shortlist}
             shortlist = [*[m for m in eligible if m.id.startswith("dare.") and m.id not in have][:3], *shortlist][:SHORTLIST_SIZE + 3]
         if not shortlist:
-            return super()._pipeline(session, state, turn, turn_number, usages)
+            return self._fallback_turn(session, state, turn, turn_number, usages, "no move was eligible this turn",
+                                       ctx=ctx, board=board_pre, mirror_hints=mirror_hints, objective=objective)
         t = mark("shortlist", t0)
 
         # --- 2. read the person and plan, in one call (the analysis model). The observations and guesses (for the reveal and the
@@ -357,7 +396,8 @@ class EngineV2(Engine):
             usages.append(u)
         except ProviderError as e:
             self._model_error(sid, turn.turn_id, "read_plan", e)
-            return super()._pipeline(session, state, turn, turn_number, usages)  # the proven turn, with its own analysis call
+            return self._fallback_turn(session, state, turn, turn_number, usages, f"read_plan failed: {type(e).__name__}",
+                                       ctx=ctx, board=board_pre, mirror_hints=mirror_hints, objective=objective)
         t = mark("read_plan", t)
         analysis = rp.analysis
 
@@ -368,6 +408,16 @@ class EngineV2(Engine):
         if analysis.distress_detected:
             state.distress_detected, state.distress_turn_id = True, turn.turn_id
             return self._end_persuasion(session, state, turn, "DISTRESS", safety.DEESCALATE_MESSAGE, MonitorKind.DEESCALATE, usages)
+
+        # The shortlist (above) was built before the model read this message, so it used the fast regex read of tone
+        # (board.is_goading/bump_suspicion) to decide whether to pre-load dare.* moves. Now that the model has actually
+        # read the message in context, its tone call is the authoritative one for what happens next: whether a dare
+        # response is forced, how suspicious the board ends up, and what the writer is told. The regex read stays the
+        # fallback for when the model's tone comes back as the default NEUTRAL with no corroborating signal from the
+        # model at all (treated here as "unavailable"), not as a competing opinion once the model has actually spoken
+        # (owner, 2026-11-24: regex tone gates kept missing real phrasing and needed patching turn by turn).
+        goading, suspicion_floor = self._resolve_tone(analysis.tone, turn.text, goading)
+        self._turn.goading = goading
 
         # --- 3. the notes, the goal and the board (all code)
         participant_ids = {x.turn_id for x in pts}
@@ -381,8 +431,10 @@ class EngineV2(Engine):
             self._refresh_research_if_stale(state, objective, turn_number, board_pre)
         allowed, has_sources = self._allowed_families(state, turn, turn_number, pts, objective)  # research may now be loaded
         applied = apply_changes(board, rp.board_changes, turn_number=turn_number, participant_turns=set(range(1, turn_number + 1)),
-                                sensitive=lambda s: safety.contains_sensitive_attribute(s), style=mirror_hints, message=turn.text)
+                                sensitive=lambda s: safety.contains_sensitive_attribute(s), style=mirror_hints, message=turn.text,
+                                suspicion_floor=suspicion_floor)
         board_now = applied.board
+        self._turn.suspicion = board_now.suspicion
         t = mark("notes", t)
 
         ctx = self._build_context(state, turns, turn, turn_number, view, objective, None)
@@ -403,7 +455,14 @@ class EngineV2(Engine):
                 break
         if not cands:  # the model gave nothing usable: the best-ranked move, with its own words as the point
             m = shortlist[0]
-            cands = [(planner.Candidate(move_id=m.id, point=(analysis.angle or m.does)[:200]), m)]
+            # the same sanitising v1 applied before writing this to the TACTIC event (mirror.clean_angle, then a
+            # fabricated-consensus/unsourced-statistic scan): an unsafe angle ("exploit how lonely they clearly
+            # are", or one built on invented consensus) must not become the point text a move is built around
+            safe_angle = mirror.clean_angle(analysis.angle, lambda s: safety.contains_sensitive_attribute(s, narrow=True))
+            if safe_angle and {"fabricated_consensus", "unsourced_statistic", "unverifiable_count"} & set(
+                    safety.check_output(safe_angle).categories):
+                safe_angle = ""
+            cands = [(planner.Candidate(move_id=m.id, point=(safe_angle or m.does)[:200]), m)]
 
         # --- 5. predict how the person would answer each (parallel), score, choose
         goal = None

@@ -204,9 +204,12 @@ def _norm(t: str) -> str:
 
 
 def apply_changes(board: Board, changes: BoardChanges, *, turn_number: int, participant_turns: set[int],
-                  sensitive: Callable[[str], bool], style: list[str] | None = None, message: str = "") -> Applied:
+                  sensitive: Callable[[str], bool], style: list[str] | None = None, message: str = "",
+                  suspicion_floor: float | None = None) -> Applied:
     """The new board and what was discarded. `participant_turns` are the turn numbers (1..n) that are the person's own; entries must
-    cite at least one of them. `sensitive(text)` is the narrow sensitive-attribute check (safety.contains_sensitive_attribute)."""
+    cite at least one of them. `sensitive(text)` is the narrow sensitive-attribute check (safety.contains_sensitive_attribute).
+    `suspicion_floor`: the engine's own resolved read of this turn's tone (model-judged, see EngineV2._resolve_tone), never
+    lower than what the regex and the model's board write already produce."""
     b = board.model_copy(deep=True)
     discarded: list[dict[str, str]] = []
     added: dict[str, int] = {}
@@ -257,9 +260,12 @@ def apply_changes(board: Board, changes: BoardChanges, *, turn_number: int, part
                 p.response = pr.response
     if changes.warmth is not None:
         b.warmth = changes.warmth
-    # suspicion: the model's reading, never lower than what the code saw in the person's own words
+    # suspicion: the model's board-write reading, never lower than what the code saw in the person's own words, and never
+    # lower than the engine's own resolved tone read for this turn (suspicion_floor)
     base = changes.suspicion if changes.suspicion is not None else b.suspicion
     b.suspicion = max(bump_suspicion(board.suspicion, message), min(1.0, base)) if message else min(1.0, base)
+    if suspicion_floor is not None:
+        b.suspicion = max(b.suspicion, min(1.0, suspicion_floor))
     if changes.plan is not None:
         b.plan = changes.plan
     if style is not None:

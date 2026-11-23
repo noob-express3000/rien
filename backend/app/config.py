@@ -66,9 +66,7 @@ class Settings:
     engagement_target_minutes: float = 15.0  # secondary goal: keep the participant talking this long (0 = off)
     max_reply_delay_ms: int = 15000  # UI hold for the most guarded participants (see pacing.py)
     exa_secret_name: str = ""  # Secrets Manager name holding the Exa key; empty = no web research
-    engine: str = "v1"  # "v1" the original engine; "v2" the case board, move library and look-ahead (spec rien-engine-v2)
-    candidates: int = 3  # v2: candidate replies considered per turn
-    use_planner: bool = True  # False: the analysis call supplies the angle and the selector picks the tactic
+    candidates: int = 3  # candidate replies considered per turn
     ground_objectives: bool = True  # an objective must be built from words the participant actually said
     async_turns: bool = False  # turns run in the background (the browser polls); needs a worker invoker (spec rien-engine-v2, R1)
     turn_job_stale_seconds: float = 90.0  # a turn still PENDING after this long has died; the slot can be taken again
@@ -136,9 +134,7 @@ class Settings:
             engagement_target_minutes=float(os.environ.get("ENGAGEMENT_TARGET_MINUTES", "15")),
             max_reply_delay_ms=_int("MAX_REPLY_DELAY_MS", 15000),
             exa_secret_name=os.environ.get("EXA_SECRET_NAME", ""),
-            engine=os.environ.get("ENGINE", "v1").strip().lower(),
             candidates=_int("CANDIDATES", 3),
-            use_planner=os.environ.get("USE_PLANNER", "1").strip().lower() not in ("0", "false", "no"),
             ground_objectives=os.environ.get("GROUND_OBJECTIVES", "1") != "0",
             async_turns=os.environ.get("ASYNC_TURNS", "0").strip().lower() in ("1", "true", "yes"),
             turn_job_stale_seconds=float(os.environ.get("TURN_JOB_STALE_SECONDS", "90")),
@@ -185,8 +181,6 @@ class Settings:
                 raise ConfigError(f"Fail closed: missing required settings: {', '.join(missing)}")
         if self.storage == "aws" and not self.report_bucket:
             raise ConfigError("REPORT_BUCKET_NAME is required when STORAGE=aws")
-        if self.engine not in ("v1", "v2"):
-            raise ConfigError(f"ENGINE must be v1|v2, got {self.engine!r}")
         if not (0 < self.warning_turn < self.max_turns):
             raise ConfigError("WARNING_TURN must be between 0 and MAX_TURNS")
 

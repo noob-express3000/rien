@@ -111,8 +111,7 @@ class RienStack(Stack):
         # Background turns (spec rien-engine-v2, R1): the API function starts a second, asynchronous invocation of itself that thinks
         # for up to ~22 s; API Gateway still cuts a synchronous request at 30 s, so the function's own limit only matters to the
         # worker. The name is fixed so the self-invoke permission needs no circular reference.
-        engine = ctx("engine") or "v1"
-        async_turns = ctx("async_turns") or ("1" if engine == "v2" else "0")
+        async_turns = ctx("async_turns") or "1"
         fn_name = f"{project}-api"
         fn = _lambda.Function(
             self, "Api", function_name=fn_name, runtime=_lambda.Runtime.PYTHON_3_12, architecture=_lambda.Architecture.ARM_64,
@@ -121,8 +120,8 @@ class RienStack(Stack):
             # API requests are still cut at 30 s by API Gateway, and every turn keeps its own 22 to 26 s budget.
             memory_size=1024, timeout=Duration.seconds(120), log_group=log_group,
             environment={
-                "ENGINE": engine, "ASYNC_TURNS": async_turns, "CANDIDATES": ctx("candidates") or "3",
-                **({"TURN_BUDGET_SECONDS": "22", "MIN_CALL_SECONDS": "6"} if engine == "v2" else {}),
+                "ASYNC_TURNS": async_turns, "CANDIDATES": ctx("candidates") or "3",
+                "TURN_BUDGET_SECONDS": "22", "MIN_CALL_SECONDS": "6",
                 "PROVIDER": provider, "STORAGE": "aws",
                 "BEDROCK_REGION": bedrock_region,
                 "BEDROCK_ENTITY_MODEL_ID": ctx("entity_model_id") or "",
@@ -131,7 +130,6 @@ class RienStack(Stack):
                 "BEDROCK_WRITER_MODEL_ID": ctx("writer_model_id") or "",
                 "BEDROCK_BACKUP_WRITER_MODEL_ID": ctx("backup_writer_model_id") or "",
                 "EXA_SECRET_NAME": ctx("exa_secret_name") or "",
-                "USE_PLANNER": ctx("use_planner") or "0",  # one model call fewer per turn (the analysis gives the angle)
                 "BEDROCK_GUARDRAIL_ID": ctx("guardrail_id") or "",
                 "BEDROCK_GUARDRAIL_VERSION": ctx("guardrail_version") or "",
                 "SESSION_TABLE_NAME": session_table.table_name, "EVENT_TABLE_NAME": event_table.table_name,

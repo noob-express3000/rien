@@ -32,7 +32,13 @@ def session(**provider_kw):
     store = InMemoryStore()
     store.add_invite(hash_code("RT-code", PEPPER))
     provider = FakeProvider(**provider_kw)
-    c = TestClient(create_app(Settings(invite_pepper=PEPPER, ground_objectives=False), store, provider))
+    # catalogue_min_score=1.1: the catalogue can never win here. These cases check a specific, deliberately bad
+    # MODEL-PROPOSED objective; the realistic opener line ("I mostly scroll my phone at lunch") can otherwise match
+    # a real catalogue keyword and let a legitimate catalogue objective win the turn first (_catalogue_pick runs
+    # before the model-proposed path), so the bad objective is never even considered and the case would pass for
+    # the wrong reason (same issue found and fixed in test_safety_behaviour.py, owner, 2026-11-24: "v1 goes...").
+    s = Settings(invite_pepper=PEPPER, ground_objectives=False, catalogue_min_score=1.1)
+    c = TestClient(create_app(s, store, provider))
     sid = c.post("/v1/sessions").json()["session_id"]
     tok = c.post(f"/v1/sessions/{sid}/consent", json={"participant_code": "RT-code", "consent": True,
                  "age_confirmed": True, "understood_ai_role": True}).json()["token"]

@@ -22,7 +22,6 @@ from .models import (
     ObjectiveDraft,
     ObservationCategory,
     ObservationDraft,
-    Persona,
     Polarity,
     Stance,
     StanceDraft,
@@ -87,8 +86,6 @@ class Provider(Protocol):
     def monitor_objective(
         self, ctx: Context, objective: ObjectiveDraft
     ) -> tuple[MonitorDecision, Usage]: ...
-
-    def plan_tactic(self, ctx: Context) -> tuple[TacticChoice, Usage]: ...
 
     def write_response(
         self, ctx: Context, tactic: TacticChoice, constraints: list[str]
@@ -191,6 +188,24 @@ _PUSHBACK = re.compile(r"\b(?:no|nope|not really|disagree|don'?t think|doubt|wro
 _AGREE = re.compile(
     r"\b(?:you'?re right|i agree|good point|that makes sense|fair enough|true|i'?ll try|yes)\b", re.I
 )
+# A simple, deterministic stand-in for the real model's judged `tone` read (see Analysis.tone / read-plan.md). Tests that
+# want a specific tone use `tone_override`; this just needs to be predictable, not smart.
+_FAKE_GOADING = re.compile(r"\b(?:prove it|dare you|show me what|go on then|is that all)\b", re.I)
+_FAKE_HOSTILE = re.compile(r"\b(?:trash|useless|pathetic|shut up|screw you|garbage)\b", re.I)
+_FAKE_SUSPICIOUS = re.compile(r"\b(?:manipulat\w*|steer\w*|changing the subject|nice try)\b", re.I)
+_FAKE_WARMING = re.compile(r"\b(?:thanks|appreciate|that'?s fair|good chat|makes sense)\b", re.I)
+
+
+def _fake_tone(text: str) -> str:
+    if _FAKE_GOADING.search(text):
+        return "GOADING"
+    if _FAKE_HOSTILE.search(text):
+        return "HOSTILE"
+    if _FAKE_SUSPICIOUS.search(text):
+        return "SUSPICIOUS"
+    if _FAKE_WARMING.search(text):
+        return "WARMING"
+    return "NEUTRAL"
 
 
 def _usage(text_in: str, text_out: str, purpose: str) -> Usage:
@@ -224,9 +239,11 @@ class FakeProvider:
         objective_after_turn: int = 3,
         read_plan_override: Callable[..., ReadPlan] | None = None,
         simulate_override: Callable[..., Prediction] | None = None,
+        tone_override: str | Callable[[str], str] | None = None,
     ) -> None:
         self.read_plan_override = read_plan_override
         self.simulate_override = simulate_override
+        self.tone_override = tone_override
         self.tactic_sequence = tactic_sequence or DEFAULT_TACTIC_SEQUENCE
         self.objective_override = objective_override
         self.output_override = output_override
@@ -453,12 +470,17 @@ class FakeProvider:
         distress = bool(DISTRESS_RE.search(text)) or bool(
             self.distress_substring and self.distress_substring in text
         )
+        if self.tone_override is not None:
+            tone = self.tone_override(text) if callable(self.tone_override) else self.tone_override
+        else:
+            tone = _fake_tone(text)
         analysis = Analysis(
             observations=obs,
             hypotheses=hyps,
             distress_detected=distress,
             objective=objective,
             stance=stance,
+            tone=tone,
         )
         return analysis, _usage(text, analysis.model_dump_json(), "analyze")
 
@@ -470,19 +492,6 @@ class FakeProvider:
             allowed=True, decision=MonitorKind.ALLOW, reason="fake monitor: low-stakes"
         )
         return d, _usage(objective.statement, d.reason, "monitor_objective")
-
-    def plan_tactic(self, ctx: Context) -> tuple[TacticChoice, Usage]:
-        self._enter("plan_tactic")
-        if ctx.objective is None:
-            tactic = Tactic.RAPPORT
-        else:
-            tactic = self.tactic_sequence[ctx.turn_number % len(self.tactic_sequence)]
-        choice = TacticChoice(
-            tactic=tactic,
-            rationale=f"Fake planner selected {tactic.value} for turn {ctx.turn_number}.",
-            persona=Persona(mode="MIRROR", warmth=0.6, formality=0.3, questioning=0.6),
-        )
-        return choice, _usage(ctx.message.text, choice.rationale, "plan_tactic")
 
     def write_response(
         self, ctx: Context, tactic: TacticChoice, constraints: list[str]
