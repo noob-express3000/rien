@@ -20,7 +20,7 @@ def _objective(statement="Participant believes remote work makes most teams more
 def _engine(store, researcher=None):
     from app.providers import FakeProvider
 
-    return EngineV2(make_settings(engine="v2"), store, FakeProvider(), researcher=researcher)
+    return EngineV2(make_settings(), store, FakeProvider(), researcher=researcher)
 
 
 class _StubResearcher:

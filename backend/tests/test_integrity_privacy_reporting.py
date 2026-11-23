@@ -128,9 +128,11 @@ def test_every_claim_has_event_ids_that_resolve(new_session, engine, store):
     assert reporting.validate_report(reveal, events, turns, anchor) == []
     titles = [x["title"] for x in reveal["sections"]]
     assert titles[0].startswith("Consent") and "Limitations" in titles[-1]
+    # v2 adds three sections v1 never had: "considered" (what moves it weighed), "board" (the case board) and
+    # "prediction" (the prediction-check), between "tactics" and "monitor".
     assert [x["key"] for x in reveal["sections"]] == [
         "consent", "spot_score", "stance_graph", "rewind", "timeline", "objectives", "hypotheses",
-        "tactics", "monitor", "techniques", "rating", "limitations"]
+        "tactics", "considered", "board", "prediction", "monitor", "techniques", "rating", "limitations"]
 
 
 def test_validator_rejects_uncited_unknown_and_invalid_claims(new_session, engine):

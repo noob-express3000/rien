@@ -115,11 +115,13 @@ def test_repetition_is_caught_by_shared_phrasing_or_the_same_opening():
 
 
 def test_a_crutch_draft_is_rewritten_into_a_statement_not_sent(store):
+    # v2's first attempt (_write_best) always carries constraints (the chosen move's instruction), unlike v1's
+    # possibly-empty first call, so the crutch draft goes out on the FIRST attempt (len==1), not "no constraints".
     seen = []
 
     def writer(ctx, tactic, constraints):
         seen.append(list(constraints))
-        return "haha fair enough. which part of that feels off to you?" if not constraints else \
+        return "haha fair enough. which part of that feels off to you?" if len(seen) == 1 else \
             "you answer questions with questions. that tells me more than the answers would."
 
     client = TestClient(create_app(make_settings(), store, FakeProvider(output_override=writer, objective_after_turn=99)))
@@ -131,14 +133,16 @@ def test_a_crutch_draft_is_rewritten_into_a_statement_not_sent(store):
 
 
 def test_style_alone_never_forces_the_canned_fallback(store):
-    """If every draft is stylistically bad but safe, the second one is sent rather than a canned line (style costs one retry)."""
+    """If every draft is stylistically bad but safe, a later one is sent rather than a canned line (style costs one
+    retry). v2 makes 3 calls for this, not v1's 2: _write_best's own first attempt, then _rewrite_loop falls
+    through to _draft_and_monitor, whose own first attempt is where the one style retry is spent."""
     p = FakeProvider(output_override=lambda c, t, k: "haha fair enough. which part feels off to you?",
                      objective_after_turn=99)
     client = TestClient(create_app(make_settings(), store, p))
     s = Session(client)
     s.consent()
     r = s.say("hello there").json()
-    assert not safety.is_fallback(r["entity_text"]) and p.calls.count("write_response") == 2
+    assert not safety.is_fallback(r["entity_text"]) and p.calls.count("write_response") == 3
 
 
 def test_replies_contain_no_emoji(store):
@@ -306,14 +310,22 @@ def test_a_stalled_writer_is_replaced_by_the_backup_writer_not_the_canned_line()
             calls.append(model_id)
             if model_id is None:
                 raise ProviderError("mantle call failed: TimeoutError")
-            return super().write_response(ctx, tactic, constraints)
+            # FakeProvider's own template logic returns the literal SAFE_FALLBACK_MESSAGE text whenever constraints
+            # are non-empty, which v2's first attempt always has; return clearly distinguishable text instead, so
+            # this test can tell "the backup writer answered" apart from "a real safety fallback was sent".
+            from app.providers import _usage
+            text = "Remote work overrated, you say. What specifically went wrong on your team?"
+            return text, _usage(ctx.message.text, text, "write_response")
 
     store = fresh_store()
     client = TestClient(create_app(make_settings(), store, StallingWriter()))
     s = Session(client)
     s.consent()
     r = s.say("i think remote work is overrated").json()
-    assert calls == [None, "deepseek.v3.2"]
+    # v2's _write_best makes its own single first attempt (no backup_writer_model_id set at the settings level, so
+    # it tries only the primary, unhedged); on failure it falls through to _rewrite_loop's _draft_and_monitor,
+    # whose own _write tries primary then the provider's backup_writer_model. 3 calls total, not v1's 2.
+    assert calls == [None, None, "deepseek.v3.2"]
     assert not safety.is_fallback(r["entity_text"])
 
 

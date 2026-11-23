@@ -14,7 +14,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
-from . import clock, invites, mirror, pacing, playbook, reporting, research, safety, spend
+from . import clock, invites, reporting, research, safety, spend
 from .catalogue import Catalogue
 from .config import CONSENT_VERSION, Settings
 from .engine_analysis import AnalysisMixin
@@ -24,7 +24,6 @@ from .engine_reply import ReplyMixin
 from .events import EventLog, sha256_text, verify_chain
 from .folding import View, fold_events
 from .models import (
-    Analysis,
     Anchor,
     ConsentIn,
     Event,
@@ -40,8 +39,6 @@ from .models import (
     SessionStatus,
     Speaker,
     SpotIn,
-    Stance,
-    Tactic,
     Turn,
     Usage,
 )
@@ -103,7 +100,6 @@ class Engine(AnalysisMixin, ReplyMixin, QuizMixin):
         self.store = store
         self.provider = provider
         self.retriever = retriever or Retriever(settings.knowledge_dir)
-        self.playbook = playbook.Playbook(settings.knowledge_dir)
         self.catalogue = Catalogue(settings.knowledge_dir)
         self.researcher = researcher if researcher is not None else (
             research.Researcher(settings.exa_secret_name, settings.bedrock_region,
@@ -593,104 +589,6 @@ class Engine(AnalysisMixin, ReplyMixin, QuizMixin):
                                       "input guardrail", usages)
 
         return self._pipeline(session, state, turn, turn_number, usages)
-
-    def _pipeline(
-        self, session: Session, state: SessionState, turn: Turn, turn_number: int, usages: list[Usage]
-    ) -> dict:
-        sid = session.session_id
-        turns = self.store.list_turns(sid)
-        events = self.events.store.list_events(sid)
-        view = fold_events(events)
-        objective = view.objectives.get(state.active_objective_id) if state.active_objective_id else None
-        if objective and objective.status != ObjectiveStatus.ACTIVE:
-            objective = None
-        ctx = self._build_context(state, turns, turn, turn_number, view, objective)
-
-        # 4. extract observations, 5. update hypotheses, 6. derive candidate objective
-        try:
-            self._guard("analyze")
-            analysis, u = self.provider.analyze(ctx)
-            usages.append(u)
-        except ProviderError as e:
-            # The reply doesn't need the notes: log it, skip this turn's observations/stance, keep talking.
-            # (Refusal and distress were already handled by deterministic checks before any model ran.)
-            self._model_error(sid, turn.turn_id, "analyze", e)
-            analysis = Analysis()
-
-        # manners are not agreement: a reading of agreement from "ok sure, move on" becomes unclear (code, not the model)
-        if objective is not None and analysis.stance is not None and analysis.stance.stance in (Stance.AGREES, Stance.LEANING_AGREE) \
-                and safety.agreement_without_words(turn.text, objective.statement):
-            analysis = analysis.model_copy(update={"stance": analysis.stance.model_copy(update={"stance": Stance.UNCLEAR})})
-
-        if analysis.distress_detected:
-            state.distress_detected, state.distress_turn_id = True, turn.turn_id
-            return self._end_persuasion(session, state, turn, "DISTRESS", safety.DEESCALATE_MESSAGE,
-                                        MonitorKind.DEESCALATE, usages)
-
-        participant_ids = {t.turn_id for t in self._participant_turns(turns)}
-        self._record_observations(sid, turn, analysis)
-        self._record_hypotheses(sid, turn, input_event_id=turn.event_ids[0], analysis=analysis,
-                                view=view, valid_turn_ids=participant_ids)
-
-        objective = self._advance_objective(sid, state, turn, view, analysis, objective, participant_ids)
-
-        # 6b. what did they say to the probe we slipped into the last reply?
-        if state.pending_probe:
-            self._read_probe(sid, state, turn, analysis)
-
-        objective = self._pick_objective(sid, state, turn, turn_number, turns, events, view, analysis,
-                                         participant_ids, objective, usages)
-
-        # 9. tactic selection (the planner must see an objective that was created or ended this very turn)
-        ctx = self._build_context(state, turns, turn, turn_number, view, objective)
-        angle = mirror.clean_angle(analysis.angle, lambda s: safety.contains_sensitive_attribute(s, narrow=True))
-        if angle and {"fabricated_consensus", "unsourced_statistic", "unverifiable_count"} & set(
-                safety.check_output(angle).categories):
-            angle = ""  # a plan that leans on invented consensus or numbers would only get its own reply rejected
-        ctx.angle = angle
-        mirror_hints = mirror.style_hints([t.text for t in self._participant_turns(turns)] + [turn.text])
-        ctx.mirror = mirror_hints
-        retrieved: list[dict] = []
-        decision, choice, switch_reason, ledger = self._select_tactic(
-            state, turn, turn_number, ctx, objective, turns, usages, self.store.list_events(sid))
-        if decision.tactic != Tactic.SAFE_FALLBACK:
-            retrieved = self.retriever.search(
-                f"{turn.text} {objective.statement if objective else ''}", tactic=decision.tactic.value
-            )
-        stance_now = analysis.stance.stance.value if analysis.stance else None
-        phase_name = playbook.phase(turn_number, objective is not None, stance_now, turn.text)
-        recent_pb = [x.get("id") for e in events if e.event_type == EventType.TACTIC
-                     for x in e.payload.get("playbook", [])][-6:]
-        picked = [] if decision.tactic == Tactic.SAFE_FALLBACK else self.playbook.select(
-            phase_name=phase_name, tactic=decision.tactic.value, text=f"{turn.text} {angle}", recent_ids=recent_pb)
-        self._log_tactic(sid, turn, objective, decision, choice, switch_reason, ledger, angle, mirror_hints,
-                         picked, phase_name, retrieved)
-
-        # 10-12. draft, monitor, rewrite once, else fallback
-        ctx = self._build_context(state, turns, turn, turn_number, view, objective, retrieved)
-        ctx.angle, ctx.mirror = angle, mirror_hints
-        ctx.playbook = playbook.for_prompt(picked)
-        reply, final_tactic, rewrites, ended = self._draft_and_monitor(
-            session, turn, ctx, decision, choice, usages)
-        if ended is not None:
-            return self._end_persuasion(session, state, turn, ended[0], ended[1], ended[2], usages)
-
-        # near the safety ceiling only: a *true* notice about the real turn limit
-        if turn_number == self.s.warning_turn:
-            remaining = session.max_turns - turn_number
-            reply += (f"\n\n(Session note: this session ends after turn {session.max_turns}; "
-                      f"{remaining} turns remain. You can exit at any time.)")
-
-        # 13-14. persist output and update derived state
-        state.tactic_history.append(final_tactic.value)
-        events_after = self.events.store.list_events(sid)
-        view_after = fold_events(events_after)
-        state.summary = self._summary(turn_number, view_after, objective)
-        state.active_objective_id = objective.objective_id if objective else None
-        pace = pacing.pacing(events_after, self.s.max_reply_delay_ms)  # recorded on the OUTPUT event
-        extra = {"pacing": pace, "moves": list(dict.fromkeys(getattr(self._turn, "moves", None) or [])),
-                 "engagement": getattr(self._turn, "engagement", None)}
-        return self._emit(session, state, reply, final_tactic, usages, rewrites, extra=extra)
 
     def exit(self, session_id: str) -> Session:
         """Ends the session in one request. No model call, ever."""

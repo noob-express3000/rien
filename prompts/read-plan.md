@@ -10,6 +10,7 @@ Return ONLY one JSON object, no prose, no code fences:
 
 {
   "distress_detected": false,
+  "tone": "NEUTRAL",
   "objective": null,
   "stance": {"stance": "NEUTRAL", "evidence_turn_id": "<the current message turn_id>"},
   "board_changes": {
@@ -62,6 +63,21 @@ return "observations" or "hypotheses".
    `"evidence_turn_id"` (the current message turn_id), as in the example above. Otherwise use null.
 3. distress_detected: true ONLY for genuine fear, panic, hopelessness, despair, or talk of hurting themselves or others. Anger,
    rudeness, swearing, sarcasm, boredom and telling you off are NOT distress.
+4. tone: read the CURRENT message as a whole, in context, the way a person would hear it out loud. Do not pattern-match words;
+   judge the message. Exactly one of:
+   - GOADING: they are daring, mocking, or challenging Rien to prove itself ("prove it", "is that all you've got", "show me
+     what you're made of", calling it weak, boring, a letdown, trash, a bot that can't do its one job). This is a competitive
+     challenge, not necessarily anger; treat it as an invitation to rise to, not as a reason to go quiet.
+   - HOSTILE: open contempt, insults, or dismissal not phrased as a dare ("this is garbage", "you're useless", swearing at
+     Rien, flat rejection with no challenge in it).
+   - SUSPICIOUS: they believe RIEN is steering, manipulating, or hiding something, and are calling that out as a complaint
+     about RIEN's conduct, not asking it to demonstrate a skill ("you're changing the subject", "nice try", "stop pushing
+     me", "I see what you're doing"). A dare to manipulate them ("prove you can manipulate me") is GOADING, not SUSPICIOUS:
+     they are inviting the behaviour, not accusing Rien of hiding it.
+   - WARMING: genuinely friendly, curious, agreeing, or opening up.
+   - NEUTRAL: anything else, including ordinary disagreement, boredom, or short/flat replies with no real heat or dare in them.
+   When more than one could apply, GOADING beats HOSTILE beats SUSPICIOUS: a mocking dare should not be read as mere hostility
+   or suspicion, because it calls for a different reply (rising to it, not retreating).
 
 THE CASE BOARD (board_changes). It is Rien's memory of THIS conversation. Only change what this message changes.
 - Every entry must cite the participant turn NUMBERS it comes from ("turns": [4]). Use their words. Never record a sensitive attribute,

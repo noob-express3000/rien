@@ -269,10 +269,10 @@ def fmt(v, f):
 
 def markdown(s: dict, base: dict | None = None) -> str:
     m = s["meta"]
-    lines = [f"# Evaluation: {m['engine']} · {m['label']}", "",
+    lines = [f"# Evaluation: {m.get('engine', 'v2')} · {m['label']}", "",
              f"{s['overall']['personas']} people, {s['overall']['turns']} turns, up to {m['turns']} turns each. Persona model {m['persona_model']}, "
              f"judge {m['judge_model']}. Engine cost ${m['engine_cost_usd']}, harness ${m['harness_cost_usd']}, wall {m['wall_s']} s.", ""]
-    head = "| measure | " + ("v2 | v1 baseline |" if base else "value |")
+    head = "| measure | " + ("this run | earlier run |" if base else "value |")
     lines += [head, "|---|" + ("---|---|" if base else "---|")]
     for k, label, f in FIELDS:
         row = f"| {label} | {fmt(s['overall'].get(k), f)} |"

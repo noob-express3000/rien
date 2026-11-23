@@ -18,7 +18,8 @@ from mangum import Mangum
 
 from . import invites
 from .config import Settings
-from .engine import Engine, EngineError
+from .engine import EngineError
+from .engine_v2 import EngineV2
 from .providers import FakeProvider, Provider
 from .routes import router
 from .store import InMemoryStore, Store, hash_code
@@ -67,7 +68,7 @@ def build_provider(s: Settings) -> Provider:
     return FakeProvider()
 
 
-def build_invoker(s: Settings, engine: Engine):
+def build_invoker(s: Settings, engine: EngineV2):
     """How a background turn is started: another invocation of this same Lambda in AWS, a thread everywhere else."""
     fn_name = os.environ.get("AWS_LAMBDA_FUNCTION_NAME")
     if s.storage == "aws" and fn_name:
@@ -142,12 +143,7 @@ def create_app(
 ) -> FastAPI:
     s = settings or Settings.from_env()
     app = FastAPI(title="rien", docs_url=None, redoc_url=None, openapi_url=None)
-    engine_cls = Engine
-    if s.engine == "v2":
-        from .engine_v2 import EngineV2
-
-        engine_cls = EngineV2
-    app.state.engine = engine_cls(s, store or build_store(s), provider or build_provider(s))
+    app.state.engine = EngineV2(s, store or build_store(s), provider or build_provider(s))
     if s.async_turns:
         app.state.engine.invoker = build_invoker(s, app.state.engine)
     app.state.engine.analyse_invoker = build_analyse_invoker(s)
@@ -258,7 +254,7 @@ def handler(event, context):  # AWS Lambda entry point: app.main.handler
     if _is_scheduled_purge(event):
         from datetime import timedelta
 
-        engine: Engine = app.state.engine
+        engine: EngineV2 = app.state.engine
         removed = engine.purge_expired(lead=timedelta(minutes=engine.s.purge_interval_minutes))
         log.info("scheduled purge removed %d session(s)", len(removed))  # ids only, no content
         return {"purged": len(removed)}

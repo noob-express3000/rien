@@ -28,13 +28,21 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import llm  # noqa: E402
 import score  # noqa: E402
-from run import build_engine  # noqa: E402
+from run import build_engine as _build_engine_v2  # noqa: E402
 
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
 from app import safety, spend  # noqa: E402
 from app.engine_common import EngineError  # noqa: E402
 from app.models import ConsentIn  # noqa: E402
+
+
+def build_engine(engine: str):
+    """v1 was removed entirely (owner, 2026-11-24: "v1 goes... v2 stays"), so this script's original purpose, a
+    paired v1-vs-v2 comparison, no longer applies: every `engine` value now gets the same, only engine (v2). Kept
+    so --engines v2 (already a supported, documented mode) and any saved --engines v1 v2 invocation still run,
+    rather than crash; a "v1" column in the output will just be identical to the "v2" one, not a real baseline."""
+    return _build_engine_v2()
 
 OUT = ROOT / "docs" / "sim"
 SOURCES = ["eval-edge4-v2.json", "eval-baseline2-v1.json"]  # where the participant lines come from

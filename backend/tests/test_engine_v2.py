@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 
 def _chat(store, **kw):
     p = FakeProvider(**{"objective_after_turn": 1, **kw})
-    client = TestClient(create_app(make_settings(engine="v2"), store, p))
+    client = TestClient(create_app(make_settings(), store, p))
     s = Session(client)
     s.consent()
     return s, p

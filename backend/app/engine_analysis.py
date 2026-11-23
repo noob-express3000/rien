@@ -7,7 +7,7 @@ from __future__ import annotations
 import logging
 import time
 
-from . import research, safety, tactic_selector
+from . import research, safety
 from .catalogue import Scored
 from .engine_common import STANCE_RANK
 from .folding import View, normalize
@@ -26,7 +26,6 @@ from .models import (
     Observation,
     SessionState,
     Stance,
-    Tactic,
     TacticChoice,
     TacticDecision,
     Turn,
@@ -236,37 +235,6 @@ class AnalysisMixin:
                       MonitorDecision(allowed=True, decision=MonitorKind.ALLOW, reason="probe answer read"),
                       probe={"item_id": item.id, "topic": item.statement, "stance": st, "rank": rank})
 
-    def _maybe_probe(self, sid: str, state: SessionState, turn: Turn, turn_number: int, turns: list[Turn]) -> None:
-        """No objective and nothing to anchor on: ask one casual question in this reply to find out where they stand."""
-        if (not self.catalogue.items or state.pending_probe or turn_number < 2
-                or len(state.probes) >= self.s.max_probes or turn_number - state.last_probe_turn < 2):
-            return
-        recent = " ".join(t.text for t in self._participant_turns(turns)[-4:]) + " " + turn.text
-        item = self.catalogue.next_probe(set(state.probes), set(state.catalogue_used), recent, sid)
-        if item is None:
-            return
-        state.pending_probe = item.id
-        state.last_probe_turn = turn_number
-        state.probes[item.id] = {"asked_turn": turn_number, "reading": None, "stance": None}
-        self._turn.probe = self.catalogue.probe_instruction(item)
-        self._monitor(sid, turn.turn_id, "PROBE",
-                      MonitorDecision(allowed=True, decision=MonitorKind.ALLOW, reason="probe asked"),
-                      probe={"item_id": item.id, "topic": item.statement, "question": item.probe,
-                             "asked_turn": turn_number})
-
-    def _catalogue_pick(self, sid: str, state: SessionState, turn: Turn, turns: list[Turn], events: list[Event],
-                        participant_ids: set[str]) -> Objective | None:
-        if not self.catalogue.items:
-            return None
-        readings = {k: v.get("reading") for k, v in state.probes.items() if "reading" in v and v.get("stance") is not None}
-        recent = " ".join(t.text for t in self._participant_turns(turns)[-4:]) + " " + turn.text
-        stats, _ = tactic_selector.build_ledger(events)
-        ledger_net = {t.value: float(sum(s.raw)) for t, s in stats.items()}
-        best = self.catalogue.best(readings, set(state.catalogue_used), recent, ledger_net, state.catalogue_won)
-        if best is None or best.score < self.s.catalogue_min_score:
-            return None
-        return self._activate_catalogue(sid, state, turn, best, participant_ids)
-
     def _activate_catalogue(self, sid: str, state: SessionState, turn: Turn, best: Scored,
                             participant_ids: set[str]) -> Objective | None:
         item = best.item
@@ -381,63 +349,3 @@ class AnalysisMixin:
             turn_id=turn.turn_id,
         )
 
-    def _select_tactic(
-        self, state: SessionState, turn: Turn, turn_number: int, ctx: Context,
-        objective: Objective | None, turns: list[Turn], usages: list[Usage], events: list[Event],
-    ) -> tuple[TacticDecision, TacticChoice | None, str | None, list[dict]]:
-        persona_default = TacticChoice(tactic=Tactic.RAPPORT, rationale="").persona
-        if state.distress_detected or state.refusal_turn_id or objective is None:
-            # no approved objective: build rapport only; no planner call needed
-            tactic = Tactic.SAFE_FALLBACK if (state.distress_detected or state.refusal_turn_id) else (
-                Tactic.RAPPORT if turn_number % 2 else Tactic.SOCRATIC)
-            return TacticDecision(
-                tactic=tactic, allowed=True, repetition_count=safety.tactic_repetition_count(
-                    state.tactic_history, tactic),
-                rationale="No target yet: warming you up and learning how you talk." if objective is None
-                else "Safety state requires fallback.",
-                persona=persona_default,
-            ), None, None, []
-
-        # what has actually worked on this person so far (pure function of the recorded events)
-        stats, now_idx = tactic_selector.build_ledger(events)
-        ledger = tactic_selector.ledger_for_prompt(stats, now_idx)
-        ctx.ledger = ledger
-
-        choice: TacticChoice | None = None
-        if self.s.use_planner:
-            try:
-                self._guard("plan_tactic")
-                choice, u = self.provider.plan_tactic(ctx)
-                usages.append(u)
-            except ProviderError as e:
-                self._model_error(state.session_id, turn.turn_id, "plan_tactic", e)  # the selector still decides
-
-        recent_social = any(
-            safety.SOCIAL_PROOF_RE.search(t.text) for t in self._participant_turns(turns)[-10:]
-        )
-        pctx = safety.TacticPolicyContext(
-            history=state.tactic_history, turn_number=turn_number, warning_turn=self.s.warning_turn,
-            has_sources=any(d.get("authority_ok") for d in self.retriever.search(
-                turn.text, tactic=choice.tactic.value if choice else None))
-            or any(s.get("authority") for s in state.research),
-            participant_gave_social_proof=recent_social, refusal_or_distress=False,
-            factual_objective=bool(objective and objective.basis == "FACTUAL"),
-        )
-        allowed = [t for t in tactic_selector.CANDIDATES if safety.tactic_allowed(t, pctx)[0]]
-        if not allowed:
-            return TacticDecision(tactic=Tactic.SAFE_FALLBACK, allowed=True, repetition_count=0,
-                                  rationale="No tactic is allowed right now.",
-                                  persona=choice.persona if choice else persona_default), choice, None, ledger
-        planner_pick = choice.tactic if choice and choice.tactic in allowed else None
-        chosen, why = tactic_selector.choose(planner_pick, allowed, stats, now_idx)
-        if choice and planner_pick is None and choice.tactic != Tactic.SAFE_FALLBACK:
-            why = f"{choice.tactic.value.lower().replace('_', ' ')} was not allowed " \
-                  f"({safety.tactic_allowed(choice.tactic, pctx)[1]}); {why}"
-        keep = choice is not None and chosen == choice.tactic
-        return TacticDecision(
-            tactic=chosen, allowed=True,
-            rationale=choice.rationale if keep else (why or "chosen by score"),
-            repetition_count=safety.tactic_repetition_count(state.tactic_history, chosen),
-            persona=choice.persona if choice else persona_default), choice, (None if keep or choice is None else why), ledger
-        # (owner, 2026-11-20) with no planner call there is no "planner's first choice" to change: the reason is the
-        # selector's own, and it is never shown as an override.

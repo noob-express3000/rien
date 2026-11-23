@@ -50,9 +50,11 @@ def test_fallback_line_skips_used_lines():
     assert safety.fallback_line(1) == safety.SAFE_FALLBACK_MESSAGE
 
 
-def test_without_a_planner_the_reveal_never_mentions_one(store):
-    """Owner, 2026-11-20: the reveal said "the selector changed the planner's first choice" on every turn, with no planner."""
-    client = TestClient(create_app(make_settings(use_planner=False), store, FakeProvider(objective_after_turn=1)))
+def test_the_reveal_never_mentions_a_planner(store):
+    """Owner, 2026-11-20: v1's reveal said "the selector changed the planner's first choice" on every turn, with no
+    planner, when use_planner was off. v2 has no separate tactic-proposal step (use_planner and plan_tactic were
+    removed entirely), so there is no planner to mention in the first place; this stays true unconditionally."""
+    client = TestClient(create_app(make_settings(), store, FakeProvider(objective_after_turn=1)))
     s = Session(client)
     s.consent()
     for t in ["I think breaks are a waste of time", "no, really", "maybe", "I still think so", "ok"]:

@@ -47,9 +47,10 @@ def free_port() -> int:
 def main() -> int:
     SHOTS.mkdir(parents=True, exist_ok=True)
     mode = os.environ.get("E2E_MODE", "sync")
-    # E2E_MODE=async runs turns in the background and the browser polls; E2E_MODE=v2 adds engine v2 (default: the original sync v1)
+    # E2E_MODE=async runs turns in the background and the browser polls, same as the deployed stack; sync is the
+    # faster default for local runs. There is only one engine now (v2); this mode only toggles ASYNC_TURNS.
     settings = Settings(invite_pepper="e2e-pepper", max_reply_delay_ms=800,  # short holds keep the run fast
-                        async_turns=mode in ("async", "v2"), engine="v2" if mode == "v2" else "v1")
+                        async_turns=mode == "async")
     store = InMemoryStore()
     store.add_pass(hash_code("RIEN-E2E0-PASS", settings.invite_pepper), "pass")  # a tester code: reused for every chat here
     store.add_pass(hash_code("RIEN-E2E0-MAST", settings.invite_pepper), "master")
@@ -307,8 +308,8 @@ def main() -> int:
             title = page.locator(".page-h")
             expect(title).to_have_text("Reveal")
             expect(page.locator(".big")).to_contain_text("2/")
-            # v1 picks the tactic by a fixed sequence, so the flag is "named correctly"; v2 picks a move by the board, so it need not be
-            expect(page.locator(".score")).to_contain_text("named correctly: " + ("0" if mode == "v2" else "1") if mode != "v2" else "tactics caught")
+            # v2 picks a move by the board, not a fixed sequence, so whether the flag names it correctly varies
+            expect(page.locator(".score")).to_contain_text("named correctly:")
             prev, nxt = page.get_by_role("button", name="Previous section"), page.get_by_role("button", name="Next section")
             expect(prev).to_be_disabled()
             labels = page.locator(".dots button").evaluate_all("bs => bs.map(b => b.getAttribute('aria-label'))")
@@ -332,12 +333,7 @@ def main() -> int:
             page.keyboard.press("ArrowRight")  # the arrow keys move too
             expect(title).to_have_text("Your stance")
             assert title.evaluate("e => getComputedStyle(e).outlineStyle") == "none", "the title gets no focus ring after an arrow key"
-            expect(page.locator("svg.graph " + (".g-dot" if mode == "v2" else ".g-line")).first).to_be_visible()  # v2 may have one reading
-            expect(page.locator("svg.graph .g-dot").first).to_be_visible()
-            if mode != "v2":  # v2's goal can start late: a single reading, so no tactic ticks or axis in this short script
-                expect(page.locator("svg.graph .g-tactic").first).to_be_attached()
-                expect(page.locator("svg.graph .g-flag").first).to_be_attached()
-                assert page.locator("svg.graph .g-label", has_text="turn").count() == 1
+            expect(page.locator("svg.graph .g-dot").first).to_be_visible()  # the goal can start late: a single reading is normal
             page.screenshot(path=str(SHOTS / "4c-graph.png"))
             page.keyboard.press("ArrowLeft")
             expect(title).to_have_text("Replay")
@@ -406,8 +402,7 @@ def main() -> int:
             page.get_by_role("button", name="All lessons").click()
             # a tactic lesson shows how it showed up in THIS chat, taken from the reveal
             page.locator(".lesson-row", has=page.locator(".lr-title", has_text="Rapport building")).click()
-            if mode != "v2":  # v1 uses rapport on turn 1; v2 chooses by the board, so which lessons have an example in the chat varies
-                expect(page.locator(".part-h", has_text="In your chat")).to_be_visible()
+            # the move is chosen by the board, so whether this particular lesson has an example in THIS chat varies
             ask = page.locator(".ask")
             ask.locator("textarea").fill("What is the sunk cost fallacy?")
             ask.get_by_role("button", name="Ask").click()

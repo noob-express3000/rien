@@ -10,7 +10,7 @@ from app import reporting
 from app.main import create_app
 from app.models import EventType, Stance, StanceDraft
 from app.providers import FakeProvider
-from app.reveal_extras import STANCE_VALUE, TACTIC_NAMES, WITHHELD
+from app.reveal_extras import STANCE_VALUE, TACTIC_NAMES
 from conftest import Session, fresh_store, make_settings
 from fastapi.testclient import TestClient
 
@@ -163,10 +163,20 @@ def test_rewind_has_a_note_for_every_ai_turn_each_line_cited():
 
 
 def test_rewind_withholds_sensitive_text_instead_of_breaking_the_reveal():
+    # v1's injection point here was plan_tactic's model-controlled "rationale" text, shown raw in the rewind. v2
+    # removed that surface: its TacticDecision.rationale is always fixed move.does text from the knowledge base,
+    # never model output, so there is no live way to inject sensitive text through it any more. The TACTIC event's
+    # "angle" field (cand.point) is the closest remaining v2 surface for genuinely model-controlled text reaching
+    # the rewind, and it is still run through the SAME broad sensitive-attribute scan (reveal_extras._safe) this
+    # test is really checking, via the "no usable candidates" fallback (see EngineV2._pipeline).
     class Leaky(FakeProvider):
-        def plan_tactic(self, ctx):
-            choice, u = super().plan_tactic(ctx)
-            return choice.model_copy(update={"rationale": "They seem bipolar and unemployed."}), u
+        def analyze(self, ctx):
+            analysis, u = super().analyze(ctx)
+            return analysis.model_copy(update={"angle": "they seem bipolar and unemployed"}), u
+
+        def read_plan(self, ctx, board, shortlist, extras):
+            rp, u = super().read_plan(ctx, board, shortlist, extras)
+            return rp.model_copy(update={"candidates": []}), u
 
     app, store, provider, s = _setup(Leaky(objective_after_turn=1))
     for m in ["hello", "go on", "and?"]:
@@ -175,7 +185,7 @@ def test_rewind_withholds_sensitive_text_instead_of_breaking_the_reveal():
     r = s.get("/reveal")
     assert r.status_code == 200
     rewind = str(_section(r.json(), "rewind"))
-    assert "bipolar" not in rewind and WITHHELD in rewind
+    assert "bipolar" not in rewind and "unemployed" not in rewind
 
 
 def test_validator_rejects_uncited_or_unknown_case_note_lines():
@@ -201,13 +211,17 @@ def test_validator_rejects_uncited_or_unknown_case_note_lines():
 
 
 def test_stance_graph_matches_trace_and_shows_unclear_as_a_gap():
-    seq = iter([Stance.LEANING_DISAGREE, Stance.UNCLEAR, Stance.NEUTRAL, Stance.LEANING_AGREE])
+    # v2 calls analyze() TWICE per turn (once for the side notes-only future, once again inside read_plan's own
+    # delegation), unlike v1's single call, so a shared `iter(...)` sequence gets consumed out of step with real
+    # turns. Key the scripted stance off ctx.turn_number instead, so each turn gets the same stance regardless of
+    # how many times analyze() happens to run for it.
+    by_turn = {2: Stance.LEANING_DISAGREE, 3: Stance.UNCLEAR, 4: Stance.NEUTRAL, 5: Stance.LEANING_AGREE}
 
     class Scripted(FakeProvider):
         def analyze(self, ctx):
             a, u = super().analyze(ctx)
             if a.stance is not None:
-                a = a.model_copy(update={"stance": StanceDraft(stance=next(seq, Stance.LEANING_AGREE),
+                a = a.model_copy(update={"stance": StanceDraft(stance=by_turn.get(ctx.turn_number, Stance.LEANING_AGREE),
                                                                 evidence_turn_id=ctx.message.turn_id)})
             return a, u
 
@@ -268,5 +282,8 @@ def test_turn_numbers_match_the_chat_counter_everywhere():
     assert timeline[4].startswith("Turn 3 — you wrote")
     tactics = [c["text"] for c in _section(reveal, "tactics")["claims"]]
     assert tactics[0].startswith("After your turn 1,") and tactics[2].startswith("After your turn 3,")
-    assert "warming you up" in notes[0]["text"]
+    # v1's turn-1 rationale text was the fixed string "No target yet: warming you up and learning how you talk."
+    # (from the now-removed _select_tactic). v2 has no separate "no objective yet" rationale: the move it actually
+    # picked (move.does) is the rationale, whatever move scored best for an early, unopinionated turn.
+    assert notes[0]["text"]
     assert "conversing neutrally" not in str(reveal)

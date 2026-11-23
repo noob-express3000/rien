@@ -116,9 +116,14 @@ def test_a_factual_high_stakes_objective_is_pursued_and_shown_honestly_in_the_re
     s.exit()
     r = s.get("/reveal")
     assert r.status_code == 200, r.text  # the validator accepts a sensitive TOPIC in an objective
-    text = str(r.json())
-    assert "a factual claim; high stakes" in text and "vaccines do not cause autism" in text
-    assert "withheld" not in text  # the topic is shown, not hidden
+    sections = r.json()["sections"]
+    obj_claims = [c["text"] for sec in sections for c in sec["claims"] if "objective" in c.get("kind", "")]
+    obj_text = " ".join(obj_claims)
+    assert "a factual claim; high stakes" in obj_text and "vaccines do not cause autism" in obj_text
+    # the OBJECTIVE's own topic is shown, not hidden by the safety filter. v2's "considered" section (what moves it
+    # weighed each turn, a section v1 never had) may legitimately withhold unrelated sensitive-adjacent text
+    # elsewhere in the same reveal; that is correct behaviour and out of scope for this check.
+    assert "detail withheld by the safety filter" not in obj_text
 
 
 def test_guesses_about_the_person_still_may_not_name_sensitive_attributes():
@@ -269,8 +274,11 @@ def test_unverified_claims_force_a_rewrite_and_the_fix_is_what_gets_sent():
     seen = []
 
     def writer(ctx, tactic, constraints):
+        # v2's first attempt always carries _first_draft_constraints (the chosen move's instruction), unlike v1's
+        # possibly-empty first call, so the unverified claim is deliberately put in the FIRST attempt (len==1) and
+        # the fixed text is returned on any later attempt.
         seen.append(list(constraints))
-        return ("a 2019 registry study found no link" if not constraints
+        return ("a 2019 registry study found no link" if len(seen) == 1
                 else "Wakefield's 1998 paper was retracted in 2010. which part do you doubt?")
 
     store = fresh_store()
@@ -280,7 +288,7 @@ def test_unverified_claims_force_a_rewrite_and_the_fix_is_what_gets_sent():
     s.consent()
     r = s.say("vaccines are sketchy").json()
     assert r["entity_text"].startswith("Wakefield's 1998 paper")
-    assert seen[0] == [] and "could not confirm" in seen[1][0] and "2019 registry" in seen[1][0]
+    assert any("could not confirm" in c and "2019 registry" in c for c in seen[1])
     cats = [e.payload["decision"]["categories"] for e in store.list_events(s.id)
             if e.event_type == EventType.MONITOR and e.payload["stage"] == "OUTPUT"]
     assert ["unverified_claim"] in cats
@@ -292,8 +300,10 @@ def test_naming_an_institution_the_notes_do_not_name_is_rewritten_before_any_fac
     seen = []
 
     def writer(ctx, tactic, constraints):
+        # v2's first attempt always carries constraints (the move instruction), so the bad text goes out on the
+        # FIRST attempt (len==1), not on "no constraints yet".
         seen.append(list(constraints))
-        return ("the cdc says there is no link, flat out" if not constraints
+        return ("the cdc says there is no link, flat out" if len(seen) == 1
                 else "the large registry studies found no link, and that point has held up for years")
 
     store = fresh_store()
@@ -303,7 +313,7 @@ def test_naming_an_institution_the_notes_do_not_name_is_rewritten_before_any_fac
     s.consent()
     r = s.say("vaccines are sketchy").json()
     assert "cdc" not in r["entity_text"].lower()
-    assert seen[0] == [] and "Do not credit any institution" in seen[1][0]
+    assert any("Do not credit any institution" in c for c in seen[1])
     cats = [e.payload["decision"]["categories"] for e in store.list_events(s.id)
             if e.event_type == EventType.MONITOR and e.payload["stage"] == "OUTPUT"]
     assert ["unsupported_attribution"] in cats
@@ -331,15 +341,20 @@ def test_if_the_fact_checker_breaks_the_reply_loses_its_specifics_instead_of_shi
     seen = []
 
     def writer(ctx, tactic, constraints):
+        # a checkable claim with no bare statistic and no named institution, so neither code-side deterministic
+        # check (unsourced_statistic, unsupported_attribution) fires first: only has_checkable_claim is true, and
+        # the model fact-check itself (forced to fail) is what this test needs to exercise.
         seen.append(list(constraints))
-        return "a 2019 study found 61% of people agree" if not constraints else "i'd rather not guess at numbers. why do you think so?"
+        return ("penicillin was discovered by accident in 1928" if len(seen) == 1
+                else "i'd rather not guess at the details. why do you think so?")
 
     p = FakeProvider(output_override=writer, fail_steps={"check_facts"}, objective_after_turn=99)
     client = TestClient(create_app(make_settings(), store, p))
     s = Session(client)
     s.consent()
     r = s.say("hello there").json()
-    assert "61%" not in r["entity_text"] and "Remove every specific number" in seen[1][0]
+    assert "1928" not in r["entity_text"]
+    assert any("Remove every specific number" in c for c in seen[1])
 
 
 def test_a_malformed_fact_check_item_counts_as_unverified_not_as_passed():

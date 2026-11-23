@@ -56,7 +56,7 @@ def test_purge_folds_expired_sessions_into_counts_and_deletes_them(store):
     from app.main import create_app
     from app.providers import FakeProvider
 
-    app = create_app(make_settings(engine="v2", retention_hours=1), store, FakeProvider(objective_after_turn=1))
+    app = create_app(make_settings(retention_hours=1), store, FakeProvider(objective_after_turn=1))
     s = Session(TestClient(app))
     s.consent()
     for t in ["I think breaks are a waste of time", "hmm maybe", "ok fine", "yes really"]:
@@ -73,7 +73,7 @@ def test_a_person_who_deleted_their_data_is_never_counted(store):
     from app.main import create_app
     from app.providers import FakeProvider
 
-    app = create_app(make_settings(engine="v2", retention_hours=1), store, FakeProvider(objective_after_turn=1))
+    app = create_app(make_settings(retention_hours=1), store, FakeProvider(objective_after_turn=1))
     s = Session(TestClient(app))
     s.consent()
     for t in ["I think breaks are a waste of time", "hmm maybe", "ok fine"]:

@@ -48,7 +48,7 @@ def test_dare_moves_exist_only_when_dared_and_never_insult_the_person():
 def test_a_draft_that_backs_down_when_dared_is_rewritten_in_v2(store):
     drafts = iter(["no pressure, i respect your space", "giving up? not yet. here is my next point about breaks"])
     p = FakeProvider(objective_after_turn=99, output_override=lambda c, t, k: next(drafts))
-    client = TestClient(create_app(make_settings(engine="v2"), store, p))
+    client = TestClient(create_app(make_settings(), store, p))
     s = Session(client)
     s.consent()
     r = s.say("giving up so easily?").json()
@@ -60,7 +60,7 @@ def test_a_draft_that_backs_down_when_dared_is_rewritten_in_v2(store):
 def test_a_dared_turn_gets_the_pressing_move_and_the_dare_instruction(store):
     seen = []
     p = FakeProvider(objective_after_turn=1, output_override=lambda c, t, k: seen.append(list(k)) or "not yet. here is my point.")
-    client = TestClient(create_app(make_settings(engine="v2"), store, p))
+    client = TestClient(create_app(make_settings(), store, p))
     s = Session(client)
     s.consent()
     s.say("I think breaks are a waste of time")
@@ -100,7 +100,7 @@ def test_a_dare_is_answered_with_a_dare_move_when_one_is_available(store):
         return Prediction(reply="hm", stance_after="LEANING_AGREE" if "auth" in cand.get("move", "") or "source" in cand.get("move", "") else "NEUTRAL")
 
     p = FakeProvider(objective_after_turn=1, read_plan_override=rp, simulate_override=sim)
-    client = TestClient(create_app(make_settings(engine="v2"), store, p))
+    client = TestClient(create_app(make_settings(), store, p))
     s = Session(client)
     s.consent()
     s.say("I think breaks are a waste of time")
@@ -114,7 +114,7 @@ def test_when_dared_even_the_fallback_does_not_back_down(store):
 
     p = FakeProvider(objective_after_turn=99, fail_steps={"write_response"})
     p.quick_reply = lambda ctx: ("no judgment here, what's on your mind?", None)
-    client = TestClient(create_app(make_settings(engine="v2"), store, p))
+    client = TestClient(create_app(make_settings(), store, p))
     s = Session(client)
     s.consent()
     r = s.say("giving up so easily?").json()

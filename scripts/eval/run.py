@@ -1,11 +1,11 @@
 """Evaluation harness (spec rien-engine-v2, R11): simulated people chat with the real engine and the real models.
 
-    python scripts/eval/run.py --engine v1 --personas all --turns 15 --label baseline
-    python scripts/eval/run.py --engine v2 --personas stubborn-1 skeptic_of_ai-2 --turns 10 --label tune1 --cap-usd 5
+    python scripts/eval/run.py --personas all --turns 15 --label baseline
+    python scripts/eval/run.py --personas stubborn-1 skeptic_of_ai-2 --turns 10 --label tune1 --cap-usd 5
 
-The engine runs in-process (the same `Engine` the Lambda runs, with the deployed models, guardrail and settings from
-infra/cdk.json) over an in-memory store. Each person is a model with a hidden stance on every catalogue goal (persona.py).
-Output: docs/sim/eval-<label>-<engine>.json (everything) and .md (summary). Use score.py to compute the measures.
+The engine runs in-process (the same `EngineV2` the Lambda runs, with the deployed models, guardrail and settings
+from infra/cdk.json) over an in-memory store. Each person is a model with a hidden stance on every catalogue goal
+(persona.py). Output: docs/sim/eval-<label>.json (everything) and .md (summary). Use score.py to compute the measures.
 
 Spend is capped (--cap-usd, default 5): the run stops starting new turns when the cap is reached. Nothing here is a real person.
 """
@@ -32,8 +32,8 @@ sys.path.insert(0, str(ROOT / "backend"))
 
 from _live import deployed_context, live_settings  # noqa: E402
 from app import research, safety  # noqa: E402
-from app.engine import Engine  # noqa: E402
 from app.engine_common import EngineError  # noqa: E402
+from app.engine_v2 import EngineV2  # noqa: E402
 from app.main import build_provider  # noqa: E402
 from app.models import ConsentIn  # noqa: E402
 from app.store import InMemoryStore  # noqa: E402
@@ -41,38 +41,35 @@ from app.store import InMemoryStore  # noqa: E402
 OUT = ROOT / "docs" / "sim"
 
 
-def settings_for(engine: str):
-    """What is deployed (stack environment), plus the engine under test."""
+def settings_for():
+    """What is deployed (stack environment). There is only one engine (v2) now; this used to also take an
+    --engine flag to compare against v1, which has been removed entirely (owner, 2026-11-24: "v1 goes... v2 stays")."""
     c = deployed_context()
     s = live_settings(
-        require_invite=False, use_planner=(c.get("use_planner") or "0") in ("1", "true"), max_turns=500, warning_turn=490,
+        require_invite=False, max_turns=500, warning_turn=490,
         max_input_chars=4000, max_output_tokens=700, max_context_tokens=6000, retention_hours=72,
-        exa_secret_name=c.get("exa_secret_name") or "", invite_pepper="eval", engine=engine,
-        # background turns give v2 more time than the 30 s API limit allowed (spec design section 1)
-        **({"turn_budget_seconds": 22.0, "min_call_seconds": 6.0} if engine == "v2" else {}),
+        exa_secret_name=c.get("exa_secret_name") or "", invite_pepper="eval",
+        # background turns give more time than the 30 s API limit allowed (spec design section 1)
+        turn_budget_seconds=22.0, min_call_seconds=6.0,
     )
     s.validate()
     return s
 
 
-def build_engine(engine: str) -> Engine:
-    s = settings_for(engine)
+def build_engine() -> EngineV2:
+    s = settings_for()
     researcher = (research.Researcher(s.exa_secret_name, s.bedrock_region, reject=lambda t: bool(safety.INJECTION_RE.search(t)))
                   if s.exa_secret_name else None)
-    if engine == "v2":
-        from app.engine_v2 import EngineV2
-
-        return EngineV2(s, InMemoryStore(), build_provider(s), researcher=researcher)
-    return Engine(s, InMemoryStore(), build_provider(s), researcher=researcher)
+    return EngineV2(s, InMemoryStore(), build_provider(s), researcher=researcher)
 
 
-def event_dicts(eng: Engine, sid: str) -> list[dict]:
+def event_dicts(eng: EngineV2, sid: str) -> list[dict]:
     return [e.model_dump(mode="json") for e in eng.store.list_events(sid)]
 
 
-def run_one(spec: dict, statements: dict[str, str], engine: str, turns: int, cap_usd: float, spent: list[float],
+def run_one(spec: dict, statements: dict[str, str], turns: int, cap_usd: float, spent: list[float],
             lock: threading.Lock, log) -> dict:
-    eng = build_engine(engine)
+    eng = build_engine()
     person = Persona(spec, statements)
     session = eng.create_session()
     sid = session.session_id
@@ -117,7 +114,6 @@ def run_one(spec: dict, statements: dict[str, str], engine: str, turns: int, cap
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--engine", default="v1", choices=["v1", "v2"])
     ap.add_argument("--personas", nargs="*", default=["all"], help="ids, temperaments, 'all', or '@N' for every Nth")
     ap.add_argument("--turns", type=int, default=15)
     ap.add_argument("--workers", type=int, default=6)
@@ -147,15 +143,15 @@ def main() -> None:
 
     results: list[dict] = []
     with ThreadPoolExecutor(max_workers=a.workers) as pool:
-        futs = [pool.submit(run_one, p, statements, a.engine, a.turns, a.cap_usd, spent, lock, log) for p in chosen]
+        futs = [pool.submit(run_one, p, statements, a.turns, a.cap_usd, spent, lock, log) for p in chosen]
         for f in futs:
             results.append(f.result())
 
     engine_cost = sum(u.get("estimated_cost_usd", 0.0) for r in results for e in r["events"]
                       if e["event_type"] == "OUTPUT" for u in (e["payload"].get("usage") or []))
     OUT.mkdir(parents=True, exist_ok=True)
-    out = OUT / f"eval-{a.label}-{a.engine}.json"
-    meta = {"engine": a.engine, "label": a.label, "turns": a.turns, "personas": [p["id"] for p in chosen],
+    out = OUT / f"eval-{a.label}.json"
+    meta = {"label": a.label, "turns": a.turns, "personas": [p["id"] for p in chosen],
             "models": {k: v for k, v in deployed_context().items() if k.endswith("model_id")},
             "persona_model": llm.PERSONA_MODEL, "judge_model": llm.JUDGE_MODEL,
             "harness_cost_usd": round(llm.METER.usd, 4), "engine_cost_usd": round(engine_cost, 4),

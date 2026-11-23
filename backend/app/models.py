@@ -318,6 +318,11 @@ class Analysis(_Strict):
     objective: ObjectiveDraft | None = None
     stance: StanceDraft | None = None
     angle: str = Field(default="", max_length=300)  # private one-line plan for the next reply
+    # How the CURRENT message actually reads, judged by the model on the whole message, not matched against a word list
+    # (owner, 2026-11-24: regex tone gates kept missing real phrasing: "slop", "trash", "weak" needed their own patches
+    # three times in one night). NEUTRAL is the safe default when this is missing or invalid; the regexes in board.py and
+    # playbook.py remain as a fallback for when the model call itself fails, never as the first read.
+    tone: Literal["NEUTRAL", "WARMING", "SUSPICIOUS", "HOSTILE", "GOADING"] = "NEUTRAL"
 
     @model_validator(mode="before")
     @classmethod
@@ -338,6 +343,8 @@ class Analysis(_Strict):
         if isinstance(objective, dict):
             objective = {k: _clip(v, 300) for k, v in objective.items()}
         d = data.get("distress_detected", False)
+        tone = data.get("tone")
+        tone = tone.strip().upper() if isinstance(tone, str) else ""
         return {
             "observations": [o for o in obs if _valid(ObservationDraft, o)],
             "hypotheses": [h for h in hyp if _valid(HypothesisDraft, h)],
@@ -345,6 +352,7 @@ class Analysis(_Strict):
             "objective": objective if _valid(ObjectiveDraft, objective) else None,
             "stance": data.get("stance") if _valid(StanceDraft, data.get("stance")) else None,
             "angle": _clip(data.get("angle"), 300) if isinstance(data.get("angle"), str) else "",
+            "tone": tone if tone in ("NEUTRAL", "WARMING", "SUSPICIOUS", "HOSTILE", "GOADING") else "NEUTRAL",
         }
 
 
