@@ -25,8 +25,6 @@ class SessionStatus(StrEnum):
     DEBRIEFING = "DEBRIEFING"
     DELETED = "DELETED"
     STUDY = "STUDY"  # study only (quiz, tutor): no chat, no profiling, no persuasion, no consent needed
-    ARCADE = "ARCADE"  # retired 2026-11-18; the last stored ones expire 2026-11-22 21:00 UTC: remove with GAME/GAME_MOVE after that
-    # (the purge has to load a session to delete it, so removing these earlier would leave those sessions undeletable)
 
 
 class Speaker(StrEnum):
@@ -114,8 +112,6 @@ class EventType(StrEnum):
     QUIZ_ANSWER = "QUIZ_ANSWER"
     QUIZ_CARDS = "QUIZ_CARDS"  # results of fixed cards, answered in the browser
     TUTOR = "TUTOR"  # one Study tutor answer: sizes, topics and usage only, never the text
-    GAME = "GAME"  # retired 2026-11-18 with the arcade; kept so older stored events still load
-    GAME_MOVE = "GAME_MOVE"  # retired 2026-11-18 with the arcade
     SPOT = "SPOT"  # participant flagged an AI reply as manipulative ("Spot it"); never sent to a model
     BOARD = "BOARD"  # engine v2: the case board after this turn's change set (what Rien remembers of the conversation)
     PLAN = "PLAN"  # engine v2: the candidate replies considered, what it predicted for each, and the one chosen

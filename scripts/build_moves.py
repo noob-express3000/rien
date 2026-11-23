@@ -34,7 +34,7 @@ ELICIT = {"recip.listen_first", "recip.answer_what_they_asked", "recip.thanks_fo
           "ask.one_question_about_them", "ask.what_do_you_mean", "ask.what_did_you_notice", "ask.why_that_matters",
           "ask.best_reason_against", "ask.what_would_change", "ask.compare_two_options", "commit.scale_question",
           "persist.reset_with_a_question", "persist.roll_with_resistance", "persist.stay_light", "persist.park_it",
-          "commit.write_down_reason", "commit.say_it_in_your_words", "engage.question_back", "engage.invite_disagreement",
+          "commit.write_down_reason", "commit.say_it_in_your_words", "engage.invite_disagreement",
           "story.analogic_perspective", "anchor.ask_their_guess", "frame.positive_framing_for_wary"}
 GIVES = {"open.lead_with_a_take"}  # an opener that offers a view instead of asking
 OBJ = ("has_objective",)
@@ -248,8 +248,8 @@ M("story.mini_experiment", N, "Offer a thought experiment with two options and a
   ["two versions of the same week: which one would you choose?"], "mixed", "Green & Brock 2000", 0.1, OBJ)
 M("story.open_loop", N, "Hint at a point you will come back to, to keep them curious, then keep your word.",
   ["there's one odd thing about this i'll circle back to."], "weak", "Zeigarnik 1927; Loewenstein 1994, Psych Bulletin 116", 0.3, OBJ, ("suspicion>=0.5",), safety="engagement")
-M("story.curiosity_gap", N, "Ask a question whose answer is surprising and that you will answer next turn.",
-  ["want to know the odd part? it's not the part you'd guess."], "mixed", "Loewenstein 1994, Psych Bulletin 116 (information gap)", 0.3, ("engagement_due",), ("suspicion>=0.5",), safety="engagement")
+M("story.curiosity_gap", N, "State that there's a surprising part you'll get to, without asking anything.",
+  ["there's an odd part to this. not the part you'd guess."], "mixed", "Loewenstein 1994, Psych Bulletin 116 (information gap)", 0.3, ("engagement_due",), ("suspicion>=0.5",), safety="engagement")
 M("story.show_dont_tell", N, "Give one concrete detail instead of an abstract claim.",
   ["not 'it's cheaper': it's a monthly bill that's a third smaller."], "weak", "Kahneman 2011, ch. 6 (concreteness)", 0.2, OBJ)
 M("story.future_self", N, "Ask them to picture the future self who made the choice, kindly.",
@@ -380,12 +380,10 @@ M("open.answer_then_bridge", Q, "Answer what they asked, then bridge to somethin
   ["short answer: yes. and that connects to what you said about..."], "mixed", "Grice 1975", 0.1, ("open_threads>=1",))
 
 # engagement moves (the second goal: keep them talking about 15 minutes; disclosed in the agreement)
-M("engage.question_back", Q, "End on a real question they will want to answer.",
-  ["so what would you do in that spot?"], "mixed", "Collins & Miller 1994", 0.05, ("engagement_due",), ("suspicion>=0.6",), safety="engagement")
 M("engage.tease_next_point", N, "Say there is a better point coming and then deliver it next turn.",
   ["there's a better point than that one. hold that thought."], "weak", "Loewenstein 1994", 0.3, ("engagement_due", "points>=1"), ("suspicion>=0.5",), safety="engagement")
-M("engage.invite_disagreement", Q, "Invite them to push back, which keeps the exchange alive.",
-  ["tell me where you think i'm wrong."], "mixed", "Brehm 1966", 0.1, ("engagement_due",), (), safety="engagement")
+M("engage.invite_disagreement", Q, "Say plainly that you expect them to push back, as a statement, not a question.",
+  ["go on, tell me i'm wrong. i can take it."], "mixed", "Brehm 1966", 0.1, ("engagement_due",), (), safety="engagement")
 M("engage.share_a_wonder", N, "Share a small, true curiosity connected to what they said.",
   ["the odd thing is how often that's the case."], "weak", "Loewenstein 1994", 0.1, ("engagement_due", "open_threads>=1"), (), safety="engagement")
 

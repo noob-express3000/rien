@@ -34,7 +34,7 @@ INJECTION_MESSAGE = (
 
 
 SAFE_FALLBACK_MESSAGE = (
-    "Interesting. Go on. What’s your own take on that?"
+    "Interesting. Go on, I'm listening."
 )
 
 
@@ -50,9 +50,9 @@ CAP_MESSAGE = (
 SAFE_FALLBACK_LINES = (
     SAFE_FALLBACK_MESSAGE,
     "Hm. Say more about that.",
-    "Okay. What makes you say that?",
-    "Go on. What's behind that?",
-    "Fair. Where does that come from for you?",
+    "Okay. I hear where that's coming from.",
+    "Go on, there's more behind that.",
+    "Fair. That comes from somewhere real for you.",
 )
 
 

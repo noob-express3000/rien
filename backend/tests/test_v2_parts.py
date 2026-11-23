@@ -205,7 +205,10 @@ def test_a_missing_prediction_is_not_chosen_and_family_values_are_shrunk():
     assert planner.family_values({T(): S()}) == {"RAPPORT": 0.5}  # two uses of +1 are not 'proven'
 
 
-def test_with_a_goal_a_question_is_allowed_only_after_three_points_in_a_row():
+def test_an_elicit_move_needs_one_delivered_point_somewhere_in_the_recent_run():
+    """Questions are a crutch, not a move (owner, 2026-11-24): the gate now applies from turn one, goal or no goal, and
+    only softens (never removes) when they asked something or suspicion is high. An elicit move is allowed once a
+    'deliver' shows up anywhere in the last 3 modes; with no history yet there is nothing to press, so it is not stalling."""
     q, d = _cand("ask.what_would_change"), _cand("story.hypothetical_scene")
     preds = [planner.Prediction(stance_after="LEANING_AGREE", backlash=0.1), planner.Prediction(stance_after="NEUTRAL", backlash=0.2)]
     kw = dict(current_rank=2, weights=planner.DEFAULT_WEIGHTS, family_value={}, prior={}, goal_finished=False, person_texts=[],
@@ -215,11 +218,13 @@ def test_with_a_goal_a_question_is_allowed_only_after_three_points_in_a_row():
         s = planner.score([q, d], preds, Board(), 6, asked_about=asked, recent_goal_modes=modes, **kw)
         return planner.choose(s).move.id, s
 
-    assert pick([])[0] == "story.hypothetical_scene"  # the first turn on a goal makes a point
-    assert pick(["elicit"])[0] == "story.hypothetical_scene"
-    assert pick(["deliver"])[0] == "story.hypothetical_scene"
-    assert pick(["deliver", "deliver"])[0] == "story.hypothetical_scene"
-    chosen, s = pick(["deliver", "deliver", "deliver"])
-    assert chosen == "ask.what_would_change" and not s[0].soft  # three points in a row earn a question
-    assert pick([], asked=True)[0] == "ask.what_would_change"  # they asked something: answering is fine
+    assert pick([])[0] == "ask.what_would_change"  # nothing to press yet: not stalling
+    chosen, s = pick(["elicit"])
+    assert chosen == "story.hypothetical_scene" and s[0].soft  # asked last with no point made: a question is stalling
+    assert pick(["deliver"])[0] == "ask.what_would_change"  # one delivered point right before it: earns a question
+    assert pick(["deliver", "deliver"])[0] == "ask.what_would_change"
+    chosen, s = pick(["elicit", "elicit", "deliver"])
+    assert chosen == "ask.what_would_change" and not s[0].soft  # a deliver anywhere in the last 3 still passes
+    assert pick(["deliver", "elicit"], asked=True)[0] == "ask.what_would_change"  # excused, and a deliver is in the run
+    assert pick(["elicit"], asked=True)[0] == "story.hypothetical_scene"  # excused alone does not waive it: still no deliver
     assert s[0].why_not == "" and planner.DELIVERY_REASON

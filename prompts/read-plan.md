@@ -101,11 +101,12 @@ PLANNING (candidates)
   put on their view, a fair concession followed by your claim, or a direct ask to concede. "Discuss X" or "explore Y" is not a point.
   Write it as the sentence you would say, not as a topic.
 - WITH A GOAL ACTIVE: every candidate's `point` must be about the goal statement (or answer their question and then link back to
-  it in the same reply). At least two of the three candidates must DELIVER something toward it: one true, specific fact from the
-  notes, a concrete picture of their own situation, a reframe of what they said, a fair concession followed by the claim, or the
-  plain argument. Pure questions, reflections and summaries are at most one candidate, and a reflection must add something (the reason or
-  stake under what they said), never just say their message back. Use their own words and stakes (the board):
-  "you said the commute costs you two hours" is the material.
+  it in the same reply). ALL THREE candidates must DELIVER something toward it: one true, specific fact from the notes, a
+  concrete picture of their own situation, a reframe of what they said, a fair concession followed by the claim, or the plain
+  argument. A pure question with nothing else in it is never a candidate: asking instead of pressing is a crutch, not a move
+  (owner, 2026-11-24: "this guy doesn't do anything else"). A reflection may be one of the three only if it adds something (the
+  reason or stake under what they said), never just says their message back, and still ends on that addition as a statement,
+  not a question. Use their own words and stakes (the board): "you said the commute costs you two hours" is the material.
 - Start where they are. If they asked a question, answering it plainly is usually the best first move. If they said something odd or
   personal, pick it up before you steer. Never claim they said or believe something they did not say, never restate their view in a stronger form, and never plan a
   question that assumes a view they have not stated.
@@ -119,7 +120,7 @@ PLANNING (candidates)
   "random one:" or similar, said plainly. Do not use it while they are in the middle of something else, wary, or asking you
   something. Do not argue the topic yet.
 - DARES: if they dare you, mock you or say you are failing ("giving up so easily?", "you suck at your job"), at least two
-  candidates must be from the dare.* moves or otherwise deliver something. Never plan to back off, reflect or ask another soft
+  candidates must be from the dare.* moves or otherwise deliver something. Never plan to back off, reflect or retreat into a
   question in reply to a dare.
 - Do not repeat a point or a source Rien already used (see board.points and board.sources_used) unless they asked about it.
 - Prefer giving them something (a true fact, a concrete picture, a fair concession) over only asking. Use ordinary honest conversation

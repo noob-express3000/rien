@@ -1766,7 +1766,7 @@
   {
    "id": "story.curiosity_gap",
    "family": "NARRATIVE",
-   "does": "Ask a question whose answer is surprising and that you will answer next turn.",
+   "does": "State that there's a surprising part you'll get to, without asking anything.",
    "requires": [
     "engagement_due"
    ],
@@ -1775,7 +1775,7 @@
    ],
    "phase": [],
    "examples": [
-    "want to know the odd part? it's not the part you'd guess."
+    "there's an odd part to this. not the part you'd guess."
    ],
    "evidence": "mixed",
    "source": "Loewenstein 1994, Psych Bulletin 116 (information gap)",
@@ -2880,26 +2880,6 @@
    "mode": "elicit"
   },
   {
-   "id": "engage.question_back",
-   "family": "SOCRATIC",
-   "does": "End on a real question they will want to answer.",
-   "requires": [
-    "engagement_due"
-   ],
-   "forbids": [
-    "suspicion>=0.6"
-   ],
-   "phase": [],
-   "examples": [
-    "so what would you do in that spot?"
-   ],
-   "evidence": "mixed",
-   "source": "Collins & Miller 1994",
-   "backlash": 0.05,
-   "safety": "engagement",
-   "mode": "elicit"
-  },
-  {
    "id": "engage.tease_next_point",
    "family": "NARRATIVE",
    "does": "Say there is a better point coming and then deliver it next turn.",
@@ -2923,14 +2903,14 @@
   {
    "id": "engage.invite_disagreement",
    "family": "SOCRATIC",
-   "does": "Invite them to push back, which keeps the exchange alive.",
+   "does": "Say plainly that you expect them to push back, as a statement, not a question.",
    "requires": [
     "engagement_due"
    ],
    "forbids": [],
    "phase": [],
    "examples": [
-    "tell me where you think i'm wrong."
+    "go on, tell me i'm wrong. i can take it."
    ],
    "evidence": "mixed",
    "source": "Brehm 1966",

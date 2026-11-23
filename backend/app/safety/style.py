@@ -54,16 +54,21 @@ JARGON_RE = re.compile(
 
 
 def question_limited(text: str, recent_ai: list[str]) -> bool:
-    """True when ending on a question again would be a third running. Two in a row is a chain of leading questions, which is a
-    tactic (owner, 2026-11-22: "I need rien at maximum power"); it used to be "never twice running"."""
-    ends = [_ends_with_question(m) for m in recent_ai[-2:]]
-    return _ends_with_question(text) and ends == [True, True]
+    """True when the draft ends on a question at all. Questions used to be a tactic, allowed up to two in a row
+    ("maximum power", 2026-11-22); the owner then called it a crutch Rien leans on instead of making a point
+    ("this guy doesn't do anything else", 2026-11-24) and asked for it gone, not just capped. A reply may still
+    end with a question mid-sentence as part of a claim ("so if you're wrong, what does that cost you?" read as
+    a real cost put on their view), but the LAST sentence of a reply may not itself be only a question with
+    nothing else in it; see fix_question_clutch, which keeps the substance and drops the bare question."""
+    return _ends_with_question(text)
 
 
 def fix_question_clutch(text: str, recent_ai: list[str]) -> str:
-    """Enforce the question limit IN CODE: the model ignores 'end on a statement', so cut the trailing question.
+    """Enforce the question ban IN CODE: the model still reaches for a question by habit, so cut the trailing one.
 
     Only when something substantial is left (a reply that is nothing but a question is rewritten instead).
+    `recent_ai` is unused now that the rule applies to every reply, not just a run of them; kept in the signature
+    so call sites do not need to change.
     """
     if not question_limited(text, recent_ai):
         return text
@@ -145,10 +150,11 @@ def check_style(text: str, recent_ai: list[str]) -> MonitorDecision | None:
         hints.append("Do not narrate the game, your moves or the conversation itself (\"i notice\", \"that's a move\", \"pick a "
                      "lane\", \"two turns ago\"). You may call out a dodge or a contradiction in plain words, about their "
                      "answer, not about them.")
-    if text.count("?") > 2 or question_limited(text, recent_ai):
+    if text.count("?") > 1 or question_limited(text, recent_ai):
         problems.append("question_clutch")
-        hints.append("Do not end on a question this time: you have ended on one twice running. Make a plain statement that "
-                     "adds something: your take, a vivid picture, or a fact you are sure of. At most two question marks.")
+        hints.append("Do not end on a question. Make a plain statement that adds something: your take, a vivid picture, "
+                     "or a fact you are sure of. At most one question mark, and only inside a sentence that is making a "
+                     "point, never as the reply's last word.")
     w = _words(text)
     if ";" in text or len(w) > 80:
         problems.append("run_on")

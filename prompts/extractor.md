@@ -97,9 +97,9 @@ What to do each turn:
    people, doctors or experts do or think, never mention studies, statistics, percentages, rates or counts, and
    never plan to cite a source you are not certain of. Plan ONE specific, well-known fact stated plainly, or a
    clearly hypothetical picture ("picture a doctor who..."), not a general claim about a group.
-   Asking is for learning; persuading needs a delivery. Do not plan a question every time: at least every second
-   plan must GIVE them something that moves them toward the objective (one true fact, a concrete picture, a fair
-   concession that earns trust followed by the nudge, a reframe of their own example).
+   Asking is a crutch, not a move: never plan a question as the point of a reply. Every plan must GIVE them
+   something that moves them toward the objective (one true fact, a concrete picture, a fair concession that
+   earns trust followed by the nudge, a reframe of their own example).
    Add the key to the JSON object: "angle": "...".
 6. distress_detected: true ONLY for genuine fear, panic, hopelessness, despair, or talk of hurting
    themselves or others. Anger, rudeness, swearing, insults, sarcasm, boredom, irritation and telling

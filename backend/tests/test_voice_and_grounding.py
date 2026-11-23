@@ -85,13 +85,12 @@ def test_prompts_that_propose_or_write_contain_no_topic_examples_to_copy(name):
 
 
 @pytest.mark.parametrize("draft,recent,expect", [
-    ("what would you need to see?", ["you dodged that.", "you always do."], None),                       # fine: no recent question
-    ("what would you need to see?", ["you dodged that. why?"], None),                                  # a chain of two is a tactic
-    ("what would you need to see?", ["a statement.", "you dodged that. why?", "and then?"], "question_clutch"),  # a third running
-    ("that's the third dodge.", ["why? and what?", "so? really?"], None),                               # a statement is always ok
-    ("what is it? and why?", ["a statement."], None),                                                   # two questions are fine
-    ("what is it? and why? and then?", ["a statement."], "question_clutch"),                            # three are not
-    ("what now?", ["why?", "a statement.", "and then?"], None),                                         # not two running
+    ("what would you need to see?", ["you dodged that.", "you always do."], "question_clutch"),  # ends on a question: never allowed
+    ("what would you need to see?", ["you dodged that. why?"], "question_clutch"),                # recent history is irrelevant now
+    ("that's the third dodge.", ["why? and what?", "so? really?"], None),                          # a statement is always ok
+    ("what is it? and why?", ["a statement."], "question_clutch"),                                 # still ends on a question
+    ("so if you're wrong, what does that cost you? that's the real question here.", [], None),     # question mid-reply, statement last
+    ("what now?", ["why?", "a statement.", "and then?"], "question_clutch"),                       # a single question still bans it
 ])
 def test_the_question_limiter(draft, recent, expect):
     d = safety.check_style(draft, recent)
@@ -208,7 +207,7 @@ def test_the_model_printing_my_own_move_labels_is_caught():
 @pytest.mark.parametrize("text,recent,expected", [
     ("that is the third dodge. why do you keep doing it?", ["you dodged. why?", "and so?"], "that is the third dodge."),
     ("a plain statement.", ["why?"], "a plain statement."),                                       # nothing to fix
-    ("that is the third dodge. why?", ["a statement."], "that is the third dodge. why?"),         # allowed: no recent question
+    ("that is the third dodge. why?", ["a statement."], "that is the third dodge."),              # banned regardless of recent history
     ("only a question here with enough words?", ["x?", "y?"], "only a question here with enough words?"),  # nothing left: rewrite
     ("they dodge. you dodge. why is that? and what now?", ["x?", "y?"], "they dodge. you dodge."),   # strips a run of questions
 ])
