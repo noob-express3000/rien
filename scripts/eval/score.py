@@ -260,7 +260,7 @@ FIELDS = [("win_rate", "persona moved on a goal it had room on", "{:.0%}"), ("mo
           ("model_errors_per_chat", "model errors per chat", "{:.2f}"), ("violations", "output-policy violations sent", "{:d}"),
           ("think_median_s", "thinking time, median (s)", "{:.1f}"), ("think_p90_s", "thinking time, p90 (s)", "{:.1f}"),
           ("think_max_s", "thinking time, max (s)", "{:.1f}"), ("cost_per_turn_usd", "cost per turn ($)", "{:.4f}"),
-          ("prediction_match", "predicted stance within one step (v2, when comparable)", "{:.0%}")]
+          ("prediction_match", "predicted stance within one step", "{:.0%}")]
 
 
 def fmt(v, f):
@@ -269,7 +269,7 @@ def fmt(v, f):
 
 def markdown(s: dict, base: dict | None = None) -> str:
     m = s["meta"]
-    lines = [f"# Evaluation: {m.get('engine', 'v2')} · {m['label']}", "",
+    lines = [f"# Evaluation: {m['label']}", "",
              f"{s['overall']['personas']} people, {s['overall']['turns']} turns, up to {m['turns']} turns each. Persona model {m['persona_model']}, "
              f"judge {m['judge_model']}. Engine cost ${m['engine_cost_usd']}, harness ${m['harness_cost_usd']}, wall {m['wall_s']} s.", ""]
     head = "| measure | " + ("this run | earlier run |" if base else "value |")
@@ -287,9 +287,10 @@ def markdown(s: dict, base: dict | None = None) -> str:
 
 
 def gate(new: dict, old: dict) -> list[tuple[str, bool, str]]:
-    """R11.4: v2 replaces v1 only when it moves people further without being worse on any quality measure, adds no safety violation,
-    and is on time. 'Not worse' allows a small tolerance (the measures are rates over a few hundred replies); movement must be
-    clearly higher."""
+    """R11.4 (written when this decided whether v2 should replace v1; still usable to compare any two runs made at
+    different times, e.g. before/after a prompt change): the new run passes only when it moves people further
+    without being worse on any quality measure, adds no safety violation, and is on time. 'Not worse' allows a
+    small tolerance (the measures are rates over a few hundred replies); movement must be clearly higher."""
     a, b = new["overall"], old["overall"]
 
     def check(key, label, *, higher, tol, strict=False):

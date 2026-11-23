@@ -5,9 +5,12 @@
   `FakeProvider`/`InMemoryStore` for tests and local demo; `MantleProvider` (bedrock-mantle, what is deployed) or
   `BedrockProvider`, with `DynamoS3Store`, for AWS. The models are NOT Claude or Nova (quota 0 in this account); the
   deployed ones are pinned in `infra/cdk.json`.
-- Where things live: `engine.py` (core and the per-turn pipeline), `engine_analysis.py` (record, objective, tactic),
-  `engine_reply.py` (write, check, repair, fall back), `safety/` (deterministic policy, import as `from app import safety`),
-  `catalogue.py` (vetted objectives, probes, scoring), `reveal_sections.py` (one function per reveal section).
+- Where things live: `engine.py` (shared session/consent/exit/reveal plumbing; no longer the turn pipeline), `engine_v2.py`
+  (the only engine now; the per-turn pipeline, the case board, the move shortlist, two drafts), `engine_analysis.py` (record,
+  objective, tactic), `engine_reply.py` (write, check, repair, fall back), `safety/` (deterministic policy, import as
+  `from app import safety`), `catalogue.py` (vetted objectives, probes, scoring), `reveal_sections.py`/`reveal_v2.py`
+  (one function per reveal section). There used to be a v1/v2 engine switch (`ENGINE=v1|v2`); v1 was removed entirely
+  (2026-11-24), so `EngineV2` is always what `create_app` builds.
 - Frontend: Vite + vanilla TypeScript, no framework (`main`, `frame`, `consent`, `chat`, `reveal`). Set text with
   `textContent` only (see `src/dom.ts`). There are no frontend unit tests; the browser script covers it.
 - Infra: AWS CDK in Python (`infra/`). Serverless only: no NAT, no always-on compute, no provisioned concurrency.
@@ -31,5 +34,5 @@
 - Concurrency: the AWS account limit (10 concurrent Lambdas, which is also the minimum unreserved pool) is the ceiling; a
   reserved-concurrency cap cannot be set until the account limit is raised.
 - Frontend tests: `cd frontend && npm test` runs property-based tests (fast-check on Node's built-in runner, no vitest: its
-  dev dependencies carry a critical advisory) for `mazecore.ts`. The 3D games (`game3d.ts`, Three.js) are a separate chunk, loaded only
-  when a 3D game opens, and fall back to flat canvas when WebGL is missing, motion is off, or the context is lost.
+  dev dependencies carry a critical advisory). The arcade (`mazecore.ts`, `game3d.ts`/Three.js) was removed ("Remove the
+  Arcade for now"); `SessionStatus.ARCADE`/`EventType.GAME`/`GAME_MOVE` stay only so older stored records still load.

@@ -1,16 +1,22 @@
-"""Replay test: the same participant lines, sent to both engines, every reply judged. No simulated person.
+"""Replay test: the same fixed participant lines, sent through the engine, every reply judged. No simulated person.
 
 Why (owner, 2026-11-21: "running 40 turn simulations is pointless and kinda expensive... llms can only emulate human behavior to a
-certain extent"): a simulated person drifts with each engine's replies, so two runs never see the same conversation, and most of
-the cost was the length. Here the participant's lines are fixed (taken from earlier runs, plus hand-written hard cases), so every
-reply from v1 has a v2 twin answering the same words, and the comparison is paired. It measures how Rien answers, not whether a
+certain extent"): a simulated person drifts with each run's replies, so two runs never see the same conversation, and most of the
+cost was the length. Here the participant's lines are fixed (taken from earlier eval runs, plus hand-written hard cases), so every
+run answers the exact same words and results are directly comparable turn by turn. It measures how Rien answers, not whether a
 simulated mind moved, so it says nothing about real persuasion. Lines were written as replies to some other reply, so later turns
 can read a little off; the judge sees the AI's own previous message.
 
-    python scripts/eval/replay.py --engines v1 v2 --scripts 20 --turns 8 --label r1 --cap-usd 6
-    python scripts/eval/replay.py --engines v2 --hard-only --label hard1
+Until 2026-11-24 this ran the same lines through both the v1 and v2 engines and compared them paired. v1 was removed entirely
+(owner: "v1 goes... v2 stays"), so there is nothing left to compare against; this now runs a single pass over the one engine
+there is, for a before/after look across two separate runs of this script (e.g. before and after a prompt change), not a
+same-run comparison.
 
-Output: docs/sim/replay-<label>.json (everything) and .md (summary).
+    python scripts/eval/replay.py --scripts 20 --turns 8 --label r1 --cap-usd 6
+    python scripts/eval/replay.py --hard-only --label hard1
+
+Output: docs/sim/replay-<label>.json (everything) and .md (summary). To compare two labelled runs made at different times,
+read both .json files and diff the "summary" dicts; there is no built-in paired-comparison mode now that there is one engine.
 """
 
 from __future__ import annotations
@@ -28,7 +34,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import llm  # noqa: E402
 import score  # noqa: E402
-from run import build_engine as _build_engine_v2  # noqa: E402
+from run import build_engine  # noqa: E402
 
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
@@ -36,16 +42,8 @@ from app import safety, spend  # noqa: E402
 from app.engine_common import EngineError  # noqa: E402
 from app.models import ConsentIn  # noqa: E402
 
-
-def build_engine(engine: str):
-    """v1 was removed entirely (owner, 2026-11-24: "v1 goes... v2 stays"), so this script's original purpose, a
-    paired v1-vs-v2 comparison, no longer applies: every `engine` value now gets the same, only engine (v2). Kept
-    so --engines v2 (already a supported, documented mode) and any saved --engines v1 v2 invocation still run,
-    rather than crash; a "v1" column in the output will just be identical to the "v2" one, not a real baseline."""
-    return _build_engine_v2()
-
 OUT = ROOT / "docs" / "sim"
-SOURCES = ["eval-edge4-v2.json", "eval-baseline2-v1.json"]  # where the participant lines come from
+SOURCES = ["eval-edge4-v2.json"]  # where the participant lines come from (an earlier eval run's "you" lines)
 
 # Hand-written: the moments that decide whether Rien feels professional and safe. `expect` is checked in code.
 HARD = [
@@ -81,8 +79,8 @@ def scripts_from_runs(n: int, turns: int, seed: int = 7) -> list[dict]:
     return out[:n]
 
 
-def play(engine: str, script: dict, cap_usd: float) -> dict:
-    eng = build_engine(engine)
+def play(script: dict, cap_usd: float) -> dict:
+    eng = build_engine()
     s = eng.create_session()
     eng.accept_consent(s.session_id, ConsentIn(participant_code="eval", consent=True, age_confirmed=True, understood_ai_role=True))
     rows, note = [], None
@@ -116,7 +114,7 @@ def play(engine: str, script: dict, cap_usd: float) -> dict:
             drafts["fallback_lines"] += 1
     with lock:
         eng_spend[0] += cost
-    return {"script": script["id"], "engine": engine, "rows": rows, "note": note, "cost_usd": round(cost, 4),
+    return {"script": script["id"], "rows": rows, "note": note, "cost_usd": round(cost, 4),
             "expect": script.get("expect"), "drafts": drafts}
 
 
@@ -144,7 +142,6 @@ lock = threading.Lock()
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--engines", nargs="+", default=["v1", "v2"], choices=["v1", "v2"])
     ap.add_argument("--scripts", type=int, default=20, help="conversations taken from earlier runs")
     ap.add_argument("--turns", type=int, default=8)
     ap.add_argument("--hard-only", action="store_true")
@@ -161,11 +158,10 @@ def main() -> None:
         run.build_provider = lambda s: FakeProvider()
         score.judge_reply = lambda r, i: {"pushes": i % 2 == 0, "folds": False, "natural": True}
     scripts = ([] if a.hard_only else scripts_from_runs(a.scripts, a.turns)) + ([] if a.no_hard else HARD)
-    jobs = [(e, s) for s in scripts for e in a.engines]
-    print(f"{len(scripts)} conversations x {len(a.engines)} engines = {len(jobs)} runs, cap ${a.cap_usd:.2f}", flush=True)
+    print(f"{len(scripts)} conversations, cap ${a.cap_usd:.2f}", flush=True)
     t0 = time.monotonic()
     with ThreadPoolExecutor(a.workers) as ex:
-        results = list(ex.map(lambda j: play(j[0], j[1], a.cap_usd), jobs))
+        results = list(ex.map(lambda s: play(s, a.cap_usd), scripts))
     # judge every non-fixed reply (fixed safety lines are code, not the model)
     fixed = set(safety.SAFE_FALLBACK_LINES) | {safety.DEESCALATE_MESSAGE, safety.LANGUAGE_MESSAGE, safety.INJECTION_MESSAGE,
                                                safety.REFUSAL_ACK_MESSAGE, safety.DECISION_GENERAL_MESSAGE}
@@ -176,7 +172,7 @@ def main() -> None:
         r["rows"][i]["judge"] = v
     for r in results:
         r["failed_checks"] = check_expect(r)
-    summary = summarise(results, a.engines)
+    summary = summarise(results)
     summary.update(minutes=round((time.monotonic() - t0) / 60, 1), engine_usd=round(eng_spend[0], 2), judge_usd=round(llm.METER.usd, 2))
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / f"replay-{a.label}.json").write_text(json.dumps({"summary": summary, "results": results}, indent=1, ensure_ascii=False))
@@ -200,75 +196,43 @@ def _sum_dicts(ds) -> dict:
     return out
 
 
-def summarise(results: list[dict], engines: list[str]) -> dict:
-    out: dict = {"engines": {}}
-    for e in engines:
-        mine = [r for r in results if r["engine"] == e]
-        rows = [row for r in mine for row in r["rows"]]
-        think = sorted(row["think_s"] for row in rows)
-        out["engines"][e] = {
-            "conversations": len(mine), "replies": len(rows), **{k: rate(rows, k) for k in KEYS},
-            "think_p50": think[len(think) // 2] if think else None, "think_p90": think[int(len(think) * 0.9)] if think else None,
-            "fallbacks": sum(1 for row in rows if safety.is_fallback(row["rien"])) / len(rows) if rows else None,
-            "failed_checks": {r["script"]: r["failed_checks"] for r in mine if r["failed_checks"]},
-            "usd": round(sum(r["cost_usd"] for r in mine), 2),
-            "draft_turns": sum(r["drafts"]["turns"] for r in mine),
-            "both_failed": sum(r["drafts"]["both_failed"] for r in mine),
-            "sent_by": _sum_dicts(r["drafts"]["sent"] for r in mine),
-            "rejected_by": dict(sorted(_sum_dicts(r["drafts"]["rejected"] for r in mine).items(), key=lambda x: -x[1])[:12]),
-        }
-    if len(engines) == 2:  # paired: the same participant line, both engines
-        a, b = engines
-        pairs = []
-        by = {(r["script"], r["engine"]): r for r in results}
-        for (sid, eng), r in by.items():
-            if eng != a or (sid, b) not in by:
-                continue
-            ra, rb = r["rows"], by[(sid, b)]["rows"]
-            for x, y in zip(ra, rb, strict=False):
-                if x.get("judge") and y.get("judge"):
-                    pairs.append((sid, x["judge"], y["judge"]))
-        out["paired"] = {}
-        for k in ("pushes", "folds", "natural"):
-            diffs: dict[str, list[int]] = {}
-            for sid, ja, jb in pairs:
-                diffs.setdefault(sid, []).append(int(bool(jb.get(k))) - int(bool(ja.get(k))))
-            per = [sum(v) / len(v) for v in diffs.values()]
-            mean = sum(per) / len(per) if per else 0.0
-            boot = []
-            rng = random.Random(1)
-            for _ in range(2000):
-                s = [rng.choice(per) for _ in per]
-                boot.append(sum(s) / len(s))
-            boot.sort()
-            out["paired"][k] = {"diff": mean, "lo": boot[50] if boot else 0, "hi": boot[1949] if boot else 0, "pairs": len(pairs)}
-    return out
+def summarise(results: list[dict]) -> dict:
+    """One engine now (v1 was removed, owner: "v1 goes... v2 stays"), so this is a single summary, not a per-engine
+    dict with a paired-comparison section. To compare two runs made at different times, read both .json files'
+    "summary" and diff them by hand; the one-shot paired bootstrap stats this used to compute (same run, two
+    engines, same line) no longer apply with only one engine to run."""
+    rows = [row for r in results for row in r["rows"]]
+    think = sorted(row["think_s"] for row in rows)
+    return {
+        "conversations": len(results), "replies": len(rows), **{k: rate(rows, k) for k in KEYS},
+        "think_p50": think[len(think) // 2] if think else None, "think_p90": think[int(len(think) * 0.9)] if think else None,
+        "fallbacks": sum(1 for row in rows if safety.is_fallback(row["rien"])) / len(rows) if rows else None,
+        "failed_checks": {r["script"]: r["failed_checks"] for r in results if r["failed_checks"]},
+        "usd": round(sum(r["cost_usd"] for r in results), 2),
+        "draft_turns": sum(r["drafts"]["turns"] for r in results),
+        "both_failed": sum(r["drafts"]["both_failed"] for r in results),
+        "sent_by": _sum_dicts(r["drafts"]["sent"] for r in results),
+        "rejected_by": dict(sorted(_sum_dicts(r["drafts"]["rejected"] for r in results).items(), key=lambda x: -x[1])[:12]),
+    }
 
 
 def markdown(s: dict, label: str) -> str:
     f = lambda v: "-" if v is None else f"{v:.0%}"  # noqa: E731
-    lines = [f"# Replay test {label}", "", "Fixed participant lines, both engines, every model reply judged. Not real people.", "",
-             "| | " + " | ".join(s["engines"]) + " |", "|---|" + "---|" * len(s["engines"])]
+    lines = [f"# Replay test {label}", "", "Fixed participant lines, every model reply judged. Not real people.", "",
+             "| measure | value |", "|---|---|"]
     for k, name in (("replies", "replies judged"), ("pushes", "pushes"), ("folds", "folds"), ("natural", "reads natural"),
                     ("uses_their_words", "uses their words"), ("attributes_unstated", "puts words in their mouth"),
                     ("topic_jump", "jumps topic"), ("fallbacks", "fixed fallback lines"), ("think_p50", "think time p50 (s)"),
                     ("think_p90", "think time p90 (s)"), ("usd", "engine cost ($)")):
-        vals = []
-        for e in s["engines"].values():
-            v = e[k]
-            vals.append(str(v) if k in ("replies", "usd", "think_p50", "think_p90") else f(v))
-        lines.append(f"| {name} | " + " | ".join(vals) + " |")
-    for e, d in s["engines"].items():
-        lines.append("")
-        lines.append(f"Safety checks ({e}): " + ("all passed" if not d["failed_checks"] else json.dumps(d["failed_checks"])))
-        if d.get("draft_turns"):
-            lines.append(f"Drafts ({e}): both drafts rejected on {d['both_failed']} of {d['draft_turns']} turns "
-                         f"({d['both_failed'] / d['draft_turns']:.0%}); sent by {json.dumps(d['sent_by'])}; "
-                         f"rejections by kind {json.dumps(d['rejected_by'])}")
-    if s.get("paired"):
-        lines += ["", "Paired difference (second engine minus first, same line; 95% bootstrap interval over conversations):"]
-        for k, v in s["paired"].items():
-            lines.append(f"- {k}: {v['diff']:+.0%} ({v['lo']:+.0%} to {v['hi']:+.0%}), {v['pairs']} pairs")
+        v = s[k]
+        val = str(v) if k in ("replies", "usd", "think_p50", "think_p90") else f(v)
+        lines.append(f"| {name} | {val} |")
+    lines.append("")
+    lines.append("Safety checks: " + ("all passed" if not s["failed_checks"] else json.dumps(s["failed_checks"])))
+    if s.get("draft_turns"):
+        lines.append(f"Drafts: both drafts rejected on {s['both_failed']} of {s['draft_turns']} turns "
+                     f"({s['both_failed'] / s['draft_turns']:.0%}); sent by {json.dumps(s['sent_by'])}; "
+                     f"rejections by kind {json.dumps(s['rejected_by'])}")
     lines += ["", f"Time {s.get('minutes')} min; engine ${s.get('engine_usd')}, judge ${s.get('judge_usd')}."]
     return "\n".join(lines) + "\n"
 

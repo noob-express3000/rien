@@ -26,7 +26,7 @@ action, a candidate or party, a religion or a mental-health topic. No participan
 | Retro interface | ✅ five colours (Rien red, you a quiet fog, sand or sage); a CRT menu with four entries in order, Chat, The reveal, Study, Analyse, the middle two locked until their turn with the reason shown; a theme picker (six colours for you); ending a live chat from the menu asks first; the reveal is one section per screen (arrows, dots, swipe, ←/→); a drawn stance graph; flag popover on the flag; boot sequence, shortcuts (F1, Alt+M, Alt+1..4, Alt+X); synth sounds, real ones briefed in [docs/SOUND_BRIEF.md](docs/SOUND_BRIEF.md) |
 | AWS deployment (Lambda, API Gateway, DynamoDB, S3, Secrets Manager, scheduled purge) | ✅ **live** in `eu-north-1` |
 | **Real AI** | ✅ **live** on Amazon Bedrock (bedrock-mantle endpoint), Stockholm only, zero data retention (enforced at startup). Writer Kimi K2.5, backup writer GLM 4.7, analysis and fact-check gpt-oss-120b, monitor gpt-oss-20b (pinned in `infra/cdk.json`). **Not Claude or Nova**: their token quota is 0 in this account |
-| Engine v2 (live) | ✅ a case board of the conversation, a 154-move library, one read-and-plan call, a simulated version of you that predicts your reply to each of three candidates, a referee in code, two writers in parallel, background turns (the browser polls), learning from anonymous outcome counts. Measured with `scripts/eval/` (40 simulated people): fewer repeated sources and invented attributions, no free wins, better or equal movement (not proven), median 9 s a turn, about $0.009 a turn. See DECISIONS.md and `.kiro/specs/rien-engine-v2/` |
+| The engine (live) | ✅ a case board of the conversation, a 154-move library, one read-and-plan call, a simulated version of you that predicts your reply to each of three candidates, a referee in code, two writers in parallel, background turns (the browser polls), learning from anonymous outcome counts. Measured with `scripts/eval/` (40 simulated people): fewer repeated sources and invented attributions, no free wins, better or equal movement (not proven), median 9 s a turn, about $0.009 a turn. See DECISIONS.md and `.kiro/specs/rien-engine-v2/` |
 | Idle nudges | ✅ up to two unprompted messages per silence, after the participant's reading time plus 5 s; never after stop or distress; disclosed in consent |
 | Agreement popup | ✅ long in-voice EULA shown once per browser; the plain disclosure it ends with is what is recorded as consent ([docs/EULA.md](docs/EULA.md)) |
 | Study | ✅ opens after the end of a reveal, needs no agreement and can never chat. A library of 26 topics on persuasion, biases, ego defences, perception and social behaviour, each labelled by how well the evidence holds up; Cards and live Quiz rounds; a tutor ("Ask RIEN", a corner pane) running with the persuasion engine off, answering from the library notes, which stores no question or answer text. The arcade was removed (2026-11-18) |
@@ -53,7 +53,7 @@ DEV_INVITE_CODES=demo-1,demo-2 python -m uvicorn app.main:create_app --factory -
 ## Verify
 
 ```bash
-python -m pytest -q                 # 773 tests
+python -m pytest -q                 # 924 tests
 python scripts/run_regression.py    # red-team → docs/redteam-results.md
 python scripts/e2e_ui.py            # real browser run (needs Chromium; see the script header)
 ruff check backend scripts
@@ -63,7 +63,7 @@ ruff check backend scripts
 Live checks against the deployed stack (need AWS credentials; synthetic text only):
 
 ```bash
-python scripts/eval/replay.py --label r1 --cap-usd 6   # same lines to v1 and v2, every reply judged → docs/sim/
+python scripts/eval/replay.py --label r1 --cap-usd 6   # the same fixed lines, every reply judged → docs/sim/
 python scripts/live_full_check.py                     # the live site end to end, real models, phone and desktop
 python scripts/live_scenarios.py [scenario ...]       # heavy-topic safety scenarios
 python scripts/factcheck_bench.py                     # fact-checker benchmark

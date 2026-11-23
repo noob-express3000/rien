@@ -54,7 +54,12 @@ pinned in `infra/cdk.json`; the live scripts read them from there (`scripts/_liv
 
     backend/app/
       main.py, routes.py   app factory, Lambda handler, thin HTTP API (no rules here)
-      engine.py            Engine core: sessions, consent, process_message, the per-turn pipeline, exit, ratings, report
+      engine.py            Engine core: sessions, consent, process_message, exit, ratings, report (shared plumbing;
+                           the per-turn pipeline itself lives in engine_v2.py, the only engine, since v1 was removed)
+      engine_v2.py         EngineV2(Engine): the real per-turn pipeline — a case board of the conversation, a 154-move
+                           shortlist, one read-and-plan call, a simulated person predicting each candidate, a referee
+                           in code, two writers in parallel, its own plain fallback for no move library/no eligible
+                           move/a failed reading call
       engine_analysis.py   AnalysisMixin: record observations and guesses, advance or pick the objective, choose the tactic
       engine_reply.py      ReplyMixin: write, check, repair, fall back, end persuasion, idle nudge()
       engine_quiz.py       QuizMixin: quiz rounds, answers, cards, the Study tutor
@@ -68,8 +73,15 @@ pinned in `infra/cdk.json`; the live scripts read them from there (`scripts/_liv
         moves.py             the press moves and engagement moves the writer is told to make
         messages.py          canned replies
       catalogue.py         30 pre-vetted objectives, probes, movability/fit/relevance scoring
-      tactic_selector.py   tactic choice from what actually moved THIS person
-      playbook.py          documented techniques picked per reply (never named to the participant)
+      board.py             the case board (cares_about, cues, commitments, objections, points, open_threads,
+                           warmth, suspicion); a model proposes a change set, this applies and sanitises it
+      moves_lib.py         the 154-move library (knowledge/moves.json): preconditions, family, mode, backlash
+      planner.py           scores and chooses a candidate move from the simulated person's predicted reply
+      tactic_selector.py   per-tactic ledger of what actually moved THIS person (fatigue, exploration); its
+                           own choose()/score() (a separate, now-unused tactic-proposal mechanism from v1) stay
+                           as tested, reusable functions but nothing in the live pipeline calls them
+      playbook.py          phase() (opening/movement/resistance/closing) still gates move eligibility; the
+                           Playbook class that cited specific psychology-literature techniques per reply was v1-only
       quiz.py              quiz cards loader
       library.py           Study library (knowledge/library.json) and the tutor's word-overlap search
       pacing.py            guard score and the deliberate reply delay
