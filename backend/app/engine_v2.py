@@ -14,7 +14,7 @@ import time
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from datetime import datetime
 
-from . import clock, mirror, pacing, planner, playbook, safety, tactic_selector
+from . import clock, mirror, pacing, planner, playbook, research, safety, tactic_selector
 from .board import Board, add_point, apply_changes, bump_suspicion, is_goading
 from .board import for_prompt as board_prompt
 from .engine import Engine
@@ -123,6 +123,39 @@ class EngineV2(Engine):
         """v1 bolted a topic question onto the reply. In v2 a probe is a MOVE the planner chooses (with a bridge from something they
         said), so this does nothing; `_commit_probe` records it if that move wins."""
         return None
+
+    def _refresh_research_if_stale(self, state: SessionState, objective, turn_number: int, board_pre: Board) -> None:
+        """Research is fetched once, when an objective starts (`_consider_objective`/`_activate_catalogue`), then re-used turn
+        after turn. `referee.repetition` bars citing a source again within REPEAT_WINDOW turns of the point that used it, so a
+        long run on one objective runs out of citable sources and the writer is left arguing from nothing (owner, 2026-11-24:
+        "doesnt even use evidence well... when chat is dead"). Here: if every source already on the board was cited recently
+        enough that none of them are citable this turn, fetch a fresh batch on the same topic, skipping domains already seen
+        this objective, so the writer has something new instead of silently going source-less."""
+        current = state.research or []
+        if not current:
+            return  # the first lookup already ran or failed; a bare retry belongs to _consider_objective, not here
+        recent_points = [p for p in board_pre.points if p.turns and turn_number - max(p.turns) <= referee.REPEAT_WINDOW]
+        used_recently = {s.lower() for p in recent_points for s in p.sources if not referee.is_note_id(s)}
+        citable = [s for s in current if s.get("domain", "").lower() not in used_recently
+                  and s.get("title", "").lower() not in used_recently]
+        if citable:
+            return  # at least one fetched source is still usable this turn; no need to spend a lookup
+        if not (self.researcher and self.researcher.enabled):
+            return
+        topic = research.topic_from_statement(objective.statement)
+        if not topic or safety.contains_sensitive_attribute(topic, narrow=True):
+            return
+        seen_domains = {s.get("domain") for s in current}
+        try:
+            found = self.researcher.lookup(topic)
+        except Exception:  # noqa: BLE001 - carry on without fresh research rather than fail the turn
+            return
+        fresh = [s for s in found if s.get("domain") not in seen_domains]
+        if fresh:
+            state.research = fresh
+            self._turn.research_event = research.trail(topic, fresh)
+        # if nothing new came back, keep the stale set: a repeated source is still better than an unsupported claim,
+        # and the referee will still block citing the same one again within REPEAT_WINDOW turns
 
     def _probe_option(self, sid: str, state: SessionState, turn: Turn, turn_number: int, turns: list[Turn], suspicion: float,
                       has_objective: bool):
@@ -344,6 +377,8 @@ class EngineV2(Engine):
         if state.pending_probe:
             self._read_probe(sid, state, turn, analysis)
         objective = self._pick_objective(sid, state, turn, turn_number, turns, events, view, analysis, participant_ids, objective, usages)
+        if objective is not None:
+            self._refresh_research_if_stale(state, objective, turn_number, board_pre)
         allowed, has_sources = self._allowed_families(state, turn, turn_number, pts, objective)  # research may now be loaded
         applied = apply_changes(board, rp.board_changes, turn_number=turn_number, participant_turns=set(range(1, turn_number + 1)),
                                 sensitive=lambda s: safety.contains_sensitive_attribute(s), style=mirror_hints, message=turn.text)
