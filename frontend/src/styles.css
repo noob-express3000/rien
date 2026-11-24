@@ -505,6 +505,20 @@ kbd { font: inherit; font-family: ui-monospace, "DejaVu Sans Mono", monospace; f
 .vs-col.you blockquote { border-left-color: var(--me); }
 @media (max-width: 520px) { .vs { grid-template-columns: 1fr; } .meter { grid-template-columns: 6.5rem 1fr 2.6rem; } }
 
+/* ---------------------------------------------------------------- reveal: "why" (owner, 2026-11-24: "cant tell why the model
+   did what it did" -- one card per reply, the reason first, everything else folded underneath). */
+.why-summary { color: var(--dim); margin: 0 0 1rem; font-size: 1.1rem; }
+.why-card { background: var(--surface); border-radius: var(--r-sm); padding: .7rem .9rem; margin: .7rem 0; }
+.why-you, .why-said { font-size: 1.1rem; margin: .15rem 0; color: var(--dim); }
+.why-you .who, .why-said .who { color: var(--text); }
+.why-reason { font-size: 1.25rem; margin: .4rem 0; box-shadow: inset 2px 0 0 var(--me); padding-left: .7rem; }
+.why-reason.wary { box-shadow: inset 2px 0 0 var(--rien); }
+.why-point { font-size: 1.1rem; }
+.why-alts { margin-top: .4rem; }
+.pred-tag { border-radius: 999px; padding: 0 .5rem; font-size: .95rem; margin-left: .4rem; background: var(--surface-2, var(--line)); color: var(--dim); }
+.pred-tag.right { background: var(--me-bg); color: var(--me); }
+.pred-tag.close { color: var(--dim); }
+
 /* ---------------------------------------------------------------- reveal: compact pages (owner, 2026-11-22: "too wordy") */
 .meta { color: var(--dim); font-size: 1.05rem; }
 .goal-s { font-size: 1.3rem; margin: .1rem 0 .3rem; }

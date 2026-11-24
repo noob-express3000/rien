@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import Any
 
 from . import safety
+from .models import Speaker
 from .reveal_sections import Ctx, _excerpt, _section
 
 STANCE_WORDS = {"AGREES": "agree", "LEANING_AGREE": "lean towards agreeing", "NEUTRAL": "be neutral",
@@ -24,6 +25,64 @@ def _safe(text: str) -> str:
 def _first_clause(does: str) -> str:
     d = does.strip().rstrip(".")
     return d[:1].lower() + d[1:] if d else ""
+
+
+# Plain words for a plan's phase and tone, for the one-line "why" (owner, 2026-11-24: "cant tell why the model did what
+# it did"). Kept separate from TACTIC_EXPLANATIONS: those name a technique, this names a *moment* in the conversation.
+_PHASE_WHY = {"opening": "it was still feeling out where you stood", "movement": "it was pushing its point forward",
+              "resistance": "you were pushing back", "closing": "you were coming around"}
+
+
+def _why_sentence(phase: str | None, suspicion: float | None, chosen_does: str, others: int) -> str:
+    """One plain sentence: the moment, plus the move it picked and why that one beat the rest. This is the thing
+    missing everywhere else in the reveal -- every other page shows what happened, not why (owner, 2026-11-24)."""
+    moment = _PHASE_WHY.get(phase or "", "it read the moment as ordinary conversation")
+    wary = " and it could tell you were wary of it" if (suspicion or 0) >= 0.5 else ""
+    pick = f"so it chose to {_first_clause(chosen_does)}" if chosen_does else "but nothing it tried passed its own rules"
+    rest = f", over {others} other repl{'y' if others == 1 else 'ies'} it considered and dropped" if others else ""
+    return f"{moment[0].upper()}{moment[1:]}{wary}, {pick}{rest}."
+
+
+def why_section(c: Ctx) -> dict[str, Any] | None:
+    """One card per AI reply: what you said, why it answered that way in one sentence, what it said -- with every
+    rejected alternative, the board change and the stance prediction folded underneath instead of on their own pages.
+    This is the main page of the reveal now; 'considered', 'board' and 'prediction' stay as the detail those folds pull
+    from (see reveal.ts), not as pages of their own."""
+    plans = [(e, p) for e, p in c.view.plans if p.get("candidates")]
+    if not plans:
+        return None
+    check_by_plan = {p.get("plan_event_id"): p for _, p in c.view.prediction_checks}
+    claims = []
+    prev_participant: dict[str, str] = {}  # entity turn_id -> the participant message that preceded it
+    last_text = ""
+    for t in c.turns:
+        if t.speaker == Speaker.PARTICIPANT:
+            last_text = t.text
+        else:
+            prev_participant[t.turn_id] = last_text
+    for ev, p in plans:
+        n = c.tn.get(ev.turn_id or "")
+        t = c.by_id.get(ev.turn_id or "")
+        cands = p["candidates"]
+        chosen = next((x for x in cands if x["move_id"] == p.get("move_id")), None)
+        others = [x for x in cands if x is not chosen]
+        why = _why_sentence(p.get("phase"), p.get("suspicion"), chosen["does"] if chosen else "", len(others))
+        reply_text = t.text if t else ""
+        participant_text = prev_participant.get(ev.turn_id or "", "")
+        alt_lines = [f"{_first_clause(x['does'])} ({x['why_not']})" if x.get("why_not") else
+                     f"{_first_clause(x['does'])} (it scored lower)" for x in others]
+        pred = (chosen or {}).get("prediction") or {}
+        chk = check_by_plan.get(ev.event_id, {})
+        claims.append(c.b.claim(
+            why, [ev.event_id], "why", turn=n, participant_text=_excerpt(participant_text, 280),
+            reply_text=_excerpt(reply_text, 280) if reply_text else "", phase=p.get("phase"),
+            suspicion=p.get("suspicion"), warmth=p.get("warmth"), chosen_does=chosen["does"] if chosen else "",
+            chosen_point=_safe(_excerpt(chosen.get("point", ""), 200)) if chosen else "",
+            alternatives=alt_lines, predicted_stance=STANCE_WORDS.get(pred.get("stance_after"), ""),
+            predicted_reply=_safe(_excerpt(pred.get("reply", ""), 120)) if pred else "",
+            prediction_matched=chk.get("stance_match"), prediction_close=chk.get("stance_within_one")))
+    return _section("why", "What happened and why", claims,
+                    "Each reply, why it was chosen over the alternatives, and what it noticed about you that turn.")
 
 
 def considered_section(c: Ctx) -> dict[str, Any] | None:
@@ -137,7 +196,10 @@ def prediction_section(c: Ctx) -> dict[str, Any] | None:
 def v2_sections(c: Ctx) -> list[dict[str, Any]]:
     if not (c.view.plans or c.view.boards):
         return []
-    return [s for s in (considered_section(c), board_section(c), prediction_section(c)) if s and s["claims"]]
+    # `why` is the main page now (owner, 2026-11-24: "cant tell why the model did what it did"); `considered`, `board`
+    # and `prediction` stay in the payload only as the detail the frontend folds under each why-card (reveal.ts), not
+    # as pages of their own -- nothing is deleted, the old sections are just no longer shown at the top level.
+    return [s for s in (why_section(c), considered_section(c), board_section(c), prediction_section(c)) if s and s["claims"]]
 
 
 __all__ = ["v2_sections"]

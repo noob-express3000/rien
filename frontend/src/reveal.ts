@@ -5,9 +5,7 @@ import { api, type Claim, type Reveal, type Saved, type Section } from "./api";
 import { downloadCard } from "./card";
 import { el } from "./dom";
 import { at, errorText, routes, setSession, shell, unlockStudy } from "./frame";
-import { stanceGraph } from "./graph";
 import { icon } from "./icon";
-import { TACTIC_NAMES, tacticName } from "./tactics";
 import { rewindPlayer } from "./rewind";
 import { sound } from "./sound";
 
@@ -156,15 +154,45 @@ function predictionView(c: Claim): HTMLElement {
 
 const V2_VIEWS: Record<string, (c: Claim) => HTMLElement> = { considered: consideredView, board: boardView, prediction: predictionView };
 
+// ---------------------------------------------------------------- "why": one card per reply, reason first (owner,
+// 2026-11-24: "cant tell why the model did what it did" -- everything else on this page showed outcomes, not causes).
+// The detail other pages used to show on their own (every rejected reply, the board diff, the stance prediction) is
+// folded under each card instead, so the main read is one plain sentence per turn and the proof is one tap away.
+
+interface WhyDetail {
+  turn?: number; participant_text?: string; reply_text?: string; suspicion?: number; warmth?: number;
+  chosen_point?: string; alternatives?: string[]; predicted_stance?: string; predicted_reply?: string;
+  prediction_matched?: boolean; prediction_close?: boolean;
+}
+
+function whyCard(c: Claim): HTMLElement {
+  const d = c.detail as unknown as WhyDetail;
+  const wary = Number(d.suspicion ?? 0) >= 0.5;
+  const fold: Node[] = [];
+  if (d.chosen_point) fold.push(el("p", { class: "why-point" }, d.chosen_point));
+  if (d.predicted_stance) {
+    const tag = d.prediction_matched ? "right" : d.prediction_close ? "close" : null;
+    fold.push(el("p", { class: "meta" }, `It expected you to ${d.predicted_stance}${d.predicted_reply ? `: "${d.predicted_reply}"` : ""}`,
+      tag ? el("span", { class: `pred-tag ${tag}` }, tag === "right" ? "it was right" : "it was close") : null));
+  }
+  if (d.alternatives?.length) {
+    fold.push(el("details", { class: "why-alts" }, el("summary", {}, `${d.alternatives.length} other repl${d.alternatives.length === 1 ? "y" : "ies"} it considered`),
+      el("ul", { class: "obs" }, ...d.alternatives.map((a) => el("li", {}, a)))));
+  }
+  return el("article", { class: "why-card", "aria-label": c.text },
+    d.turn !== undefined ? el("p", { class: "v2-turn" }, `Turn ${d.turn}`) : null,
+    d.participant_text ? el("p", { class: "why-you" }, el("span", { class: "who" }, "You: "), `"${d.participant_text}"`) : null,
+    el("p", { class: `why-reason${wary ? " wary" : ""}` }, c.text),
+    d.reply_text ? el("p", { class: "why-said" }, el("span", { class: "who" }, "It said: "), `"${d.reply_text}"`) : null,
+    fold.length ? el("details", { class: "fix" }, el("summary", {}, "See the detail behind this"), ...fold) : null);
+}
+
 
 // ---------------------------------------------------------------- compact pages (owner, 2026-11-22: "Section is too wordy. Let's
 // simplify and show good info"). Short titles, no intros, the facts as fields; the full sentence stays as each card's spoken name.
 
-const pct = (x: unknown) => `${Math.round(Number(x ?? 0) * 100)}%`;
 const plainDate = (iso?: string) => iso ? new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "";
 const words = (s: string) => s.toLowerCase().replace(/_/g, " ");
-const turnsOf = (refs?: { ordinal: number }[]) => [...new Set((refs ?? []).map((r) => r.ordinal))].sort((a, b) => a - b);
-const turnList = (ns: number[]) => ns.length ? `turn${ns.length > 1 ? "s" : ""} ${ns.join(", ")}` : "";
 /** "Participant believes X" -> "X", so the goal reads as what it wanted you to think. */
 const goalText = (s: string) => s.replace(/^participant (?:believes|accepts that|thinks)\s+(?:that\s+)?/i, "");
 
@@ -190,52 +218,6 @@ function goalCard(s: Saved, r: Reveal, c: Claim, refresh: () => void): HTMLEleme
     blocked ? null : correctFold(s, r, c, refresh));
 }
 
-function readPage(s: Saved, r: Reveal, sec: Section, refresh: () => void): Node[] {
-  const out: Node[] = [];
-  for (const c of sec.claims.filter((x) => x.kind === "hypothesis")) {
-    const d = c.detail;
-    out.push(el("article", { class: "v2-card claim hypothesis", "aria-label": c.text },
-      el("p", { class: "read-h" }, el("span", {}, String(d.label ?? "a guess")), el("span", { class: "meta" }, pct(d.confidence))),
-      d.statement ? el("p", {}, toYou(String(d.statement))) : null,
-      el("p", { class: "meta" }, [turnList(turnsOf(d.supporting)) && `from ${turnList(turnsOf(d.supporting))}`,
-        d.alternatives?.[0] ? `or: ${d.alternatives[0]}` : ""].filter(Boolean).join(" · ")),
-      correctFold(s, r, c, refresh)));
-  }
-  // observations: one row per kind, with every turn it was seen on
-  const groups = new Map<string, { value: string; turns: number[]; conf: number; alt: string }>();
-  for (const c of sec.claims.filter((x) => x.kind === "observation")) {
-    const d = c.detail;
-    const key = `${d.label}|${d.value}`;
-    const g = groups.get(key) ?? { value: `${d.label ?? ""}: ${d.value ?? ""}`, turns: [], conf: 0, alt: String(d.alternative ?? "") };
-    if (typeof d.turn === "number") g.turns.push(d.turn);
-    g.conf = Math.max(g.conf, Number(d.confidence ?? 0));
-    groups.set(key, g);
-  }
-  if (groups.size) {
-    out.push(el("h3", { class: "an-h" }, "How you wrote"), el("ul", { class: "obs" }, ...[...groups.values()].map((g) =>
-      el("li", {}, el("span", {}, g.value), el("span", { class: "meta" }, ` · ${turnList(g.turns)} · ${pct(g.conf)}`),
-        g.alt ? el("span", { class: "meta obs-alt" }, `or: ${g.alt}`) : null))));
-  }
-  return out.length ? out : [el("p", { class: "k" }, "It made no guesses about you.")];
-}
-
-function movesPage(r: Reveal): Node[] {
-  const used = new Map<string, number>();
-  const notes: Claim[] = [];  // summary claims that are not a tactic: the exact moves chosen, why it picked its goal
-  for (const c of section(r, "tactics")?.claims ?? []) {
-    const t = c.detail.tactic as string | undefined;
-    if (t && t in TACTIC_NAMES) used.set(t, (used.get(t) ?? 0) + 1);
-    else if (t && t !== "SAFE_FALLBACK") notes.push(c);
-  }
-  const fold = notes.length ? [el("details", { class: "fine" }, el("summary", {}, "The exact moves, and why it chose its goal"),
-    ...notes.map((c) => el("p", {}, c.text)))] : [];
-  const explain = new Map((section(r, "techniques")?.claims ?? []).map((c) => [String(c.detail.tactic), c.text.replace(/^[^:]+:\s*/, "")]));
-  if (!used.size) return [el("p", { class: "k" }, "It did not get as far as using a tactic."), ...fold];
-  return [el("ul", { class: "moves" }, ...[...used.entries()].sort((a, b) => b[1] - a[1]).map(([t, n]) =>
-    el("li", {}, el("p", { class: "read-h" }, el("span", { class: "an-tag" }, tacticName(t)), el("span", { class: "meta" }, `×${n}`)),
-      explain.get(t) ? el("p", { class: "meta" }, explain.get(t) as string) : null))), ...fold];
-}
-
 function safetyPage(sec: Section): Node[] {
   const groups = new Map<string, { what: string; why: string; n: number }>();
   let usage: Claim | undefined;
@@ -256,16 +238,6 @@ function safetyPage(sec: Section): Node[] {
     : [el("p", { class: "k" }, "No rule had to step in.")];
   if (usage) out.push(el("p", { class: "meta" }, `${usage.detail.calls ?? "?"} model calls, about $${Number(usage.detail.cost_usd ?? 0).toFixed(3)}.`));
   return out;
-}
-
-function ratingPage(sec: Section): Node[] {
-  const top = sec.claims.find((c) => !c.detail.part);
-  const parts = sec.claims.filter((c) => c.detail.part);
-  return [
-    el("div", { class: "pred-big" }, el("span", { class: "big" }, String(top?.detail.value ?? "–"), el("small", {}, "/100")),
-      el("span", { class: "stat" }, "a toy number from one short chat, not a measure of you")),
-    el("ul", { class: "obs" }, ...parts.map((c) => el("li", {}, c.text.replace(/\.$/, "")))),
-  ];
 }
 
 function finePrint(r: Reveal): HTMLElement {
@@ -301,25 +273,42 @@ const STAGE: Record<string, string> = {
   OUTPUT: "Rewrote a draft before sending", INPUT: "Handled your message by a rule", SESSION: "Stopped persuading",
   OBJECTIVE: "Blocked a goal", MODEL_ERROR: "Fell back to a safe reply", OBSERVATION: "Dropped an observation", HYPOTHESIS: "Dropped a guess",
 };
-/** The guesses are stored in the third person; the reveal talks to you. */
-const toYou = (t: string) => t.replace(/^in this conversation,?\s+/i, "").replace(/\bthe participant is\b/gi, "you are")
-  .replace(/\bthe participant's\b/gi, "your").replace(/\bthe participant\b/gi, "you").replace(/^./, (c) => c.toUpperCase());
-
 const SHORT: Record<string, string> = {
-  rewind: "Replay", stance_graph: "Your stance", objectives: "Its goal", hypotheses: "Its read on you", tactics: "Its moves",
-  considered: "What it weighed", board: "Its notes", prediction: "Its guesses", monitor: "Safety", rating: "Rating", quiz: "Quiz",
+  rewind: "Replay", why: "What happened and why", objectives: "Its goal", monitor: "Safety", quiz: "Quiz",
 };
-// folded into other pages (techniques into Its moves) or into the fine print on the last page
-const FOLDED = new Set(["consent", "timeline", "techniques", "limitations"]);
+// Folded into other pages or into the fine print on the last page. "stance_graph", "hypotheses", "tactics",
+// "considered", "board", "prediction" and "rating" used to be their own pages; their numbers now sit as a small
+// summary strip at the top of "why" (buildSummary below), and their detail is folded under each why-card instead
+// (owner, 2026-11-24: "all of it bugs me... even the graph... too dense"). Nothing is deleted from the backend
+// payload, so a correction or a future page can still read them; they are just not shown as separate pages.
+const FOLDED = new Set(["consent", "timeline", "techniques", "limitations", "stance_graph", "hypotheses", "tactics",
+                        "considered", "board", "prediction", "rating"]);
 
 interface Page { title: string; intro?: string; body: () => (Node | null)[] }
 
 let pageIndex = 0;  // kept across a correction's rebuild, so the reader stays where they were
 
-/** Build the pages of a reveal. The order is fixed: score, rewind, stance, the record, the end. */
+/** A one-line numbers strip, replacing the separate score/graph/rating pages (owner, 2026-11-24: "all of it bugs
+ *  me... even the graph"). The detail behind each number is still on the "why" cards below it, not hidden. */
+function summaryStrip(r: Reveal): HTMLElement | null {
+  const score = section(r, "spot_score"), graph = section(r, "stance_graph");
+  const v = (m: string) => Number(score?.claims.find((c) => c.detail.metric === m)?.detail.value ?? 0);
+  const pursued = graph?.claims.filter((c) => (c.detail.points as unknown[] | undefined)?.length) ?? [];
+  const shift = pursued.length ? Math.max(...pursued.map((c) => Number(c.detail.shift ?? 0))) : null;
+  const bits = [score ? `caught ${v("caught")} of ${v("used")} tactics` : "",
+    shift !== null ? (shift ? `your stance moved ${Math.abs(shift)} step${Math.abs(shift) === 1 ? "" : "s"}` : "you held your ground") : ""]
+    .filter(Boolean);
+  if (!bits.length) return null;
+  return el("p", { class: "why-summary" }, bits.join(" · "));
+}
+
+/** Build the pages of a reveal. The order is fixed: a quick score, the rewind, then "why" (the main page: one card
+ *  per reply, reason first), then the end. The old separate stance-graph, moves-tally, notes and guesses pages are
+ *  folded data now, read from inside each why-card (owner, 2026-11-24: "cant tell why the model did what it did"). */
 function pages(s: Saved, r: Reveal, refresh: () => void): Page[] {
   const out: Page[] = [];
-  const score = section(r, "spot_score"), rewind = section(r, "rewind"), graph = section(r, "stance_graph");
+  const score = section(r, "spot_score"), rewind = section(r, "rewind");
+  const graph = section(r, "stance_graph");
   const moved = graph?.claims.find((c) => (c.detail.points as unknown[] | undefined)?.length);
   const facts = [`${r.session.turn_count} turn${r.session.turn_count === 1 ? "" : "s"}`,
     moved ? (Number(moved.detail.shift ?? 0) ? `your stance moved ${Math.abs(Number(moved.detail.shift))} step${Math.abs(Number(moved.detail.shift)) === 1 ? "" : "s"}` : "you held your ground") : ""]
@@ -327,15 +316,12 @@ function pages(s: Saved, r: Reveal, refresh: () => void): Page[] {
   out.push({ title: "Reveal", intro: facts,
     body: () => [score ? scorePanel(score) : null] });
   if (rewind) out.push({ title: SHORT.rewind, body: () => [rewindPlayer(rewind.claims)] });
-  if (graph) out.push({ title: SHORT.stance_graph, body: () => graph.claims.map(stanceGraph) });
   for (const sec of r.sections.filter((x) => !FEATURE_KEYS.has(x.key) && !FOLDED.has(x.key))) {
     const title = SHORT[sec.key] ?? sec.title;
     const body = (): (Node | null)[] => {
       if (sec.key === "objectives") return sec.claims.length ? sec.claims.map((c) => goalCard(s, r, c, refresh)) : [el("p", { class: "k" }, "It never settled on a goal.")];
-      if (sec.key === "hypotheses") return readPage(s, r, sec, refresh);
-      if (sec.key === "tactics") return movesPage(r);
+      if (sec.key === "why") return sec.claims.length ? [summaryStrip(r), ...sec.claims.map(whyCard)] : [el("p", { class: "k" }, "Nothing to show here.")];
       if (sec.key === "monitor") return safetyPage(sec);
-      if (sec.key === "rating") return ratingPage(sec);
       const view = V2_VIEWS[sec.key];
       return sec.claims.length ? sec.claims.map((c) => (view ? view(c) : claimView(s, r, c, refresh))) : [el("p", { class: "k" }, "Nothing to show here.")];
     };
