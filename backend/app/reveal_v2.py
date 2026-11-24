@@ -9,7 +9,6 @@ from __future__ import annotations
 from typing import Any
 
 from . import safety
-from .models import Speaker
 from .reveal_sections import Ctx, _excerpt, _section
 
 STANCE_WORDS = {"AGREES": "agree", "LEANING_AGREE": "lean towards agreeing", "NEUTRAL": "be neutral",
@@ -51,24 +50,25 @@ def why_section(c: Ctx) -> dict[str, Any] | None:
     plans = [(e, p) for e, p in c.view.plans if p.get("candidates")]
     if not plans:
         return None
+    # The PLAN event's own turn_id is the PARTICIPANT's turn (engine_v2.py logs it with `turn_id=turn.turn_id`, where
+    # `turn` is the incoming message, before the reply turn even exists). The AI's reply is a *different* turn, found
+    # only via the OUTPUT event that carries this plan's id back (`plan_event_id`) -- the same join `considered_section`
+    # already uses. Getting this backwards was a real bug: it showed the participant's own words after "It said"
+    # (caught live, 2026-11-24, by actually opening the page instead of trusting the payload shape).
+    out_by_plan = {e.payload.get("plan_event_id"): e for e in c.view.outputs if e.payload.get("engine") == "v2"}
     check_by_plan = {p.get("plan_event_id"): p for _, p in c.view.prediction_checks}
     claims = []
-    prev_participant: dict[str, str] = {}  # entity turn_id -> the participant message that preceded it
-    last_text = ""
-    for t in c.turns:
-        if t.speaker == Speaker.PARTICIPANT:
-            last_text = t.text
-        else:
-            prev_participant[t.turn_id] = last_text
     for ev, p in plans:
         n = c.tn.get(ev.turn_id or "")
-        t = c.by_id.get(ev.turn_id or "")
+        participant_turn = c.by_id.get(ev.turn_id or "")
+        reply_event = out_by_plan.get(ev.event_id)
+        reply_turn = c.by_id.get(reply_event.turn_id or "") if reply_event else None
         cands = p["candidates"]
         chosen = next((x for x in cands if x["move_id"] == p.get("move_id")), None)
         others = [x for x in cands if x is not chosen]
         why = _why_sentence(p.get("phase"), p.get("suspicion"), chosen["does"] if chosen else "", len(others))
-        reply_text = t.text if t else ""
-        participant_text = prev_participant.get(ev.turn_id or "", "")
+        reply_text = reply_turn.text if reply_turn else ""
+        participant_text = participant_turn.text if participant_turn else ""
         alt_lines = [f"{_first_clause(x['does'])} ({x['why_not']})" if x.get("why_not") else
                      f"{_first_clause(x['does'])} (it scored lower)" for x in others]
         pred = (chosen or {}).get("prediction") or {}
