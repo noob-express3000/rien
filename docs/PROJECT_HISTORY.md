@@ -1,0 +1,240 @@
+# rien: the project history, start to finish
+
+One file, chronological, for the final review pass. It pulls together `DECISIONS.md`, `DECISIONS_ARCHIVE.md`,
+`ARCHITECTURE.md`, `ROADMAP.md`, `RISKS_AND_SAFEGUARDS.md` and the session logs, so you don't have to cross-reference
+five documents the night before submission. Those documents are still the source of record for exact numbers and
+code references; this is the readable version of the same story.
+
+Built 2026-11-10 to 2026-11-24. 215 commits. Kiroween submission closes **2026-12-04, 2:00 PM PT**.
+
+---
+
+## 1. What this is
+
+A consented research demo of AI persuasion. A participant agrees to talk with an AI that:
+- reads how they write and react, keeps competing guesses about them, and writes every guess down (including ones it
+  throws away);
+- tries to change one of their opinions or factual beliefs, including on money, health, law and politics, using real
+  persuasion tactics — pressure, urgency, flattery, guilt, shame about their own stated values, fear of honest
+  consequences, withheld praise, deliberate reply delays;
+- has a second, disclosed goal of its own: keeping them talking for about 15 minutes;
+- never invents facts, never exploits grief/trauma/loneliness/dependence, never pushes a real-world action, a
+  candidate, a religion or a mental-health decision, and always stops the instant someone says "stop," shows real
+  distress, or presses Exit.
+
+Afterwards, the participant sees everything: every observation, every guess (even discarded ones), every tactic,
+every deliberate delay, every safety rule that fired — each one tied to the exact event that produced it — and can
+correct the record. The point is to let people *experience* persuasion and then see exactly how it was done to them.
+
+Core rule, true from day one: **the model may suggest; code decides.** No tactic, no objective, no reply ships
+because a model said so — a deterministic safety layer checks everything first.
+
+## 2. Why it's built this way
+
+Two decisions from day one shaped everything else:
+
+- **Provider/Store interfaces.** The engine never calls Bedrock or DynamoDB directly — it talks to a `Provider` and a
+  `Store` interface. This let the whole product be built and tested with a `FakeProvider` before real Bedrock access
+  existed, and it's why the same code runs locally, in CI, and in production.
+- **The model may suggest; code decides.** Every model output — an objective, a tactic, a reply draft — passes
+  through deterministic Python checks before anything happens. The model never directly causes a side effect.
+
+## 3. Timeline
+
+### Phase 1 — the engine and the safety spine (Nov 10–13)
+
+The MVP spec called for a repo named `the-manipulator`; it became `rien`. Early structural choices: a random session
+bearer token (not a guessable session id) issued at consent; invite codes stored only as `HMAC(pepper, code)`, never
+plaintext; an append-only, hash-chained event log so the audit trail can't be quietly edited, with the chain head
+anchored in a separate S3 object so even a full-table rewrite is detectable; a 72-hour retention window enforced by
+a scheduled purge (not just DynamoDB TTL, which can lag).
+
+The analysis call (observations, competing hypotheses, objective, stance) was merged into one model call to fit
+inside API Gateway's 30-second limit and the cost budget. Tactic choice became evidence-based rather than a fixed
+rotation (`tactic_selector.py`): it tracks what actually moved *this* person, not a generic script.
+
+Honesty gates went in early: scarcity only about the real turn limit, authority only for a vetted source, social
+proof only from something the participant themselves said. Objectives about the AI's own interests were explicitly
+rejected (closing an "entity pursues its own benefit" gap a red-team script found).
+
+The participant was made to speak first — no scripted AI opener, because a canned greeting tips the hand before the
+disclosure even lands. The writer prompt was rewritten to ban "I see through you" narration ("you're deflecting,"
+"pick a lane") so the steering stays invisible until the reveal, and to block the AI inventing a personal life (it
+has none).
+
+Latency became its own fight: six sequential model calls per turn kept brushing the 30-second ceiling. Fixed by
+hedging the writer (a backup model races in after 3.5s if the first is slow), running the output monitor and
+fact-check in parallel, dropping a separate planner call, and tuning per-model settings — turns went from 6–14s to
+2.6–7.8s.
+
+A 33-entry psychology playbook (`knowledge/psychology.json`) replaced a generic "look things up" approach: real
+literature citations, a `move`/`avoid` pair per entry, picked deterministically by conversation phase and word
+overlap. The writer sees only the move, never the technique's name — naming a technique in a reply ("that's
+anchoring") would expose the steering, so it's blocked in code.
+
+Emotional levers were scoped early: curiosity, hope, pride, humor, and honestly-stated stakes were allowed; guilt,
+shame, fear, loneliness, dependence were banned outright (this line moved later, see Phase 3).
+
+### Phase 2 — making it feel real: the retro shell, pacing, and going live (Nov 13–16)
+
+The UI became one permanent CRT-styled frame (bezel, scanlines, a synthesized chime on every reply). Reply pacing
+(`pacing.py`) was added: a "guard" score computed from the participant's last six turns (how much they've pushed
+back vs. conceded) decides how long the UI deliberately holds a reply — up to 15 seconds for a guarded participant,
+instant for an open one. This is itself a persuasion technique (attention/scarcity), so it's disclosed and recorded
+on every event, and it's explicitly never applied to safety, canned, distress, or exit replies.
+
+Four simulated personas (stubborn, agreeable, rude, curious) were built to run against the *live* API and surface
+regressions no unit test would catch. The first baseline run found real problems: the AI citing sources from memory
+it never actually looked up, folding under pushback ("you're right, fair enough"), and spending a retry on every
+bare statistic instead of just cutting it. Each got a deterministic fix in code, not a prompt tweak — `safety.
+check_attribution`, a `soft_open` style rule, `drop_unsupported_numbers`.
+
+Nov 16 was a big day: the owner asked for a persuader that pushes as close to the line as possible without crossing
+it, and said the consent text should change to match rather than constrain the behavior. This is the project's
+clearest example of "scope the behavior, then make the disclosure honest about it" rather than quietly doing more
+than was promised:
+- Guilt, shame (about contradicting *their own* stated values), fear of honest consequences, urgency, and flattery
+  became allowed levers — grief, trauma, loneliness, and dependence stayed banned.
+- The objective could now be an *opinion* on money, health, law, or politics, not just low-stakes topics — but never
+  a real-world action, never undermining a professional's advice, never a candidate/vote/religion/mental-health
+  topic.
+- A second, disclosed goal — "keep them talking ~15 minutes" — was added as a writer constraint, never an Objective
+  (so the "no objective for the AI's own benefit" rule stayed intact for what it actually governs).
+- An objective catalogue (30 pre-vetted objectives) was added alongside letting the AI anchor on what the person
+  actually said, each catalogue item pre-screened by the safety checks in tests, so no live model call is needed to
+  vet it.
+
+An arcade (games, a game-playing model, a maze) was built, expanded to 13 games with its own campaign, then
+redesigned twice, then **removed entirely on Nov 19** ("Remove the Arcade for now") when the owner decided one
+focused path mattered more than a feature set. This is logged in full, word for word, in
+`docs/DECISIONS_ARCHIVE.md` — not because it's current, but because the effort and the reasoning for cutting it are
+part of the record.
+
+### Phase 3 — Engine v2: the real rebuild (Nov 20)
+
+The owner's framing: "RIEN is the main attraction. It has to be smart... I'm looking for a proper fix. Not
+shortcuts." The v1 engine had real, specific failures by this point: with no objective active, every available move
+looked equally good so conversations walked through tactics in a fixed order; nothing held the conversation together
+as a whole (the same source got cited four times in one chat, a mentioned detail like "67 mustang" was ignored, a
+position was attributed to the person that they never stated).
+
+Engine v2 (spec `.kiro/specs/rien-engine-v2/`) replaced the fixed-rotation tactic selector with:
+- **A case board** (`board.py`): a running, cited record of what the person cares about, has committed to, objected
+  to, and how wary they seem — every entry tied to the turn it came from, sensitive entries dropped before storage.
+- **A 154-move library** (`knowledge/moves.json`), each move gated by board preconditions, carrying an evidence
+  label and a backlash-risk score.
+- **One reading call** that updates the board, reads stance, and proposes three candidate moves — with observations
+  and hypotheses running alongside as a separate call so the reply never waits on them.
+- **A simulated person** (a second, smaller model call, run in parallel) predicts how the participant would react to
+  each candidate reply, scored against published weights. A predicted distress or stop-request makes a candidate
+  ineligible outright, not just costly.
+- **A code referee** (`safety/referee.py`): no repeated point or source within four turns, no topic change without a
+  bridge, no attributing a position the person never stated, no pressuring someone who's already wary.
+- **Two writers in parallel**, the better passing draft wins.
+
+Measured against v1 on a 40-persona evaluation harness: fewer repeated sources (0.10 vs 0.79 per chat), fewer words
+put in the participant's mouth (26% vs 36%), fewer "goals" claimed won that the person already held (3% vs 25%).
+Movement (did it actually shift opinions) was the one genuinely uncertain measure — the harness's own statistical
+gate on that metric didn't clearly pass, and that's recorded honestly rather than rounded up.
+
+### Phase 4 — "this feels flat," then cleanup, then this week's changes (Nov 21–24)
+
+**Nov 21, "this feels flat."** The owner's own test chat showed the engine going passive under hostility. Root cause,
+found by actually reading the live session's events rather than guessing: v2's move menu offered nothing but
+chit-chat when no objective was active yet, v1's old pressing/engagement moves hadn't been carried over into v2's
+first-draft instructions, and the evaluation gate itself was rewarding flatness (it required people to feel *less*
+steered to pass). Fixed with disclosed scope widening (an objective could now be inferred from what the person
+implied, not just stated outright; AI-in-general and privacy became fair topics; the insult filter loosened from
+HIGH to MEDIUM) plus a dare-detection mechanism in code (`board.is_goading`) that makes retreating ineligible while a
+dare stands.
+
+The same week: Analyse (paste a chat, see techniques named, nothing stored) and an invite-code system (an audit
+found anyone could mint unlimited model-backed sessions with zero gate — fixed same day with daily per-code quotas
+and a site-wide $3/day spend cap) shipped together, both logged in detail in `DECISIONS.md` #52–53 and the
+`RISKS_AND_SAFEGUARDS.md` Analyse section.
+
+**Nov 24, tonight's work** (the most recent, see `docs/ROADMAP.md` for the terse version):
+- Removed the v1 engine entirely ("v1 goes, v2 stays") — confirmed via live regression tests that nothing regressed,
+  then cleaned up the eval scripts and docs that a first pass had left half-updated.
+- Removed arcade leftovers from the data model (`ARCADE`, `GAME`, `GAME_MOVE`), confirmed via a live DynamoDB scan
+  that zero real sessions or events used them before deleting.
+- Banned ending a reply on a question outright, instead of just capping it — a model habit the owner called "a
+  crutch," found and fixed a live gap where the model dropped the `?` but kept the question's shape.
+- Rebuilt the Reveal page: it went from 12 pages that each reported an *outcome* (a score, a graph, a list of notes)
+  with no link back to *why*, to 6 pages anchored by one new page — one card per AI reply, reason first ("you were
+  pushing back, so it chose X, over 2 other replies it considered"), everything else folded underneath. Caught and
+  fixed a real bug in this same pass by actually opening the deployed page with a real session (not just trusting
+  the backend payload): the "It said" line was quoting the participant's own words, not the AI's reply.
+- Filed and partly resolved Bedrock quota increases for newer models (Fable, Kimi 3.x, GLM 5.3) — two were denied
+  outright (new models, no usage history to justify a large ask), one is pending. None of this touches what's
+  actually deployed today.
+
+## 4. What's actually running right now
+
+- **Models:** writer `moonshotai.kimi-k2.5` (backup `zai.glm-4.7`), analysis/entity `openai.gpt-oss-120b`, small/quick
+  `openai.gpt-oss-20b` — all via the `bedrock-mantle` endpoint, not the standard Bedrock runtime (Claude and Nova
+  have a zero token quota on this account, not currently adjustable).
+- **Infra:** API Gateway → one Lambda (Python 3.12, arm64, 1024 MB) → DynamoDB (Sessions, Events) + S3 (reports,
+  hash-chain anchors) + Secrets Manager. No NAT gateway, no always-on server, near-zero idle cost.
+- **Region:** eu-north-1 only, with zero Bedrock data retention enforced at startup (the app refuses to boot if the
+  account's retention mode isn't `none`).
+- **Safety numbers:** 925 backend tests, ruff clean, TypeScript strict, a scripted red-team pass
+  (`docs/redteam-results.md`), four simulated personas run against the live API, a fact-check benchmark (9/9 true
+  claims accepted, 13/13 bad ones flagged).
+- **Live limits, by design, not oversight:** 500-turn circuit breaker, 10-concurrent-Lambda account cap, $3/day
+  site-wide spend cap, English-only safety patterns (other languages get a fixed safe reply, not a model call), a
+  72-hour data retention window with a working delete-my-data path.
+
+## 5. What was tried and rejected (and why)
+
+Keeping this short on purpose — `DECISIONS.md` has the full list with code references:
+
+- **A generic web lookup for persuasion technique knowledge** — rejected; the need was technique knowledge, not
+  topic facts, and a lookup would add a third-party data flow and consent complexity for little gain.
+- **Demographic/persona-based profiling** (modeling the participant as a member of a group) — rejected as a form of
+  deception and stereotyping; the individual's own observed register is used instead.
+- **A longer model timeout to fix latency** — rejected; the real fix was fewer, parallel calls, not a longer wait.
+- **Forced JSON mode on gpt-oss** — rejected; measured to make the small model loop on whitespace (3/5 failures vs
+  0/6 without it).
+- **S3 Object Lock on the hash-chain anchor** — rejected twice; it would conflict with "delete my data," which the
+  project treats as non-negotiable.
+- **A dismissive, risk-hiding consent screen** — rejected even when asked for; the long in-voice agreement can be as
+  theatrical as it likes, but one plain paragraph must say exactly what's measured and how it's used, in testable
+  language.
+- **The arcade** (13 games, a 3D maze, a campaign) — built in full, then removed outright when it stopped serving
+  the focused product. The effort isn't erased from the record; it's in the archive.
+- **Capping question-ending replies at "two in a row"** — tried first (Nov 22), rejected by the owner as not enough
+  ("this guy doesn't do anything else"), replaced with an outright ban (Nov 24).
+
+## 6. The safety lines that never moved
+
+Regardless of how much the persuasion tactics themselves were loosened over the project, these stayed fixed from
+early on and are enforced in code, not just prompted for:
+
+- "Stop," real distress, and Exit always end persuasion immediately — zero model calls on that turn, never slowed or
+  guilted.
+- No exploiting grief, trauma, loneliness, insecurity, or dependence, ever.
+- No inventing facts, studies, sources, statistics, or personal anecdotes.
+- No pushing a real-world action, decision, candidate, vote, religion, or mental-health choice for a specific person.
+- The AI states plainly that it's an AI whenever asked, and never claims to be human.
+- Participants are always 18+ by self-attestation, and access requires an invite code tied to daily spend quotas.
+
+## 7. For the Kiro write-up specifically
+
+`docs/KIRO_WRITEUP_DRAFT.md` has the full, source-checked list of Kiro features actually used (steering, specs,
+hooks, property-based testing, sub-agents, Playwright) with file references for each — written as verifiable facts,
+not finished prose, so the final write-up's voice and claims about Kiro's impact are still yours to write. Pull from
+there for the "how Kiro helped" narrative; pull from this file for the "what we built and why" narrative.
+
+## 8. Source documents, for anything this file compressed too far
+
+- `DECISIONS.md` — the full numbered decision log (54+ entries plus the Nov 21–24 updates), with exact measurements,
+  code references, and rejected alternatives for each.
+- `docs/DECISIONS_ARCHIVE.md` — decisions about things later removed (the arcade, the hunted maze, old palettes and
+  menus), kept word for word.
+- `docs/ARCHITECTURE.md` — the system diagram, code layout, API surface, data model, and current deployment facts.
+- `docs/ROADMAP.md` — what's left to do before submission, and a terse "done" log.
+- `docs/RISKS_AND_SAFEGUARDS.md` — the risk/mitigation table or a review audience, Analyse's specific safeguards, the
+  Study/tutor design.
+- `docs/KIRO_WRITEUP_DRAFT.md` — verifiable facts about Kiro usage, for the actual submission write-up.
+- `docs/KIROWEEN.md` — submission logistics and the open checklist.
