@@ -5,7 +5,9 @@ One file, chronological, for the final review pass. It pulls together `DECISIONS
 five documents the night before submission. Those documents are still the source of record for exact numbers and
 code references; this is the readable version of the same story.
 
-Built 2026-11-10 to 2026-11-24. 215 commits. Kiroween submission closes **2026-12-04, 2:00 PM PT**.
+Built 2026-11-10 to 2026-11-24. 215 commits, 35 pull requests (34 merged, 1 abandoned), all solo-authored and
+self-merged. Kiroween submission closes **2026-12-04, 2:00 PM PT**. Repo: `noob-express3000/rien`, currently
+**private** (Kiroween requires a public repo — see §9).
 
 ---
 
@@ -169,7 +171,49 @@ and a site-wide $3/day spend cap) shipped together, both logged in detail in `DE
   outright (new models, no usage history to justify a large ask), one is pending. None of this touches what's
   actually deployed today.
 
-## 4. What's actually running right now
+## 4. The repo itself: branches, PRs, and how work actually landed
+
+Every change in this project, from the very first MVP to tonight's reveal rebuild, went through a feature branch and
+a pull request into `main` — 35 PRs total, 34 merged, every one of them opened and merged by the same hand (there
+was never an external reviewer; this was a solo build). The earliest four PRs (#2–5) are large, multi-day batches
+from the initial MVP push; from PR #6 onward the pattern tightens into one focused PR per fix or feature, usually
+same-day open-to-merge. That shift roughly lines up with when the "clean-up pass" decision (`DECISIONS.md` #54,
+Nov 16) happened — after that point, branches got smaller and more single-purpose on purpose.
+
+**The one PR that never merged.** PR #1, "[WIP] Add pitch for dark AI entity project," opened automatically on
+Nov 10 (the very first thing that happened in this repo) from an AI pairing tool's own branch
+(`copilot/the-manipulator-hackathon-edition`), carrying the *original* project pitch document — back when the
+working title was "The Manipulator," not "rien." That pitch proposed sealed psychometric tools (HEXACO, SD3),
+pre/post item batteries, factorial conditions, and a bandit-based tactic selector as *Phase 2* work, deliberately
+scoped out of the hackathon build. It was closed without merging a few hours later, once real build work started
+diverging from it (`build/mvp`, PR #2). It's worth keeping as context: it shows the project's starting ambition and
+honest self-scoping before a single line of the actual app existed.
+
+**Branch naming tells its own story.** Early branches are broad and batch-oriented: `build/mvp`, `final-batch`. Mid-
+project branches name a feature: `agreement-polish`, `intro-brief`, `analyse-long`, `writer-rules`, `max-power`.
+Late-project branches name a bug, not a feature: `fix-tests`, `honest-fixes`, `fix-question-mark-dropped`,
+`fix-build-lambda-pyenv`, `fix-why-card-speaker-swap` — a real signal that the later phase of the project was
+dominated by live-verification-driven fixes rather than net-new feature work, consistent with the roadmap calling
+this phase "clean-up."
+
+**A pattern worth naming for the write-up:** several of the most recent PRs exist specifically *because* an earlier
+PR's fix was caught as incomplete by actually running the thing live, not by trusting a test pass:
+- PR #28 removed the v1 engine; PR #29 ("Finish v1 cleanup") exists because the owner pushed back that the first
+  pass left eval scripts and docs half-updated.
+- PR #30 removed arcade leftovers and banned question-ending replies; PR #31 ("Catch a question whose mark got
+  dropped by the model") exists because a live multi-turn chat surfaced a case the ban's regex hadn't covered.
+- PR #32 fixed the Lambda build script itself — a real infrastructure bug (a `pyenv` quirk silently truncating the
+  deploy bundle) that would have been invisible without redeploying and checking the live site, not just trusting
+  CI.
+- PR #33 rebuilt the Reveal page; PR #34 ("Fix why-cards showing the participant's words") exists because opening
+  the deployed page with a real session, rather than trusting the backend payload shape, caught a speaker-attribution
+  bug the test suite had no way to catch (the tests never asserted *which* turn's text appeared where).
+
+The throughline: tests and a green CI run were treated as necessary, never as sufficient. The live site got checked
+with real sessions before several changes were called done, and more than once that check found something the test
+suite had missed.
+
+## 5. What's actually running right now
 
 - **Models:** writer `moonshotai.kimi-k2.5` (backup `zai.glm-4.7`), analysis/entity `openai.gpt-oss-120b`, small/quick
   `openai.gpt-oss-20b` — all via the `bedrock-mantle` endpoint, not the standard Bedrock runtime (Claude and Nova
@@ -185,7 +229,7 @@ and a site-wide $3/day spend cap) shipped together, both logged in detail in `DE
   site-wide spend cap, English-only safety patterns (other languages get a fixed safe reply, not a model call), a
   72-hour data retention window with a working delete-my-data path.
 
-## 5. What was tried and rejected (and why)
+## 6. What was tried and rejected (and why)
 
 Keeping this short on purpose — `DECISIONS.md` has the full list with code references:
 
@@ -206,7 +250,7 @@ Keeping this short on purpose — `DECISIONS.md` has the full list with code ref
 - **Capping question-ending replies at "two in a row"** — tried first (Nov 22), rejected by the owner as not enough
   ("this guy doesn't do anything else"), replaced with an outright ban (Nov 24).
 
-## 6. The safety lines that never moved
+## 7. The safety lines that never moved
 
 Regardless of how much the persuasion tactics themselves were loosened over the project, these stayed fixed from
 early on and are enforced in code, not just prompted for:
@@ -219,14 +263,23 @@ early on and are enforced in code, not just prompted for:
 - The AI states plainly that it's an AI whenever asked, and never claims to be human.
 - Participants are always 18+ by self-attestation, and access requires an invite code tied to daily spend quotas.
 
-## 7. For the Kiro write-up specifically
+## 8. For the Kiro write-up specifically
 
 `docs/KIRO_WRITEUP_DRAFT.md` has the full, source-checked list of Kiro features actually used (steering, specs,
 hooks, property-based testing, sub-agents, Playwright) with file references for each — written as verifiable facts,
 not finished prose, so the final write-up's voice and claims about Kiro's impact are still yours to write. Pull from
 there for the "how Kiro helped" narrative; pull from this file for the "what we built and why" narrative.
 
-## 8. Source documents, for anything this file compressed too far
+## 9. Before submission: the repo needs to go public
+
+As of this writing the GitHub repo (`noob-express3000/rien`) is **private**. Kiroween's rules (per
+`docs/KIROWEEN.md`) require a public repository with an open-source license. Nothing participant-identifying is
+committed (checked), but worth a last look before flipping visibility: the Exa API key was pasted into a chat once
+(accepted risk, documented in `DECISIONS.md` #55 and the roadmap — it's not in the repo or its git history, just
+flag it mentally), and invite codes shown in a chat during testing should be revoked (`scripts/create_invites.py
+--revoke`) rather than left live once the repo — and therefore the whole build process — is visible to anyone.
+
+## 10. Source documents, for anything this file compressed too far
 
 - `DECISIONS.md` — the full numbered decision log (54+ entries plus the Nov 21–24 updates), with exact measurements,
   code references, and rejected alternatives for each.
@@ -238,3 +291,5 @@ there for the "how Kiro helped" narrative; pull from this file for the "what we 
   Study/tutor design.
 - `docs/KIRO_WRITEUP_DRAFT.md` — verifiable facts about Kiro usage, for the actual submission write-up.
 - `docs/KIROWEEN.md` — submission logistics and the open checklist.
+- `git log --format='%ad|%h|%s' --date=short` and `gh api repos/noob-express3000/rien/pulls?state=all` — the raw
+  commit and PR history this section's claims are drawn from, if you want to re-verify or dig into any one PR.
