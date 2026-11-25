@@ -166,7 +166,7 @@ Two model calls are dispatched; only one of them blocks the reply:
   call. It receives the compact board (`board.for_prompt`, which strips the `version` field) and the shortlist as
   `{id, family, does, example}` dicts (`moves_lib.for_prompt`). It returns a `ReadPlan` containing an `Analysis`
   (observations, hypotheses, a candidate `tone`, `stance`, `distress_detected`, `angle`), a `board_changes` diff
-  (validated via `BoardChanges.lenient`), and up to `n_candidates` (3) proposed `Candidate` moves, each with its own
+  (validated via `BoardChanges.lenient`), and up to `n_candidates` (4, `Settings.candidates`) proposed `Candidate` moves, each with its own
   simulated-person `Prediction` already attached by the model's own single pass (see §2.4 below for how those get
   used).
 

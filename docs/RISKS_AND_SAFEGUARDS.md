@@ -62,8 +62,11 @@ All behavioural numbers come from simulated participants (a model), which finds 
 
 ## Engine v2: prediction, learning and the data it keeps
 
-Before each reply Rien drafts three candidates and a second model, given only the case board and the last turns of THIS chat,
-predicts how the person would answer each (disclosed in the agreement). The board holds the person's own words with the turns they
+Before each reply Rien drafts four candidates (raised from three, 2026-11-25) and a second model, given only the case board and
+the last turns of THIS chat, predicts how the person would answer each (disclosed in the agreement). The prediction is now a
+two-step read, not one: the model states what the person is likely feeling about that specific candidate before it predicts
+their reply and stance (prompts/simulate-person.md), following published research that models are measurably better at this
+when the two steps are asked for separately rather than together. The board holds the person's own words with the turns they
 came from; entries that name a sensitive attribute are dropped before storage and the model's raw proposals are never logged.
 A candidate whose predicted answer shows distress is ineligible, and every distress, decision, objective and fact-check rule of
 v1 is unchanged and tested. (The parallel "predicted a request to stop" check was removed with REFUSAL_RE, 2026-11-25: Exit is
