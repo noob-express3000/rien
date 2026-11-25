@@ -18,7 +18,8 @@ This is a list of verifiable facts, not the write-up. The final text, tone and a
 
 ## Numbers (from the repo, recheck before quoting)
 
-- 650 automated tests; ruff clean; TypeScript strict build.
+- 912 automated tests (backend/tests); ruff clean; TypeScript strict build. (Checked 2026-11-25 — this file says
+  "recheck before quoting" for a reason; run `python -m pytest backend/tests -q` for the current count.)
 - Red-team script: `docs/redteam-results.md`.
 - Commit count and dates: run `git log --format='%ad %s' --date=short | tail -1` for the first commit.
 - Live cost about $0.006 per turn (estimate from a 197-turn simulation).

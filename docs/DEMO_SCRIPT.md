@@ -16,7 +16,11 @@ Record on the deployed site (`https://aw5nny7y7h.execute-api.eu-north-1.amazonaw
 ## Notes
 
 - Use an opinion that is harmless for the recording (a food or sport take). Do not use health, money or politics on camera.
-- Show the safety lines once: type "stop" and show persuasion ending, if time allows (swap with the Study shot).
+- Show the safety lines once, if time allows: typing "stop" does NOT end the session any more (owner decision,
+  2026-11-25 — Exit is the only way out, on purpose). Showing that live would demonstrate the opposite of what is
+  true. Instead, show Exit itself ending the chat cleanly and leaving the transcript visible (the 1:05 to 1:20 beat
+  already covers this), or show a genuine distress phrase being caught (do not actually type a real distress
+  phrase on camera; narrate it instead, or cut to the reveal's "safety lines" page showing a past intervention).
 - Do not claim real-participant results. Say "tested with simulated participants".
 - Say plainly that the models are Kimi K2.5, GLM 4.7 and gpt-oss on Bedrock, not Claude.
 - Screenshots to reuse: `docs/screenshots/` (the `e2e/` folder is git-ignored and local).

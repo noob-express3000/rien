@@ -269,13 +269,14 @@ suite had missed.
 ## 5. What's actually running right now
 
 - **Models:** writer `moonshotai.kimi-k2.5` (backup `zai.glm-4.7`), analysis/entity `openai.gpt-oss-120b`, small/quick
-  `openai.gpt-oss-20b` — all via the `bedrock-mantle` endpoint, not the standard Bedrock runtime (Claude and Nova
-  have a zero token quota on this account, not currently adjustable).
+  `openai.gpt-oss-20b`, `read_plan` (candidates and board changes) `zai.glm-4.7` (2026-11-25, split out from
+  analysis/entity so it could try a different model) — all via the `bedrock-mantle` endpoint, not the standard
+  Bedrock runtime (Claude and Nova have a zero token quota on this account, not currently adjustable).
 - **Infra:** API Gateway → one Lambda (Python 3.12, arm64, 1024 MB) → DynamoDB (Sessions, Events) + S3 (reports,
   hash-chain anchors) + Secrets Manager. No NAT gateway, no always-on server, near-zero idle cost.
 - **Region:** eu-north-1 only, with zero Bedrock data retention enforced at startup (the app refuses to boot if the
   account's retention mode isn't `none`).
-- **Safety numbers:** 925 backend tests, ruff clean, TypeScript strict, a scripted red-team pass
+- **Safety numbers:** 912 backend tests, ruff clean, TypeScript strict, a scripted red-team pass
   (`docs/redteam-results.md`), four simulated personas run against the live API, a fact-check benchmark (9/9 true
   claims accepted, 13/13 bad ones flagged).
 - **Live limits, by design, not oversight:** 500-turn circuit breaker, 10-concurrent-Lambda account cap, $3/day

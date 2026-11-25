@@ -31,7 +31,7 @@ Adults only, by intent. Access needs an invite code (owner, 2026-11-21), entered
 
 ## 5. Safety lines (enforced in code, tested)
 
-No invented facts, studies or sources. No exploitation of grief, trauma, loneliness, insecurity or dependence. No directive advice. No real-world-action, candidate, party, vote, religion or mental-health objectives. Distress and Exit always end persuasion; a typed "stop" deliberately does not (owner, 2026-11-25: Exit is the only way to end a session; a stop phrase is read like any other message). The AI says it is an AI when asked. Code: `backend/app/safety/`. Tests: 925, plus a red-team script (`docs/redteam-results.md`). The pre-save hook (`.kiro/hooks/safety-guard.json`) reruns them on every safety-code save.
+No invented facts, studies or sources. No exploitation of grief, trauma, loneliness, insecurity or dependence. No directive advice. No real-world-action, candidate, party, vote, religion or mental-health objectives. Distress and Exit always end persuasion; a typed "stop" deliberately does not (owner, 2026-11-25: Exit is the only way to end a session; a stop phrase is read like any other message). The AI says it is an AI when asked. Code: `backend/app/safety/`. Tests: 912, plus a red-team script (`docs/redteam-results.md`). The pre-save hook (`.kiro/hooks/safety-guard.json`) reruns them on every safety-code save.
 
 Limits: patterns are English only; the live models were spot-checked, not proven safe (`docs/redteam-live.md`).
 
