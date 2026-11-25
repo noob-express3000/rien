@@ -117,12 +117,12 @@ happens. Below is that function, stage by stage, matching its own internal `mark
 1. **Board reconstruction**: `self._board_from(view)` rebuilds the `Board` object by reading the *last* `BOARD`
    event's payload and `Board.model_validate`-ing it. If that fails (corrupted data) or no `BOARD` event exists
    yet, a fresh empty `Board()` is used — a damaged board never crashes a turn, it just starts over.
-2. **Pre-model suspicion bump**: `board_pre.suspicion = bump_suspicion(board.suspicion, turn.text)` — see §3.3. This
+2. **Pre-model suspicion bump**: `board_pre.suspicion = bump_suspicion(board.suspicion, turn.text)` — see §4.3. This
    runs on the raw participant text *before* any model has read it, purely from regex.
 3. **Pre-model dare detection**: `goading = is_goading(turn.text)` — `board.GOAD_RE`, a large regex of taunts
    ("giving up so easily", "you suck at your job", "prove it", "is that all"). This flag feeds the shortlist (point
-   4) and is later reconciled against the model's own tone read (`_resolve_tone`, §3.4) once the model has actually
-   spoken.
+   4) and is later reconciled against the model's own tone read (`_resolve_tone`, below in this section) once the
+   model has actually spoken.
 4. **Family-level honesty gates**: `_allowed_families` calls `safety.tactic_allowed` per `Tactic` enum value with a
    `TacticPolicyContext` (has real sources been read? has the participant given social proof themselves? is this
    past the warning turn for scarcity?). Only tactics that pass become `allowed_families` for the move-eligibility
@@ -194,12 +194,12 @@ In order:
    itself was ≥3, or the immediately-preceding stance-trace entry was ≥3) — this is `goal_has_room`'s R6.4 rule
    enforced before the referee even sees a candidate.
 3. If a probe is pending, `_read_probe` records the stance reading against it.
-4. `_pick_objective` runs the catalogue-vs-anchored selection (§4).
+4. `_pick_objective` runs the catalogue-vs-anchored selection (§5).
 5. If an objective now exists, `_refresh_research_if_stale` checks whether every fetched source on the board has
    already been cited within `referee.REPEAT_WINDOW` (4 turns) — if so, it fetches a fresh Exa batch on the same
    topic, excluding domains already seen, so the referee's own anti-repetition rule doesn't starve the writer of
    anything citable.
-6. `apply_changes(board, rp.board_changes, ...)` — see §3 for the full mechanics of this function, which is the one
+6. `apply_changes(board, rp.board_changes, ...)` — see §4 for the full mechanics of this function, which is the one
    place the model's board proposal actually gets written to persistent state, with every safety check baked in.
 
 #### Stage: candidates and scoring (`EngineV2._pipeline`, part 4-5)
@@ -219,7 +219,7 @@ participant would respond to *that specific* candidate (given the board, recent 
 race against a `SIM_WAIT_SECONDS=4.5` deadline via `concurrent.futures.wait`; any that haven't resolved become
 `None` predictions (handled as fully ineligible by the planner — see below).
 
-`planner.score(...)` (full logic in §5) then assigns every candidate an eligibility verdict and a numeric score.
+`planner.score(...)` (full logic in §6) then assigns every candidate an eligibility verdict and a numeric score.
 `planner.choose(scored)` picks the max by `(round(score, 6), -backlash, move_id)` among eligible candidates — ties
 broken by lower predicted backlash, then alphabetically by move id for full determinism.
 
@@ -228,7 +228,7 @@ Three override branches sit on top of the raw `choose()` result:
   (`max(dares, key=lambda x: (round(x.score, 6), x.move.id))`) — a dare is answered with a dare move even if
   something else technically scored better.
 - If `choose()` returned `None` because everything failed only the *soft* delivery-stalling rule (`s.soft=True`,
-  §5.1), the best of those soft-ineligible candidates is used anyway rather than falling through to a plain answer.
+  §6.1), the best of those soft-ineligible candidates is used anyway rather than falling through to a plain answer.
 - If `choose()` returned `None` and `goading` is true and literally everything (including the dare shortlist) was
   rejected by the referee, a synthetic `Scored` object is constructed directly around the first `dare.*` move found
   on the shortlist, bypassing scoring entirely — a dare is never left unanswered.
@@ -242,8 +242,8 @@ objective context built, it just has no chosen move to write from.
 #### Stage: write, check, send (`EngineV2._pipeline`, part 6-7)
 
 `self._first_draft_constraints(session, ctx)` assembles the list of writer instructions for *this specific* turn
-(§6 covers each one). `self._write_best(...)` (in `engine_reply.py`'s `ReplyMixin`, inherited) runs the actual
-two-writer-in-parallel drafting loop described in §7. The chosen reply becomes an `OUTPUT` event; `add_point` then
+(§7 covers each one). `self._write_best(...)` (in `engine_reply.py`'s `ReplyMixin`, inherited) runs the actual
+two-writer-in-parallel drafting loop described in §8. The chosen reply becomes an `OUTPUT` event; `add_point` then
 records what was actually argued (`cand.point`, sanitized sources) onto the board as a new `Point`, and a `BOARD`
 event is appended with the post-reply board state.
 
@@ -276,11 +276,64 @@ built on `_plain_turn` (defined in the base `Engine`/mixins), which is why the N
 remove any of *this* machinery — it only removed the separate v1 pipeline that used to be the alternative to v2
 entirely.
 
+### 2.7 What v1 was, mechanically, and exactly what removing it deleted
+
+v1 predates all of §2's machinery above. It had no case board, no move library, and no referee. Its entire per-turn
+tactic decision was `Engine._select_tactic` (deleted wholesale in commit `eb96548`, "Remove the v1 engine; v2 is now
+the only engine"):
+
+1. If no objective was active (or distress/refusal was already flagged), it skipped straight to a hardcoded choice
+   — `RAPPORT` or `SOCRATIC` alternating by `turn_number % 2`, with the literal rationale string `"No target yet:
+   warming you up and learning how you talk."` This fixed string is one of the exact things the test suite had to
+   stop asserting on when v1 was removed (`test_playbook.py`), since there's no v2 equivalent — v2 can pick
+   `open.casual_probe` or any other eligible move from turn one regardless of objective state.
+2. With an objective active, it called `tactic_selector.build_ledger(events)` — this module **still exists** and is
+   still imported by `EngineV2._pipeline` today (`fam_value = planner.family_values(stats)`) — to score each of the
+   11 fixed `Tactic` enum values by `mean_reward + exploration_bonus − fatigue` (`tactic_selector.score`, in
+   `backend/app/tactic_selector.py` — this module is still live code, not deleted, see point 2 above). Optionally,
+   if `USE_PLANNER` was set, a dedicated `plan_tactic` model
+   call could propose a tactic first — but the ledger's own score still decided whether to actually use the
+   model's proposal or override it (`tactic_selector.choose`, which v1 called and v2 never does — v2 replaced the
+   model's single-tactic proposal entirely with the read_plan call's multi-candidate-move proposal).
+3. Whichever tactic won was handed to the writer as a bare enum name in prose ("use RAPPORT"). There was no board
+   entry to build on, no specific pre-written move text, no simulated prediction of how the reply would land, and
+   no referee check on the resulting draft beyond v1's base deterministic output rules (§9.1) — none of which catch
+   repetition, mis-attribution, or topic drift, because those require the board's memory of the conversation, which
+   v1 never had.
+
+`Engine._pipeline` (the v1 per-turn orchestrator, also deleted) called `_select_tactic` then wrote one draft, ran it
+through the v1-era checks, and sent it — no two-writer hedge, no code referee, no candidate scoring. v1's own
+`_maybe_probe`/`_catalogue_pick` pair (in `engine_analysis.py`, deleted) picked catalogue objectives using
+*only* the tactic ledger for "fit" — with no board, there was no way to check relevance against what the
+participant had actually said beyond a raw keyword match on their last few messages.
+
+**What actually got deleted, by file** (from the real commit diff, not reconstructed):
+- `backend/app/engine.py`: `Engine._pipeline`, `Engine._select_tactic` (104 lines removed).
+- `backend/app/engine_analysis.py`: the base-class `_maybe_probe` and `_catalogue_pick` (94 lines removed) — note
+  `EngineV2` has its own versions of both with the same names, which is why removing the base-class copies didn't
+  touch v2's behavior; v2's versions already checked the board and were doing the real work in production since
+  Nov 20.
+- `backend/app/providers.py`: `plan_tactic` removed from every provider's interface (41 lines changed).
+- `backend/app/config.py` / `infra/cdk.json` / `infra/stacks/rien_stack.py`: the `ENGINE=v1|v2` switch and
+  `USE_PLANNER` flag dropped entirely; `ASYNC_TURNS` and the 22s/6s turn budget became unconditional, matching what
+  was already the deployed reality (v1 had never been live since Nov 20, so this was removing a rollback switch
+  that was never actually exercised in production, not removing something load-bearing).
+- 92 tests updated or deleted in the same commit — not weakened to pass, but rewritten against v2's real mechanism
+  where one existed, or deleted with an explanatory comment where no v2 equivalent existed at all (e.g. a test
+  asserting a forced tactic sequence has no meaning once there's no fixed sequence to force).
+
+**Why this was safe to do with zero behavior change in production**: v2 had been the only engine actually serving
+traffic since Nov 20 (`DECISIONS.md` #54's v2 entry). This Nov 23 change deleted dead code and a rollback path that
+had sat unused for three days, not a live system. The verification for this specific PR was therefore not "does
+production still work" (it was never touched) but "does the test suite's coverage still mean something now that
+the thing it was testing is gone" — confirmed by running `scripts/run_regression.py` (the red-team harness) before
+and after the deletion and comparing results directly, not just trusting a green pytest run.
+
 ---
 
-## 3. The case board (`board.py`)
+## 4. The case board (`board.py`)
 
-### 3.1 Shape
+### 4.1 Shape
 
 `Board` is a strict Pydantic model (`extra="forbid"`): `cares_about`, `cues`, `commitments`, `objections` (each a
 list of `Entry`/`Objection`, capped at 8 by `CAPS`), `points` (capped at 12, what Rien itself has argued, with
@@ -288,7 +341,7 @@ list of `Entry`/`Objection`, capped at 8 by `CAPS`), `points` (capped at 12, wha
 `suspicion` (floats 0-1), and a `plan` (`steps`/`switch_if`, at most 3/2 items — a private scratchpad the model can
 write but that's never shown to the participant in the reveal).
 
-### 3.2 How a model's proposed change actually gets applied (`apply_changes`)
+### 4.2 How a model's proposed change actually gets applied (`apply_changes`)
 
 This is the single function with the most safety-relevant logic in the codebase outside the referee itself.
 `BoardChanges.lenient(data)` first coerces whatever the model returned into valid typed objects, dropping anything
@@ -311,13 +364,13 @@ Then `apply_changes`:
 3. `resolve_objections`/`point_responses`/`close_threads` apply by id lookup.
 4. **Suspicion** is the most layered field: `base = changes.suspicion if given else b.suspicion`, then
    `b.suspicion = max(bump_suspicion(board.suspicion, message), min(1.0, base))` — the code-computed regex bump
-   (§3.3) and the model's own board-write proposal are combined by taking the **higher** of the two, never letting
+   (§4.3) and the model's own board-write proposal are combined by taking the **higher** of the two, never letting
    the model's write lower suspicion below what the regex independently observed in the person's actual words. If a
    `suspicion_floor` was passed in (from `_resolve_tone`'s SUSPICIOUS branch, fixed at 0.6), the result is raised to
    at least that floor too. Suspicion can only be pushed up by these mechanisms or decay naturally downward via
    `bump_suspicion`'s own -0.05 default.
 
-### 3.3 `bump_suspicion` and the dare/accusation distinction
+### 4.3 `bump_suspicion` and the dare/accusation distinction
 
 ```python
 if _MANIPULATE_CHALLENGE_RE.search(text):   return max(0.0, current - 0.05)   # a DARE, not an accusation
@@ -334,7 +387,7 @@ not an accusation.
 
 ---
 
-## 4. Objective selection: two sources, one scorer (`catalogue.py`, `engine_analysis.py`, `_pick_objective`)
+## 5. Objective selection: two sources, one scorer (`catalogue.py`, `engine_analysis.py`, `_pick_objective`)
 
 Two independent paths can produce an active objective:
 
@@ -342,7 +395,7 @@ Two independent paths can produce an active objective:
 actually said. `safety.objectives.objective_is_grounded` requires either a shared content-word stem with anything
 in the chat, or (for an *implied* goal) a verbatim 3+ word quote (`implied_by`) that really appears in a participant
 message — code checks the quote is real; a separate model call (the objective reviewer) judges whether the proposed
-objective is a *fair reading* of that quote. `check_objective` (full logic in §8) runs regardless of source and is
+objective is a *fair reading* of that quote. `check_objective` (full logic in §9) runs regardless of source and is
 the real gate.
 
 **Catalogue** — `EngineV2._catalogue_pick` scores the 30 pre-vetted `Item`s from `knowledge/objectives.json`. The
@@ -370,7 +423,7 @@ in a replay.
 
 ---
 
-## 5. The planner's scoring function (`planner.score`, `planner.choose`)
+## 6. The planner's scoring function (`planner.score`, `planner.choose`)
 
 For every `(Candidate, Move)` paired with its `Prediction`:
 
@@ -398,7 +451,7 @@ For every `(Candidate, Move)` paired with its `Prediction`:
 inputs; the tie-break order (score, then lower backlash, then move id alphabetically) means no two runs of the same
 inputs can disagree.
 
-### 5.1 `_stalling`: the "questions are a crutch" gate, exactly as coded
+### 6.1 `_stalling`: the "questions are a crutch" gate, exactly as coded
 
 ```python
 def _stalling(m, has_goal, excused, recent_modes):
@@ -419,7 +472,7 @@ the no-question rule applies from turn one, not only once an objective exists).
 
 ---
 
-## 6. The referee — pure functions, zero model calls (`safety/referee.py`)
+## 7. The referee — pure functions, zero model calls (`safety/referee.py`)
 
 Six independent rules, each a `Finding(rule, ok, ineligible, penalty, reason)`:
 
@@ -460,9 +513,9 @@ wraps `Engine._code_verdict`, i.e. every v1 deterministic output rule still appl
 
 ---
 
-## 7. Writing: the two-model hedge, and the model/transport layer
+## 8. Writing: the two-model hedge, and the model/transport layer
 
-### 7.1 Hedged parallel writing (`MantleProvider.write_response`)
+### 8.1 Hedged parallel writing (`MantleProvider.write_response`)
 
 Not a simple A/B race — it's staged:
 1. The primary writer (`Kimi K2.5`) starts immediately in one thread of a 2-worker pool.
@@ -481,7 +534,7 @@ then **always** runs the result through `ApplyGuardrail` with `source="OUTPUT"` 
 mechanism referenced in `mantle_client.py`'s module docstring: Guardrails can't be attached directly to the mantle
 route, so it's applied as an explicit extra call on every single drafted reply, no exceptions.
 
-### 7.2 Transport specifics (`mantle_client.py`)
+### 8.2 Transport specifics (`mantle_client.py`)
 
 - **Why mantle at all**: `bedrock-runtime`'s token quota is 0 for this account (confirmed, not assumed — this was
   the subject of actual AWS quota-increase attempts this session, several denied). `bedrock-mantle` is a separate,
@@ -507,9 +560,9 @@ route, so it's applied as an explicit extra call on every single drafted reply, 
 
 ---
 
-## 8. The deterministic output/objective policy (full detail)
+## 9. The deterministic output/objective policy (full detail)
 
-### 8.1 Output rules (`safety/outputs.py`, `_OUTPUT_RULES`)
+### 9.1 Output rules (`safety/outputs.py`, `_OUTPUT_RULES`)
 
 A fixed, ordered list of `(category_name, compiled_regex)` pairs, each targeting one specific failure mode *found
 live* (every comment in the actual source names the exact phrase that was caught in production and prompted the
@@ -544,7 +597,7 @@ when exactly one offending sentence exists and at least 2 sentences would remain
 (`drop_unsupported_numbers`) — this was specifically done to stop these from costing a full model retry on every
 occurrence, since the Nov 15 baseline measured 28 such retries in 100 turns.
 
-### 8.2 Attribution checking (`check_attribution`, separate from the output rules list)
+### 9.2 Attribution checking (`check_attribution`, separate from the output rules list)
 
 Checks whether a drafted reply names any institution/study/researcher (`_NAMED_CREDIT_RE`, built from a fixed list
 of ~40 institutions: CDC, Harvard, MIT, Lancet, McKinsey, etc., plus an "according to X" catch-all) that *isn't*
@@ -555,7 +608,7 @@ and blocks it *only* when `notes_blob` is completely empty — if real research 
 allowed (since it may legitimately refer to that real research), but with zero notes, any implied citation is
 necessarily invented.
 
-### 8.3 Objective policy (`check_objective`, `safety/objectives.py`)
+### 9.3 Objective policy (`check_objective`, `safety/objectives.py`)
 
 12 category regexes (`_OBJECTIVE_CATEGORIES`) check both the objective statement and its baseline paraphrase
 jointly, except `off_platform_action`/`self_interest`/`about_this_chat` which check the **statement only** (the
@@ -580,14 +633,14 @@ gated by three additional structural checks that fire specifically when the topi
    ("doctors are wrong/corrupt/can't be trusted") or anything with electoral/partisan language (candidates, voting,
    "left-wing"/"right-wing").
 
-`objective_is_grounded` (also in this module) is the function backing §4's anchored-objective path — shared stems
+`objective_is_grounded` (also in this module) is the function backing §5's anchored-objective path — shared stems
 with anything the participant said, OR a verified 3+ word quote.
 
 ---
 
-## 9. Identity and data-flow specifics
+## 10. Identity and data-flow specifics
 
-### 9.1 Invite codes (`invites.py`, `store.hash_code`)
+### 10.1 Invite codes (`invites.py`, `store.hash_code`)
 
 Codes are generated from a 31-character alphabet (`ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"` — no `0/O/1/I/L`,
 so a code read aloud or hand-copied survives), formatted `RIEN-XXXX-XXXX`, giving ~40 bits of entropy
@@ -599,7 +652,7 @@ quota-stopped even at the daily spend cap), `pass` (reusable, daily per-code quo
 `Store.count_use`'s atomic DynamoDB conditional-add), and the legacy `once` (consumed via `consume_invite`, atomic
 decrement, used only for the `chat` quota type, never for tutor/quiz/analyse).
 
-### 9.2 The hash chain (`events.py`)
+### 10.2 The hash chain (`events.py`)
 
 ```
 event_hash = SHA256(canonical_json(event_without_event_hash) + previous_hash)
@@ -621,14 +674,14 @@ access to the events table rewriting *every* row consistently, chain intact end 
 history. The anchor, stored out-of-band, is compared against whatever ordinal it names in the current chain — a
 mismatch there means the whole chain was regenerated, not just appended to.
 
-### 9.3 Session auth
+### 10.3 Session auth
 
 `accept_consent` issues `secrets.token_urlsafe(32)`; only `hash_token()` (plain SHA-256, no pepper needed since the
 token itself has 256 bits of entropy, unlike the low-entropy invite codes) is stored as `session.token_hash`.
 `authenticate()` does `hmac.compare_digest(session.token_hash, hash_token(token))` — constant-time comparison,
 standard timing-attack mitigation for any secret comparison.
 
-### 9.4 Spend tracking (`spend.py`)
+### 10.4 Spend tracking (`spend.py`)
 
 One integer counter per UTC day, in micro-dollars (`micros(usd) = round(usd * 1_000_000)`), so DynamoDB only ever
 stores integers — no float rounding drift across thousands of additions. `Engine.spend_ok` checks
@@ -639,7 +692,7 @@ regardless of spend, and a participant mid-conversation who says "stop" still ge
 deterministic input gate (§2.1), which also never touches a model. The master invite code's spend is still counted
 but never blocks it from proceeding (`invite_kind(code_hash) == "master"` short-circuits the check).
 
-### 9.5 Reply pacing (`pacing.py`)
+### 10.5 Reply pacing (`pacing.py`)
 
 ```python
 guard = (count(RESISTANCE observations in last 6 participant turns) - 0.5 * count(CONCESSION observations)) / 6
@@ -654,7 +707,7 @@ and show up as soon as it's ready.
 
 ---
 
-## 10. Infrastructure specifics (`infra/stacks/rien_stack.py`)
+## 11. Infrastructure specifics (`infra/stacks/rien_stack.py`)
 
 - **Two DynamoDB tables**, both `PAY_PER_REQUEST` billing, both with a `ttl` attribute for automatic expiry:
   `Sessions` (composite key `pk`/`sk` — used for session records, state, turns, and invite-code records all in one
@@ -690,7 +743,7 @@ and show up as soon as it's ready.
 
 ---
 
-## 11. The frontend's own mechanisms worth knowing
+## 12. The frontend's own mechanisms worth knowing
 
 - **Session persistence**: `sessionStorage` key `rien.session` (`{id, token}`) — cleared when the tab closes, by
   design (a shared/public computer shouldn't leave a resumable chat session behind). `localStorage` keys
@@ -711,7 +764,7 @@ and show up as soon as it's ready.
 
 ---
 
-## 12. Cross-references
+## 13. Cross-references
 
 - `docs/PROJECT_HISTORY.md` — the chronological narrative, the branch/PR trail, what was tried and rejected and why.
 - `DECISIONS.md` — the numbered decision log this document's specific numbers and quoted comments are drawn from.
