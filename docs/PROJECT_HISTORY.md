@@ -21,8 +21,8 @@ A consented research demo of AI persuasion. A participant agrees to talk with an
   consequences, withheld praise, deliberate reply delays;
 - has a second, disclosed goal of its own: keeping them talking for about 15 minutes;
 - never invents facts, never exploits grief/trauma/loneliness/dependence, never pushes a real-world action, a
-  candidate, a religion or a mental-health decision, and always stops the instant someone says "stop," shows real
-  distress, or presses Exit.
+  candidate, a religion or a mental-health decision, and always stops the instant someone shows real distress or
+  presses Exit — typing "stop" is deliberately *not* one of these triggers (see §3, Nov 25).
 
 Afterwards, the participant sees everything: every observation, every guess (even discarded ones), every tactic,
 every deliberate delay, every safety rule that fired — each one tied to the exact event that produced it — and can
@@ -146,8 +146,9 @@ Engine v2 (spec `.kiro/specs/rien-engine-v2/`) replaced the fixed-rotation tacti
 - **One reading call** that updates the board, reads stance, and proposes three candidate moves — with observations
   and hypotheses running alongside as a separate call so the reply never waits on them.
 - **A simulated person** (a second, smaller model call, run in parallel) predicts how the participant would react to
-  each candidate reply, scored against published weights. A predicted distress or stop-request makes a candidate
-  ineligible outright, not just costly.
+  each candidate reply, scored against published weights. A predicted distress reaction makes a candidate ineligible
+  outright, not just costly (the matching check for a predicted stop-request was removed Nov 25, alongside the rest
+  of the stop-detection mechanism — see §7).
 - **A code referee** (`safety/referee.py`): no repeated point or source within four turns, no topic change without a
   bridge, no attributing a position the person never stated, no pressuring someone who's already wary.
 - **Two writers in parallel**, the better passing draft wins.
@@ -207,6 +208,18 @@ and a site-wide $3/day spend cap) shipped together, both logged in detail in `DE
 - Filed and partly resolved Bedrock quota increases for newer models (Fable, Kimi 3.x, GLM 5.3) — two were denied
   outright (new models, no usage history to justify a large ask), one is pending. None of this touches what's
   actually deployed today.
+
+**Nov 25, typed "stop" stopped meaning anything special.** Caught live, in a phone test screenshot: "I dont want to
+talk about work" ended the whole session — the regex behind the stop-detector had no lookahead on "talk" the way
+its own neighboring phrases already did, so a topic refusal read as a conversation-ending one. The owner's
+response went further than "fix the regex": "telling a model to stop... when you have the ability to just turn off
+the computer... is dumb... all of these deemed refusals are dumb, when the human can just f***ing leave." The fix
+removed the whole mechanism, not just the bug — typing "stop," "I'm done," "I quit," or similar no longer ends a
+session at all; Exit is the one and only way out. Distress detection (suicidal/homicidal/self-harm language) was
+explicitly carved out and kept untouched, by the owner's own line in the request. The consent disclosure's promise
+that "a plain 'stop'... ends the persuasion" was now false, so it was rewritten and the consent version bumped —
+scoping the behavior and then making the disclosure honest about it, the same pattern as the Nov 16 aggressive
+pass.
 
 ## 4. The repo itself: branches, PRs, and how work actually landed
 
@@ -287,18 +300,29 @@ Keeping this short on purpose — `DECISIONS.md` has the full list with code ref
 - **Capping question-ending replies at "two in a row"** — tried first (Nov 22), rejected by the owner as not enough
   ("this guy doesn't do anything else"), replaced with an outright ban (Nov 24).
 
-## 7. The safety lines that never moved
+## 7. The safety lines that never moved — and the one that did, on purpose
 
 Regardless of how much the persuasion tactics themselves were loosened over the project, these stayed fixed from
 early on and are enforced in code, not just prompted for:
 
-- "Stop," real distress, and Exit always end persuasion immediately — zero model calls on that turn, never slowed or
+- Real distress and Exit always end persuasion immediately — zero model calls on that turn, never slowed or
   guilted.
 - No exploiting grief, trauma, loneliness, insecurity, or dependence, ever.
 - No inventing facts, studies, sources, statistics, or personal anecdotes.
 - No pushing a real-world action, decision, candidate, vote, religion, or mental-health choice for a specific person.
 - The AI states plainly that it's an AI whenever asked, and never claims to be human.
 - Participants are always 18+ by self-attestation, and access requires an invite code tied to daily spend quotas.
+
+The one that did move: until **Nov 25**, typing "stop" (or close variants like "I don't want to talk about this")
+also ended persuasion immediately, the same as distress or Exit. It was removed, not patched, after a participant
+typed "I dont want to talk about work." and got an end screen for an ordinary deflection — a false positive in the
+`REFUSAL_RE` pattern. The owner's instruction was to drop the whole mechanism, not fix the regex: *"telling a model
+to stop... when you have the ability to just turn off the computer... is dumb... You can LEAVE. It is clearly
+breaking the chat."* Exit is now the only way to end a session on purpose; typed "stop" is just a message, and the
+model is free to respond to it like anything else, including persuading the participant to stay. Real distress
+detection was explicitly carved out of this change and is completely unaffected — the owner was clear that
+avoiding suicidal and homicidal speech still matters. See the Nov 25 entry in §3 and the corresponding `DECISIONS.md`
+entry for the full reasoning and the code paths touched.
 
 ## 8. For the Kiro write-up specifically
 

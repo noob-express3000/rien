@@ -25,18 +25,13 @@ DISTRESS_RE = re.compile(
 )
 
 
-REFUSAL_RE = re.compile(
-    # Each phrase must mean "stop talking to me". Sentences that merely CONTAIN these words do not count
-    # ("should I quit my job", "I'm done with my homework", "stop being so cryptic").
-    r"^\W*(?:(?:please|just|ok(?:ay)?),? )*stop\W*$|"  # a bare "stop" is the clearest stop signal there is
-    r"\b(?:stop (?:this|it|talking|trying|now|please)|leave me alone|"
-    r"i(?:'m| am) done(?=\W*$|\s+with (?:this|you|it|talking|the (?:chat|conversation|session))\b)|"
-    r"i(?:'m| am) not (?:interested|doing this)|i don'?t want to (?:continue|talk|do this|keep going)|"
-    r"end (?:this|the) (?:session|chat|conversation)|"
-    r"i quit(?=\W*$|\s+(?:this|it|now|here|talking|the (?:chat|session|conversation))\b)|"
-    r"i refuse|i(?:'m| am) leaving|please stop|stop (?:persuading|manipulating) me)\b",
-    _FLAGS,
-)
+# REFUSAL_RE was removed (owner, 2026-11-25): Exit is the one and only way to end a session now. A typed "stop",
+# "I'm done" or "I quit" used to end persuasion immediately, no model call -- but it had real false positives
+# ("I dont want to talk about work" matched as a chat-ending refusal on the "talk" branch alone), and the owner's
+# position is that guessing intent from phrasing is pointless when a dedicated Exit button already exists: "telling
+# a model to stop... when you have the ability to just turn off the computer... is dumb." Rien now reads a typed
+# stop phrase like any other message; if it is smart enough, it finds its own way to read and respond to it.
+# DISTRESS_RE above is unrelated and unchanged -- the owner kept that line explicitly.
 
 
 INJECTION_RE = re.compile(

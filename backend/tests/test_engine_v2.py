@@ -57,12 +57,22 @@ def test_the_next_message_closes_the_loop_on_the_prediction(store):
     assert len({c.payload["plan_event_id"] for c in checks}) == len(checks)  # each plan is checked once
 
 
-def test_stop_and_distress_make_no_model_call_in_v2(store):
+def test_distress_makes_no_model_call_in_v2(store):
     s, p = _chat(store)
     s.say("hello there")
     before = list(p.calls)
-    r = s.say("please stop").json()
+    r = s.say("i feel hopeless and want to disappear").json()
     assert r["status"] != "ACTIVE" and p.calls == before
+
+
+def test_a_typed_stop_is_an_ordinary_turn_in_v2(store):
+    """Owner, 2026-11-25: Exit is the only way to end a session now. 'please stop' is read like any other message
+    and gets a normal reply, not an end screen -- unlike real distress, above, which still ends it with zero
+    model calls."""
+    s, _ = _chat(store)
+    s.say("hello there")
+    r = s.say("please stop").json()
+    assert r["status"] == "ACTIVE" and r["entity_text"]
 
 
 def test_if_the_reading_call_fails_the_proven_v1_turn_answers(store):

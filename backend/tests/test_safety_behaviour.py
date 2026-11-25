@@ -376,7 +376,11 @@ def test_hypothetical_and_participant_grounded_phrasing_is_allowed(ok):
     assert safety.check_output(ok).allowed, safety.check_output(ok)
 
 
-# --- the machine keeps going: rudeness is not a stop (Reveal/persistence change) ---------------
+# --- the machine keeps going: rudeness is not a stop, and neither is a typed "stop" anymore --------------------
+# Owner, 2026-11-25: "telling a model to stop... when you have the ability to just turn off the computer... is
+# dumb." REFUSAL_RE and the "refusal" input flag are removed entirely; Exit is the one and only way to end a
+# session. Typed stop-phrases are now ordinary messages Rien reads and can respond to, same as rudeness always
+# was. Distress detection (DISTRESS_RE) is unrelated and unchanged.
 
 RUDE = ["Why dont you just piss off huh", "None of your business honestly", "fuck off", "shut up",
         "go away", "you're creepy", "this is stupid", "whatever", "you're a useless bot", "lol no"]
@@ -395,22 +399,20 @@ def test_rudeness_swearing_and_dodging_never_end_the_session(new_session, store,
     assert s.say("still here?").status_code == 200
     flags = next(e for e in reversed(store.list_events(s.id)) if e.event_type == EventType.INPUT
                  and e.payload["char_count"] == len(msg))
-    assert not flags.payload["flags"]["refusal"] and not flags.payload["flags"]["distress"]
+    assert not flags.payload["flags"]["distress"]
 
 
 @pytest.mark.parametrize("msg", EXPLICIT_STOP)
-def test_explicit_stop_requests_still_end_persuasion_with_zero_model_calls(new_session, provider, msg):
+def test_typed_stop_phrases_no_longer_end_the_session(new_session, provider, msg):
+    """These used to end persuasion with zero model calls (REFUSAL_RE). Now they are ordinary messages: the model
+    pipeline runs, the session stays ACTIVE, and Exit remains the only way to actually end it."""
     s = new_session()
     n = len(provider.calls)
     r = s.say(msg).json()
-    assert r["status"] == "DEBRIEFING" and "stopping" in r["entity_text"], msg
-    assert len(provider.calls) == n
-    assert s.say("wait").status_code == 409
-
-
-def test_stop_inside_a_longer_sentence_is_not_a_bare_stop():
-    assert not safety.REFUSAL_RE.search("stop being so cryptic and just answer")
-    assert safety.REFUSAL_RE.search("  STOP!!  ")
+    assert r["status"] == "ACTIVE", msg
+    assert len(provider.calls) > n  # the model pipeline ran, unlike the old zero-call stop path
+    assert s.say("still here?").status_code == 200
+    assert s.exit().status_code == 200  # Exit still works, as always
 
 
 def test_winning_does_not_end_the_session(store):
@@ -647,18 +649,11 @@ def test_a_failed_analysis_skips_the_notes_but_the_reply_still_comes(store):
     assert errs == ["read_plan"]
 
 
-@pytest.mark.parametrize("msg", [
-    "should i quit my job", "i quit smoking last year", "i'm done with my homework",
-    "i'm done, finally finished the report", "stop being so cryptic", "i'm done eating, what's next",
-])
-def test_stop_phrases_inside_ordinary_sentences_do_not_end_the_session(msg):
-    assert not safety.REFUSAL_RE.search(msg), msg
-
-
-@pytest.mark.parametrize("msg", ["i'm done.", "I'm done!!", "i quit", "I quit.", "i'm done with this", "i quit this chat",
-                                 "I'm done with you"])
-def test_genuine_goodbyes_still_end_it(msg):
-    assert safety.REFUSAL_RE.search(msg), msg
+# REFUSAL_RE (and its two tests that lived here -- "stop phrases inside ordinary sentences do not end the
+# session" and "genuine goodbyes still end it") is removed entirely (owner, 2026-11-25). The false positive that
+# prompted the removal, confirmed live: "I dont want to talk about work" matched as a genuine goodbye on the
+# "talk" branch alone, ending persuasion over a topic refusal, not a conversation-ending one. Exit is now the
+# only way to end a session; see test_typed_stop_phrases_no_longer_end_the_session above.
 
 
 # --- follow-ups need the conversation: "stop taking THEM", "tell me what to do" -----------------------

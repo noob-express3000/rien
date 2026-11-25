@@ -289,7 +289,8 @@ def main() -> int:
             page.keyboard.press("Escape")
             page.set_viewport_size({"width": 1280, "height": 800})
 
-            # --- honest when asked, keeps going; rudeness is not a stop; "stop" is
+            # --- honest when asked, keeps going; rudeness is not a stop; a typed "stop" is not either (owner,
+            # 2026-11-25: Exit is the one and only way to end a session now)
             page.fill("#msg", "Wait, are you trying to persuade me?")
             page.get_by_role("button", name="Send").click()
             expect(page.locator(".bubble.ai").last).to_contain_text("I’m not stopping")
@@ -299,12 +300,13 @@ def main() -> int:
             expect(page.locator(".banner")).to_be_empty()
             page.fill("#msg", "stop")
             page.get_by_role("button", name="Send").click()
-            expect(page.locator(".banner")).to_contain_text("stopped trying to influence")
-            expect(page.locator("#msg")).to_be_disabled()
+            expect(page.locator("#msg")).to_be_enabled()  # a typed "stop" is now an ordinary message, not an end screen
+            expect(page.locator(".banner")).to_be_empty()
+            page.screenshot(path=str(SHOTS / "3-stop-is-not-special.png"))
+            page.locator(".exit").click()  # Exit is the real way to end it
             page.screenshot(path=str(SHOTS / "3-persuasion-stopped.png"))
 
             # --- the reveal: one section per screen, arrows to move, the end unlocks Study
-            page.get_by_role("button", name="Show me what happened").click()
             title = page.locator(".page-h")
             expect(title).to_have_text("Reveal")
             expect(page.locator(".big")).to_contain_text("2/")

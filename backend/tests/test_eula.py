@@ -31,7 +31,7 @@ def test_the_theatre_never_promises_what_the_plain_part_denies(engine):
     # 2026-11-20 the decorative sections stopped repeating the facts (owner: "section 99 is rather redundant"), so the promises
     # that matter must be in the agreement as served, which ends in the recorded disclosure
     served = engine.eula_text().lower()
-    for truth in ("press exit at any time", "a plain 'stop'", "will not invent facts", "it will say it is an ai",
+    for truth in ("press exit at any time", "typing 'stop' does not", "will not invent facts", "it will say it is an ai",
                   "will never ask for money, passwords", "you must be 18 or over"):
         assert truth in served, truth
     assert served.count("what actually happens") == 1 and "section 99" not in served

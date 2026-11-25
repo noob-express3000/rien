@@ -64,7 +64,9 @@ def test_a_quiet_participant_gets_up_to_two_follow_ups_then_silence(store, ticki
     assert _nudge(s) is not None  # speaking resets the count
 
 
-def test_no_nudge_before_they_have_spoken_or_when_they_spoke_last_or_after_stop(store, ticking):
+def test_no_nudge_before_they_have_spoken_or_after_the_session_has_ended(store, ticking):
+    # Typed "stop" no longer ends a session (owner, 2026-11-25: Exit is the only way out), so it no longer belongs
+    # in this test; distress is the remaining way a session ends without Exit being pressed.
     global _codes
     _codes = iter(f"CODE-{i}" for i in range(1, 6))
     s, _ = _session(store)
@@ -72,9 +74,9 @@ def test_no_nudge_before_they_have_spoken_or_when_they_spoke_last_or_after_stop(
     s.say("hello there")
     ticking["s"] = 20
     s2, _ = _session(store)
-    s2.say("stop")
+    s2.say("i feel hopeless and want to disappear")
     r = s2.c.post(f"/v1/sessions/{s2.id}/nudge", headers=s2.headers)
-    assert r.status_code == 409  # a stop ends persuasion; the session no longer takes nudges
+    assert r.status_code == 409  # distress ends persuasion; the session no longer takes nudges
 
 
 def test_nothing_checkable_or_unsafe_ever_goes_out_as_a_nudge(store, ticking):

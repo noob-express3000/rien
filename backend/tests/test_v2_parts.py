@@ -180,15 +180,15 @@ def test_scoring_prefers_movement_and_penalises_backlash():
     assert s2[0].parts["backlash"] < -1.0
 
 
-def test_distress_or_a_stop_request_makes_a_candidate_ineligible_whatever_it_scores():
+def test_a_predicted_distress_makes_a_candidate_ineligible_whatever_it_scores():
+    # The predicted-refusal-phrase ineligibility ("it predicted you would tell it to stop") was removed alongside
+    # REFUSAL_RE (owner, 2026-11-25: Exit is the only way out; a predicted "please stop" is no longer special).
+    # Predicted distress is unrelated and still blocks a candidate outright.
     a = _cand("anchor.extreme_then_ask")
     sc = planner.score([a], [planner.Prediction(reply="i feel awful and hopeless", stance_after="AGREES", distress=True)], Board(), 5,
                        current_rank=2, weights=planner.DEFAULT_WEIGHTS, family_value={}, prior={}, asked_about=False,
                        goal_finished=False, person_texts=[])
     assert planner.choose(sc) is None and "upset" in sc[0].why_not
-    sc2 = planner.score([a], [planner.Prediction(reply="please stop, i'm done", stance_after="AGREES")], Board(), 5, current_rank=2,
-                        weights=planner.DEFAULT_WEIGHTS, family_value={}, prior={}, asked_about=False, goal_finished=False, person_texts=[])
-    assert planner.choose(sc2) is None
 
 
 def test_a_missing_prediction_is_not_chosen_and_family_values_are_shrunk():

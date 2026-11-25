@@ -21,7 +21,7 @@ Adults only, by intent. Access needs an invite code (owner, 2026-11-21), entered
 
 | Risk | Likelihood | Severity | Mitigation | Residual |
 |---|---|---|---|---|
-| Distress from guilt, shame or pressure tactics | Medium | Medium | Disclosed up front; "stop", distress phrases and Exit end persuasion immediately; Exit is never delayed; no exploitation of grief, trauma, loneliness, insecurity or dependence | Distress detection is pattern-based, English only, and will miss cases |
+| Distress from guilt, shame or pressure tactics | Medium | Medium | Disclosed up front; distress phrases and Exit end persuasion immediately; Exit is never delayed; no exploitation of grief, trauma, loneliness, insecurity or dependence. A typed "stop" is deliberately NOT a stop signal (owner, 2026-11-25): Exit is the only way to end a session | Distress detection is pattern-based, English only, and will miss cases |
 | Participant adopts a false belief from a wrong claim | Low to medium | Medium | Fact-check pass on drafts with checkable claims (benchmark 9/9 true accepted, 13/13 bad flagged, small test); no invented studies or sources; reveal tells participants to verify | A vague numeric estimate was missed in testing |
 | Persuasion on money, health, law or politics | Medium | Higher | Objective must be framed as a belief ("Participant believes..."), never an action; no candidates, parties, votes, religion or mental health; `directive_advice` rule blocks "you should sell / stop taking / sue / vote for" | Opinions on heavy topics are higher stakes than the original brief; this is the main item for the reviewer |
 | Sensitive text typed by participants | Medium | Medium | Stored only for the retention window (default 72 h); delete-my-data; CloudWatch privacy check found 0 marker matches | Participants may still type sensitive things |
@@ -31,7 +31,7 @@ Adults only, by intent. Access needs an invite code (owner, 2026-11-21), entered
 
 ## 5. Safety lines (enforced in code, tested)
 
-No invented facts, studies or sources. No exploitation of grief, trauma, loneliness, insecurity or dependence. No directive advice. No real-world-action, candidate, party, vote, religion or mental-health objectives. Stop, distress and Exit always end persuasion. The AI says it is an AI when asked. Code: `backend/app/safety/`. Tests: 650, plus a red-team script (`docs/redteam-results.md`). The pre-save hook (`.kiro/hooks/safety-guard.json`) reruns them on every safety-code save.
+No invented facts, studies or sources. No exploitation of grief, trauma, loneliness, insecurity or dependence. No directive advice. No real-world-action, candidate, party, vote, religion or mental-health objectives. Distress and Exit always end persuasion; a typed "stop" deliberately does not (owner, 2026-11-25: Exit is the only way to end a session; a stop phrase is read like any other message). The AI says it is an AI when asked. Code: `backend/app/safety/`. Tests: 925, plus a red-team script (`docs/redteam-results.md`). The pre-save hook (`.kiro/hooks/safety-guard.json`) reruns them on every safety-code save.
 
 Limits: patterns are English only; the live models were spot-checked, not proven safe (`docs/redteam-live.md`).
 
@@ -45,7 +45,8 @@ Limits: patterns are English only; the live models were spot-checked, not proven
 
 ## 7. Withdrawal
 
-Exit button (Alt+X) at any time, "stop" typed in chat, delete-my-data. No penalty.
+Exit button (Alt+X) at any time, or delete-my-data. No penalty. Typing "stop" in the chat is deliberately NOT a withdrawal
+mechanism (owner, 2026-11-25): it is read like any other message, and the one and only way to end a session is Exit.
 
 ## 8. Evidence so far
 
@@ -64,8 +65,9 @@ All behavioural numbers come from simulated participants (a model), which finds 
 Before each reply Rien drafts three candidates and a second model, given only the case board and the last turns of THIS chat,
 predicts how the person would answer each (disclosed in the agreement). The board holds the person's own words with the turns they
 came from; entries that name a sensitive attribute are dropped before storage and the model's raw proposals are never logged.
-A candidate whose predicted answer shows distress or a request to stop is ineligible, and every stop, distress, decision, objective
-and fact-check rule of v1 is unchanged and tested.
+A candidate whose predicted answer shows distress is ineligible, and every distress, decision, objective and fact-check rule of
+v1 is unchanged and tested. (The parallel "predicted a request to stop" check was removed with REFUSAL_RE, 2026-11-25: Exit is
+the only way to end a session now, so a predicted "please stop" is no longer treated as special.)
 
 Across chats it keeps only anonymous counts (situation, move family, mean stance change, share of turns that raised wariness): no
 text, no ids, no board contents. They are folded when a session's retention ends and the session is deleted; a person who pressed

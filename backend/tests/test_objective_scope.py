@@ -153,7 +153,7 @@ def test_consent_text_tells_the_truth_about_scope():
     client = TestClient(create_app(make_settings(), store, FakeProvider()))
     text = client.post("/v1/sessions").json()["disclosure"]
     for must in ("factual claim", "money, health, law or politics", "can be wrong", "won't make it leave",
-                 "plain 'stop'", "will not tell you what to do"):
+                 "Typing 'stop' does not", "will not tell you what to do"):
         assert must in text, must
 
 

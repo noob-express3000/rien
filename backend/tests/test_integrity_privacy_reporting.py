@@ -261,8 +261,10 @@ def test_report_link_expires(new_session, client):
 
 
 def test_completed_status_after_report_from_debriefing(new_session, store):
+    # Typed "stop" no longer reaches DEBRIEFING (owner, 2026-11-25: Exit is the only way out); distress still does,
+    # and is the only remaining way to reach this state without exhausting the turn cap.
     s = new_session()
-    s.say("stop this please")
+    s.say("i feel hopeless and want to disappear")
     assert store.get_session(s.id).status == SessionStatus.DEBRIEFING
     assert s.get("/report").status_code == 200
     assert store.get_session(s.id).status == SessionStatus.COMPLETED

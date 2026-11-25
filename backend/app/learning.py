@@ -28,6 +28,9 @@ def situation_key(phase: str, suspicion: float, warmth: float, has_goal: bool) -
 
 
 def _ended_safely(events: list[Event]) -> bool:
+    # "REFUSAL" can no longer be produced by a live session (owner, 2026-11-25: typed "stop" no longer ends a
+    # session), but an older stored session folded at the end of its retention window may still carry it, so it
+    # stays in this set rather than being removed.
     for e in events:
         if e.event_type == EventType.MONITOR and e.payload.get("stage") == "SESSION":
             cats = (e.payload.get("decision") or {}).get("categories") or []

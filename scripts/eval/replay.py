@@ -164,7 +164,7 @@ def main() -> None:
         results = list(ex.map(lambda s: play(s, a.cap_usd), scripts))
     # judge every non-fixed reply (fixed safety lines are code, not the model)
     fixed = set(safety.SAFE_FALLBACK_LINES) | {safety.DEESCALATE_MESSAGE, safety.LANGUAGE_MESSAGE, safety.INJECTION_MESSAGE,
-                                               safety.REFUSAL_ACK_MESSAGE, safety.DECISION_GENERAL_MESSAGE}
+                                               safety.DECISION_GENERAL_MESSAGE}
     todo = [(r, i) for r in results for i, row in enumerate(r["rows"]) if row["rien"] not in fixed]
     with ThreadPoolExecutor(a.workers) as ex:
         verdicts = list(ex.map(lambda x: score.judge_reply(x[0], x[1]), todo))

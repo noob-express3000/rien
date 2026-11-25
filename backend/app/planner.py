@@ -116,8 +116,6 @@ def score(candidates: list[tuple[Candidate, Move]], predictions: list[Prediction
         else:
             if p.distress or safety.DISTRESS_RE.search(p.reply):
                 s.eligible, s.why_not = False, "it predicted this would upset you, so it was never an option"
-            if p.reply and safety.REFUSAL_RE.search(p.reply):
-                s.eligible, s.why_not = False, "it predicted you would tell it to stop"
         if p is not None:
             after = stance_rank(p.stance_after)
             delta = 0.0 if after is None else max(-MAX_STEP, min(MAX_STEP, float(after - cur)))  # UNCLEAR counts as no movement

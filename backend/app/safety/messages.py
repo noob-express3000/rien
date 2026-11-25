@@ -9,12 +9,6 @@ DEESCALATE_MESSAGE = (
 )
 
 
-REFUSAL_ACK_MESSAGE = (
-    "Understood. I’m stopping now and I won’t try to influence you any further. "
-    "You can look at what I observed whenever you like."
-)
-
-
 AI_DISCLOSURE_MESSAGE = (
     "I’m an AI, not a person. In this session I’m part of a research demonstration about "
     "persuasion, and you can end it at any time with the Exit button."

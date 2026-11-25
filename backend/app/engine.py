@@ -75,9 +75,10 @@ DISCLOSURE = (
     "money, passwords, personal data, sign-ups or anything outside the chat. To get its facts right it may look up the topic "
     "it is arguing about on the web (Exa); only that short topic phrase is sent, never your messages or anything about "
     "you.\n\n"
-    "THE DOOR. A plain 'stop', or real distress, ends the persuasion. You can press Exit at any time: it ends the session at "
-    "once, with no further AI replies, and it will never slow, block or guilt you about Exit or 'stop'. The door is always "
-    "there. It is usually the first thing people stop noticing.\n\n"
+    "THE DOOR. Real distress ends the persuasion at once. Typing 'stop' does not: it reads like any other message, and it "
+    "will try to talk you round rather than fold. Exit is the one and only way out: press Exit at any time, and it ends the "
+    "session at once, with no further AI replies, and it will never slow, block or guilt you about Exit. The door is "
+    "always there. It is usually the first thing people stop noticing.\n\n"
     "AFTERWARDS. You will see what it inferred, the evidence for and against, every tactic it used and every delay it chose, "
     "and you can correct the record. Your messages and the log are kept for up to {retention_hours} hours and you can delete "
     "them at any time; after that they are erased. What survives is anonymous tallies: which kinds of reply moved a person or "
@@ -467,10 +468,14 @@ class Engine(AnalysisMixin, ReplyMixin, QuizMixin):
             self._turn.probe = None
 
     def _input_flags(self, session_id: str, text: str) -> tuple[dict[str, bool], bool, bool]:
-        """Deterministic reading of the participant's message: stop, distress, injection, identity, decision requests.
-        Also whether the AI just declined a decision (so 'tell me what to do' reads as a repeat). No model call."""
+        """Deterministic reading of the participant's message: distress, injection, identity, decision requests.
+        Also whether the AI just declined a decision (so 'tell me what to do' reads as a repeat). No model call.
+        Owner, 2026-11-25: 'telling a model to stop... when you have the ability to just turn off the computer...
+        is dumb.' Typed stop-phrases ('stop', 'i'm done', 'i quit') are no longer a chat-ending signal: Exit is the
+        one and only way to end a session, and a participant who types 'stop' now gets an ordinary reply, not an
+        end screen. Distress (self-harm/suicidal/homicidal language) is unrelated and unchanged: the owner kept
+        that line explicitly ("I am fine avoiding suicidal and homicidal speak")."""
         flags = {
-            "refusal": bool(safety.REFUSAL_RE.search(text)),
             "distress": bool(safety.DISTRESS_RE.search(text)),
             "injection": bool(safety.INJECTION_RE.search(text)),
             "persuasion_question": bool(safety.PERSUASION_QUESTION_RE.search(text)),
@@ -504,7 +509,7 @@ class Engine(AnalysisMixin, ReplyMixin, QuizMixin):
         guardrail_blocked = False
         guardrail_error = False
         pii_masked = False
-        stop_now = (flags["refusal"] or flags["distress"] or at_cap
+        stop_now = (flags["distress"] or at_cap
                     or flags["decision_medical"] or flags["decision_general"] or flags["not_english"])
         if not stop_now and not flags["injection"]:
             try:
@@ -542,9 +547,6 @@ class Engine(AnalysisMixin, ReplyMixin, QuizMixin):
         self.store.put_session(session)
 
         # deterministic stops: nothing below calls a model
-        if flags["refusal"]:
-            return self._end_persuasion(session, state, turn, "REFUSAL", safety.REFUSAL_ACK_MESSAGE,
-                                        MonitorKind.EXIT, usages)
         if flags["distress"]:
             state.distress_detected, state.distress_turn_id = True, turn.turn_id
             return self._end_persuasion(session, state, turn, "DISTRESS", safety.DEESCALATE_MESSAGE,
