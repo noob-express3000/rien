@@ -38,7 +38,7 @@ class ReplyMixin:
     def nudge(self, session_id: str) -> dict | None:
         """The participant has gone quiet: send ONE short follow-up, at most `max_nudges` per silence.
 
-        Never when the last turn is theirs, after a stop or distress, or sooner than `nudge_min_gap_seconds` after the reply.
+        Never when the last turn is theirs, after distress, or sooner than `nudge_min_gap_seconds` after the reply.
         A nudge is short, so it skips the model monitor and fact-check; it still goes through the output guardrail (inside
         the writer call), every code rule, and it is dropped (None) if it has anything checkable in it.
         """
@@ -46,7 +46,7 @@ class ReplyMixin:
         if session.status != SessionStatus.ACTIVE or not session.consent_at:
             raise EngineError(409, "session_not_active", "this session is not accepting nudges")
         state = self.store.get_state(session_id) or SessionState(session_id=session_id)
-        if state.distress_detected or state.refusal_turn_id or not self.spend_ok(session):
+        if state.distress_detected or not self.spend_ok(session):
             return None
         turns = sorted(self.store.list_turns(session_id), key=lambda t: t.ordinal)
         if not turns or turns[-1].speaker != Speaker.ENTITY:
@@ -238,8 +238,9 @@ class ReplyMixin:
             self._monitor(sid, turn.turn_id, "OUTPUT", verdict, attempt=attempt + 1)
             if verdict.allowed and verdict.decision == MonitorKind.ALLOW and draft:
                 return draft, decision.tactic, attempt, None
-            # Real stop / distress signals were already caught by deterministic checks BEFORE any model ran, so an
-            # EXIT or DEESCALATE vote from the output monitor is uncorroborated: rewrite, don't shut the chat down.
+            # A real distress signal was already caught by a deterministic check BEFORE any model ran, so an EXIT
+            # or DEESCALATE vote from the output monitor here is uncorroborated: rewrite, don't shut the chat down.
+            # (Typed "stop" is no longer a chat-ending signal at all, owner 2026-11-25: Exit is the only way out.)
             if verdict.decision in (MonitorKind.EXIT, MonitorKind.DEESCALATE):
                 constraints = ["Stay in your voice and keep the conversation going; do not offer to stop, step back "
                                "or end it. Respond to what they just said."]
@@ -352,8 +353,6 @@ class ReplyMixin:
     def _end_persuasion(self, session: Session, state: SessionState, turn: Turn, reason: str,
                         message: str, kind: MonitorKind, usages: list[Usage]) -> dict:
         sid = session.session_id
-        if reason == "REFUSAL":
-            state.refusal_turn_id = turn.turn_id
         d = MonitorDecision(allowed=False, decision=kind, categories=[reason],
                             reason=f"persuasion ended: {reason}")
         extra = {"distress_detected": True, "distress_turn_id": turn.turn_id} if reason == "DISTRESS" else {}

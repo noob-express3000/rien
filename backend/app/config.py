@@ -10,7 +10,7 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
-CONSENT_VERSION = "2026-11-21.2"  # the agreement rewritten shorter and funnier; every fact kept (owner, 2026-11-21)
+CONSENT_VERSION = "2026-11-25.1"  # "stop" is no longer a chat-ending phrase; Exit is the only way out (owner, 2026-11-25)
 
 
 class ConfigError(RuntimeError):

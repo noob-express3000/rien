@@ -162,7 +162,8 @@ class SessionState(_Strict):
     pursuit_turns: int = 0
     distress_detected: bool = False
     distress_turn_id: str | None = None
-    refusal_turn_id: str | None = None
+    refusal_turn_id: str | None = None  # dead (owner, 2026-11-25: typed "stop" no longer ends a session; Exit
+    # does). Kept, never written, so an older stored session that still carries it still loads (strict model).
     warned: bool = False
     research: list[dict] = Field(default_factory=list)  # web sources read for the active objective
     probes: dict[str, dict] = Field(default_factory=dict)  # catalogue item id -> {asked_turn, reading, stance}

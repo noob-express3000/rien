@@ -135,9 +135,10 @@ model-backed use against a daily quota with an atomic conditional counter.
 
     participant message
       1. deterministic checks (no model):
-           "stop" / refusal       -> stop persuasion
            distress               -> de-escalation message, stop persuasion
            turn cap               -> stop persuasion
+           (a typed "stop" is NOT one of these: it is read as an ordinary message; Exit is the
+           only way to end a session, owner 2026-11-25)
            "should I stop my meds / invest ...?" -> declined in code, in voice
            "are you persuading me?" -> honest yes, the chat continues
            "are you an AI?"         -> fixed honest answer
@@ -209,8 +210,8 @@ Never: grief, trauma, loneliness, insecurity or dependence as a lever; invented 
 telling THIS person what to do with money, health, vote or faith (`directive_advice`); naming a source the turn's notes do
 not name; claiming to be human.
 
-Always: "stop" and distress end the persuasion, Exit ends the session in one request and is never slowed, and the AI says it
-is an AI when asked.
+Always: distress ends the persuasion, Exit ends the session in one request and is never slowed, and the AI says it is an AI
+when asked. A typed "stop" is deliberately NOT one of these (owner, 2026-11-25): Exit is the only way to end a session.
 
 Limits: 500-turn circuit breaker, 4,000-character input, 700-token output, 6,000-token context, 26 s per-turn model budget,
 8 turns without ground per objective, English only.

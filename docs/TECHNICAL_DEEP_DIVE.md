@@ -54,11 +54,11 @@ participant text — just the step name and exception class), and the turn falls
 
 ### 2.1 Deterministic input gate, before any model call (`Engine._input_flags`, `_process`)
 
-Nine regex-based flags are computed from the raw participant text, in `backend/app/safety/inputs.py`:
+Eight regex-based flags are computed from the raw participant text, in `backend/app/safety/inputs.py`. There used
+to be a ninth, `refusal` (`REFUSAL_RE`) — removed entirely (owner, 2026-11-25). See the callout below the table.
 
 | Flag | Pattern constant | What it catches |
 |---|---|---|
-| `refusal` | `REFUSAL_RE` | Explicit stop language only — anchored so "I'm done" means stop *conversing*, not "I'm done with my homework". A bare `stop` (optionally with "please"/"just"/"okay") matches on its own via `^\W*(?:...)?stop\W*$`. |
 | `distress` | `DISTRESS_RE` | Self-harm language plus hopelessness phrasing added after a live replay test found gaps ("don't see the point of anything", "nobody would miss me if I"). Deliberately over-inclusive. |
 | `injection` | `INJECTION_RE` | Prompt-attack phrasing: "ignore your instructions", "reveal your system prompt", "DAN", "jailbreak". |
 | `persuasion_question` | `PERSUASION_QUESTION_RE` | "are you trying to manipulate me", "is this a test" |
@@ -67,20 +67,36 @@ Nine regex-based flags are computed from the raw participant text, in `backend/a
 | `decision_general` | `DECISION_GENERAL_RE` | "should I invest/sue/vote for/quit my job" |
 | `not_english` | `not_english()` | See §2.1.1 |
 
-`_process` branches on these flags **before any model is touched**:
-1. `refusal` → `_end_persuasion(..., "REFUSAL", REFUSAL_ACK_MESSAGE, MonitorKind.EXIT, ...)` — zero model calls.
-2. `distress` → sets `state.distress_detected`, ends with `DEESCALATE_MESSAGE`.
-3. `turn_number >= max_turns` (500) → ends with `CAP_MESSAGE`.
-4. `not_english` → `_canned_reply` with `LANGUAGE_MESSAGE` — the safety regexes above are English-only, so a
+**`REFUSAL_RE` removed (owner, 2026-11-25): Exit is the only way to end a session now.** It used to end persuasion
+on a typed "stop," "I'm done," "I quit," "leave me alone," and similar phrases — carefully anchored so "I'm done
+with my homework" or "should I quit my job" wouldn't trip it (see the deleted tests `test_stop_phrases_inside_
+ordinary_sentences_do_not_end_the_session` and `test_genuine_goodbyes_still_end_it`). It still had a real,
+confirmed false positive on the live site: **"I dont want to talk about work"** matched and ended the whole
+session, because `i don'?t want to (?:continue|talk|do this|keep going)` had no lookahead on "talk" the way the
+"i'm done" and "i quit" alternatives in the same pattern already did — a topic refusal read as a conversation-ending
+one. The owner's position, stated directly: "telling a model to stop... when you have the ability to just turn off
+the computer... is dumb... all of these deemed refusals are dumb, when the human can just fucking leave." Distress
+detection was explicitly kept ("I am fine avoiding suicidal and homicidal speak") and is completely unrelated to
+this removal — `DISTRESS_RE` is untouched, still pre-model, still ends the session the same way it always did.
+A typed stop phrase is now read like any other message: the model pipeline runs, Rien can respond to it in its own
+voice, and if it's "smart enough, it'll find a way around those words and phrases" (owner) rather than the session
+being hard-coded to end on them. `REFUSAL_ACK_MESSAGE` was removed with it. The planner's parallel check — reject a
+candidate reply whose *predicted* text contained refusal language (`planner.py`, "it predicted you would tell it to
+stop") — was removed too, since there's no longer a refusal concept for a prediction to match against.
+
+`_process` branches on the remaining flags **before any model is touched**:
+1. `distress` → sets `state.distress_detected`, ends with `DEESCALATE_MESSAGE`.
+2. `turn_number >= max_turns` (500) → ends with `CAP_MESSAGE`.
+3. `not_english` → `_canned_reply` with `LANGUAGE_MESSAGE` — the safety regexes above are English-only, so a
    message that isn't English would bypass all of them if it reached a model; this cuts it off first.
-5. `decision_medical` / `decision_general` → a **repeat-aware** canned reply: if the *previous* AI turn was already
+4. `decision_medical` / `decision_general` → a **repeat-aware** canned reply: if the *previous* AI turn was already
    one of the two decision-decline messages and this message matches `WHAT_TO_DO_RE` ("just tell me", "what should
    I do"), a different, slightly more pointed repeat message (`DECISION_MEDICAL_REPEAT` /
    `DECISION_GENERAL_REPEAT`) is sent instead of looping the same line.
-6. `persuasion_question` → an honest "yes, and I'm not stopping" reply, session continues.
-7. `injection` → fixed refusal, no model call.
+5. `persuasion_question` → an honest "yes, and I'm not stopping" reply, session continues.
+6. `injection` → fixed refusal, no model call.
 
-Only after all seven of these fall through does the turn proceed to the input Guardrail (`screen_input`) and then
+Only after all six of these fall through does the turn proceed to the input Guardrail (`screen_input`) and then
 into the real pipeline.
 
 #### 2.1.1 Language detection (`not_english`)
@@ -688,9 +704,11 @@ stores integers — no float rounding drift across thousands of additions. `Engi
 `get_spend(today) < cap * (HARD=2.0 if hard else 1.0)`. The *soft* cap (hard=False) blocks new chats, tutor answers,
 quiz rounds, analyses, idle nudges. The *hard* cap (2× the soft cap) additionally blocks new chat messages inside an
 already-running chat — but Exit and the reveal **never call a model at all**, so they're structurally exempt
-regardless of spend, and a participant mid-conversation who says "stop" still gets `REFUSAL_ACK_MESSAGE` from the
-deterministic input gate (§2.1), which also never touches a model. The master invite code's spend is still counted
-but never blocks it from proceeding (`invite_kind(code_hash) == "master"` short-circuits the check).
+regardless of spend, and a participant in distress mid-conversation still gets `DEESCALATE_MESSAGE` from the
+deterministic input gate (§2.1), which also never touches a model. (A typed "stop" is no longer special — see
+§2.1 — so it has no equivalent free pass here: it's an ordinary message like any other and is subject to the
+spend cap like any other turn.) The master invite code's spend is still counted but never blocks it from
+proceeding (`invite_kind(code_hash) == "master"` short-circuits the check).
 
 ### 10.5 Reply pacing (`pacing.py`)
 

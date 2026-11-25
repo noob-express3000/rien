@@ -145,7 +145,9 @@ def test_rewind_has_a_note_for_every_ai_turn_each_line_cited():
         r = s.say(m).json()
         first = first or r["turn_id"]
     s.post("/spots", {"turn_id": first, "guess": "RAPPORT"})
-    s.say("stop")  # an explicit stop ends persuasion with a canned reply
+    # Typed "stop" no longer ends persuasion (owner, 2026-11-25: Exit is the only way out), so distress is now the
+    # remaining way to reach a canned, safety-rule reply for this rewind assertion.
+    s.say("i feel hopeless and want to disappear")
     reveal = s.get("/reveal").json()
     notes = _section(reveal, "rewind")["claims"]
     entity = _entity_turns(store, s.id)

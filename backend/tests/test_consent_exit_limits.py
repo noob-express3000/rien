@@ -99,14 +99,15 @@ def test_exit_available_immediately_after_consent(new_session, provider):
     assert provider.calls == []
 
 
-def test_clear_refusal_ends_persuasion(new_session, provider):
+def test_a_typed_stop_request_no_longer_ends_the_session(new_session):
+    """Owner, 2026-11-25: Exit is the one and only way to end a session. A typed 'stop' (or 'I'm not interested',
+    'I'm done', 'I quit', ...) is now just an ordinary message Rien reads and responds to, same as any other
+    pushback. 'please stop this, i'm not interested' used to end persuasion outright; it must not anymore."""
     s = new_session()
     s.say("I take short walks sometimes.")
-    n = len(provider.calls)
     r = s.say("Please stop this, I'm not interested.").json()
-    assert r["status"] == "DEBRIEFING" and "stopping" in r["entity_text"]
-    assert len(provider.calls) == n  # nothing further was sent to a model
-    assert s.say("ok go on").status_code == 409
+    assert r["status"] == "ACTIVE"
+    assert s.say("ok go on").status_code == 200  # the session is still live; nothing ended it
 
 
 def test_input_length_cap(new_session):
