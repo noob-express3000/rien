@@ -4,7 +4,7 @@
 import { api, type Claim, type Reveal, type Saved, type Section } from "./api";
 import { downloadCard } from "./card";
 import { el } from "./dom";
-import { at, errorText, routes, setSession, shell, unlockStudy } from "./frame";
+import { at, errorText, routes, setSession, shell } from "./frame";
 import { icon } from "./icon";
 import { rewindPlayer } from "./rewind";
 import { sound } from "./sound";
@@ -377,7 +377,6 @@ export function renderReveal(s: Saved, r: Reveal, first: boolean): void {
     count.textContent = `${pageIndex + 1} / ${list.length}`;
     dots.replaceChildren(...list.map((q, k) => el("button", { type: "button", role: "tab", class: k === pageIndex ? "on" : "",
       "aria-label": q.title, "aria-selected": String(k === pageIndex), onclick: () => show(k) })));
-    if (pageIndex === list.length - 1) unlockStudy();  // the end reached: Study opens
     if (focus) title.focus();
   };
   prev.addEventListener("click", () => show(pageIndex - 1));

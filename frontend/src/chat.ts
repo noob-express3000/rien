@@ -1,7 +1,7 @@
 // The chat view: bubbles, the composer, the "caught you?" flag, and the held replies.
 import { api, type Saved, type Status, type Turn } from "./api";
 import { clear, el } from "./dom";
-import { ENDED, at, errorText, setSession, shellWith, sleep } from "./frame";
+import { ENDED, at, errorText, routes, setSession, shellWith, sleep } from "./frame";
 import { icon } from "./icon";
 import { richNodes } from "./rich";
 import { renderReveal, revealView } from "./reveal";
@@ -33,6 +33,38 @@ function spotControl(s: Saved, turnId: string, already: boolean, isLocked: () =>
 }
 
 let closeFlag: () => void = () => {};
+
+/** The composer's "+": a quick way to Study or Analyse without losing the chat (owner, 2026-11-25: moving between sections
+ *  should not be gimmicky). Neither call ends the session any more; the chat is exactly as it was when you come back to it. */
+function plusButton(): HTMLElement {
+  const wrap = el("div", { class: "sys-wrap plus-wrap" });
+  const btn = el("button", { type: "button", class: "iconbtn plus", "aria-label": "More", "aria-haspopup": "dialog", "aria-expanded": "false" }, icon("plus"));
+  let pop: HTMLElement | null = null;
+  const close = () => {
+    pop?.remove(); pop = null;
+    btn.setAttribute("aria-expanded", "false");
+    document.removeEventListener("keydown", onKey, true);
+    document.removeEventListener("pointerdown", onOutside, true);
+  };
+  const onKey = (ev: KeyboardEvent) => { if (ev.key === "Escape") { ev.stopPropagation(); close(); btn.focus(); } };
+  const onOutside = (ev: Event) => { if (pop && !pop.contains(ev.target as Node) && !btn.contains(ev.target as Node)) close(); };
+  const go = (label: string, run: () => void) =>
+    el("button", { type: "button", class: "fp-row", onclick: () => { close(); run(); } }, label);
+  const open = () => {
+    pop = el("div", { class: "flagpop up plus-pop", role: "dialog", "aria-label": "More" },
+      el("div", { class: "fp-list" },
+        go("Study", () => { at("study"); void routes.study(); }),
+        go("Analyse", () => { at("analyse"); void routes.analyse(); })));
+    wrap.append(pop);
+    btn.setAttribute("aria-expanded", "true");
+    document.addEventListener("keydown", onKey, true);
+    document.addEventListener("pointerdown", onOutside, true);
+    pop.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
+  };
+  btn.addEventListener("click", () => (pop ? close() : open()));
+  wrap.append(btn);
+  return wrap;
+}
 
 /** The popover. Only one is open at a time; Esc, a tap outside, or "never mind" closes it and flags nothing. */
 function flagPop(box: HTMLElement, opener: HTMLButtonElement, send: (guess: string | null) => Promise<unknown>,
@@ -216,7 +248,7 @@ export function chatView(s: Saved, turns: Turn[], count: number, status: Status,
   // the message box grows with what you type (up to about six lines), instead of scrolling inside one line
   const grow = () => { input.style.height = "auto"; input.style.height = `${Math.min(input.scrollHeight, 168)}px`; };
   input.addEventListener("input", grow);
-  const form = el("form", { class: "composer" }, input, send);
+  const form = el("form", { class: "composer" }, plusButton(), input, send);
   form.addEventListener("submit", async (ev) => {
     ev.preventDefault();
     const text = input.value.trim();

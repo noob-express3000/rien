@@ -11,6 +11,10 @@
 export type Span = { kind: "text" | "em" | "strong" | "code" | "block"; text: string };
 
 const FENCE_RE = /```[^\n`]*\n?([\s\S]*?)```/g;
+// A fence that opens but is cut off before it closes (the reply ran out, or the model just forgot) -- common enough in
+// practice that leaving it as a wall of text with a stray "```python" line read as a bug, not a safety fallback. Matches an
+// opening fence with no ``` anywhere after it, to the end of the string.
+const OPEN_FENCE_RE = /```[^\n`]*\n?([\s\S]*)$/;
 
 // An opening marker must follow a non-word character (or the start) and be followed by a non-space; a closing marker must
 // follow a non-space and be followed by a non-word character (or the end). That rules out "5 * 3", "2*3*4" and snake_case.
@@ -44,8 +48,9 @@ export function parseInline(src: string): Span[] {
 }
 
 /** Splits off fenced blocks first (so a stray backtick or asterisk inside one is never read as inline markup), then runs the
- *  inline parser on everything else. A fence with no closing ``` (truncated mid-stream) is left as plain text: better that than
- *  swallowing the rest of the reply into a code box. */
+ *  inline parser on everything else. A closed fence anywhere becomes a block; if what is left after the last closed fence
+ *  still has an unclosed one (the reply was cut off before the closing ```), that trailing part becomes a block too, up to
+ *  the end of the text -- rather than showing the raw "```python" marker and the code as a wall of text. */
 export function parseBlocks(src: string): Span[] {
   const out: Span[] = [];
   let last = 0;
@@ -55,7 +60,13 @@ export function parseBlocks(src: string): Span[] {
     out.push({ kind: "block", text: m[1].replace(/\n$/, "") });
     last = m.index + m[0].length;
   }
-  if (last < src.length) out.push(...parseInline(src.slice(last)));
+  const rest = src.slice(last);
+  const open = OPEN_FENCE_RE.exec(rest);
+  if (open) {
+    out.push({ kind: "block", text: open[1].replace(/\n$/, "") });
+  } else if (rest) {
+    out.push(...parseInline(rest));
+  }
   return out;
 }
 

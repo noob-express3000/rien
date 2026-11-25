@@ -31,6 +31,7 @@ const ICONS = {
   flag: [p("M6 21V4"), p("M6 4.5h11l-2.2 4 2.2 4H6", solid)],
   left: [p("M20 12H5M11.5 5.5 5 12l6.5 6.5")],
   right: [p("M4 12h15M12.5 5.5 19 12l-6.5 6.5")],
+  plus: [p("M12 5v14M5 12h14")],
 } satisfies Record<string, Part[]>;
 export type IconName = keyof typeof ICONS;
 

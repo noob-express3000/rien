@@ -1,7 +1,12 @@
 // The permanent frame: a full-screen canvas under one quiet top bar (the menu button, the view's own label, and Exit in the
-// chat). The menu is the only navigation. It is one path, in order (owner, 2026-11-18): Chat, then The reveal, then Study.
-// The reveal opens once a chat has ended; Study opens once you have been through a reveal. Opening either during a live chat
-// asks first, because it ends the chat.
+// chat). The menu is the only navigation. Moving between Chat, Study and Analyse never ends a live chat (owner, 2026-11-25:
+// "remove this dumb rule... it needs to feel like a real product, not gimmicky"): the chat keeps running on the server and is
+// still there when you come back to it, because the chat's own session lives independently of which view is on screen
+// (chat.ts checks `log.isConnected` throughout, and `resume()` in main.ts redraws a live chat from its snapshot with no
+// round trip). The one real exception is Reveal: it is a report built from a session's finished, hash-chained record, so it
+// genuinely cannot show anything for a chat that has not ended -- that is answered in place, not with a "this will end your
+// chat" prompt. Study is unlocked from the start now too (owner, same note): it is a static library plus practice, it never
+// needed a finished reveal to make sense.
 import { ApiError, api, saved, type Saved, type Status } from "./api";
 import { clear, el } from "./dom";
 import { icon, type IconName } from "./icon";
@@ -42,13 +47,6 @@ export function at(here: Place): void { ui.here = here; }
 export function setSession(s: Saved | null, status: Status | null, exit: ((then?: () => void) => Promise<void>) | null = null): void {
   ui.s = s; ui.status = status; ui.exit = exit;
 }
-
-// ------------------------------------------------------------------ Study opens after a reveal
-
-const STUDY_KEY = "rien.study-open";
-const studyOpen = (): boolean => localStorage.getItem(STUDY_KEY) === "1";
-/** Called when someone reaches the end of a reveal. Remembered in this browser. */
-export function unlockStudy(): void { localStorage.setItem(STUDY_KEY, "1"); }
 
 const live = () => !!ui.s && ui.status === "ACTIVE" && !!ui.exit;
 const ended = () => !!ui.s && !!ui.status && ENDED.includes(ui.status);
@@ -97,35 +95,29 @@ async function goChat(): Promise<void> {
   await routes.resume();  // no chat yet, or one this tab has not loaded: the agreement, the chat, or its reveal
 }
 
+/** A live chat keeps running on the server while Reveal is open; coming back to Chat finds it exactly as it was
+ *  (routes.resume redraws it from the snapshot, no round trip). Reveal itself still needs a finished session -- that is a
+ *  real limit of what a reveal is, not a navigation rule, so a live chat gets a short note and a way back, instead of
+ *  silently being ended for you. */
 async function goReveal(): Promise<void> {
-  if (live()) {
-    if (await ask("See the reveal? This ends the chat. It cannot be resumed.", "End it")) await ui.exit?.();
-    return;
-  }
+  if (live()) { at("reveal"); await revealWhileLive(); return; }
   const s = ui.s ?? saved.get();
   if (!s) return;
   at("reveal");
   if (ended()) await routes.reveal(s); else await routes.resume();  // a chat this tab has not loaded: resume knows where it is
 }
 
-async function goStudy(): Promise<void> {
-  if (!studyOpen()) return;
-  if (live()) {
-    if (await ask("Go to Study? This ends the chat. It cannot be resumed.", "End it")) await ui.exit?.(() => { at("study"); void routes.study(); });
-    return;
-  }
-  at("study");
-  await routes.study();
-}
+async function goStudy(): Promise<void> { at("study"); await routes.study(); }
 
-/** Analyse is open from the start: it needs no chat. Leaving a live chat for it ends the chat, like the other places. */
-async function goAnalyse(): Promise<void> {
-  if (live()) {
-    if (await ask("Go to Analyse? This ends the chat. It cannot be resumed.", "End it")) await ui.exit?.(() => { at("analyse"); void routes.analyse(); });
-    return;
-  }
-  at("analyse");
-  await routes.analyse();
+async function goAnalyse(): Promise<void> { at("analyse"); await routes.analyse(); }
+
+/** Shown instead of a reveal when the chat is still live: Reveal cannot be built for a session that has not ended. */
+function revealWhileLive(): void {
+  shell(el("div", { class: "study-col" },
+    el("h2", { class: "view-h" }, "Reveal"),
+    el("p", { class: "lead" }, "Your chat is still going, so there is nothing to show yet: the reveal is built from a finished "
+      + "session. Keep chatting, or press Exit when you are ready to see it."),
+    el("button", { class: "primary", type: "button", onclick: () => void goChat() }, "Back to chat")));
 }
 
 interface Item { key: Place; label: string; icon: IconName; locked: string | null; go: () => Promise<void> }
@@ -134,7 +126,7 @@ function items(): Item[] {
   return [
     { key: "chat", label: "Chat", icon: "chat", locked: null, go: goChat },
     { key: "reveal", label: "Reveal", icon: "intel", locked: any ? null : "Opens when a chat ends.", go: goReveal },
-    { key: "study", label: "Study", icon: "training", locked: studyOpen() ? null : "Opens after your first reveal.", go: goStudy },
+    { key: "study", label: "Study", icon: "training", locked: null, go: goStudy },
     { key: "analyse", label: "Analyse", icon: "analyse", locked: null, go: goAnalyse },
   ];
 }
