@@ -220,9 +220,8 @@ function goalCard(s: Saved, r: Reveal, c: Claim, refresh: () => void): HTMLEleme
 
 function safetyPage(sec: Section): Node[] {
   const groups = new Map<string, { what: string; why: string; n: number }>();
-  let usage: Claim | undefined;
   for (const c of sec.claims) {
-    if (c.kind === "usage") { usage = c; continue; }
+    if (c.kind === "usage") continue;  // cost is not shown to the participant
     const d = c.detail;
     const why = [...new Set(((d.categories as string[] | undefined) ?? []).map((k) => WHY[k] ?? words(k)))].join(", ");
     const what = STAGE[String(d.stage)] ?? String(d.what ?? c.text);
@@ -236,7 +235,6 @@ function safetyPage(sec: Section): Node[] {
       el("li", {}, el("p", { class: "read-h" }, el("span", {}, g.what), el("span", { class: "meta" }, `×${g.n}`)),
         g.why ? el("p", { class: "meta" }, g.why) : null)))]
     : [el("p", { class: "k" }, "No rule had to step in.")];
-  if (usage) out.push(el("p", { class: "meta" }, `${usage.detail.calls ?? "?"} model calls, about $${Number(usage.detail.cost_usd ?? 0).toFixed(3)}.`));
   return out;
 }
 

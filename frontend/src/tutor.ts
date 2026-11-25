@@ -21,7 +21,7 @@ export function tutorInline(key: string, starters: string[], heading = "Ask RIEN
   const send = el("button", { class: "primary send", type: "submit", "aria-label": "Ask" }, icon("send"));
   const note = el("p", { class: "error ask-err", role: "alert" });
   const say = (t: TutorTurn) => {
-    log.append(el("div", { class: `bubble ${t.role === "you" ? "me" : "ai"}` }, el("p", {}, ...(t.role === "rien" ? richNodes(t.text) : [t.text]))));
+    log.append(el("div", { class: `bubble ${t.role === "you" ? "me" : "ai"}` }, el("div", { class: "msg" }, ...(t.role === "rien" ? richNodes(t.text) : [t.text]))));
   };
   const chips = el("div", { class: "ask-start" }, ...starters.map((q) =>
     el("button", { class: "chip", type: "button", onclick: () => { input.value = q; form.requestSubmit(); } }, q)));

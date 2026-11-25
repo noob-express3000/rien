@@ -29,7 +29,7 @@ export function rewindPlayer(notes: Claim[]): HTMLElement {
       const b = el("div", { class: "bubble me", hidden: true }, el("span", { class: "who" }, "You"), el("p", {}, d.participant_text));
       stage.append(b); steps.push({ node: b, words: wordCount(d.participant_text) });
     }
-    const ai = el("div", { class: "bubble ai", hidden: true }, el("span", { class: "who" }, "Rien"), el("p", {}, ...richNodes(d.ai_text)));
+    const ai = el("div", { class: "bubble ai", hidden: true }, el("span", { class: "who" }, "Rien"), el("div", { class: "msg" }, ...richNodes(d.ai_text)));
     stage.append(ai); steps.push({ node: ai, words: wordCount(d.ai_text) });
     const head = d.ordinal === 0 ? "CASE NOTES · OPENING ▸" : `CASE NOTES · TURN ${d.ordinal} ▸`;
     const note = el("div", { class: "note", hidden: true }, el("span", { class: "head" }, head));
