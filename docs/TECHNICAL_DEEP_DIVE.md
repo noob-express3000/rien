@@ -351,11 +351,14 @@ and after the deletion and comparing results directly, not just trusting a green
 
 ### 4.1 Shape
 
-`Board` is a strict Pydantic model (`extra="forbid"`): `cares_about`, `cues`, `commitments`, `objections` (each a
-list of `Entry`/`Objection`, capped at 8 by `CAPS`), `points` (capped at 12, what Rien itself has argued, with
-`sources` and a `response` status), `open_threads` (capped 6), `style` (mirror hints, capped to 3), `warmth` and
-`suspicion` (floats 0-1), and a `plan` (`steps`/`switch_if`, at most 3/2 items — a private scratchpad the model can
-write but that's never shown to the participant in the reveal).
+`Board` is a strict Pydantic model (`extra="forbid"`): `cares_about` (capped 12), `cues` (capped 10), `commitments`
+(capped 12), `objections` (capped 12) — each a list of `Entry`/`Objection` per `CAPS` — `points` (capped at 16, what
+Rien itself has argued, with `sources` and a `response` status), `open_threads` (capped 8), `style` (mirror hints,
+capped to 3), `warmth` and `suspicion` (floats 0-1), and a `plan` (`steps`/`switch_if`, at most 3/2 items — a private
+scratchpad the model can write but that's never shown to the participant in the reveal). Caps raised from
+8/8/8/8/12/6 (owner, 2026-11-25: "RIEN is forgetful") once `engine_v2.py::_board_for_writer` was fixed to actually
+show the writer most of what is on the board, not a 4-entry slice of it — raising the caps first would have grown
+the board for no visible benefit, since the extra room would have sat unread by the one call that drafts the reply.
 
 ### 4.2 How a model's proposed change actually gets applied (`apply_changes`)
 

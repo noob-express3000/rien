@@ -296,7 +296,7 @@ class BedrockProvider:
     def simulate(self, board: dict, recent: list[dict], goal: dict | None, candidate: dict):
         """Engine v2: a simulated person's reply to one candidate (small model; sees the board and the chat, nothing else)."""
         user = json.dumps({"case_board": board, "recent_turns": recent, "goal": goal, "candidate": candidate}, ensure_ascii=False)
-        text, usage, _ = self._converse(self.s.small_model_id, self.prompts["simulate-person"], user, "simulate", 300, 0.5)
+        text, usage, _ = self._converse(self.s.small_model_id, self.prompts["simulate-person"], user, "simulate", 400, 0.5)
         try:
             return Prediction.model_validate(extract_json(text)), usage
         except ValidationError as e:

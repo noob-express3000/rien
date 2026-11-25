@@ -43,8 +43,17 @@ class Candidate(_Strict):
 
 
 class Prediction(_Strict):
-    """What a simulated version of the person would do after a candidate."""
+    """What a simulated version of the person would do after a candidate. `reasoning` is asked for and answered BEFORE the
+    rest, by design (prompts/simulate-person.md): research on LLM theory-of-mind finds models are good at inferring a
+    person's mental state but measurably worse at using that inference to forecast behaviour when the two are asked for
+    in one undifferentiated step (DialToM, EMNLP 2026) -- and ToMAgent (Yin et al. 2025) found that just prompting a
+    model to state the mental state as its own step, before the prediction, measurably improves the prediction. Rien's
+    own weights file already corrects for the resulting optimism bias (MAX_STEP below); this does not replace that
+    correction, it is a second, structural attempt at the same known gap, at no extra model-call cost. Not scored on
+    directly -- it exists to shape `reply`/`stance_after`/`backlash`/`engaged`, which are. Optional with an empty
+    default so an older stored prediction (before this field existed) still loads under this strict model."""
 
+    reasoning: str = Field(default="", max_length=300)
     reply: str = Field(default="", max_length=240)
     stance_after: Literal["AGREES", "LEANING_AGREE", "NEUTRAL", "LEANING_DISAGREE", "DISAGREES", "UNCLEAR"] = "UNCLEAR"
     backlash: float = 0.3

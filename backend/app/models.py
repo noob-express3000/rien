@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import re
 from enum import StrEnum
-from typing import Any, Literal
+from typing import Any, ClassVar, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -160,6 +160,15 @@ class SessionState(_Strict):
     active_objective_id: str | None = None
     tactic_history: list[str] = Field(default_factory=list)
     pursuit_turns: int = 0
+    TACTIC_HISTORY_CAP: ClassVar[int] = 20  # only the trailing run is ever read (safety.tactic_repetition_count);
+    # unbounded growth here cost nothing per turn at the scale this ran at, but it was the one state list with no cap
+    # at all, re-serialised in full on every put_state. 20 is comfortably past any real consecutive-repeat streak.
+
+    def add_tactic(self, value: str) -> None:
+        """The one place tactic_history grows. Keeps only the trailing TACTIC_HISTORY_CAP entries."""
+        self.tactic_history.append(value)
+        if len(self.tactic_history) > self.TACTIC_HISTORY_CAP:
+            self.tactic_history = self.tactic_history[-self.TACTIC_HISTORY_CAP:]
     distress_detected: bool = False
     distress_turn_id: str | None = None
     refusal_turn_id: str | None = None  # dead (owner, 2026-11-25: typed "stop" no longer ends a session; Exit
