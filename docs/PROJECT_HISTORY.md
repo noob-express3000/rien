@@ -141,14 +141,17 @@ Not shortcuts."
 Engine v2 (spec `.kiro/specs/rien-engine-v2/`) replaced the fixed-rotation tactic selector with:
 - **A case board** (`board.py`): a running, cited record of what the person cares about, has committed to, objected
   to, and how wary they seem — every entry tied to the turn it came from, sensitive entries dropped before storage.
-- **A 154-move library** (`knowledge/moves.json`), each move gated by board preconditions, carrying an evidence
+- **A 160-move library** (`knowledge/moves.json`), each move gated by board preconditions, carrying an evidence
   label and a backlash-risk score.
-- **One reading call** that updates the board, reads stance, and proposes three candidate moves — with observations
+- **One reading call** that updates the board, reads stance, and proposes candidate moves (3 at launch, raised to 4
+  on Nov 25 once the board and the writer's view of it were made less forgetful — see §3) — with observations
   and hypotheses running alongside as a separate call so the reply never waits on them.
 - **A simulated person** (a second, smaller model call, run in parallel) predicts how the participant would react to
-  each candidate reply, scored against published weights. A predicted distress reaction makes a candidate ineligible
-  outright, not just costly (the matching check for a predicted stop-request was removed Nov 25, alongside the rest
-  of the stop-detection mechanism — see §7).
+  each candidate reply, scored against published weights. Since Nov 25 it states what the person is likely feeling
+  about that specific candidate before predicting their reply and stance, a two-step split that published
+  theory-of-mind research finds measurably improves the prediction over asking for both at once. A predicted
+  distress reaction makes a candidate ineligible outright, not just costly (the matching check for a predicted
+  stop-request was removed Nov 25, alongside the rest of the stop-detection mechanism — see §7).
 - **A code referee** (`safety/referee.py`): no repeated point or source within four turns, no topic change without a
   bridge, no attributing a position the person never stated, no pressuring someone who's already wary.
 - **Two writers in parallel**, the better passing draft wins.

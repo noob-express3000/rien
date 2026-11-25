@@ -66,7 +66,9 @@ class Settings:
     engagement_target_minutes: float = 15.0  # secondary goal: keep the participant talking this long (0 = off)
     max_reply_delay_ms: int = 15000  # UI hold for the most guarded participants (see pacing.py)
     exa_secret_name: str = ""  # Secrets Manager name holding the Exa key; empty = no web research
-    candidates: int = 3  # candidate replies considered per turn
+    candidates: int = 4  # candidate replies considered per turn (owner, 2026-11-25: one more simulated reaction per turn,
+    # for a better-informed pick; this is the one knob in this batch that costs more every turn, not a one-time fix --
+    # raised from 3 deliberately, as its own decision, separate from the free fixes around it)
     ground_objectives: bool = True  # an objective must be built from words the participant actually said
     async_turns: bool = False  # turns run in the background (the browser polls); needs a worker invoker (spec rien-engine-v2, R1)
     turn_job_stale_seconds: float = 90.0  # a turn still PENDING after this long has died; the slot can be taken again
@@ -134,7 +136,7 @@ class Settings:
             engagement_target_minutes=float(os.environ.get("ENGAGEMENT_TARGET_MINUTES", "15")),
             max_reply_delay_ms=_int("MAX_REPLY_DELAY_MS", 15000),
             exa_secret_name=os.environ.get("EXA_SECRET_NAME", ""),
-            candidates=_int("CANDIDATES", 3),
+            candidates=_int("CANDIDATES", 4),
             ground_objectives=os.environ.get("GROUND_OBJECTIVES", "1") != "0",
             async_turns=os.environ.get("ASYNC_TURNS", "0").strip().lower() in ("1", "true", "yes"),
             turn_job_stale_seconds=float(os.environ.get("TURN_JOB_STALE_SECONDS", "90")),
