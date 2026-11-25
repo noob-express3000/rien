@@ -313,11 +313,11 @@ class AnalysisMixin:
 
     def _pick_objective(self, sid: str, state: SessionState, turn: Turn, turn_number: int, turns: list[Turn],
                         events: list[Event], view: View, analysis: Analysis, participant_ids: set[str],
-                        objective: Objective | None, usages: list[Usage]) -> Objective | None:
+                        objective: Objective | None, usages: list[Usage], stats=None) -> Objective | None:
         """Keep the active objective, or find one: a probed catalogue item that clearly fits, else something they said,
         else slip a probe question into this reply to find out where they stand."""
         if objective is None:
-            objective = self._catalogue_pick(sid, state, turn, turns, events, participant_ids)
+            objective = self._catalogue_pick(sid, state, turn, turns, events, participant_ids, view=view, stats=stats)
         if objective is None and analysis.objective is not None:
             objective = self._consider_objective(sid, state, turn, analysis, view, participant_ids, usages,
                                                  {t.turn_id: t.text for t in turns})

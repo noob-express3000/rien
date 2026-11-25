@@ -66,7 +66,6 @@ def _ctx_json(ctx: Context, **extra: Any) -> str:
         "active_objective": ctx.objective,
         "existing_hypotheses": ctx.hypotheses,
         "reference_notes": ctx.retrieved,
-        "tactic_ledger": ctx.ledger,
         **({"angle": ctx.angle} if ctx.angle else {}),
         **({"mirror": ctx.mirror} if ctx.mirror else {}),
         **({"playbook": ctx.playbook} if ctx.playbook else {}),

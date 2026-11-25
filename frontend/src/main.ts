@@ -18,12 +18,17 @@ routes.study = studyView;
 routes.analyse = analyseView;
 routes.resume = resume;
 
-/** Put the right view on the canvas for this browser's session: the chat, the reveal, or the invite screen. */
+/** Put the right view on the canvas for this browser's session: the chat (live or ended, if this tab has it open), the
+ *  reveal, or the invite screen. Chat.ts's own snapshot wins whenever one exists -- live or already ended -- so coming back
+ *  from Reveal, Study or Analyse always finds the chat exactly where it was, frozen transcript included (owner, 2026-11-25:
+ *  no more "start a new chat?" just for looking at an ended one). Only a view that never opened the chat this tab (a fresh
+ *  page load, or another tab) falls through to a server read, which still sends an ended session to Reveal, since there is
+ *  no chat DOM to resume here. */
 async function resume(): Promise<void> {
   const s = saved.get();
   if (!s) { await ensureEula(); return consentView(); }
-  const known = chatSnapshot(s.id);  // back from the menu to a live chat: draw it at once, no round trip
-  if (known && known.status === "ACTIVE") { at("chat"); chatView(s, known.turns, known.count, known.status, known.spotted); return; }
+  const known = chatSnapshot(s.id);
+  if (known) { at("chat"); chatView(s, known.turns, known.count, known.status, known.spotted); return; }
   try {
     const cur = await api.session(s);
     if (ENDED.includes(cur.status)) { at("reveal"); return revealView(s); }
