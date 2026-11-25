@@ -35,7 +35,9 @@ OUT = ROOT / ".local" / "tour"
 
 
 def skip_intro(pg, timeout=4000):
-    """The intro video plays once per session after the boot screen; tap SKIP if it shows (headless Chromium may lack H.264)."""
+    """The intro video plays after every boot screen now, not just once per session (2026-11-25: the site is never
+    reloaded for a real reason, so every load gets the full sequence); tap SKIP if it shows (headless Chromium may
+    lack H.264)."""
     with contextlib.suppress(Exception):  # no intro this time
         pg.locator(".intro-screen .skip").click(timeout=timeout)
 
