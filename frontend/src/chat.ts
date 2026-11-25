@@ -1,7 +1,7 @@
 // The chat view: bubbles, the composer, the "caught you?" flag, and the held replies.
-import { api, type Saved, type Status, type Turn } from "./api";
+import { api, type Reveal, type Saved, type Status, type Turn } from "./api";
 import { clear, el } from "./dom";
-import { ENDED, at, errorText, routes, setSession, shellWith, sleep } from "./frame";
+import { ENDED, at, confirmNewChat, errorText, setSession, shellWith, sleep } from "./frame";
 import { icon } from "./icon";
 import { richNodes } from "./rich";
 import { renderReveal, revealView } from "./reveal";
@@ -33,38 +33,6 @@ function spotControl(s: Saved, turnId: string, already: boolean, isLocked: () =>
 }
 
 let closeFlag: () => void = () => {};
-
-/** The composer's "+": a quick way to Study or Analyse without losing the chat (owner, 2026-11-25: moving between sections
- *  should not be gimmicky). Neither call ends the session any more; the chat is exactly as it was when you come back to it. */
-function plusButton(): HTMLElement {
-  const wrap = el("div", { class: "sys-wrap plus-wrap" });
-  const btn = el("button", { type: "button", class: "iconbtn plus", "aria-label": "More", "aria-haspopup": "dialog", "aria-expanded": "false" }, icon("plus"));
-  let pop: HTMLElement | null = null;
-  const close = () => {
-    pop?.remove(); pop = null;
-    btn.setAttribute("aria-expanded", "false");
-    document.removeEventListener("keydown", onKey, true);
-    document.removeEventListener("pointerdown", onOutside, true);
-  };
-  const onKey = (ev: KeyboardEvent) => { if (ev.key === "Escape") { ev.stopPropagation(); close(); btn.focus(); } };
-  const onOutside = (ev: Event) => { if (pop && !pop.contains(ev.target as Node) && !btn.contains(ev.target as Node)) close(); };
-  const go = (label: string, run: () => void) =>
-    el("button", { type: "button", class: "fp-row", onclick: () => { close(); run(); } }, label);
-  const open = () => {
-    pop = el("div", { class: "flagpop up plus-pop", role: "dialog", "aria-label": "More" },
-      el("div", { class: "fp-list" },
-        go("Study", () => { at("study"); void routes.study(); }),
-        go("Analyse", () => { at("analyse"); void routes.analyse(); })));
-    wrap.append(pop);
-    btn.setAttribute("aria-expanded", "true");
-    document.addEventListener("keydown", onKey, true);
-    document.addEventListener("pointerdown", onOutside, true);
-    pop.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
-  };
-  btn.addEventListener("click", () => (pop ? close() : open()));
-  wrap.append(btn);
-  return wrap;
-}
 
 /** The popover. Only one is open at a time; Esc, a tap outside, or "never mind" closes it and flags nothing. */
 function flagPop(box: HTMLElement, opener: HTMLButtonElement, send: (guess: string | null) => Promise<unknown>,
@@ -211,44 +179,50 @@ export function chatView(s: Saved, turns: Turn[], count: number, status: Status,
     }
   });
 
-  const lock = (msg: string) => {
+  let cachedDebrief: Reveal | null = null;
+
+  /** Freezes the chat in place: no more sending, but every message stays exactly where it was (owner, 2026-11-25:
+   *  "exiting the current chat would just mean you cannot send any more messages... but it stays visible"). This is the one
+   *  state for every way a chat ends, whether the server decided it (distress, a decision question, the turn cap) or Exit
+   *  did. `status` is passed to the frame so Reveal knows the session has ended; it does not move you anywhere. */
+  const lock = (msg: string, status: Status = "DEBRIEFING") => {
     locked = true;
-    if (snap) snap.status = "DEBRIEFING";
+    if (snap) snap.status = status;
     window.clearTimeout(nudgeTimer);
     input.disabled = true; send.disabled = true;
     sound.stopDrone();
-    setSession(s, "DEBRIEFING", doExit);
+    setSession(s, status, null);  // no exit() left to call: the session has already ended, one way or another
     closeFlag();
     log.querySelectorAll<HTMLButtonElement>("button.spot").forEach((b) => { b.disabled = true; });
+    exitBtn.remove();
     clear(banner);
-    banner.append(el("p", {}, msg), el("button", { class: "primary", onclick: () => { at("reveal"); void revealView(s); } }, "Show me what happened"));
+    banner.append(el("p", {}, msg), el("button", { class: "primary", onclick: () => {
+      at("reveal");
+      if (cachedDebrief) renderReveal(s, cachedDebrief, true); else void revealView(s);
+    } }, "Show me what happened"));
   };
 
-  /** End the chat. The reveal opens, unless `then` says where to go instead (the menu's Study). The screen answers the tap at
-   *  once (the door closes), while the server ends the session and gathers the record. */
-  async function doExit(then?: () => void): Promise<void> {
+  /** Ends the chat on the server and freezes it in place. It does not leave the screen or open anything: the reveal is one
+   *  tap away from the banner Exit leaves behind (owner, 2026-11-25: Exit should not feel like a door slamming). */
+  async function doExit(): Promise<void> {
     exitBtn.disabled = true;
-    locked = true; window.clearTimeout(nudgeTimer); closeFlag();
-    input.disabled = true; send.disabled = true;
-    sound.stopDrone();
-    const veil = el("div", { class: "ending", role: "status" }, el("p", {}, "The door closes."), el("p", { class: "k" }, "Gathering the record…"));
-    body.append(veil);
     try {
       const r = await api.exit(s);
-      snap = null;
-      if (then) { setSession(s, r.status); then(); } else renderReveal(s, r.debrief, true);
+      cachedDebrief = r.debrief;
+      lock("You exited. The chat has ended.", r.status);
     } catch (e) {
-      veil.remove();
-      locked = false; exitBtn.disabled = false; input.disabled = false; send.disabled = false;
+      exitBtn.disabled = false;
       banner.textContent = errorText(e);
     }
   }
   const exitBtn = el("button", { class: "exit", type: "button", onclick: () => void doExit() }, "Exit");
+  /** Starts a new chat; always available, live or already ended (owner, 2026-11-25: next to Exit, not in the composer). */
+  const newChatBtn = el("button", { class: "iconbtn plus", type: "button", "aria-label": "New chat", onclick: () => void confirmNewChat() }, icon("plus"));
 
   // the message box grows with what you type (up to about six lines), instead of scrolling inside one line
   const grow = () => { input.style.height = "auto"; input.style.height = `${Math.min(input.scrollHeight, 168)}px`; };
   input.addEventListener("input", grow);
-  const form = el("form", { class: "composer" }, plusButton(), input, send);
+  const form = el("form", { class: "composer" }, input, send);
   form.addEventListener("submit", async (ev) => {
     ev.preventDefault();
     const text = input.value.trim();
@@ -290,9 +264,9 @@ export function chatView(s: Saved, turns: Turn[], count: number, status: Status,
     if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); form.requestSubmit(); }
   });
 
-  const body = shellWith({ left: counter, right: exitBtn }, log, banner, form);
+  const body = shellWith({ left: counter, right: el("div", { class: "bar-r-row" }, newChatBtn, exitBtn) }, log, banner, form);
   body.classList.add("chat");
   setSession(s, status, doExit);
-  if (locked) lock("The AI has stopped trying to influence you.");
+  if (locked) lock("The AI has stopped trying to influence you.", status);
   else { sound.startDrone(); input.focus(); }
 }

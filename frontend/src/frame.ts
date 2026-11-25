@@ -87,12 +87,17 @@ export function openPopup(label: string, content: Node): void {
 
 async function goChat(): Promise<void> {
   if (live()) { at("chat"); if (!document.querySelector(".canvas .log")) await routes.resume(); return; }
-  if (ended()) {
-    if (await ask("Start a new chat? The last one, its reveal and everything recorded about it will be erased.", "Start again")) await newChat();
-    return;
-  }
+  if (ended()) { await confirmNewChat(); return; }
   at("chat");
   await routes.resume();  // no chat yet, or one this tab has not loaded: the agreement, the chat, or its reveal
+}
+
+/** Asks first (a new chat erases the last one, live or ended), then starts over. Shared by the menu's Chat item and the
+ *  header's "+" (owner, 2026-11-25: "+" starts a new chat; it sits next to Exit). */
+export async function confirmNewChat(): Promise<void> {
+  const q = live() ? "Start a new chat? This one is still going: it, its reveal and everything recorded about it will be erased."
+    : "Start a new chat? The last one, its reveal and everything recorded about it will be erased.";
+  if (await ask(q, "Start again")) await newChat();
 }
 
 /** A live chat keeps running on the server while Reveal is open; coming back to Chat finds it exactly as it was
