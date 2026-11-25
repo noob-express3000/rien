@@ -120,13 +120,14 @@ class RienStack(Stack):
             # API requests are still cut at 30 s by API Gateway, and every turn keeps its own 22 to 26 s budget.
             memory_size=1024, timeout=Duration.seconds(120), log_group=log_group,
             environment={
-                "ASYNC_TURNS": async_turns, "CANDIDATES": ctx("candidates") or "3",
+                "ASYNC_TURNS": async_turns, "CANDIDATES": ctx("candidates") or "4",
                 "TURN_BUDGET_SECONDS": "22", "MIN_CALL_SECONDS": "6",
                 "PROVIDER": provider, "STORAGE": "aws",
                 "BEDROCK_REGION": bedrock_region,
                 "BEDROCK_ENTITY_MODEL_ID": ctx("entity_model_id") or "",
                 "BEDROCK_SMALL_MODEL_ID": ctx("small_model_id") or "",
                 "BEDROCK_ANALYSIS_MODEL_ID": ctx("analysis_model_id") or "",
+                "BEDROCK_PLAN_MODEL_ID": ctx("plan_model_id") or "",
                 "BEDROCK_WRITER_MODEL_ID": ctx("writer_model_id") or "",
                 "BEDROCK_BACKUP_WRITER_MODEL_ID": ctx("backup_writer_model_id") or "",
                 "EXA_SECRET_NAME": ctx("exa_secret_name") or "",

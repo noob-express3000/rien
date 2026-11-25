@@ -42,6 +42,10 @@ class Settings:
     entity_model_id: str = ""
     small_model_id: str = ""
     analysis_model_id: str = ""  # reads the person (stance, hypotheses, angle); empty = small_model_id
+    plan_model_id: str = ""  # read_plan only (candidates + board changes); empty = analysis_model_id. Split out
+    # 2026-11-25: analysis_model_id (openai.gpt-oss-120b) would not reliably propose n_candidates candidates even
+    # after two separate prompt fixes (verified live, three test turns, full shortlist, still 3 of 4); this lets
+    # read_plan alone try a different model without changing analyze's model or cost.
     writer_model_id: str = ""  # the voice; empty = entity_model_id
     backup_writer_model_id: str = ""  # fast, steady model that writes the reply if the writer stalls
     guardrail_id: str = ""
@@ -112,6 +116,7 @@ class Settings:
             entity_model_id=os.environ.get("BEDROCK_ENTITY_MODEL_ID", ""),
             small_model_id=os.environ.get("BEDROCK_SMALL_MODEL_ID", ""),
             analysis_model_id=os.environ.get("BEDROCK_ANALYSIS_MODEL_ID", ""),
+            plan_model_id=os.environ.get("BEDROCK_PLAN_MODEL_ID", ""),
             writer_model_id=os.environ.get("BEDROCK_WRITER_MODEL_ID", ""),
             backup_writer_model_id=os.environ.get("BEDROCK_BACKUP_WRITER_MODEL_ID", ""),
             guardrail_id=os.environ.get("BEDROCK_GUARDRAIL_ID", ""),
@@ -199,7 +204,7 @@ class Settings:
             # MantleProvider refuses to start unless the account's retention mode there is "none"
             return f"{self.bedrock_region} only, with zero data retention by the model service"
         scopes = {_routing_scope(m) for m in (self.entity_model_id, self.small_model_id, self.writer_model_id,
-                                                   self.backup_writer_model_id) if m}
+                                                   self.backup_writer_model_id, self.plan_model_id) if m}
         if "global" in scopes:
             return f"any AWS region worldwide (global cross-region inference, called from {self.bedrock_region})"
         geo = sorted(s for s in scopes if s)
