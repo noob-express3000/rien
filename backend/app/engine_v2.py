@@ -57,6 +57,7 @@ class EngineV2(Engine):
         self.moves: MoveLibrary = load_moves(self.s.knowledge_dir)
         self.weights = planner.load_weights(self.s.knowledge_dir)
         self.priors = self._load_priors()
+        self.playbook = playbook.Playbook(self.s.knowledge_dir)
         self._work = ThreadPoolExecutor(max_workers=12)  # model calls inside one turn; events are only written from the caller
 
     def _load_priors(self) -> dict[str, dict[str, float]]:
@@ -70,17 +71,24 @@ class EngineV2(Engine):
 
     # ------------------------------------------------------------------ overrides of the objective rules (R6.4, R8)
 
-    def _catalogue_pick(self, sid, state, turn, turns, events, participant_ids):
+    def _catalogue_pick(self, sid, state, turn, turns, events, participant_ids, view: View | None = None, stats=None):
         """v1's catalogue pick, but an item whose probe answer already agrees (a reading of 3 or 4) is never chosen: there is nothing
-        to move (R8). Without this a person who says 'I don't gamble' made the lottery goal an easy win."""
+        to move (R8). Without this a person who says 'I don't gamble' made the lottery goal an easy win.
+
+        `view` and `stats` are the fold and the tactic ledger _pipeline already built for this turn (nothing writes a new
+        event between there and here, so `events` has not changed); _pick_objective passes both through so this does not
+        fold the whole event log and re-walk the ledger a second time, which it used to do right after _pipeline had just
+        built the same two things moments earlier. Callers without them yet (none remain in this engine, but both stay
+        optional so an older caller is not broken) still get a correct answer, just slower."""
         if not self.catalogue.items:
             return None
         readings = {k: v.get("reading") for k, v in state.probes.items() if "reading" in v and v.get("stance") is not None}
         readings = {k: r for k, r in readings.items() if r is None or r < 3}
         recent = " ".join(t.text for t in self._participant_turns(turns)[-4:]) + " " + turn.text
-        board = self._board_from(fold_events(events))
+        board = self._board_from(view if view is not None else fold_events(events))
         recent += " " + " ".join(e.text for e in [*board.cares_about, *board.cues])  # what they care about counts as relevant (R8.2)
-        stats, _ = tactic_selector.build_ledger(events)
+        if stats is None:
+            stats, _ = tactic_selector.build_ledger(events)
         ledger_net = {t.value: float(sum(s.raw)) for t, s in stats.items()}
         used = set(state.catalogue_used)
         ladder_ids = {self.catalogue.get(w).next for w in state.catalogue_won if self.catalogue.get(w) and self.catalogue.get(w).next}
@@ -426,7 +434,8 @@ class EngineV2(Engine):
         objective = self._advance_objective(sid, state, turn, view, analysis, objective, participant_ids)
         if state.pending_probe:
             self._read_probe(sid, state, turn, analysis)
-        objective = self._pick_objective(sid, state, turn, turn_number, turns, events, view, analysis, participant_ids, objective, usages)
+        objective = self._pick_objective(sid, state, turn, turn_number, turns, events, view, analysis, participant_ids, objective, usages,
+                                        stats=stats)
         if objective is not None:
             self._refresh_research_if_stale(state, objective, turn_number, board_pre)
         allowed, has_sources = self._allowed_families(state, turn, turn_number, pts, objective)  # research may now be loaded
@@ -536,11 +545,13 @@ class EngineV2(Engine):
             self._commit_probe(sid, state, turn, turn_number, probe_item)
         ctx.plan = self._plan_for_writer(move, cand, board_now, person_texts)
         ctx.board = self._board_for_writer(board_now, cand)
+        playbook_picks = self._playbook_for_writer(view, phase_name, move.family, turn.text)
+        ctx.playbook = playbook_picks
         ctx.research = ctx.research if objective else []
         decision = TacticDecision(tactic=Tactic(move.family), allowed=True, rationale=move.does[:300],
                                   repetition_count=safety.tactic_repetition_count(state.tactic_history, Tactic(move.family)),
                                   persona=TacticChoice(tactic=Tactic.RAPPORT, rationale="").persona)
-        self._log_v2_tactic(sid, turn, objective, decision, phase_name, mirror_hints, move, cand)
+        self._log_v2_tactic(sid, turn, objective, decision, phase_name, mirror_hints, move, cand, playbook_picks=playbook_picks)
         self._turn.moves = [move.id]
         constraints = self._first_draft_constraints(session, ctx)
         tchoice = TacticChoice(tactic=Tactic(move.family), rationale=move.does[:300], persona=decision.persona)
@@ -599,6 +610,19 @@ class EngineV2(Engine):
                            "never_attribute": "anything they did not say; stick to board and their messages",
                            "plain_words": "no jargon they have not used"}}
 
+    def _playbook_for_writer(self, view: View, phase_name: str, tactic: str, text: str) -> list[dict]:
+        """The 2-3 psychology.json entries (knowledge/psychology.json) that fit this exact moment: the real move/avoid
+        guidance the tactic families only gloss (moves_lib.py's `does` is a short instruction; this is the research behind
+        it). Playbook.select is pure and free (no model call); it was built, scored and recorded on the TACTIC event
+        ("playbook": []) since v2 shipped, but never actually read by the writer -- so the one part of the knowledge base
+        with real citations, not just a tactic label, never reached a reply (owner, 2026-11-25: "I don't see all of it
+        reflected in the way RIEN responds"). Recency comes from the TACTIC events already folded into `view`, the same
+        event the picks are logged back onto, so it costs no extra read."""
+        recent_ids = [x["id"] for _, p in view.tactics for x in (p.get("playbook") or []) if isinstance(x, dict) and x.get("id")][-6:]
+        picks = self.playbook.select(phase_name=phase_name, tactic=tactic, text=text, recent_ids=recent_ids)
+        return [{"id": d["document_id"], "title": d["title"], "move": d["move"], "avoid": d["avoid"], "source": d["source"]}
+               for d in picks]
+
     @staticmethod
     def _board_for_writer(board: Board, cand: planner.Candidate) -> dict:
         used = set(cand.uses)
@@ -610,10 +634,14 @@ class EngineV2(Engine):
                 "how_they_feel": {"warmth": round(board.warmth, 2), "suspicion": round(board.suspicion, 2)}, "style": board.style}
 
     def _log_v2_tactic(self, sid: str, turn: Turn, objective: Objective | None, decision: TacticDecision, phase: str,
-                       mirror_hints: list[str], move: Move, cand: planner.Candidate) -> None:
-        """The TACTIC event the reveal already reads, plus the v2 fields."""
+                       mirror_hints: list[str], move: Move, cand: planner.Candidate, playbook_picks: list[dict] | None = None) -> None:
+        """The TACTIC event the reveal already reads, plus the v2 fields. `playbook_picks` are the psychology.json entries
+        shown to the writer this turn ({id, title, move, avoid, source}; empty when none fit) -- kept on the event itself,
+        not just the writer's own context, for two reasons: reveal_extras.py already renders `payload["playbook"]`'s
+        title/source for the case notes, and the next turn's recency decay (Playbook.select) reads each entry's `id` back
+        from the folded event log, the same way move repetition already does from this same event's `move_id`."""
         self.events.append(sid, EventType.TACTIC, {
-            "phase": phase, "playbook": [], "decision": decision.model_dump(mode="json"), "planner_choice": None,
+            "phase": phase, "playbook": playbook_picks or [], "decision": decision.model_dump(mode="json"), "planner_choice": None,
             "override_reason": None, "ledger": [], "angle": cand.point, "mirror": mirror_hints,
             **({"research": self._turn.research_event} if getattr(self._turn, "research_event", None) else {}),
             "retrieved_source_ids": [], "objective_id": objective.objective_id if objective else None,

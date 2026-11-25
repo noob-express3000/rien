@@ -85,11 +85,15 @@ export function openPopup(label: string, content: Node): void {
 
 // ------------------------------------------------------------------ the three places
 
+/** Chat always shows what is actually there: live, or the frozen transcript of one that already ended (owner, 2026-11-25:
+ *  "navigating back to chat from reveal doesn't show the previous chat... we let go of that behaviour" -- it used to ask to
+ *  start a new one on every visit, from back when Exit tore the chat down; now Exit freezes it in place, so there is always
+ *  something real to come back to). Starting over is still one tap away, in the "+" and the menu's own prompt when a new
+ *  chat is actually begun -- it is just not forced on every visit to an ended one. */
 async function goChat(): Promise<void> {
-  if (live()) { at("chat"); if (!document.querySelector(".canvas .log")) await routes.resume(); return; }
-  if (ended()) { await confirmNewChat(); return; }
   at("chat");
-  await routes.resume();  // no chat yet, or one this tab has not loaded: the agreement, the chat, or its reveal
+  if (live()) { if (!document.querySelector(".canvas .log")) await routes.resume(); return; }
+  await routes.resume();  // ended, no chat yet, or one this tab has not loaded: resume reads the real state and draws it
 }
 
 /** Asks first (a new chat erases the last one, live or ended), then starts over. Shared by the menu's Chat item and the
