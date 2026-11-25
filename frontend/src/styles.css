@@ -139,9 +139,11 @@ select { width: auto; }
 .typing.paused .caret::after { visibility: hidden; }
 .caret::after { content: "▌"; color: var(--rien); }
 .composer { display: flex; gap: .5rem; margin-top: .6rem; align-items: flex-end; }
-/* the message box grows with what you type, up to about six lines (chat.ts sets the height) */
+/* the message box grows with what you type, up to about six lines (chat.ts sets the height). The scrollbar is hidden, like
+   every other scrolling pane in the app (owner, 2026-11-25: it "sticks out" past the textbox's rounded corners otherwise). */
 .composer textarea { resize: none; font: inherit; font-size: 1.3rem; line-height: 1.3; min-height: 3rem; max-height: 10.5rem;
-  border-radius: 22px; padding: .65rem 1rem; overflow-y: auto; }
+  border-radius: 22px; padding: .65rem 1rem; overflow-y: auto; scrollbar-width: none; }
+.composer textarea::-webkit-scrollbar { display: none; }
 .send { width: 3rem; height: 3rem; min-height: 3rem; padding: 0; border-radius: 999px; display: grid; place-items: center; flex: none; }
 /* Exit answers the tap at once: the door closes over the chat while the record is gathered */
 .ending { position: absolute; inset: 0; z-index: 25; display: grid; place-content: center; text-align: center; background: var(--bg); }
@@ -177,6 +179,11 @@ select { width: auto; }
 .fp-pick.on { background: var(--surface); }
 .flagpop .error { margin: 0 .8rem; font-size: .95rem; }
 .fp-feel { margin-top: .25rem; box-shadow: inset 0 1px 0 var(--line); border-radius: 0 0 6px 6px; }
+/* the composer's "+": Study and Analyse without losing the chat (owner, 2026-11-25) */
+.plus-wrap { position: relative; flex: none; }
+.plus { width: 3rem; height: 3rem; min-height: 3rem; }
+.plus-pop { left: 0; right: auto; width: 9rem; }
+.plus-pop .fp-list { max-height: none; }
 .fp-never { color: var(--dim); }
 .fp-never:hover, .fp-never:focus-visible { color: var(--text); }
 
@@ -266,7 +273,8 @@ select { width: auto; }
 .keys dt { margin: 0; }
 .keys dd { margin: 0; color: var(--dim); }
 .popup-box { width: min(34rem, 94vw); max-height: min(86vh, 42rem); overflow-y: auto; background: var(--bg); border-radius: var(--r);
-  padding: .6rem 1.3rem 1.3rem; box-shadow: inset 0 0 0 2px var(--line), 0 20px 60px #000; }
+  padding: .6rem 1.3rem 1.3rem; box-shadow: inset 0 0 0 2px var(--line), 0 20px 60px #000; scrollbar-width: none; }
+.popup-box::-webkit-scrollbar { display: none; }
 .popup-head { display: flex; justify-content: flex-end; margin: 0 -.3rem -.2rem 0; }
 .popup-box .ask { margin: 0; padding-top: 0; box-shadow: none; }
 .ask-open { display: inline-flex; align-items: center; gap: .5rem; margin-top: 1rem; }
@@ -448,7 +456,8 @@ kbd { font: inherit; font-family: ui-monospace, "DejaVu Sans Mono", monospace; f
 }
 
 /* ---------------------------------------------------------------- Analyse */
-.an textarea { font: inherit; font-size: 1.2rem; line-height: 1.3; min-height: 12rem; resize: vertical; }
+.an textarea { font: inherit; font-size: 1.2rem; line-height: 1.3; min-height: 12rem; resize: vertical; scrollbar-width: none; }
+.an textarea::-webkit-scrollbar { display: none; }
 .an-row { display: flex; align-items: center; gap: .7rem; flex-wrap: wrap; margin: .6rem 0; }
 .an-row .primary { margin-left: auto; }
 .an-count { color: var(--dim); font-size: 1.05rem; }
