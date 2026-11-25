@@ -29,10 +29,10 @@ The app does not use Claude or Nova: those models have a zero quota in this acco
                   v
     +-----------------------------+        +-----------------------------------------------+
     | AWS Lambda (Python 3.12,    |------->| Amazon Bedrock, bedrock-mantle endpoint        |
-    | arm64, 512 MB, 29 s)        |        |  eu-north-1, zero data retention (enforced)    |
+    | arm64, 1024 MB, 120 s)      |        |  eu-north-1, zero data retention (enforced)    |
     |  FastAPI + Mangum           |        |  writer   Kimi K2.5 (backup GLM 4.7)           |
-    |  - serves the web UI        |        |  analysis gpt-oss-120b   monitor gpt-oss-20b   |
-    |  - engine + safety policy   |        |  Guardrail fkq5aa8gktlj v7 (ApplyGuardrail)    |
+    |  - serves the web UI        |        |  analysis/entity gpt-oss-120b, small gpt-oss-20b|
+    |  - engine + safety policy   |        |  read_plan GLM 4.7   Guardrail fkq5aa8gktlj v9 |
     +--+-----------+-----------+--+        +-----------------------------------------------+
        |           |           |           Exa (topic phrase only, never participant text)
        v           v           v
@@ -213,8 +213,10 @@ not name; claiming to be human.
 Always: distress ends the persuasion, Exit ends the session in one request and is never slowed, and the AI says it is an AI
 when asked. A typed "stop" is deliberately NOT one of these (owner, 2026-11-25): Exit is the only way to end a session.
 
-Limits: 500-turn circuit breaker, 4,000-character input, 700-token output, 6,000-token context, 26 s per-turn model budget,
-8 turns without ground per objective, English only.
+Limits: 500-turn circuit breaker, 4,000-character input, 700-token output, 6,000-token context, 22 s per-turn model
+budget (deployed; code default 26 s), 40 pursuit turns per objective before it is abandoned
+(`Settings.pursuit_turn_limit`; the "8 turns without ground" figure previously here did not match any limit found in
+the code and has been corrected), English only.
 
 
 8. Current deployment

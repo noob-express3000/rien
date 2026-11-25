@@ -30,11 +30,12 @@ then confirm the subscription email AWS sends.
 - **Model unavailable:** the engine falls back to the backup writer model, then to an in-voice canned line (`safety.SAFE_FALLBACK_LINES`). The chat keeps working, with weaker replies.
 - **Invite codes:** every code is printed once and only its hash is stored. Tester codes never expire and have daily quotas per code (UTC): 10 chats, 40 tutor answers, 40 quiz rounds, 30 analyses (`Settings.invite_quota`, override with the `INVITE_QUOTA` env var as JSON). The master code has none. With the stack outputs exported (`STORAGE=aws INVITE_PEPPER_SECRET_ARN=... SESSION_TABLE_NAME=... REPORT_BUCKET_NAME=... AWS_REGION=eu-north-1`): `python scripts/create_invites.py 5` makes five tester codes, `--kind master` a master code, `--revoke RIEN-XXXX-XXXX` switches one off at once (open sessions too).
 - **Someone is abusing the site:** switch their code off with `--revoke`. Every route that starts model work, and the code check, has its own API limit (1 to 2 requests a second); the rest of the site shares 50 a second.
-- **A participant wants their data gone:** NEW CHAT in the drawer erases the current chat and everything recorded about it (it stops if the erase fails). Sessions also expire after 72 hours on their own.
+- **A participant wants their data gone:** the "+" next to Exit in the chat header (or the menu's Chat item, once the current chat has ended) starts a new chat, which erases the current one and everything recorded about it first (it stops if the erase fails). Sessions also expire after 72 hours on their own.
 
 ## Known limits (not failures)
 
-- API Gateway cuts requests at 30 s; a model turn is budgeted at 26 s and the reply falls back if it runs out.
+- API Gateway cuts requests at 30 s; a model turn is budgeted at 22 s (the deployed stack's `TURN_BUDGET_SECONDS`;
+  `Settings`' own code default is 26 s if that env var is ever unset) and the reply falls back if it runs out.
 - The Lambda account limit is 10 concurrent executions, so a crowd of more than about 10 people chatting at once will see throttling.
 - The Exa key was pasted into a chat once and not rotated (accepted risk, DECISIONS.md).
 
