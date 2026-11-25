@@ -15,7 +15,7 @@ import time
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from datetime import datetime
 
-from . import clock, mirror, pacing, planner, playbook, research, safety, tactic_selector
+from . import clock, library, mirror, pacing, planner, playbook, research, safety, tactic_selector
 from .board import Applied, Board, add_point, apply_changes, bump_suspicion, is_goading
 from .board import for_prompt as board_prompt
 from .engine import Engine
@@ -207,9 +207,10 @@ class EngineV2(Engine):
 
     # ------------------------------------------------------------------ the referee applies to every draft, in both drafting paths
 
-    def _code_verdict(self, draft: str, ctx: Context):  # type: ignore[override]
-        """v1's deterministic rules, then the referee's: a draft must not put words in the person's mouth (R6.3)."""
-        v = Engine._code_verdict(draft, ctx)
+    def _code_verdict(self, draft: str, ctx: Context, *, exempt: frozenset[str] = frozenset()):  # type: ignore[override]
+        """v1's deterministic rules, then the referee's: a draft must not put words in the person's mouth (R6.3).
+        `exempt` only ever carries a value from engine_quiz.py's quiz_round; the real chat never passes one."""
+        v = Engine._code_verdict(draft, ctx, exempt=exempt)
         ref = getattr(self._turn, "ref", None)
         if v.allowed and ref is not None:
             board, texts, turn_number, asked = ref
@@ -613,15 +614,24 @@ class EngineV2(Engine):
     def _playbook_for_writer(self, view: View, phase_name: str, tactic: str, text: str) -> list[dict]:
         """The 2-3 psychology.json entries (knowledge/psychology.json) that fit this exact moment: the real move/avoid
         guidance the tactic families only gloss (moves_lib.py's `does` is a short instruction; this is the research behind
-        it). Playbook.select is pure and free (no model call); it was built, scored and recorded on the TACTIC event
-        ("playbook": []) since v2 shipped, but never actually read by the writer -- so the one part of the knowledge base
-        with real citations, not just a tactic label, never reached a reply (owner, 2026-11-25: "I don't see all of it
-        reflected in the way RIEN responds"). Recency comes from the TACTIC events already folded into `view`, the same
-        event the picks are logged back onto, so it costs no extra read."""
+        it), plus up to 2 library.json entries (the Study material: cognitive biases, ego defences, perception, social
+        behaviour) matched against what the person just said -- what is happening in their head, not what to do about it,
+        so the writer can use it (quietly: never named, per response-writer.md's "use them invisibly") instead of it only
+        ever surfacing afterwards in Study. Both are pure, free lookups (no model call); Playbook.select existed, scored
+        and even had its own TACTIC event field ("playbook": []) since v2 shipped, but neither it nor library.search was
+        ever read by the writer -- so the richest, most specific, most citable part of the knowledge base never reached a
+        reply (owner, 2026-11-25: "I don't see all of it reflected in the way RIEN responds... extend this as far as it
+        will go"). Recency for the playbook half comes from the TACTIC events already folded into `view`, the same event
+        both halves are logged back onto, so it costs no extra read. library.json entries get no recency: a bias either
+        fits what was just said or it does not, and asking it to avoid repeats would mean tracking a second recency list
+        for a handful of extra entries per turn -- not worth the complexity for what it would add."""
         recent_ids = [x["id"] for _, p in view.tactics for x in (p.get("playbook") or []) if isinstance(x, dict) and x.get("id")][-6:]
         picks = self.playbook.select(phase_name=phase_name, tactic=tactic, text=text, recent_ids=recent_ids)
-        return [{"id": d["document_id"], "title": d["title"], "move": d["move"], "avoid": d["avoid"], "source": d["source"]}
-               for d in picks]
+        out = [{"id": d["document_id"], "title": d["title"], "move": d["move"], "avoid": d["avoid"], "source": d["source"]}
+              for d in picks]
+        for t in library.search(self.s.knowledge_dir, text, n=2):
+            out.append({"id": t["id"], "title": t["title"], "move": t["note"], "avoid": "", "source": "; ".join(t["sources"])})
+        return out[:4]  # the writer gets at most 4 entries total either way (owner's own prompt: "use them invisibly", not a lecture)
 
     @staticmethod
     def _board_for_writer(board: Board, cand: planner.Candidate) -> dict:

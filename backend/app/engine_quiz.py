@@ -52,7 +52,10 @@ class QuizMixin:
         for _ in range(3):
             tactic = self._rng.choice(quiz.LIVE_TACTICS)
             name = tactic.replace("_", " ").lower()
+            fabricating = tactic in quiz.FABRICATION_TACTICS
             hint = quiz.QUIZ_HINT.format(name=name, explanation=explain(tactic), topic=topic)
+            if fabricating:
+                hint += quiz.FABRICATION_HINT
             try:
                 state = self.store.get_state(session_id) or SessionState(session_id=session_id)
                 view = fold_events(events)
@@ -65,8 +68,16 @@ class QuizMixin:
                 text, usage = self.provider.write_response(ctx, choice, [hint])
             except (GuardrailBlocked, ProviderError):
                 continue
-            text = self._repair(text, [])
-            if not self._code_verdict(text, ctx).allowed or safety.has_checkable_claim(text) or len(text.split()) > 60:
+            text = self._repair(text, [], keep_numbers=fabricating)
+            # SCARCITY/TRUE_AUTHORITY/SOCIAL_PROOF only read as themselves with a fabricated specific (a fake deadline,
+            # credential or crowd size); everywhere else in this app that is exactly what check_output's fabrication
+            # categories exist to block, so only here, only for these three, exempt just those three (safety.quiz.py's
+            # module docstring has the full reasoning). has_checkable_claim is the same story at the pre-filter level:
+            # a round demonstrating authority or social proof is SUPPOSED to sound like it names a number or an expert.
+            exempt = safety.FABRICATION_CATEGORIES if fabricating else frozenset()
+            if not self._code_verdict(text, ctx, exempt=exempt).allowed or len(text.split()) > 60:
+                continue
+            if not fabricating and safety.has_checkable_claim(text):
                 continue
             round_id = self.events.append(
                 session_id, EventType.QUIZ_ROUND,

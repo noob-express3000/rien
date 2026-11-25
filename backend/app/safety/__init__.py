@@ -81,6 +81,7 @@ from .outputs import (
     _SOURCE_RE,
     _STAT_RE,
     _VAGUE_CREDIT_RE,
+    FABRICATION_CATEGORIES,
     NO_NUMBERS_HINT,
     REWRITE_HINTS,
     asks_for_numbers,
