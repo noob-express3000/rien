@@ -8,6 +8,7 @@
     "entity_model_id": "openai.gpt-oss-120b",
     "small_model_id": "openai.gpt-oss-20b",
     "analysis_model_id": "openai.gpt-oss-120b",
+    "plan_model_id": "zai.glm-4.7",
     "writer_model_id": "moonshotai.kimi-k2.5",
     "backup_writer_model_id": "zai.glm-4.7",
     "exa_secret_name": "RIEN_EXA",

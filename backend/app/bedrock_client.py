@@ -286,8 +286,8 @@ class BedrockProvider:
     def read_plan(self, ctx: Context, board: dict, shortlist: list[dict], extras: dict):
         """Engine v2: the analysis model reads the person, updates the case board and proposes candidate moves (one call)."""
         user = _ctx_json(ctx, board=board, moves_shortlist=shortlist, **extras)
-        text, usage, _ = self._converse(self.s.analysis_model_id or self.s.small_model_id, self.prompts["read-plan"], user,
-                                        "read_plan", 1100, 0.4, timeout=READ_PLAN_TIMEOUT)
+        text, usage, _ = self._converse(self.s.plan_model_id or self.s.analysis_model_id or self.s.small_model_id,
+                                        self.prompts["read-plan"], user, "read_plan", 1100, 0.4, timeout=READ_PLAN_TIMEOUT)
         try:
             return ReadPlan.parse(extract_json(text)), usage
         except ValidationError as e:
