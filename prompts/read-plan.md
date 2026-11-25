@@ -27,9 +27,14 @@ Return ONLY one JSON object, no prose, no code fences:
   },
   "candidates": [
     {"move_id": "<an id from the shortlist>", "point": "the one thing this reply will say or ask, in a sentence",
-     "uses": ["c1", "q2"], "sources": [], "bridge": "", "changes_subject": false, "addresses_suspicion": false}
+     "uses": ["c1", "q2"], "sources": [], "bridge": "", "changes_subject": false, "addresses_suspicion": false},
+    {"move_id": "<a DIFFERENT id from the shortlist>", "point": "a different thing this reply could say or ask instead",
+     "uses": [], "sources": [], "bridge": "", "changes_subject": false, "addresses_suspicion": false}
   ]
 }
+
+This example shows 2 candidate objects only to keep the example short. The real "candidates" array must have exactly
+`n_candidates` items (see PLANNING below) -- 2 is not a target, it is just how many fit in this illustration.
 
 Allowed values: stance AGREES, LEANING_AGREE, NEUTRAL, LEANING_DISAGREE,
 DISAGREES, UNCLEAR. Every confidence, warmth and suspicion is 0 to 1. Use only the keys shown.
