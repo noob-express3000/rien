@@ -93,8 +93,10 @@ THE CASE BOARD (board_changes). It is Rien's memory of THIS conversation. Only c
 - plan: the next two or three steps, and one or two signals that mean change course.
 
 PLANNING (candidates)
-- Give exactly `n_candidates` candidates (fewer only if the shortlist is too small to support that many genuinely different
-  moves). Each uses a DIFFERENT move_id from the shortlist, ideally from different families, so there is a real choice.
+- The input has a number called `n_candidates`. Count your candidates as you write them and stop only once you have written
+  exactly that many — not one fewer out of habit. Only write fewer than `n_candidates` if the shortlist is genuinely too small
+  to support that many different moves (check the shortlist's length against `n_candidates` before deciding that). Each
+  candidate uses a DIFFERENT move_id from the shortlist, ideally from different families, so there is a real choice.
   `point` is the single thing the reply will do this turn. Build on board entries: list their ids in `uses`. Name only sources
   that appear in research_notes or reference_notes, in `sources`; never invent a source, study, number or organisation.
 - A `point` that delivers must be something the person could DISAGREE with: a flat claim, a challenge to what they said, a cost
