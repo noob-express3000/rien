@@ -6,7 +6,6 @@
 import { ApiError, api, studySession, type Analysis, type Finding } from "./api";
 import { el } from "./dom";
 import { at, errorText, shell, sleep } from "./frame";
-import { icon } from "./icon";
 import { sound } from "./sound";
 
 const MAX = 200_000;
@@ -179,13 +178,8 @@ export async function analyseView(): Promise<void> {
 
   shell(el("div", { class: "study-col an" },
     el("h2", { class: "view-h" }, "Analyse"),
-    el("p", { class: "lead" }, "Paste a conversation from anywhere, or load a .txt export of up to 200,000 characters, and Rien will "
-      + "mark where persuasion techniques were used. Long chats take a minute or so."),
     box,
     el("div", { class: "an-row" }, fileBtn, file, count, go),
-    el("p", { class: "an-note" }, icon("lock"),
-      "It is analysed and then discarded: nothing is kept. Email addresses and phone numbers are masked, and names are hidden "
-      + "from the AI. It includes the other person's messages, so only use chats you are part of."),
     msg, out));
   update();
   if (running) void follow(running.jobId, running.parts);

@@ -4,7 +4,7 @@
 // tactic, then fair or foul; or one RIEN wrote live). Text only, never innerHTML.
 import { api, studySession, type LibraryTopic, type QuizContent } from "./api";
 import { el } from "./dom";
-import { at, errorText, shell } from "./frame";
+import { at, errorText, openPopup, shell } from "./frame";
 import { icon } from "./icon";
 import { chatExamples } from "./reveal";
 import { richNodes } from "./rich";
@@ -71,9 +71,16 @@ function lessons(data: QuizContent): HTMLElement[] {
         el("span", { class: "lr-text" }, el("span", { class: "lr-title" }, t.title), el("span", { class: "lr-sum" }, firstSentence(t.summary))),
         t.evidence !== "strong" ? el("span", { class: `doubt doubt-${t.evidence}` }, t.evidence === "weak" ? "Disputed" : "Mixed") : null,
         icon("right"))))),
-    tutorInline("general", ["How do scammers use urgency?", "Which famous psychology findings did not replicate?",
+    askButton("general", ["How do scammers use urgency?", "Which famous psychology findings did not replicate?",
       "Why does anchoring work even when I know the number is made up?"], "Ask RIEN anything"),
   ];
+}
+
+/** Opens the tutor in a popup instead of inline (owner, 2026-11-25: looks nicer). */
+function askButton(key: string, starters: string[], heading: string): HTMLElement {
+  return el("button", { type: "button", class: "ghost ask-open", "aria-haspopup": "dialog",
+    onclick: () => openPopup(heading, tutorInline(key, starters, heading)) },
+    icon("chat"), heading);
 }
 
 function lesson(t: LibraryTopic): HTMLElement[] {
@@ -89,7 +96,7 @@ function lesson(t: LibraryTopic): HTMLElement[] {
       ...mine.map((m) => el("p", { class: "quote" }, el("span", { class: "q-turn" }, `Turn ${m.turn}`), ` “${m.quote}”`))) : null,
     t.sources.length ? el("details", { class: "sources" }, el("summary", {}, "Sources"),
       el("ul", {}, ...t.sources.map((s) => el("li", {}, `${s.title}${s.source ? `. ${s.source}` : ""}`)))) : null,
-    tutorInline(t.id, [`Explain ${t.title.toLowerCase()} in plain words`, "Give me a real-world example", "How do I resist it?"]),
+    askButton(t.id, [`Explain ${t.title.toLowerCase()} in plain words`, "Give me a real-world example", "How do I resist it?"], "Ask RIEN about this"),
   ].filter((x): x is HTMLElement => x !== null);
 }
 
@@ -161,7 +168,7 @@ async function liveRound(stage: HTMLElement): Promise<void> {
   const r = await api.quizRound(s);
   const out = el("div", { class: "verdict" });
   stage.replaceChildren(el("p", { class: "ask-q" }, "RIEN wrote this using one technique. Which?"),
-    el("div", { class: "bubble ai" }, el("p", {}, ...richNodes(r.text))),
+    el("div", { class: "bubble ai" }, el("div", { class: "msg" }, ...richNodes(r.text))),
     chips(r.options, async (k) => {
       try {
         const a = await api.quizAnswer(s, r.round_id, k);

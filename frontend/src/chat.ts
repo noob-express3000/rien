@@ -127,7 +127,7 @@ export function chatView(s: Saved, turns: Turn[], count: number, status: Status,
   const bubble = (who: "me" | "ai", text: string, turnId?: string) => {
     // position says who; Rien's emphasis is rendered, your text is shown exactly as you typed it
     const b = el("div", { class: `bubble ${who}`, "aria-label": who === "me" ? "You" : "Rien" },
-      el("p", {}, ...(who === "ai" ? richNodes(text) : [text])));
+      el("div", { class: "msg" }, ...(who === "ai" ? richNodes(text) : [text])));
     if (who === "ai") {
       b.style.setProperty("--guard", String(guard));
       log.querySelectorAll(".bubble.ai.latest").forEach((x) => x.classList.remove("latest"));

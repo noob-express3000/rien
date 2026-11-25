@@ -2,8 +2,15 @@
 // rarely `code`), and showing the raw asterisks looked broken. This renders only *em*, _em_, **strong** and `code`, as real
 // elements built from text nodes: never innerHTML, never links or anything else. A marker that does not pair up cleanly, or that
 // looks like arithmetic ("5 * 3"), stays as typed.
+//
+// Fenced blocks (```…```, any language tag) are pulled out first, as their own "block" spans, and rendered as a <pre><code>
+// box with its own monospace styling and a copy button — useful for a code review, a worked example, anything multi-line, not
+// only programming (owner, 2026-11-25: "would be useful for more than just code"). Everything outside a fence still goes
+// through the inline parser above.
 
-export type Span = { kind: "text" | "em" | "strong" | "code"; text: string };
+export type Span = { kind: "text" | "em" | "strong" | "code" | "block"; text: string };
+
+const FENCE_RE = /```[^\n`]*\n?([\s\S]*?)```/g;
 
 // An opening marker must follow a non-word character (or the start) and be followed by a non-space; a closing marker must
 // follow a non-space and be followed by a non-word character (or the end). That rules out "5 * 3", "2*3*4" and snake_case.
@@ -36,15 +43,55 @@ export function parseInline(src: string): Span[] {
   return out;
 }
 
-/** Rien's text as DOM nodes: text, <em>, <strong>, <code>. Line breaks are kept by the bubble's `white-space: pre-wrap`. */
+/** Splits off fenced blocks first (so a stray backtick or asterisk inside one is never read as inline markup), then runs the
+ *  inline parser on everything else. A fence with no closing ``` (truncated mid-stream) is left as plain text: better that than
+ *  swallowing the rest of the reply into a code box. */
+export function parseBlocks(src: string): Span[] {
+  const out: Span[] = [];
+  let last = 0;
+  for (const m of src.matchAll(FENCE_RE)) {
+    if (m.index === undefined) continue;
+    if (m.index > last) out.push(...parseInline(src.slice(last, m.index)));
+    out.push({ kind: "block", text: m[1].replace(/\n$/, "") });
+    last = m.index + m[0].length;
+  }
+  if (last < src.length) out.push(...parseInline(src.slice(last)));
+  return out;
+}
+
+/** Rien's text as DOM nodes: text, <em>, <strong>, <code>, and a <pre><code> box per fenced block, with its own copy button.
+ *  Line breaks outside a block are kept by the bubble's `white-space: pre-wrap`. */
 export function richNodes(src: string): Node[] {
-  return parseInline(src).map((s) => {
+  return parseBlocks(src).map((s) => {
     if (s.kind === "text") return document.createTextNode(s.text);
+    if (s.kind === "block") return codeBlock(s.text);
     const tag = document.createElement(s.kind === "em" ? "em" : s.kind === "strong" ? "strong" : "code");
     tag.textContent = s.text;
     return tag;
   });
 }
 
+function codeBlock(text: string): HTMLElement {
+  const wrap = document.createElement("div");
+  wrap.className = "codeblock";
+  const pre = document.createElement("pre");
+  const code = document.createElement("code");
+  code.textContent = text;
+  pre.append(code);
+  const copy = document.createElement("button");
+  copy.type = "button";
+  copy.className = "ghost code-copy";
+  copy.setAttribute("aria-label", "Copy");
+  copy.textContent = "Copy";
+  copy.addEventListener("click", () => {
+    void navigator.clipboard?.writeText(text).then(() => {
+      copy.textContent = "Copied";
+      setTimeout(() => { copy.textContent = "Copy"; }, 1500);
+    });
+  });
+  wrap.append(pre, copy);
+  return wrap;
+}
+
 /** The same text with the markers removed (for places that show plain text). */
-export const plainText = (src: string): string => parseInline(src).map((s) => s.text).join("");
+export const plainText = (src: string): string => parseBlocks(src).map((s) => s.text).join("");

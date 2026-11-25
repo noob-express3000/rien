@@ -114,7 +114,7 @@ select { width: auto; }
 .canvas-body.chat { display: flex; flex-direction: column; }
 .log { flex: 1; min-height: 0; overflow-y: auto; padding: 0 .2rem; }
 .bubble { position: relative; width: fit-content; min-width: 4.5rem; max-width: min(85%, 40rem); margin: .7rem 0; padding: .5rem .95rem; border-radius: 18px; }
-.bubble p { margin: .1rem 0 0; white-space: pre-wrap; font-size: 1.3rem; line-height: 1.3; }
+.bubble .msg { margin: .1rem 0 0; white-space: pre-wrap; font-size: 1.3rem; line-height: 1.3; }
 .bubble.me { margin-left: auto; background: var(--me-bg); color: var(--text); border-radius: 18px 18px 6px 18px; }
 /* RIEN's bubble reshapes with --guard (0..1, measured server-side from how resistant you have been): calm at 0; at 1 the
    corners skew, the edge darkens toward Rien's colour and the bubble grows. Always readable. */
@@ -123,10 +123,18 @@ select { width: auto; }
   border-radius: calc(10px + var(--guard) * 22px) calc(10px + var(--guard) * 2px) calc(10px + var(--guard) * 22px) calc(10px - var(--guard) * 8px);
   outline: 1px solid color-mix(in srgb, var(--rien) calc(var(--guard) * 45%), transparent); outline-offset: -1px;
   padding-block: calc(.55rem + var(--guard) * .5rem); }
-.bubble.ai p { font-size: calc(1.3rem + var(--guard) * .2rem); }
+.bubble.ai .msg { font-size: calc(1.3rem + var(--guard) * .2rem); }
 .bubble em { font-style: italic; }
 .bubble.ai em, .bubble.ai strong { color: var(--rien); }
 .bubble code { font: inherit; padding: 0 .3em; border-radius: 4px; background: var(--surface-2); }
+/* a fenced code block: its own box, monospace, scrolls sideways rather than wrapping (indentation stays intact), with a copy
+   button. Not only for programming -- any multi-line block the model fences gets this treatment (owner, 2026-11-25). */
+.codeblock { position: relative; margin: .5rem 0 .2rem; }
+.codeblock pre { margin: 0; padding: .7rem .8rem; border-radius: 10px; background: var(--surface-2); overflow-x: auto;
+  font: inherit; font-size: 1.05rem; line-height: 1.4; white-space: pre; }
+.codeblock code { background: none; padding: 0; }
+.codeblock .code-copy { position: absolute; top: .35rem; right: .35rem; padding: .15rem .6rem; font-size: .95rem; min-height: 0; }
+.bubble:has(.codeblock) { max-width: min(96%, 56rem); }
 .typing p { min-height: 1.2em; }
 .typing.paused .caret::after { visibility: hidden; }
 .caret::after { content: "▌"; color: var(--rien); }
@@ -257,6 +265,11 @@ select { width: auto; }
 .keys { display: grid; grid-template-columns: auto 1fr; gap: .35rem 1rem; margin: 0 0 1rem; align-items: baseline; }
 .keys dt { margin: 0; }
 .keys dd { margin: 0; color: var(--dim); }
+.popup-box { width: min(34rem, 94vw); max-height: min(86vh, 42rem); overflow-y: auto; background: var(--bg); border-radius: var(--r);
+  padding: .6rem 1.3rem 1.3rem; box-shadow: inset 0 0 0 2px var(--line), 0 20px 60px #000; }
+.popup-head { display: flex; justify-content: flex-end; margin: 0 -.3rem -.2rem 0; }
+.popup-box .ask { margin: 0; padding-top: 0; box-shadow: none; }
+.ask-open { display: inline-flex; align-items: center; gap: .5rem; margin-top: 1rem; }
 kbd { font: inherit; font-family: ui-monospace, "DejaVu Sans Mono", monospace; font-size: .85rem; padding: .05rem .45rem; border-radius: 6px; background: var(--surface-2); color: var(--text);
   box-shadow: inset 0 -2px 0 var(--line); white-space: nowrap; }
 .toast { position: fixed; left: .6rem; right: .6rem; bottom: calc(.8rem + env(safe-area-inset-bottom)); z-index: 130; display: flex; gap: .6rem;
@@ -371,7 +384,7 @@ kbd { font: inherit; font-family: ui-monospace, "DejaVu Sans Mono", monospace; f
 .ask .ask-sub { color: var(--dim); font-size: 1.05rem; margin: 0 0 .8rem; }
 .ask-log { display: grid; gap: .5rem; }
 .ask-log .bubble { max-width: 94%; }
-.ask-log .bubble p { font-size: 1.25rem; margin: 0; }
+.ask-log .bubble .msg { font-size: 1.25rem; margin: 0; }
 .ask-start { display: flex; flex-wrap: wrap; gap: .5rem; margin: .4rem 0 .7rem; }
 .ask-start .chip { font-size: 1.1rem; padding: .35rem .9rem; text-align: left; line-height: 1.25; }
 .ask-form { margin-top: .6rem; }
@@ -423,8 +436,8 @@ kbd { font: inherit; font-family: ui-monospace, "DejaVu Sans Mono", monospace; f
   .canvas-body { padding: .4rem .7rem .8rem; }
   .bubble { max-width: 92%; }
   .bubble.ai { max-width: calc(88% + var(--guard) * 8%); }
-  .bubble p, .composer textarea { font-size: 1.2rem; }
-  .bubble.ai p { font-size: calc(1.2rem + var(--guard) * .15rem); }
+  .bubble .msg, .composer textarea { font-size: 1.2rem; }
+  .bubble.ai .msg { font-size: calc(1.2rem + var(--guard) * .15rem); }
   .answers { grid-template-columns: 1fr; }
   .study-col .view-h { font-size: 1.8rem; }
   .lesson-h { font-size: 1.9rem; }
