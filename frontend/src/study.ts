@@ -113,7 +113,9 @@ function chips(options: string[], onPick: (k: string) => void): HTMLElement {
 }
 
 function practice(data: QuizContent, stage: HTMLElement): void {
-  const deck = shuffled(data.cards).slice(0, 12);
+  // every card, shuffled: it used to stop at 12 of the 22 that exist (owner, 2026-11-25), a pacing choice from when there
+  // were fewer; no reason left to hide a third of the deck, and this scales on its own as more cards are added.
+  const deck = shuffled(data.cards);
   const keys = Object.keys(TACTIC_NAMES).filter((k) => k !== "SAFE_FALLBACK");
   const results: { card_id: string; guess: string | null; fair_guess: boolean | null }[] = [];
   let i = 0;

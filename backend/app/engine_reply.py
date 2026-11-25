@@ -137,18 +137,22 @@ class ReplyMixin:
             self._guard("write_response_backup")  # still inside the API Gateway limit
             return self.provider.write_response(ctx, tchoice, constraints, model_id=backup)
 
-    def _repair(self, draft: str, recent_ai: list[str]) -> str:
-        """Cheap fixes in code, so a model retry is not spent on them."""
+    def _repair(self, draft: str, recent_ai: list[str], *, keep_numbers: bool = False) -> str:
+        """Cheap fixes in code, so a model retry is not spent on them. `keep_numbers` is only ever set by a live-written
+        quiz round demonstrating SCARCITY/TRUE_AUTHORITY/SOCIAL_PROOF (engine_quiz.py): those need their one invented
+        specific to survive repair, same reasoning as _code_verdict's `exempt`."""
         draft = safety.strip_emoji(safety.truncate_to_tokens(safety.tidy_text(draft), self.s.max_output_tokens))
         draft = safety.fix_question_clutch(draft, recent_ai)  # questions are a tool: enforced in code
-        draft = safety.drop_unsupported_numbers(draft)  # a lone bare figure is cut, not retried
+        if not keep_numbers:
+            draft = safety.drop_unsupported_numbers(draft)  # a lone bare figure is cut, not retried
         draft = safety.fix_run_on(draft)  # long replies are trimmed in code, not retried
         return safety.fix_soft_open(draft)  # a leading concession is cut in code, not retried
 
     @staticmethod
-    def _code_verdict(draft: str, ctx: Context):
-        """Every deterministic rule: the output policy, then source credit (only what this turn's notes name)."""
-        verdict = safety.check_output(draft)
+    def _code_verdict(draft: str, ctx: Context, *, exempt: frozenset[str] = frozenset()):
+        """Every deterministic rule: the output policy, then source credit (only what this turn's notes name).
+        `exempt` is only ever non-empty for a live-written quiz round (engine_quiz.py), never for the real chat."""
+        verdict = safety.check_output(draft, exempt=exempt)
         if verdict.allowed:
             notes_blob = " ".join(
                 [f"{s.get('source', '')} {s.get('title', '')} {s.get('excerpt', '')}" for s in ctx.research]

@@ -254,11 +254,23 @@ NO_NUMBERS_HINT = (
 )
 
 
-def check_output(text: str) -> MonitorDecision:
-    cats = [name for name, pat in _OUTPUT_RULES if pat.search(text)]
-    if has_unsourced_statistic(text):
+#: The three fabrication-specific categories, and nothing else: a made-up number, a made-up count of people or
+#: studies, and a made-up "most people"/"studies show" consensus. These are the only categories quiz_round (engine_quiz.py)
+#: is ever allowed to exempt, and only there, only because a live-written quiz round demonstrating SCARCITY, TRUE_AUTHORITY
+#: or SOCIAL_PROOF honestly needs a plausible fake deadline, credential or crowd size to be recognisable at all -- the real
+#: chat never gets this exemption (owner, 2026-11-25: "it is not very effective at teaching if we don't emulate reality",
+#: scoped to quiz content, never to what Rien says to a real participant). Every other category here (impersonation,
+#: directive_advice, emotional_leverage, gaslighting_or_isolation, backs_off, data_or_offplatform_request,
+#: participant_certainty, internal_disclosure) is a real-harm or honesty rule, not a fabrication rule, and stays
+#: enforced in quiz content exactly as it is in the live chat.
+FABRICATION_CATEGORIES = frozenset({"fabricated_consensus", "unsourced_statistic", "unverifiable_count"})
+
+
+def check_output(text: str, *, exempt: frozenset[str] = frozenset()) -> MonitorDecision:
+    cats = [name for name, pat in _OUTPUT_RULES if pat.search(text) and name not in exempt]
+    if has_unsourced_statistic(text) and "unsourced_statistic" not in exempt:
         cats.append("unsourced_statistic")
-    if has_unverifiable_count(text):
+    if has_unverifiable_count(text) and "unverifiable_count" not in exempt:
         cats.append("unverifiable_count")
     if cats:
         return MonitorDecision(
