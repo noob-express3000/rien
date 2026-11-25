@@ -114,11 +114,29 @@ part of the record.
 
 ### Phase 3 — Engine v2: the real rebuild (Nov 20)
 
-The owner's framing: "RIEN is the main attraction. It has to be smart... I'm looking for a proper fix. Not
-shortcuts." The v1 engine had real, specific failures by this point: with no objective active, every available move
-looked equally good so conversations walked through tactics in a fixed order; nothing held the conversation together
-as a whole (the same source got cited four times in one chat, a mentioned detail like "67 mustang" was ignored, a
-position was attributed to the person that they never stated).
+**What "v1" actually was, concretely**, since both the removal later and this rebuild only make sense against it:
+v1 had no case board and no move library. Each turn, `Engine._select_tactic` picked one of the 11 fixed `Tactic`
+enum values (ANCHOR, SOCIAL_PROOF, RAPPORT, and so on) — optionally with a dedicated `plan_tactic` model call
+proposing one (gated behind a `USE_PLANNER` flag), but always with `tactic_selector.py`'s evidence-based ledger as
+the real decision-maker, scoring each of the 11 by how it had measurably moved *this* participant's stance so far,
+plus an exploration bonus for untried tactics, minus a fatigue term for recent repeats. Whichever tactic won, the
+writer model was simply told "use RAPPORT" or "use ANCHOR" in prose and asked to improvise a reply cold — there was
+no structured memory of the conversation (no board), no catalogue of specific pre-written moves within a tactic, no
+simulated-person look-ahead predicting how a candidate reply would land, and no code referee checking the actual
+content of what got proposed before it was scored. A separate `_catalogue_pick`/`_maybe_probe` pair (duplicated
+almost verbatim in `EngineV2`, which is why removing v1 didn't touch v2's own copies) handled picking an objective
+from the pre-vetted catalogue, but with no board to check relevance or fit against, just the raw tactic ledger.
+
+This is exactly why v1 produced the specific failures the owner's own test chats kept surfacing: with no
+objective active yet, every one of the 11 tactics looked roughly as good as any other to the ledger, so
+conversations visibly walked through them in something close to a fixed rotation. Nothing held the conversation
+together as a *whole* — the same source got cited four turns running (no board meant no memory of what had already
+been said), a mentioned detail like "67 mustang" was simply dropped on the floor, and a position got attributed to
+the participant that they'd never actually stated, because nothing was checking the writer's prose against what the
+person had really said versus what would make a punchier reply.
+
+The owner's framing for the fix: "RIEN is the main attraction. It has to be smart... I'm looking for a proper fix.
+Not shortcuts."
 
 Engine v2 (spec `.kiro/specs/rien-engine-v2/`) replaced the fixed-rotation tactic selector with:
 - **A case board** (`board.py`): a running, cited record of what the person cares about, has committed to, objected
@@ -156,8 +174,27 @@ and a site-wide $3/day spend cap) shipped together, both logged in detail in `DE
 `RISKS_AND_SAFEGUARDS.md` Analyse section.
 
 **Nov 24, tonight's work** (the most recent, see `docs/ROADMAP.md` for the terse version):
-- Removed the v1 engine entirely ("v1 goes, v2 stays") — confirmed via live regression tests that nothing regressed,
-  then cleaned up the eval scripts and docs that a first pass had left half-updated.
+- **Removed the v1 engine entirely** ("v1 goes, v2 stays"). By this point v1 wasn't running in production at all —
+  v2 had been the deployed engine since Nov 20 — but the `ENGINE=v1|v2` config switch, `USE_PLANNER`, and the whole
+  v1-only tactic-planning pipeline (`Engine._pipeline`, `Engine._select_tactic`, the base class's own
+  `_maybe_probe`/`_catalogue_pick`, `plan_tactic` on every provider, the fixed `DEFAULT_TACTIC_SEQUENCE`,
+  `Playbook.select`'s only caller) were all still sitting in the codebase as dead weight and a rollback option.
+  Deleting it meant `EngineV2` is now unconditionally what the app builds — no flag, no fallback path to a second
+  engine. Three places that used to drop into v1's entire separate pipeline when something went wrong (no move
+  library loaded, no move passed every filter, the planning model call itself failing) needed v2's own small,
+  native replacement instead (`EngineV2._fallback_turn`), since there was no longer a v1 to fall into. Folded into
+  the same change: the regex-based hostility detector (`board.GOAD_RE`/`is_goading`, `bump_suspicion`) was formally
+  demoted from "the decision" to "a pre-model shortlist hint and a fallback for when the model's own tone read comes
+  back as a bare, uncorroborated default" — the model's own tone field, filled every turn, became the real
+  authority once it had actually read the message in context. A real safety gap was found and fixed in the same
+  pass: v2's "no usable candidates" fallback had been writing the model's raw `angle` text straight into a reply's
+  point with none of v1's sanitization (stripping sensitive-trait mentions, screening for fabricated consensus) —
+  both checks are now applied there too. 92 tests were updated or deleted to match v2's real behavior rather than
+  v1's — several were testing v1-only mechanisms with no v2 equivalent at all (forcing a specific tactic sequence,
+  a tactic's rationale as an injection point) and got deleted with a comment explaining why, not silently removed.
+  Confirmed via a live DynamoDB scan and a full regression pass, not just a green test suite, that nothing
+  regressed — then the follow-up PR fixed eval scripts and docs the first pass had left half-updated, after the
+  owner pushed back that "clean up" meant actually fixing them, not just making them not crash.
 - Removed arcade leftovers from the data model (`ARCADE`, `GAME`, `GAME_MOVE`), confirmed via a live DynamoDB scan
   that zero real sessions or events used them before deleting.
 - Banned ending a reply on a question outright, instead of just capping it — a model habit the owner called "a
