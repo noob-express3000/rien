@@ -17,6 +17,10 @@ from .reveal_text import TACTIC_EXPLANATIONS
 log = logging.getLogger(__name__)
 
 FIELDS = ("id", "group", "title", "summary", "example", "exploited", "spot", "evidence", "sources")
+OPTIONAL_FIELDS = ("video_url",)  # a real, specific video for the topic, shown as a plain link, never an embed (an
+# embedded player phones home to its host on load, a new undisclosed third-party data flow the EULA does not cover;
+# a plain <a> does not). No entry has one yet -- this is the mechanism, not placeholder content: adding a URL here
+# means someone has actually checked it is the right, specific video for that topic, not a filler link.
 EVIDENCE = ("strong", "mixed", "weak")
 _WORD = re.compile(r"[a-z']+")
 _STOP = frozenset(["a", "an", "and", "are", "as", "at", "be", "but", "by", "do", "does", "for", "from", "how", "i", "if", "in", "is", "it", "me", "my", "of", "on", "or", "so", "that", "the", "this", "to", "was", "what", "when", "where", "which", "who", "why", "with", "you", "your", "can", "could", "would", "should", "does", "did", "about", "use", "uses", "used", "using", "people", "someone", "they", "them", "work", "works"])
@@ -47,13 +51,17 @@ def load(knowledge_dir: Path) -> tuple[dict, ...]:
     out = []
     for t in raw:
         if all(k in t for k in FIELDS) and t["evidence"] in EVIDENCE:
-            out.append({k: t[k] for k in (*FIELDS, "aliases") if k in t})
+            entry = {k: t[k] for k in (*FIELDS, "aliases") if k in t}
+            for k in OPTIONAL_FIELDS:
+                if isinstance(t.get(k), str) and t[k].strip():
+                    entry[k] = t[k].strip()
+            out.append(entry)
     return tuple(out)
 
 
 def public(knowledge_dir: Path) -> list[dict]:
     """What the browser shows: every field except the search aliases."""
-    return [{k: t[k] for k in FIELDS} for t in load(knowledge_dir)]
+    return [{k: t[k] for k in (*FIELDS, *OPTIONAL_FIELDS) if k in t} for t in load(knowledge_dir)]
 
 
 def search(knowledge_dir: Path, query: str, n: int = 3) -> list[dict]:

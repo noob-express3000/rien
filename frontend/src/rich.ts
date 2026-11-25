@@ -8,13 +8,16 @@
 // only programming (owner, 2026-11-25: "would be useful for more than just code"). Everything outside a fence still goes
 // through the inline parser above.
 
-export type Span = { kind: "text" | "em" | "strong" | "code" | "block"; text: string };
+export type Span = { kind: "text" | "em" | "strong" | "code" | "block"; text: string; lang?: string };
 
-const FENCE_RE = /```[^\n`]*\n?([\s\S]*?)```/g;
+// Captures the language tag (group 1, may be empty) separately from the body (group 2), so a tag like "python" can be
+// shown as a small label on the box instead of either being silently dropped (closed-fence path) or swallowed into the
+// rendered code as its own first line (the open/unclosed path, before this fix -- caught live, 2026-11-25).
+const FENCE_RE = /```([^\n`]*)\n?([\s\S]*?)```/g;
 // A fence that opens but is cut off before it closes (the reply ran out, or the model just forgot) -- common enough in
 // practice that leaving it as a wall of text with a stray "```python" line read as a bug, not a safety fallback. Matches an
 // opening fence with no ``` anywhere after it, to the end of the string.
-const OPEN_FENCE_RE = /```[^\n`]*\n?([\s\S]*)$/;
+const OPEN_FENCE_RE = /```([^\n`]*)\n?([\s\S]*)$/;
 
 // An opening marker must follow a non-word character (or the start) and be followed by a non-space; a closing marker must
 // follow a non-space and be followed by a non-word character (or the end). That rules out "5 * 3", "2*3*4" and snake_case.
@@ -57,13 +60,13 @@ export function parseBlocks(src: string): Span[] {
   for (const m of src.matchAll(FENCE_RE)) {
     if (m.index === undefined) continue;
     if (m.index > last) out.push(...parseInline(src.slice(last, m.index)));
-    out.push({ kind: "block", text: m[1].replace(/\n$/, "") });
+    out.push({ kind: "block", text: m[2].replace(/\n$/, ""), lang: m[1].trim() || undefined });
     last = m.index + m[0].length;
   }
   const rest = src.slice(last);
   const open = OPEN_FENCE_RE.exec(rest);
   if (open) {
-    out.push({ kind: "block", text: open[1].replace(/\n$/, "") });
+    out.push({ kind: "block", text: open[2].replace(/\n$/, ""), lang: open[1].trim() || undefined });
   } else if (rest) {
     out.push(...parseInline(rest));
   }
@@ -75,20 +78,28 @@ export function parseBlocks(src: string): Span[] {
 export function richNodes(src: string): Node[] {
   return parseBlocks(src).map((s) => {
     if (s.kind === "text") return document.createTextNode(s.text);
-    if (s.kind === "block") return codeBlock(s.text);
+    if (s.kind === "block") return codeBlock(s.text, s.lang);
     const tag = document.createElement(s.kind === "em" ? "em" : s.kind === "strong" ? "strong" : "code");
     tag.textContent = s.text;
     return tag;
   });
 }
 
-function codeBlock(text: string): HTMLElement {
+function codeBlock(text: string, lang?: string): HTMLElement {
   const wrap = document.createElement("div");
   wrap.className = "codeblock";
   const pre = document.createElement("pre");
   const code = document.createElement("code");
   code.textContent = text;
   pre.append(code);
+  const head = document.createElement("div");
+  head.className = "codeblock-head";
+  if (lang) {
+    const label = document.createElement("span");
+    label.className = "codeblock-lang";
+    label.textContent = lang;
+    head.append(label);
+  }
   const copy = document.createElement("button");
   copy.type = "button";
   copy.className = "ghost code-copy";
@@ -100,7 +111,8 @@ function codeBlock(text: string): HTMLElement {
       setTimeout(() => { copy.textContent = "Copy"; }, 1500);
     });
   });
-  wrap.append(pre, copy);
+  head.append(copy);
+  wrap.append(head, pre);
   return wrap;
 }
 

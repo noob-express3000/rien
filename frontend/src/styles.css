@@ -128,12 +128,16 @@ select { width: auto; }
 .bubble.ai em, .bubble.ai strong { color: var(--rien); }
 .bubble code { font: inherit; padding: 0 .3em; border-radius: 4px; background: var(--surface-2); }
 /* a fenced code block: its own box, monospace, scrolls sideways rather than wrapping (indentation stays intact), with a copy
-   button. Not only for programming -- any multi-line block the model fences gets this treatment (owner, 2026-11-25). */
-.codeblock { position: relative; margin: .5rem 0 .2rem; }
-.codeblock pre { margin: 0; padding: .7rem .8rem; border-radius: 10px; background: var(--surface-2); overflow-x: auto;
-  font: inherit; font-size: 1.05rem; line-height: 1.4; white-space: pre; }
+   button and (when the model fenced one) a small language label. Not only for programming -- any multi-line block the model
+   fences gets this treatment (owner, 2026-11-25). */
+.codeblock { margin: .5rem 0 .2rem; border-radius: 10px; background: var(--surface-2); overflow: hidden; }
+.codeblock-head { display: flex; justify-content: flex-end; align-items: center; gap: .5rem; min-height: 1.6rem;
+  padding: .3rem .5rem 0; }
+.codeblock-lang { color: var(--dim); font-size: .95rem; letter-spacing: .04em; text-transform: lowercase; margin-right: auto; }
+.codeblock pre { margin: 0; padding: .4rem .8rem .7rem; overflow-x: auto; font: inherit; font-size: 1.05rem; line-height: 1.4;
+  white-space: pre; }
 .codeblock code { background: none; padding: 0; }
-.codeblock .code-copy { position: absolute; top: .35rem; right: .35rem; padding: .15rem .6rem; font-size: .95rem; min-height: 0; }
+.codeblock .code-copy { padding: .15rem .6rem; font-size: .95rem; min-height: 0; }
 .bubble:has(.codeblock) { max-width: min(96%, 56rem); }
 .typing p { min-height: 1.2em; }
 .typing.paused .caret::after { visibility: hidden; }
@@ -410,6 +414,9 @@ kbd { font: inherit; font-family: ui-monospace, "DejaVu Sans Mono", monospace; f
 .verdict .miss { color: var(--text); box-shadow: inset 3px 0 0 var(--rien); padding-left: .8rem; }
 .linkish { background: transparent; color: var(--dim); text-decoration: underline; text-underline-offset: .2em; padding: .3rem 0; min-height: 0; font-size: 1.15rem; margin-top: 1.4rem; }
 .linkish:hover:not(:disabled) { background: transparent; color: var(--text); }
+.video-link a { display: inline-flex; align-items: center; gap: .4rem; color: var(--me); text-decoration: none; }
+.video-link a:hover { text-decoration: underline; }
+.video-link .icon { width: 1.1rem; height: 1.1rem; }
 
 /* ------------------------------------------------------------------ motion: only for people who have not asked to reduce it.
    Nothing flashes faster than 3 times a second: Rien's bubble breathes slowly, the caret blinks at about 1 Hz, the reveal and the

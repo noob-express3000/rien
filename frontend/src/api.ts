@@ -33,16 +33,22 @@ export interface Reveal {
   integrity: { chain_valid: boolean; event_count: number; head_hash: string | null; anchored: boolean };
 }
 
-/** One library topic (knowledge/library.json): what it is, an example, how it is used on people, how to notice it. */
+/** One Study topic: what it is, an example, how it is used on people, how to notice it. Library.json's own topics fill
+ *  every field; a tactic topic (study.ts's topics()) is synthesised from quiz.tactics and leaves `example` empty. */
 export interface LibraryTopic {
   id: string; group: string; title: string; summary: string; example: string; exploited: string; spot: string;
   /** strong | mixed | weak: some famous findings did not replicate, and the library says so */
   evidence: string;
   sources: { title: string; source: string }[];
+  /** A specific, real video for this topic, if one has been checked and added (knowledge/library.json). Shown as a
+   *  plain link, never an embed: an embedded player would phone home to its host on every Study visit, a third-party
+   *  data flow the EULA does not disclose. */
+  video_url?: string;
 }
 export interface QuizContent {
   cards: { id: string; tactic: string; text: string; fair: boolean; why: string }[];
-  tactics: Record<string, { explanation: string; sources: { title: string; source: string; summary: string }[] }>;
+  tactics: Record<string, { explanation: string; move: string; avoid: string; signals: string;
+    sources: { title: string; source: string; summary: string }[] }>;
   library?: LibraryTopic[];
 }
 /** One exchange with the Study tutor. The tutor keeps nothing: the browser sends the last few exchanges each time. */

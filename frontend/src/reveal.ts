@@ -176,7 +176,10 @@ function whyCard(c: Claim): HTMLElement {
       tag ? el("span", { class: `pred-tag ${tag}` }, tag === "right" ? "it was right" : "it was close") : null));
   }
   if (d.alternatives?.length) {
-    fold.push(el("details", { class: "why-alts" }, el("summary", {}, `${d.alternatives.length} other repl${d.alternatives.length === 1 ? "y" : "ies"} it considered`),
+    // These are moves it scored lower and why, never the other replies' actual text -- a rejected candidate's text was
+    // never written (only the chosen one is ever drafted into a sentence), so there is nothing to show but the reasoning.
+    // The fold used to claim otherwise ("N other replies it considered"), which read as a backend bug; it is not one.
+    fold.push(el("details", { class: "why-alts" }, el("summary", {}, `${d.alternatives.length} other move${d.alternatives.length === 1 ? "" : "s"} it considered, and why it dropped ${d.alternatives.length === 1 ? "it" : "them"}`),
       el("ul", { class: "obs" }, ...d.alternatives.map((a) => el("li", {}, a)))));
   }
   return el("article", { class: "why-card", "aria-label": c.text },
