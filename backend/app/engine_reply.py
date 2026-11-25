@@ -351,7 +351,7 @@ class ReplyMixin:
              "objective_id": state.active_objective_id},
             turn_id=turn.turn_id,
         )
-        state.tactic_history.append(Tactic.SAFE_FALLBACK.value)
+        state.add_tactic(Tactic.SAFE_FALLBACK.value)
         return self._emit(session, state, text, Tactic.SAFE_FALLBACK, usages)
 
     def _end_persuasion(self, session: Session, state: SessionState, turn: Turn, reason: str,

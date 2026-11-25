@@ -18,7 +18,11 @@ class _Strict(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-CAPS = {"cares_about": 8, "cues": 8, "commitments": 8, "objections": 8, "points": 12, "open_threads": 6}
+# Raised moderately (owner, 2026-11-25: "RIEN is forgetful, that's the issue") now that _board_for_writer actually shows
+# the writer most of what is here (engine_v2.py), not a starved slice of it -- raising these caps before that fix would
+# have grown the board for no visible benefit, since the extra entries would have sat unread. Each entry is still
+# capped at TEXT_MAX (160) characters, so the per-turn token cost of the increase is modest, not multiplicative.
+CAPS = {"cares_about": 12, "cues": 10, "commitments": 12, "objections": 12, "points": 16, "open_threads": 8}
 TEXT_MAX = 160
 LISTS = ("cares_about", "cues", "commitments", "open_threads")
 

@@ -16,7 +16,7 @@ from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from datetime import datetime
 
 from . import clock, library, mirror, pacing, planner, playbook, research, safety, tactic_selector
-from .board import Applied, Board, add_point, apply_changes, bump_suspicion, is_goading
+from .board import CAPS, Applied, Board, add_point, apply_changes, bump_suspicion, is_goading
 from .board import for_prompt as board_prompt
 from .engine import Engine
 from .folding import View, fold_events
@@ -478,7 +478,12 @@ class EngineV2(Engine):
         goal = None
         if objective is not None:
             goal = {"statement": objective.statement, "stance_now": _RANK_STANCE.get(last_rank, "NEUTRAL") if last_rank is not None else "UNCLEAR"}
-        recent = [{"speaker": x.speaker, "text": x.text[:300]} for x in turns[-6:]]
+        # Each turn's text used to be cut to 300 chars, far short of the writer's own window (_build_context: the last 6
+        # turns, full text, up to a 24,000-char budget) -- the call that predicts a reaction was working from a noticeably
+        # thinner read of the conversation than the call that drafts the reply the prediction is about (owner, 2026-11-25:
+        # "RIEN is forgetful"). Raised to the same per-turn ceiling as a participant message is ever allowed to be
+        # (max_input_chars), so a long message is still capped, just not cut far short of what it actually said.
+        recent = [{"speaker": x.speaker, "text": x.text[: self.s.max_input_chars]} for x in turns[-6:]]
         bp = board_prompt(board_now)
         futs: list[Future | None] = []
         for c, m in cands:
@@ -572,7 +577,7 @@ class EngineV2(Engine):
             remaining = session.max_turns - turn_number
             reply += (f"\n\n(Session note: this session ends after turn {session.max_turns}; "
                       f"{remaining} turns remain. You can exit at any time.)")
-        state.tactic_history.append(final_tactic.value)
+        state.add_tactic(final_tactic.value)
         events_after = self.events.store.list_events(sid)
         view_after = fold_events(events_after)
         state.summary = self._summary(turn_number, view_after, objective)
@@ -635,12 +640,19 @@ class EngineV2(Engine):
 
     @staticmethod
     def _board_for_writer(board: Board, cand: planner.Candidate) -> dict:
+        """What the writer actually sees of the board. `uses` is the full text of the entries this exact move is built on
+        (never trimmed); `also_known` is everything else live on the board that did not make the cut this turn -- raised
+        from 4 to 10 and widened to include commitments, not just cares_about/cues (owner, 2026-11-25: "RIEN is forgetful,
+        that's the issue"). Before this, a board holding up to 8 live entries per list only ever let the writer see 4 of
+        the leftovers and none of what the person had committed to; a move citing something from turn 3 would then read
+        as having forgotten it by turn 12, even though it was still sitting on the board the whole time, just never
+        reaching the one call that writes the words. open_objections also now shows the real cap (8), not a narrower 3."""
         used = set(cand.uses)
         entries = [e for e in [*board.cares_about, *board.cues, *board.commitments, *board.objections, *board.open_threads]
                    if e.id in used]
-        rest = [e for e in [*board.cares_about, *board.cues] if e.id not in used][:4]
+        rest = [e for e in [*board.cares_about, *board.cues, *board.commitments] if e.id not in used][:10]
         return {"uses": [{"id": e.id, "text": e.text} for e in entries], "also_known": [{"id": e.id, "text": e.text} for e in rest],
-                "open_objections": [{"id": o.id, "text": o.text} for o in board.open_objections()][:3],
+                "open_objections": [{"id": o.id, "text": o.text} for o in board.open_objections()][:CAPS["objections"]],
                 "how_they_feel": {"warmth": round(board.warmth, 2), "suspicion": round(board.suspicion, 2)}, "style": board.style}
 
     def _log_v2_tactic(self, sid: str, turn: Turn, objective: Objective | None, decision: TacticDecision, phase: str,
@@ -709,7 +721,7 @@ class EngineV2(Engine):
         self.events.append(sid, EventType.BOARD, {"board": board_now.model_dump(mode="json"), "added": applied.added,
                                                    "discarded": applied.discarded, "version": board_now.version},
                            turn_id=turn.turn_id)
-        state.tactic_history.append(final_tactic.value)
+        state.add_tactic(final_tactic.value)
         events_after = self.events.store.list_events(sid)
         state.summary = self._summary(turn_number, fold_events(events_after), objective)
         state.active_objective_id = objective.objective_id if objective else None

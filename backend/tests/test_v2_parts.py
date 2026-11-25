@@ -27,11 +27,13 @@ def test_board_entries_must_cite_a_participant_turn_and_skip_sensitive_text():
 
 
 def test_board_dedupes_caps_and_resolves():
+    from app.board import CAPS
+
     b = Board()
-    for i in range(12):
+    for i in range(CAPS["objections"] + 4):  # well past the cap, so eviction actually has to run
         b = apply_changes(b, BoardChanges.lenient({"objections": [{"text": f"reason number {i}", "turns": [1]}]}), turn_number=1,
                           participant_turns={1}, sensitive=no_sensitive).board
-    assert len(b.objections) == 8
+    assert len(b.objections) == CAPS["objections"]
     oid = b.objections[0].id
     b = apply_changes(b, BoardChanges.lenient({"resolve_objections": [{"id": oid, "status": "ANSWERED"}]}), turn_number=2,
                       participant_turns={1, 2}, sensitive=no_sensitive).board
