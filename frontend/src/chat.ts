@@ -267,6 +267,6 @@ export function chatView(s: Saved, turns: Turn[], count: number, status: Status,
   const body = shellWith({ left: counter, right: el("div", { class: "bar-r-row" }, newChatBtn, exitBtn) }, log, banner, form);
   body.classList.add("chat");
   setSession(s, status, doExit);
-  if (locked) lock("The AI has stopped trying to influence you.", status);
+  if (locked) lock(status === "EXITED" ? "You exited. The chat has ended." : "The AI has stopped trying to influence you.", status);
   else { sound.startDrone(); input.focus(); }
 }

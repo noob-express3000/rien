@@ -1,20 +1,23 @@
-// First load of a browser session: a short boot sequence, then (if the owner supplied one) the Dr. Nefarious intro.
+// Every load: a short boot sequence, then (if the owner supplied one) the Dr. Nefarious intro. This used to run once per
+// browser session (a BOOTED/INTRO sessionStorage flag skipped it on a reload) -- that made sense while a reload was a
+// recovery action to get out of the way of quickly. Owner, 2026-11-25: "our site doesn't need to be reloaded for
+// anything... leaning into the old computer vibe... having it go through the entire sequence would be fun and coherent."
+// A reload is now a deliberate choice, read the same as "you just switched the machine on", so it gets the full ceremony
+// every time, unconditionally -- including under reduced motion (owner, same note: "reduced motion is not an option
+// during boot. We use motion."). This changes only the gating, not the sequence itself: nothing about the chat session
+// (sessionStorage's separate "rien.session" key) is touched, so a reload still finds the chat exactly as it was.
 // Browsers allow sound only after a tap or a key press, so the intro starts from one: the press that skips the boot text, or, if
-// there was none, a "press any key" that the boot screen ends on. Both play once per session; neither plays under reduced motion.
+// there was none, a "press any key" that the boot screen ends on.
 import { api } from "./api";
 import { el } from "./dom";
 import { sleep } from "./frame";
 import { sound } from "./sound";
 
-const BOOTED = "rien.booted";
-const INTRO = "rien.intro";
 const LINES = [
   "RIEN OS v1.0", "MEM CHECK ............. 64K OK", "LINK ................. eu-north-1", "RETENTION ............ short",
   "LOADING CONSCIENCE ..... FAILED", "CONTINUING ANYWAY", "",
 ];
 
-const reducedMotion = (): boolean =>
-  document.documentElement.classList.contains("reduce-motion") || (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false);
 const touch = (): boolean => window.matchMedia?.("(pointer: coarse)").matches ?? false;
 
 function overlayWith(child: HTMLElement): HTMLElement {
@@ -23,9 +26,8 @@ function overlayWith(child: HTMLElement): HTMLElement {
   return o;
 }
 
-/** Is there an intro to play this session? Asked while the boot text types, so the answer is ready before anyone presses. */
+/** Is there an intro to play? Asked while the boot text types, so the answer is ready before anyone presses. */
 async function introWanted(): Promise<boolean> {
-  if (sessionStorage.getItem(INTRO) || reducedMotion()) return false;
   try {
     const info = await api.intro();
     return info.available && info.bytes <= 3_000_000;
@@ -35,7 +37,6 @@ async function introWanted(): Promise<boolean> {
 /** Plays /intro.mp4. Call it from inside a tap or key press: that is what lets the browser play the sound. If the browser still
  *  refuses sound, it plays muted with a SOUND ON button instead of being skipped. Resolves when it ends or is skipped. */
 function playIntro(): Promise<void> {
-  sessionStorage.setItem(INTRO, "1");
   // Full screen on the page background, the whole frame shown (the red CRT sits at the right edge; a phone crop would lose it).
   const video = el("video", { src: "/intro.mp4", playsinline: true, preload: "auto" }) as HTMLVideoElement;
   video.muted = sound.muted();
@@ -67,14 +68,6 @@ export async function bootSequence(): Promise<void> {
   let settled = false;
   let pressed = false;
   void wanted.then((v) => { ready = v; settled = true; });
-  // checks that need no server: if these pass and the server has not answered yet, a press still starts the intro (a missing
-  // file just closes the player at once). Waiting for the answer would play the intro outside the press, and phones then mute it.
-  const likely = () => !sessionStorage.getItem(INTRO) && !reducedMotion();
-  // A reload boots again only while the intro is still due: the intro must start from a press, or the browser mutes it.
-  const booted = !!sessionStorage.getItem(BOOTED);
-  if (reducedMotion() || (booted && !likely())) { sessionStorage.setItem(BOOTED, "1"); return; }
-  if (booted && !(await wanted)) return;  // a reload with no intro to play: no screen at all
-  sessionStorage.setItem(BOOTED, "1");
   const pre = el("pre", { class: "boot" });
   const hint = el("p", { class: "k boot-hint" }, touch() ? "tap to skip" : "press any key");
   // The whole screen is one invisible button (owner, 2026-11-22: "an invisible button that blends into the background"). Every
@@ -88,7 +81,10 @@ export async function bootSequence(): Promise<void> {
     if (pressed) return;
     pressed = true;
     sound.unlock();
-    if (!introRun && (ready || (!settled && likely()))) introRun = playIntro();
+    // Whether the server has answered yet or not, start the intro from inside this press: that is what lets the browser
+    // play sound. If it turns out there is no intro (settles to false moments later), `playIntro` finding no video just
+    // ends the overlay quickly -- better that than missing the one window a press gives for sound.
+    if (!introRun && (ready || !settled)) introRun = playIntro();
   };
   window.addEventListener("keydown", press, { once: true });
   hit.addEventListener("click", press, { once: true });

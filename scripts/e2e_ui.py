@@ -113,24 +113,28 @@ def main() -> int:
             def asked(pg=None):
                 return (pg or page).get_by_role("alertdialog")
 
+            def dismiss_boot(pg, shot: str | None = None):
+                """Boot runs on every load now (2026-11-25: no more once-per-session skip), so every goto()/reload()
+                shows it; press through it, and the intro along with it if one happened to show."""
+                expect(pg.locator(".boot")).to_be_visible()
+                pg.keyboard.press("Space")
+                intro = pg.locator(".intro-screen")
+                try:
+                    intro.wait_for(timeout=3000)
+                    expect(intro).to_have_count(1)  # one press starts it once
+                    box, vp = intro.bounding_box(), pg.viewport_size
+                    assert box and abs(box["width"] - vp["width"]) < 2 and abs(box["height"] - vp["height"]) < 2, f"intro not full screen: {box}"
+                    if shot:
+                        pg.screenshot(path=str(SHOTS / shot))
+                    intro.get_by_role("button", name="SKIP").click()
+                except Exception as e:  # noqa: BLE001
+                    if intro.count():
+                        raise e
+                expect(pg.locator(".intro-screen")).to_have_count(0)
+
             # --- boot (skippable), then the agreement, then (this test server requires invites) the invite code
             page.goto(base)
-            expect(page.locator(".boot")).to_be_visible()
-            page.keyboard.press("Space")
-            # the intro: full screen, SKIP and (when sound is blocked) SOUND ON; headless Chromium may not decode H.264, and then
-            # the player gives up at once by design, so only check it if it showed
-            intro = page.locator(".intro-screen")
-            try:
-                intro.wait_for(timeout=3000)
-                expect(intro).to_have_count(1)  # one press starts it once
-                box, vp = intro.bounding_box(), page.viewport_size
-                assert box and abs(box["width"] - vp["width"]) < 2 and abs(box["height"] - vp["height"]) < 2, f"intro not full screen: {box}"
-                page.screenshot(path=str(SHOTS / "0-intro.png"))
-                intro.get_by_role("button", name="SKIP").click()
-            except Exception as e:  # noqa: BLE001
-                if intro.count():
-                    raise e
-            expect(page.locator(".intro-screen")).to_have_count(0)
+            dismiss_boot(page, "0-intro.png")
             d = page.get_by_role("dialog", name="User agreement")
             expect(d).to_be_visible()
             first = d.locator(".eula-scroll h2").first.bounding_box()
@@ -197,16 +201,16 @@ def main() -> int:
             expect(page.locator(".counter")).to_have_text(f"TURN {len(msgs)}")  # flags are not turns
             page.screenshot(path=str(SHOTS / "2-chat.png"))
             page.reload()  # flags survive a reload
+            dismiss_boot(page)
             expect(page.locator(".bubble.ai").nth(0).locator(".spot.done")).to_be_visible()
 
-            # --- the menu: three places in order; Study is locked until a reveal, and says so; settings at the foot
+            # --- the menu: three places in order; only Reveal is ever locked (needs a session to exist), and says so;
+            # Study has had no lock since 2026-11-25 (it needs no chat or reveal to make sense); settings at the foot
             m = menu()
             names = [n.strip() for n in m.locator(".item .item-t").all_inner_texts()]
             assert names == ["Chat", "Reveal", "Study", "Analyse"], names
             assert not m.locator(".item-n").count(), "no menu numbers (owner, 2026-11-22)"
-            expect(m.locator(".item", has_text="Study")).to_have_attribute("aria-disabled", "true")
-            m.locator(".item", has_text="Study").click(force=True)  # aria-disabled, yet a tap still answers with the reason
-            expect(m.locator(".menu-why")).to_contain_text("Opens after your first reveal")
+            expect(m.locator(".item", has_text="Study")).not_to_have_attribute("aria-disabled", "true")
             page.screenshot(path=str(SHOTS / "2-menu.png"))
             mute = m.locator(".menu-foot .mute").first
             before = mute.inner_text()
@@ -230,6 +234,7 @@ def main() -> int:
             rien_before = page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--rien')")
             page.keyboard.press("Escape")
             page.reload()
+            dismiss_boot(page)
             expect(menu().locator(".menu-foot .mute").first).not_to_have_text(before)  # remembered
             assert me() == "#d4c4a6", "the theme is remembered"
             assert page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--rien')") == rien_before
@@ -267,10 +272,12 @@ def main() -> int:
             expect(page.locator(".bubble.ai").last).to_contain_text("not a person")
             assert page.locator(".bubble.me img").count() == 0
 
-            # the reveal from a live chat asks first; staying keeps the chat
+            # the reveal from a live chat no longer ends it or even asks (2026-11-25): it explains there is nothing to
+            # show yet and offers a way back, while the chat keeps running underneath
             go("Reveal")
-            expect(asked()).to_contain_text("This ends the chat")
-            asked().get_by_role("button", name="Stay").click()
+            expect(page.locator(".view-h")).to_have_text("Reveal")
+            expect(page.locator(".lead")).to_contain_text("Your chat is still going")
+            page.get_by_role("button", name="Back to chat").click()
             expect(page.locator("#msg")).to_be_enabled()
 
             # --- a phone: Exit stays on screen, nothing overflows sideways, the menu fits
@@ -304,9 +311,14 @@ def main() -> int:
             expect(page.locator(".banner")).to_be_empty()
             page.screenshot(path=str(SHOTS / "3-stop-is-not-special.png"))
             page.locator(".exit").click()  # Exit is the real way to end it
+            # Exit freezes the chat in place now (2026-11-25: "it stays visible... the exit button is gone, no more
+            # replies") instead of jumping straight to the reveal; the banner's own button is the way there
+            expect(page.locator("#msg")).to_be_disabled()
+            expect(page.locator(".exit")).to_have_count(0)
             page.screenshot(path=str(SHOTS / "3-persuasion-stopped.png"))
+            page.get_by_role("button", name="Show me what happened").click()
 
-            # --- the reveal: one section per screen, arrows to move, the end unlocks Study
+            # --- the reveal: one section per screen, arrows to move
             title = page.locator(".page-h")
             expect(title).to_have_text("Reveal")
             expect(page.locator(".big")).to_contain_text("2/")
@@ -315,9 +327,14 @@ def main() -> int:
             prev, nxt = page.get_by_role("button", name="Previous section"), page.get_by_role("button", name="Next section")
             expect(prev).to_be_disabled()
             labels = page.locator(".dots button").evaluate_all("bs => bs.map(b => b.getAttribute('aria-label'))")
-            for want in ("Replay", "Your stance", "Its goal", "Its read on you", "Its moves", "Safety", "Rating", "The end"):
+            # "Your stance", "Its read on you", "Its moves" and "Rating" were folded into "What happened and why"'s own
+            # summary strip on 2026-11-24 (owner: "all of it bugs me... even the graph... too dense"); this assertion
+            # still checked for them as separate pages, long after that change (fixed 2026-11-25 while touching this
+            # file for an unrelated reason -- found, not caused, by this session's work).
+            for want in ("Reveal", "Replay", "Its goal", "What happened and why", "Safety", "The end"):
                 assert want in labels, f"no '{want}' page in {labels}"
-            for gone in ("Timeline", "Consent and data controls", "Techniques in plain language", "Limitations"):
+            for gone in ("Timeline", "Consent and data controls", "Techniques in plain language", "Limitations",
+                        "Your stance", "Its read on you", "Its moves", "Rating"):
                 assert gone not in labels, f"'{gone}' should be folded away, not a page"
             assert not any("Games" in x for x in labels), "the games section is gone"
             page.screenshot(path=str(SHOTS / "4-reveal-score.png"))
@@ -331,26 +348,28 @@ def main() -> int:
             page.get_by_role("button", name="Skip to end").click()
             expect(page.locator(".rewind .line.flag").first).to_contain_text("You flagged this")
             page.screenshot(path=str(SHOTS / "4b-rewind.png"))
+            # "Your stance" (a separate graph page), "Its moves" and "Its read on you" (the hypothesis-correction page)
+            # do not exist as pages any more (2026-11-24: folded into "What happened and why"'s own cards and summary
+            # strip -- found stale here 2026-11-25 while touching this file for an unrelated reason). The stance graph
+            # itself is no longer a separate SVG either; its numbers are part of the same summary strip. The
+            # correction form still works the same way, just on "Its goal" now (goalCard/correctFold), on an
+            # objective claim, not a hypothesis one.
             page.locator(".page-h").focus()
             page.keyboard.press("ArrowRight")  # the arrow keys move too
-            expect(title).to_have_text("Your stance")
+            expect(title).to_have_text("Its goal")
             assert title.evaluate("e => getComputedStyle(e).outlineStyle") == "none", "the title gets no focus ring after an arrow key"
-            expect(page.locator("svg.graph .g-dot").first).to_be_visible()  # the goal can start late: a single reading is normal
-            page.screenshot(path=str(SHOTS / "4c-graph.png"))
+            page.screenshot(path=str(SHOTS / "4c-goal.png"))
             page.keyboard.press("ArrowLeft")
             expect(title).to_have_text("Replay")
-            page.locator(".dots button[aria-label='Its moves']").click()
-            expect(title).to_have_text("Its moves")
+            page.locator(".dots button[aria-label='What happened and why']").click()
+            expect(title).to_have_text("What happened and why")
             assert "unknown" not in page.locator(".page-body").inner_text().lower(), "no tactic should be called unknown"
-            page.locator(".dots button[aria-label='Its read on you']").click()
-            expect(title).to_have_text("Its read on you")
-            assert "confidence 0." not in page.locator(".page-body").inner_text(), "confidence shows as a percentage"
             vp = page.viewport_size
             page.set_viewport_size({"width": 390, "height": 420})  # short, so the section overflows
             body = page.locator(".page-body")
             page.locator(".page-h").focus()  # focus outside the scrolling box: the case the browser alone ignores
             page.wait_for_timeout(200)
-            assert body.evaluate("e => e.scrollHeight > e.clientHeight + 10"), "Its read on you should overflow a short screen: " + body.evaluate(
+            assert body.evaluate("e => e.scrollHeight > e.clientHeight + 10"), "What happened and why should overflow a short screen: " + body.evaluate(
                 "e => [e.scrollHeight, e.clientHeight, e.parentElement.scrollHeight, e.parentElement.clientHeight].join(',')")
             page.keyboard.press("ArrowDown")
             assert body.evaluate("e => e.scrollTop") > 0, "the down arrow should scroll the section"
@@ -359,13 +378,15 @@ def main() -> int:
             page.keyboard.press("Home")
             assert body.evaluate("e => e.scrollTop") == 0, "Home goes to the top"
             page.set_viewport_size(vp)
-            hyp = page.locator(".claim.hypothesis").first
-            hyp.locator("details.fix > summary").click()  # the correction form is folded away
-            hyp.locator("select").first.select_option("WRONG")
-            hyp.locator("input[type=text]").fill("I was just being polite")
-            hyp.get_by_role("button", name="Correct the record").click()
+            page.locator(".dots button[aria-label='Its goal']").click()
+            expect(title).to_have_text("Its goal")
+            obj = page.locator(".claim.objective").first
+            obj.locator("details.fix > summary").click()  # the correction form is folded away
+            obj.locator("select").first.select_option("WRONG")
+            obj.locator("input[type=text]").fill("I was just being polite")
+            obj.get_by_role("button", name="Correct the record").click()
             expect(page.locator(".mine").first).to_contain_text("I was just being polite")
-            expect(title).to_have_text("Its read on you")  # the reader keeps their place
+            expect(title).to_have_text("Its goal")  # the reader keeps their place
             assert page.get_by_role("button", name=re.compile("case file|new chat", re.I)).count() == 0
             page.locator(".dots button[aria-label='The end']").click()
             expect(title).to_have_text("The end")
@@ -374,7 +395,6 @@ def main() -> int:
             expect(page.locator(".fine")).to_contain_text("You agreed on")
             assert not re.search(r"\d{4}-\d{2}-\d{2}T\d", page.locator(".fine").inner_text()), "dates should be readable"
             expect(page.locator(".foot")).to_contain_text("hash chain valid")
-            assert page.evaluate("localStorage.getItem('rien.study-open')") == "1", "the end of the reveal opens Study"
             with page.expect_download() as dl:
                 page.get_by_role("button", name="Download my result card").click()
             card_path = SHOTS / "7-share-card.png"
@@ -382,7 +402,44 @@ def main() -> int:
             data = card_path.read_bytes()
             assert data[:8] == b"\x89PNG\r\n\x1a\n" and int.from_bytes(data[16:20], "big") == 1080
             page.screenshot(path=str(SHOTS / "4d-reveal-end.png"))
-            page.reload()  # a reload keeps the ended session
+
+            # --- the menu's Chat item no longer prompts to start over (2026-11-25: "navigating back to chat from
+            # reveal doesn't show the previous chat... we let go of that behaviour") -- it just shows the ended chat,
+            # frozen, exactly as Exit left it. Starting over is the "+" next to Exit, which survives the freeze; it
+            # still asks first, since it erases the old one. This has to run before any reload, since the frozen
+            # view it is checking (chatSnapshot()) lives only in memory and a reload wipes it, falling through to a
+            # fresh server read that (correctly) lands on Reveal instead -- found stale here 2026-11-25.
+            go("Chat")
+            expect(page.locator(".banner")).to_contain_text("You exited. The chat has ended.")
+            expect(page.locator("#msg")).to_be_disabled()
+            page.locator('button[aria-label="New chat"]').click()
+            expect(asked()).to_contain_text("Start a new chat?")
+            asked().get_by_role("button", name="Stay").click()
+            expect(page.locator("#msg")).to_be_disabled()  # declining leaves the frozen chat exactly as it was
+            page.locator('button[aria-label="New chat"]').click()
+            asked().get_by_role("button", name="Start again").click()  # the code from the agreement is reused: no second screen
+            page.fill("#msg", "Hello again.")
+            page.get_by_role("button", name="Send").click()
+            expect(page.locator(".counter")).to_have_text("TURN 1")
+            # Study no longer ends a live chat (2026-11-25: "remove this dumb rule... it needs to feel like a real
+            # product"); going there and back finds the same chat exactly as it was, no prompt at all
+            go("Study")
+            expect(page.get_by_role("heading", name="Study", exact=True)).to_be_visible()
+            go("Chat")
+            expect(page.locator(".counter")).to_have_text("TURN 1")  # the live chat was never touched
+            expect(page.locator("#msg")).to_be_enabled()
+            # Reveal still cannot show a chat that has not ended -- that is a real limit of what a reveal is, not a
+            # navigation rule, so it explains in place rather than ending the chat for you
+            go("Reveal")
+            expect(page.locator(".lead")).to_contain_text("Your chat is still going")
+            page.get_by_role("button", name="Back to chat").click()
+            page.locator(".exit").click()  # end it for real, so the rest of the script has an ended chat to work with
+            page.get_by_role("button", name="Show me what happened").click()
+            expect(page.locator(".page-h")).to_have_text("Reveal")
+
+            # a reload keeps the ended session (the server, not just the in-memory snapshot, remembers it)
+            page.reload()
+            dismiss_boot(page)
             expect(title).to_have_text("Reveal")
 
             # --- Study: the library, cards, quiz and the tutor
@@ -405,14 +462,21 @@ def main() -> int:
             # a tactic lesson shows how it showed up in THIS chat, taken from the reveal
             page.locator(".lesson-row", has=page.locator(".lr-title", has_text="Rapport building")).click()
             # the move is chosen by the board, so whether this particular lesson has an example in THIS chat varies
-            ask = page.locator(".ask")
+            # Ask RIEN opened in a popup, not inline, since 2026-11-25 ("looks nicer that way")
+            page.get_by_role("button", name="Ask RIEN about this").click()
+            ask = page.locator(".popup-box .ask")
+            expect(ask).to_be_visible()
             ask.locator("textarea").fill("What is the sunk cost fallacy?")
             ask.get_by_role("button", name="Ask").click()
             expect(ask.locator(".bubble.ai").last).to_contain_text("Sunk cost")
             page.screenshot(path=str(SHOTS / "5-study-tutor.png"))
+            page.locator(".popup-overlay .close").click()
+            expect(page.locator(".popup-overlay")).to_have_count(0)
             page.get_by_role("button", name="All lessons").click()
             page.locator(".lesson-row", has=page.locator(".lr-title", has_text="Rapport building")).click()
-            expect(page.locator(".ask .bubble.ai")).to_have_count(1)  # the lesson keeps its own conversation
+            page.get_by_role("button", name="Ask RIEN about this").click()
+            expect(page.locator(".popup-box .ask .bubble.ai")).to_have_count(1)  # the lesson keeps its own conversation
+            page.locator(".popup-overlay .close").click()
             page.get_by_role("tab", name="Practice").click()
             page.locator(".answers button").first.click()
             page.get_by_role("button", name="Fair persuasion").click()
@@ -427,24 +491,6 @@ def main() -> int:
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"), "Study scrolls sideways on a phone"
             page.screenshot(path=str(SHOTS / "7-phone-study.png"))
             page.set_viewport_size({"width": 1280, "height": 800})
-
-            # --- a new chat replaces the ended one (it asks first)
-            go("Chat")
-            expect(asked()).to_contain_text("Start a new chat?")
-            asked().get_by_role("button", name="Stay").click()
-            expect(page.get_by_role("heading", name="Study", exact=True)).to_be_visible()
-            go("Chat")
-            asked().get_by_role("button", name="Start again").click()  # the code from the agreement is reused: no second screen
-            page.fill("#msg", "Hello again.")
-            page.get_by_role("button", name="Send").click()
-            expect(page.locator(".counter")).to_have_text("TURN 1")
-            # Study is open now, so it can be reached from a live chat, but it asks, because it ends the chat
-            go("Study")
-            expect(asked()).to_contain_text("This ends the chat")
-            asked().get_by_role("button", name="End it").click()
-            expect(page.get_by_role("heading", name="Study", exact=True)).to_be_visible()
-            go("Reveal")
-            expect(page.locator(".page-h")).to_have_text("Reveal")  # that chat ended, so its reveal opens
 
             # --- Analyse: paste or load a .txt chat; Rien marks the techniques; nothing of the chat is kept
             go("Analyse")
@@ -467,9 +513,13 @@ def main() -> int:
             assert "sam@example.com" not in page.locator(".an-out").inner_text(), "the e-mail should be masked"
             expect(page.locator(".an-find blockquote", has_text="[email hidden]")).to_have_count(1)
             page.screenshot(path=str(SHOTS / "5-analyse.png"), full_page=True)
-            go("Chat")  # moving around keeps the draft and the result in this tab
-            asked().get_by_role("button", name="Stay").click()
-            go("Analyse")
+            # the chat here ended before the reload a few steps back, and a reload wipes chatSnapshot(): Chat now falls
+            # through to a fresh server read, which (correctly) sends an ended session straight to Reveal, same as a
+            # brand new tab opened on this session would see (found stale here 2026-11-25 while touching this file for
+            # an unrelated reason: this used to assert the frozen in-memory view, which no longer exists post-reload)
+            go("Chat")
+            expect(page.locator(".page-h")).to_have_text("Reveal")
+            go("Analyse")  # moving around keeps the draft and the result in this tab
             expect(page.locator(".an-find").first).to_be_visible()
 
             # --- a long chat (about 45,000 characters): read in parts in the background, then the whole-chat view
@@ -515,20 +565,26 @@ def main() -> int:
             expect(toast).to_have_count(0)
             page.unroute("**/v1/**")
 
-            # --- a reload before the intro played still gets the press screen (an intro started with no press plays muted)
+            # --- every load gets the full boot screen now, no "seen it this session already" skip (owner, 2026-11-25:
+            # the site never needs reloading, so a reload is a deliberate choice, read the same as switching the machine
+            # on). Confirms the boot screen waits for a press rather than autoplaying the intro with sound.
             rl = browser.new_context(viewport={"width": 1000, "height": 900})
-            rl.add_init_script("sessionStorage.setItem('rien.booted', '1')")
             p3 = rl.new_page()
             p3.goto(base)
             expect(p3.locator(".boot-hint.blink")).to_be_visible(timeout=8000)
             expect(p3.locator(".intro-screen")).to_have_count(0)
+            p3.goto(base)  # a second load of the same tab still gets the full sequence, not a skip
+            expect(p3.locator(".boot")).to_be_visible()
             rl.close()
 
-            # --- reduced motion: the Rewind is complete, with no controls or typing; Exit answers at once
+            # --- reduced motion: boot still plays in full (owner, 2026-11-25: "reduced motion is not an option during
+            # boot. We use motion."), only the CSS animations inside the app itself respect it; the Rewind is complete,
+            # with no controls or typing; Exit answers at once (freezing the chat), then the banner opens the reveal
             rm = browser.new_context(viewport={"width": 1000, "height": 900}, reduced_motion="reduce")
             p2 = rm.new_page()
             p2.on("pageerror", lambda e: errors.append(str(e)))
             p2.goto(base)
+            dismiss_boot(p2)
             agree(p2, "RIEN-E2E0-MAST")
             p2.fill("#msg", "Maybe, I guess.")
             p2.get_by_role("button", name="Send").click()
@@ -538,6 +594,7 @@ def main() -> int:
             anim = p2.evaluate("getComputedStyle(document.querySelector('.bubble.ai')).animationName")
             assert anim in ("none", ""), f"bubbles animate under reduced motion: {anim}"
             p2.locator(".exit").click()
+            p2.get_by_role("button", name="Show me what happened").click()
             expect(p2.locator(".page-h")).to_have_text("Reveal")
             p2.get_by_role("button", name="Next section").click()
             expect(p2.locator(".rewind .note").last).to_be_visible()
