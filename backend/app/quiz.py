@@ -43,20 +43,33 @@ FABRICATION_HINT = (
 
 
 def load(knowledge_dir: Path) -> dict:
-    """Cards, plus per-tactic study entries (the explanation and the primary sources the playbook cites)."""
+    """Cards, plus per-tactic study entries (the explanation, the real move/avoid guidance, and the sources the playbook
+    cites). A tactic's Study lesson used to leave "in everyday life" / "how it gets used on you" / "how to notice it"
+    blank -- those fields were only ever populated for library.json's own topics, never for the tactic lessons built
+    here, even though psychology.json carries exactly that content (move, avoid, signals) for the matching tactic via
+    its `concept` field. Owner, 2026-11-25: Study was "too scarce"; this uses data that was already loaded, not new
+    research. Picks the single best-matching doc (evidence-ranked, strong first) rather than concatenating every match,
+    so a lesson stays one coherent read instead of a list."""
     try:
         cards = json.loads((knowledge_dir / "quiz.json").read_text())["cards"]
         docs = json.loads((knowledge_dir / "psychology.json").read_text())["documents"]
     except Exception:  # noqa: BLE001 - the quiz is optional; never break a session
         log.warning("quiz data unavailable")
         return {"cards": [], "tactics": {}}
+    _RANK = {"VERIFIED": 0, "PARTLY": 1}  # psychology.json's own quality signal (citation-checked, not an evidence tier)
     tactics: dict[str, dict] = {}
     for t, explanation in TACTIC_EXPLANATIONS.items():
         if t == "SAFE_FALLBACK":
             continue
-        tactics[t] = {"explanation": explanation,
-                      "sources": [{"title": d["title"], "source": d.get("source", ""), "summary": d.get("summary", "")}
-                                  for d in docs if d.get("concept") == t]}
+        matches = sorted((d for d in docs if d.get("concept") == t), key=lambda d: _RANK.get(d.get("verification", ""), 1))
+        best = matches[0] if matches else None
+        tactics[t] = {
+            "explanation": explanation,
+            "move": best.get("move", "") if best else "",
+            "avoid": best.get("avoid", "") if best else "",
+            "sources": [{"title": d["title"], "source": d.get("source", ""), "summary": d.get("summary", "")}
+                       for d in matches],
+        }
     from . import library
 
     return {"cards": cards, "tactics": tactics, "library": library.public(knowledge_dir)}

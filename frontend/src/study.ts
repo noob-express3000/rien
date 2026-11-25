@@ -55,8 +55,14 @@ export async function studyView(p: Place = place): Promise<void> {
 // ------------------------------------------------------------------ lessons
 
 function topics(data: QuizContent): LibraryTopic[] {
+  // "exploited" and "spot" used to stay blank for every tactic lesson: the explanation told you what the tactic IS, but
+  // never how it is actually used on you or how to catch it, even though psychology.json carries exactly that (move,
+  // avoid) for the matching tactic, already loaded for the writer's own playbook (owner, 2026-11-25: "too scarce").
+  // `signals` (also on that record) is a bare keyword blob for the playbook's own word-overlap search, not prose fit to
+  // show a participant, so it stays backend-only.
   const tactics: LibraryTopic[] = Object.entries(data.tactics).map(([k, t]) => ({
-    id: k, group: "Persuasion tactics", title: sentence(tacticName(k)), summary: withoutTitle(t.explanation, sentence(tacticName(k))), example: "", exploited: "", spot: "",
+    id: k, group: "Persuasion tactics", title: sentence(tacticName(k)), summary: withoutTitle(t.explanation, sentence(tacticName(k))),
+    example: "", exploited: t.move, spot: t.avoid,
     evidence: "strong", sources: t.sources.map((s) => ({ title: s.title, source: s.source })) }));
   return [...tactics, ...(data.library ?? [])];
 }
@@ -96,6 +102,10 @@ function lesson(t: LibraryTopic): HTMLElement[] {
       ...mine.map((m) => el("p", { class: "quote" }, el("span", { class: "q-turn" }, `Turn ${m.turn}`), ` “${m.quote}”`))) : null,
     t.sources.length ? el("details", { class: "sources" }, el("summary", {}, "Sources"),
       el("ul", {}, ...t.sources.map((s) => el("li", {}, `${s.title}${s.source ? `. ${s.source}` : ""}`)))) : null,
+    // a plain link, never an embed: an embedded player phones home to its host on load, a third-party data flow the
+    // EULA does not disclose; a link is just a link (owner, 2026-11-25)
+    t.video_url ? el("p", { class: "part video-link" },
+      el("a", { href: t.video_url, target: "_blank", rel: "noopener noreferrer" }, icon("right"), "Watch: a real example of this")) : null,
     askButton(t.id, [`Explain ${t.title.toLowerCase()} in plain words`, "Give me a real-world example", "How do I resist it?"], "Ask RIEN about this"),
   ].filter((x): x is HTMLElement => x !== null);
 }
