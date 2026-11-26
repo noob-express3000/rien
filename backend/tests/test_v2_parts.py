@@ -113,6 +113,31 @@ def test_shortlist_spans_families_and_prefers_what_has_worked():
     assert sum(1 for m in s if m.family == "NARRATIVE") == 4  # the family that worked fills its quota first
 
 
+def test_engagement_pool_is_varied_capped_and_has_no_stock_tease_line():
+    import re
+    lib = moves_lib.load(KNOW)
+    base = {"cares": 1, "cues": 1, "commitments": 1, "objections_open": 1, "open_threads": 1, "points": 2, "suspicion": 0.1,
+            "warmth": 0.5, "turn": 6, "pushed_back": 1, "accepted": 1, "has_objective": 1.0, "has_sources": 1.0,
+            "engagement_due": 1.0}
+    pool = lib.eligible(base, "movement", set(FAMILIES), engagement=True)
+    eng = [m for m in pool if m.safety == "engagement"]
+    stock = re.compile(r"odd (thing|part)|circle back|come back|get to|better point|hold that thought", re.I)
+    assert len(eng) >= 8
+    # the 'withhold and tease a later point' idea may be at most two of the engagement moves, and no example is a stock line
+    assert sum(1 for m in eng if m.id in {"story.open_loop", "story.curiosity_gap", "engage.tease_next_point"}) == 3
+    assert not [m.id for m in eng if any(stock.search(e) for e in m.examples)]
+    assert len({m.examples[0] for m in eng}) == len(eng)
+    seen = set()
+    for words in ({"time", "cost"}, {"remote", "work"}, {"car", "price"}, {"sleep"}, {"school", "kids"}, set()):
+        for recent in ([], ["engage.invite_disagreement"], ["story.open_loop", "engage.share_a_wonder"]):
+            s = lib.shortlist(eng, k=24, situation_words=words, recent_ids=recent, family_value={}, prior={})
+            assert len(s) == moves_lib.MAX_ENGAGEMENT_PICKS  # capped even when nothing else competes
+            seen |= {m.id for m in s}
+            mixed = lib.shortlist(pool, k=24, situation_words=words, recent_ids=recent, family_value={}, prior={})
+            assert sum(1 for m in mixed if m.safety == "engagement") <= moves_lib.MAX_ENGAGEMENT_PICKS and len(mixed) == 24
+    assert len(seen) >= 3  # not the same two moves in every situation
+
+
 # ------------------------------------------------------------------ the referee
 
 

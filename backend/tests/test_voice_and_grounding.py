@@ -763,6 +763,13 @@ def test_engagement_moves_stop_when_the_target_is_met_and_never_say_sunk_cost_ea
     assert any(safety.engagement_move(8, 15, n)[0] == "sunk_cost" for n in range(10))
 
 
+def test_engagement_instructions_are_varied_and_the_tease_idea_is_a_minority():
+    ids = [safety.engagement_move(8, 15, n)[0] for n in range(11)]
+    assert len(set(ids)) >= 6 and sum(i in {"open_loop", "curiosity_gap"} for i in ids) <= 2
+    for n in range(11):
+        assert "one odd thing" not in safety.engagement_move(8, 15, n)[1].replace("Never use the stock phrasing 'one odd thing about this'", "")
+
+
 def test_engagement_is_a_constraint_on_replies_recorded_and_shown_in_the_reveal(store):
     seen = []
 

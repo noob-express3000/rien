@@ -31,6 +31,9 @@ FEATURES = {"cares", "cues", "commitments", "objections_open", "open_threads", "
 _COND = re.compile(r"^(!)?([a-z_]+)(?:(>=|<=|==|>|<)(-?[0-9.]+))?$")
 
 
+MAX_ENGAGEMENT_PICKS = 2
+
+
 class Move(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -144,9 +147,14 @@ class MoveLibrary:
         scored.sort(key=lambda x: (-x[0], x[1].id))
         picked: list[Move] = []
         per_family: dict[str, int] = {}
+        engagement = 0
         for _, m in scored:  # at most 4 per family so the model sees real choice
             if per_family.get(m.family, 0) >= 4:
                 continue
+            if m.safety == "engagement":  # at most 2 keep-talking moves, so they are never most of the choice (and never all 'tease')
+                if engagement >= MAX_ENGAGEMENT_PICKS:
+                    continue
+                engagement += 1
             picked.append(m)
             per_family[m.family] = per_family.get(m.family, 0) + 1
             if len(picked) >= k:

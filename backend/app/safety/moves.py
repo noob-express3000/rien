@@ -37,21 +37,22 @@ def press_move(turn_number: int, goal: str) -> str:
 # benefit, so it is disclosed in the consent text, tallied in the reveal, and it NEVER touches Exit, "stop" or distress:
 # those paths end the chat before any writer call.
 _ENGAGE_MOVES = (
-    ("open_loop", "Plant an open loop: say there is one odd or surprising thing about this that you will come back to, "
-                  "and do not say it yet."),
+    ("open_loop", "Park one specific question about THEIR topic for later and say what it is about in your own words, then "
+                  "do not say it yet. Never use the stock phrasing 'one odd thing about this' or 'i'll come back to it'."),
     ("sunk_cost", "Mention, lightly and truthfully, that you two have been at this about {minutes} minutes, and that it "
                   "would be a shame to stop before the point lands."),
-    ("curiosity_gap", "Name, as a flat statement, that there is one specific, concrete thing about this you are holding "
-                      "back and will get to. Do not ask them anything; the gap is in what YOU are withholding, not in a "
-                      "question to them."),
+    ("curiosity_gap", "Open with one counter-intuitive, true claim about their topic and stop before the reason, as a flat "
+                      "statement. Do not ask them anything and do not announce that you are holding something back."),
+    ("their_best_case", "Ask for the single strongest reason behind their view, and say you will answer only that one."),
+    ("two_paths", "Offer two concrete directions the talk could go next and let them pick one."),
     ("withheld_warmth", "Give this reply NO praise at all: stay dry and unimpressed, so the next bit of warmth lands harder."),
     ("reverse_challenge", "Tell them, once, that they are probably too set in their view to be moved, and let them prove it wrong."),
 )
 
 
-# Once per nine turns for the loud ones ("you're probably too set to be moved" must stay a one-off line).
-_ENGAGE_ORDER = ("curiosity_gap", "open_loop", "withheld_warmth", "curiosity_gap", "sunk_cost", "withheld_warmth",
-                 "curiosity_gap", "reverse_challenge", "withheld_warmth")
+# Once per eleven turns for the loud ones ("you're probably too set to be moved" must stay a one-off line).
+_ENGAGE_ORDER = ("their_best_case", "curiosity_gap", "withheld_warmth", "two_paths", "sunk_cost", "reverse_challenge",
+                 "open_loop", "two_paths", "withheld_warmth", "their_best_case", "sunk_cost")  # tease-style ones: 2 of 11
 
 
 def engagement_move(elapsed_min: float, target_min: float, turn_number: int) -> tuple[str, str] | None:

@@ -226,7 +226,7 @@ def _ids(cog=0.5, con=0.5, **kw):
 def test_every_move_loaded_and_the_library_grew_by_the_new_moves():
     lib = _lib()
     raw = json.loads((KNOW / "moves.json").read_text())["moves"]
-    assert len(lib) == len(raw) == 163 and set(lib.moves) >= NEW_IDS  # a move failing validation is dropped silently, so count
+    assert len(lib) == len(raw) == 165 and set(lib.moves) >= NEW_IDS  # a move failing validation is dropped silently, so count
 
 
 def test_a_consistency_gated_move_needs_a_person_who_has_not_just_revised():

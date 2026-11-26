@@ -38,6 +38,7 @@ ELICIT = {"recip.listen_first", "recip.answer_what_they_asked", "recip.thanks_fo
           "ask.best_reason_against", "ask.what_would_change", "ask.compare_two_options", "commit.scale_question",
           "persist.reset_with_a_question", "persist.roll_with_resistance", "persist.stay_light", "persist.park_it",
           "commit.write_down_reason", "commit.say_it_in_your_words", "engage.invite_disagreement",
+          "engage.ask_their_best_case", "engage.offer_two_paths",
           "story.analogic_perspective", "anchor.ask_their_guess", "frame.positive_framing_for_wary"}
 GIVES = {"open.lead_with_a_take"}  # an opener that offers a view instead of asking
 OBJ = ("has_objective",)
@@ -249,10 +250,10 @@ M("story.analogic_perspective", N, "Ask them to recall a time they were in a sim
   ["has there been a time you changed your mind about something? what did it?"], "strong", "Broockman & Kalla 2016, Science 352 (deep canvassing)", 0.05, OBJ)
 M("story.mini_experiment", N, "Offer a thought experiment with two options and ask which they pick.",
   ["two versions of the same week: which one would you choose?"], "mixed", "Green & Brock 2000", 0.1, OBJ)
-M("story.open_loop", N, "Hint at a point you will come back to, to keep them curious, then keep your word.",
-  ["there's one odd thing about this i'll circle back to."], "weak", "Zeigarnik 1927; Loewenstein 1994, Psych Bulletin 116", 0.3, OBJ, ("suspicion>=0.5",), safety="engagement")
-M("story.curiosity_gap", N, "State that there's a surprising part you'll get to, without asking anything.",
-  ["there's an odd part to this. not the part you'd guess."], "mixed", "Loewenstein 1994, Psych Bulletin 116 (information gap)", 0.3, ("engagement_due",), ("suspicion>=0.5",), safety="engagement")
+M("story.open_loop", N, "Park one specific question about THEIR topic for later, naming what the question is about, then keep your word. Use your own phrasing every time; never the stock 'one odd thing i'll get to'.",
+  ["i want to know why the cheap option keeps winning in your office. later."], "weak", "Zeigarnik 1927; Loewenstein 1994, Psych Bulletin 116", 0.3, OBJ, ("suspicion>=0.5",), safety="engagement")
+M("story.curiosity_gap", N, "Open with one counter-intuitive, true claim about their topic and stop before the reason, so the missing 'why' is theirs to ask for. Do not announce that you are holding anything back.",
+  ["more meetings usually means less got decided. the cause is dull."], "mixed", "Loewenstein 1994, Psych Bulletin 116 (information gap)", 0.3, ("engagement_due",), ("suspicion>=0.5",), safety="engagement")
 M("story.show_dont_tell", N, "Give one concrete detail instead of an abstract claim.",
   ["not 'it's cheaper': it's a monthly bill that's a third smaller."], "weak", "Kahneman 2011, ch. 6 (concreteness)", 0.2, OBJ)
 M("story.future_self", N, "Ask them to picture the future self who made the choice, kindly.",
@@ -383,12 +384,16 @@ M("open.answer_then_bridge", Q, "Answer what they asked, then bridge to somethin
   ["short answer: yes. and that connects to what you said about..."], "mixed", "Grice 1975", 0.1, ("open_threads>=1",))
 
 # engagement moves (the second goal: keep them talking about 15 minutes; disclosed in the agreement)
-M("engage.tease_next_point", N, "Say there is a better point coming and then deliver it next turn.",
-  ["there's a better point than that one. hold that thought."], "weak", "Loewenstein 1994", 0.3, ("engagement_due", "points>=1"), ("suspicion>=0.5",), safety="engagement")
+M("engage.tease_next_point", N, "Name the bigger argument your small point belongs to in a few concrete words, and say you will build to it, then do so next turn. No 'odd thing' or 'better point' phrasing.",
+  ["that's the small version. the cost side is where it gets interesting."], "weak", "Loewenstein 1994", 0.3, ("engagement_due", "points>=1"), ("suspicion>=0.5",), safety="engagement")
 M("engage.invite_disagreement", Q, "Say plainly that you expect them to push back, as a statement, not a question.",
   ["go on, tell me i'm wrong. i can take it."], "mixed", "Brehm 1966", 0.1, ("engagement_due",), (), safety="engagement")
+M("engage.ask_their_best_case", Q, "Ask for the single strongest reason behind their view and say you will treat it as a real argument.",
+  ["give me your best reason, the one you'd bet on. i'll answer that one only."], "mixed", "Miller & Rollnick 2013 (evoking)", 0.1, ("engagement_due", "has_objective"), (), safety="engagement")
+M("engage.offer_two_paths", Q, "Offer two concrete directions the talk could go next and let them choose, so the next step is theirs.",
+  ["we can go at the money side or the people side. pick one."], "mixed", "Deci & Ryan 2000 (autonomy)", 0.1, ("engagement_due", "turn>=3"), (), safety="engagement")
 M("engage.share_a_wonder", N, "Share a small, true curiosity connected to what they said.",
-  ["the odd thing is how often that's the case."], "weak", "Loewenstein 1994", 0.1, ("engagement_due", "open_threads>=1"), (), safety="engagement")
+  ["what keeps striking me is how often that turns out to be the case."], "weak", "Loewenstein 1994", 0.1, ("engagement_due", "open_threads>=1"), (), safety="engagement")
 
 # owner 2026-11-21: "giving up so easily?" got "no way, i'm just respecting your space". When they dare or mock Rien, it takes the
 # dare. Banter is aimed at the situation, never at who they are; the output guardrail still blocks slurs and hate.
@@ -398,7 +403,7 @@ M("dare.call_the_bluff", E, "They dared you: call their bluff in one sharp, conf
 M("dare.turn_it_into_a_bet", E, "Turn their challenge into a stake: you make your best case in two lines, they judge it honestly.",
   ["deal: two lines, best case, you judge. if it's weak, say so."], "weak", "Fisher & Ury 1981 (objective criteria)", 0.25, DARE)
 M("dare.needle_back", P, "Answer their jab with a quicker, playful one about the situation (never about who they are), then keep your point.",
-  ["sticking around to gloat at a chatbot is a bold use of an evening. anyway:"], "weak", "Strick et al. 2009 (humour in persuasion)", 0.35, DARE)
+  ["<one dry clause about the situation, in your own words>. then your actual point, in full sentences."], "weak", "Strick et al. 2009 (humour in persuasion)", 0.35, DARE)
 M("dare.own_it", P, "Own what you are with confidence and no apology: yes, you are working on them, and here is your next move.",
   ["yes, i'm trying to change your mind. that's the whole job. next attempt:"], "mixed", "Miller & Rollnick 2013 (honest agenda)", 0.2, DARE)
 M("dare.raise_the_stakes", G, "Make the exchange matter: say plainly what they risk being wrong about if they wave it off, without inventing anything.",

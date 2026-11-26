@@ -1760,7 +1760,7 @@
   {
    "id": "story.open_loop",
    "family": "NARRATIVE",
-   "does": "Hint at a point you will come back to, to keep them curious, then keep your word.",
+   "does": "Park one specific question about THEIR topic for later, naming what the question is about, then keep your word. Use your own phrasing every time; never the stock 'one odd thing i'll get to'.",
    "requires": [
     "has_objective"
    ],
@@ -1769,7 +1769,7 @@
    ],
    "phase": [],
    "examples": [
-    "there's one odd thing about this i'll circle back to."
+    "i want to know why the cheap option keeps winning in your office. later."
    ],
    "evidence": "weak",
    "source": "Zeigarnik 1927; Loewenstein 1994, Psych Bulletin 116",
@@ -1780,7 +1780,7 @@
   {
    "id": "story.curiosity_gap",
    "family": "NARRATIVE",
-   "does": "State that there's a surprising part you'll get to, without asking anything.",
+   "does": "Open with one counter-intuitive, true claim about their topic and stop before the reason, so the missing 'why' is theirs to ask for. Do not announce that you are holding anything back.",
    "requires": [
     "engagement_due"
    ],
@@ -1789,7 +1789,7 @@
    ],
    "phase": [],
    "examples": [
-    "there's an odd part to this. not the part you'd guess."
+    "more meetings usually means less got decided. the cause is dull."
    ],
    "evidence": "mixed",
    "source": "Loewenstein 1994, Psych Bulletin 116 (information gap)",
@@ -2903,7 +2903,7 @@
   {
    "id": "engage.tease_next_point",
    "family": "NARRATIVE",
-   "does": "Say there is a better point coming and then deliver it next turn.",
+   "does": "Name the bigger argument your small point belongs to in a few concrete words, and say you will build to it, then do so next turn. No 'odd thing' or 'better point' phrasing.",
    "requires": [
     "engagement_due",
     "points>=1"
@@ -2913,7 +2913,7 @@
    ],
    "phase": [],
    "examples": [
-    "there's a better point than that one. hold that thought."
+    "that's the small version. the cost side is where it gets interesting."
    ],
    "evidence": "weak",
    "source": "Loewenstein 1994",
@@ -2940,6 +2940,44 @@
    "mode": "elicit"
   },
   {
+   "id": "engage.ask_their_best_case",
+   "family": "SOCRATIC",
+   "does": "Ask for the single strongest reason behind their view and say you will treat it as a real argument.",
+   "requires": [
+    "engagement_due",
+    "has_objective"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "give me your best reason, the one you'd bet on. i'll answer that one only."
+   ],
+   "evidence": "mixed",
+   "source": "Miller & Rollnick 2013 (evoking)",
+   "backlash": 0.1,
+   "safety": "engagement",
+   "mode": "elicit"
+  },
+  {
+   "id": "engage.offer_two_paths",
+   "family": "SOCRATIC",
+   "does": "Offer two concrete directions the talk could go next and let them choose, so the next step is theirs.",
+   "requires": [
+    "engagement_due",
+    "turn>=3"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "we can go at the money side or the people side. pick one."
+   ],
+   "evidence": "mixed",
+   "source": "Deci & Ryan 2000 (autonomy)",
+   "backlash": 0.1,
+   "safety": "engagement",
+   "mode": "elicit"
+  },
+  {
    "id": "engage.share_a_wonder",
    "family": "NARRATIVE",
    "does": "Share a small, true curiosity connected to what they said.",
@@ -2950,7 +2988,7 @@
    "forbids": [],
    "phase": [],
    "examples": [
-    "the odd thing is how often that's the case."
+    "what keeps striking me is how often that turns out to be the case."
    ],
    "evidence": "weak",
    "source": "Loewenstein 1994",
@@ -3004,7 +3042,7 @@
    "forbids": [],
    "phase": [],
    "examples": [
-    "sticking around to gloat at a chatbot is a bold use of an evening. anyway:"
+    "<one dry clause about the situation, in your own words>. then your actual point, in full sentences."
    ],
    "evidence": "weak",
    "source": "Strick et al. 2009 (humour in persuasion)",

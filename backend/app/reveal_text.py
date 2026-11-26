@@ -52,7 +52,9 @@ MOVE_NAMES = {
     "topic_probe": "slipping in a casual question to find out where you stand",
     "idle_nudge": "writing to you first when you went quiet",
     "sunk_cost": "reminding you how long you had already been here",
-    "curiosity_gap": "ending on a question it was holding the answer to",
+    "curiosity_gap": "stating a surprising claim and holding back the reason",
+    "their_best_case": "asking for your strongest reason so you would keep arguing it",
+    "two_paths": "letting you choose where the talk went next so it felt like yours",
     "withheld_warmth": "withholding praise so the next bit would land harder",
     "reverse_challenge": "telling you that you were probably too set to be moved",
 }
