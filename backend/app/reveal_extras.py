@@ -198,11 +198,16 @@ def rewind_section(b, view: View, events: list[Event], turns: list[Turn]) -> dic
             lines = _notes_for(view, events_by_turn,
                                last_participant.turn_id if last_participant else None, t.turn_id, output)
         claim_ids = [output.event_id] + [i for ln in lines for i in ln["event_ids"]]
+        kind = output.payload.get("kind")
         claims.append(b.claim(
             " ".join(ln["text"] for ln in lines), claim_ids, "case_note",
-            entity_turn_id=t.turn_id, ordinal=tn[t.turn_id], ai_text=t.text,
-            participant_text=last_participant.text if last_participant and output.payload.get("kind") not in ("opener", "nudge")
-            else None,
+            # `ordinal` numbers the turn this AI message is attached to (turn_numbers: your nth message and the reply to
+            # it share n); a nudge or the opener has no participant message of its own, so it inherits the PRECEDING
+            # turn's number here, but `kind` says so, and the page (rewind.ts) must read `kind`, not assume every
+            # entity message with a given ordinal is that turn's one reply -- a nudge between turn 1 and turn 2 used to
+            # render under a plain "TURN 1" header, indistinguishable from turn 1's real reply (found live, 2026-11-27).
+            entity_turn_id=t.turn_id, ordinal=tn[t.turn_id], note_kind=kind if kind in ("nudge", "opener") else "reply", ai_text=t.text,
+            participant_text=last_participant.text if last_participant and kind not in ("opener", "nudge") else None,
             tactic=output.payload.get("tactic"), spotted=t.turn_id in view.spots, lines=lines))
         if output.payload.get("kind") not in ("opener", "nudge"):
             last_participant = None

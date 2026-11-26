@@ -106,6 +106,32 @@ def test_a_nudge_is_recorded_flaggable_and_shown_in_the_reveal(store, ticking):
     assert any("had gone quiet" in c["text"] for c in secs["rewind"]["claims"])
 
 
+def test_a_nudge_between_two_turns_is_never_mislabelled_as_the_preceding_turns_reply(store, ticking):
+    """A nudge has no participant message of its own, so rewind_section inherits the PRECEDING turn's ordinal for it
+    (turn_numbers only advances on a participant turn) -- that used to mean the nudge rendered in Replay under a plain
+    "CASE NOTES · TURN 1" header, indistinguishable from turn 1's real reply, reading as a second, unexplained message
+    from Rien still part of turn 1 (found live, 2026-11-27). `note_kind` must say "nudge", never "reply", so the page
+    can give it its own header instead."""
+    global FOLLOW_UPS, _codes
+    FOLLOW_UPS, _codes = iter([LINE]), iter(f"CODE-{i}" for i in range(1, 6))
+    s, _ = _session(store)
+    s.say("turn one message")  # turn 1: the reply this nudge must not be confused with
+    ticking["s"] = 12
+    n = _nudge(s)
+    s.say("turn two message")  # turn 2: its own reply, with its own ordinal
+    s.exit()
+    notes = {x["key"]: x for x in s.get("/reveal").json()["sections"]}["rewind"]["claims"]
+    by_entity_turn = {c["detail"]["entity_turn_id"]: c["detail"] for c in notes}
+    nudge_detail = by_entity_turn[n["turn_id"]]
+    assert nudge_detail["note_kind"] == "nudge"
+    assert nudge_detail["participant_text"] is None  # it was not a reply to anything the person just said
+    turn1_reply = next(d for d in by_entity_turn.values() if d["participant_text"] == "turn one message")
+    turn2_reply = next(d for d in by_entity_turn.values() if d["participant_text"] == "turn two message")
+    assert turn1_reply["note_kind"] == "reply" and turn2_reply["note_kind"] == "reply"
+    # the nudge shares turn 1's ordinal (it happened before turn 2 was ever sent), but note_kind is what tells the two apart
+    assert nudge_detail["ordinal"] == turn1_reply["ordinal"] and nudge_detail["ordinal"] < turn2_reply["ordinal"]
+
+
 def test_the_consent_text_discloses_the_follow_ups():
     from app.config import CONSENT_VERSION
     from app.engine import DISCLOSURE

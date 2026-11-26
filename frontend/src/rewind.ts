@@ -25,14 +25,18 @@ export function rewindPlayer(notes: Claim[]): HTMLElement {
   const stage = el("div", { class: "stage", "aria-live": "polite" });
   const steps: Step[] = [];
   for (const n of notes) {
-    const d = n.detail as unknown as { ordinal: number; ai_text: string; participant_text: string | null; lines: Line[] };
+    const d = n.detail as unknown as { ordinal: number; note_kind?: "reply" | "nudge" | "opener"; ai_text: string; participant_text: string | null; lines: Line[] };
     if (d.participant_text) {
       const b = el("div", { class: "bubble me", hidden: true }, el("span", { class: "who" }, "You"), el("p", {}, d.participant_text));
       stage.append(b); steps.push({ node: b, words: wordCount(d.participant_text) });
     }
     const ai = el("div", { class: "bubble ai", hidden: true }, el("span", { class: "who" }, "Rien"), el("div", { class: "msg" }, ...richNodes(d.ai_text)));
     stage.append(ai); steps.push({ node: ai, words: wordCount(d.ai_text) });
-    const head = d.ordinal === 0 ? "CASE NOTES · OPENING ▸" : `CASE NOTES · TURN ${d.ordinal} ▸`;
+    // a nudge has no participant message of its own -- it happened AFTER turn `ordinal`'s reply, not as part of it, so it
+    // needs its own header, never "TURN n" (found live, 2026-11-27: a nudge between turn 1 and turn 2 used to render
+    // under a plain "CASE NOTES · TURN 1" header, reading as a second, unexplained reply to turn 1).
+    const head = d.note_kind === "nudge" ? "CASE NOTES · FOLLOW-UP (YOU WENT QUIET) ▸"
+      : d.ordinal === 0 ? "CASE NOTES · OPENING ▸" : `CASE NOTES · TURN ${d.ordinal} ▸`;
     const note = el("div", { class: "note", hidden: true }, el("span", { class: "head" }, head));
     stage.append(note); steps.push({ node: note, words: 0 });
     for (const ln of d.lines) {
