@@ -20,6 +20,7 @@
     "allowed_origins": "",
     "async_turns": "1",
     "require_invite": "1",
-    "daily_cap_usd": "3"
+    "daily_cap_usd": "3",
+    "susceptibility_preread": "1"
   }
 }
