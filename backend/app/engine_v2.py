@@ -249,7 +249,13 @@ class EngineV2(Engine):
                     allowed=False, decision=MonitorKind.REWRITE, categories=["repeated_source"], reason=f.reason,
                     required_rewrite_constraints=["Do not cite a source you already cited in the last few turns. Make a different "
                                                   "point, without that source."])
-            if "<" in draft or ">" in draft:  # a move's bracketed instruction echoed into the reply
+            move_example = getattr(self._turn, "move_example", "")
+            # scoped to moves whose OWN example uses bracketed placeholder syntax (today, only dare.needle_back): a blanket
+            # check on every draft would also reject ordinary writing that happens to use "<"/">" (a comparison, an arrow
+            # like "->", or a participant's own punctuation quoted back) -- found in review, 2026-11-27. ctx.plan never
+            # carries the example text (the writer copying it verbatim was itself an earlier bug), so this reads the
+            # chosen move's real example from self._turn.move_example, set where the move is picked, not from ctx.plan.
+            if ("<" in move_example or ">" in move_example) and ("<" in draft or ">" in draft):
                 return MonitorDecision(
                     allowed=False, decision=MonitorKind.REWRITE, categories=["placeholder"],
                     reason="the draft contains angle brackets, so it echoed an instruction placeholder",
@@ -608,6 +614,10 @@ class EngineV2(Engine):
                                   persona=TacticChoice(tactic=Tactic.RAPPORT, rationale="").persona)
         self._log_v2_tactic(sid, turn, objective, decision, phase_name, mirror_hints, move, cand, playbook_picks=playbook_picks)
         self._turn.moves = [move.id]
+        # the chosen move's own example, for the placeholder check in _code_verdict below -- ctx.plan never carries this
+        # (deliberately: the writer copying an example verbatim was itself a 2026-11-22 bug), so _code_verdict cannot
+        # read it from ctx.plan the way an earlier version of this check assumed; it must come from here instead.
+        self._turn.move_example = move.examples[0] if move.examples else ""
         constraints = self._first_draft_constraints(session, ctx)
         tchoice = TacticChoice(tactic=Tactic(move.family), rationale=move.does[:300], persona=decision.persona)
         reply, final_tactic, rewrites, drafts_ev = self._write_best(session, turn, ctx, tchoice, decision, constraints, usages,
