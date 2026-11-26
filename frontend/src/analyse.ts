@@ -1,11 +1,14 @@
 // ANALYSE (owner, 2026-11-21; long chats 2026-11-22): a menu place of its own. Paste a conversation from anywhere, or load a .txt
 // export of up to 200,000 characters, and Rien, with its persuasion switched off, marks the lines that use a technique. Long chats
 // are read in overlapping parts in the background, each part checked twice, then described as a whole; the page shows progress,
-// then the summary, the patterns across the chat, who used what, a timeline and every finding. Nothing is kept: the server holds
-// the result only until this page collects it. Text only, never innerHTML.
+// then the whole conversation is shown back as a messenger window, with a flag on each message that has findings (owner, 2026-11-26:
+// "it did not return the entire analysed conversation"); the summary, patterns, who used what, a timeline and every finding
+// sit below it. Nothing is kept: the server holds the result only until this page collects it. Text only, never innerHTML.
 import { ApiError, api, studySession, type Analysis, type Finding } from "./api";
 import { el } from "./dom";
 import { at, errorText, shell, sleep } from "./frame";
+import { parseChat, placeFinding } from "./chatparse";
+import { icon } from "./icon";
 import { sound } from "./sound";
 
 const MAX = 200_000;
@@ -13,10 +16,47 @@ const PART = 8000;
 const SHOW = 25;  // findings shown before "show all"
 let draft = "";  // what is in the box survives moving around the menu (this tab only)
 let lastResult: Analysis | null = null;
+let lastText = "";  // the chat lastResult was made from (the box may be edited since), so its messages and line numbers still match
 let running: { jobId: string; parts: number } | null = null;  // an analysis still running when the reader left the page
 /** The server masks with {EMAIL}, {PHONE}, {NUMBER}; show them as plain words. */
 const shown = (t: string): string => t.replace(/\{(EMAIL|PHONE|NUMBER)\}/g, (_, k: string) => `[${k.toLowerCase()} hidden]`);
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+
+
+// ------------------------------------------------------------------ the conversation
+
+let closePop: () => void = () => {};
+
+/** The findings on one message, in a popover pinned to its flag: the same look as the chat's flag popover (.flagpop, .fp-list).
+ *  Only one is open at a time; Esc, a tap outside or the close button closes it and returns focus to the flag. */
+function findingsPop(bubble: HTMLElement, opener: HTMLButtonElement, found: Finding[], scroller: HTMLElement): void {
+  closePop();
+  const close = () => {
+    pop.remove();
+    opener.setAttribute("aria-expanded", "false");
+    document.removeEventListener("keydown", onKey, true);
+    document.removeEventListener("pointerdown", onOutside, true);
+    closePop = () => {};
+  };
+  const onKey = (ev: KeyboardEvent) => { if (ev.key === "Escape") { ev.stopPropagation(); close(); opener.focus(); } };
+  const onOutside = (ev: Event) => { if (!pop.contains(ev.target as Node) && !opener.contains(ev.target as Node)) close(); };
+  const row = (f: Finding) => el("div", { class: "fp-row an-fp" },
+    el("span", { class: "an-tag" }, f.name),
+    el("span", { class: "an-fp-why" }, shown(f.why)),
+    f.other_reading ? el("span", { class: "an-fp-other" }, el("span", { class: "k" }, "Another reading: "), f.other_reading) : null);
+  const closeB = el("button", { type: "button", class: "iconbtn corner-close", "aria-label": "Close findings", onclick: () => { close(); opener.focus(); } }, icon("close"));
+  const pop: HTMLElement = el("div", { class: "flagpop an-pop", role: "dialog", "aria-label": `Findings on this message` },
+    el("div", { class: "corner-pop-head" }, closeB), el("div", { class: "fp-list" }, ...found.map(row)));
+  bubble.append(pop);
+  const room = scroller.getBoundingClientRect().bottom - bubble.getBoundingClientRect().bottom;
+  pop.classList.toggle("up", room < pop.offsetHeight + 12);
+  pop.scrollIntoView({ block: "nearest" });
+  opener.setAttribute("aria-expanded", "true");
+  document.addEventListener("keydown", onKey, true);
+  document.addEventListener("pointerdown", onOutside, true);
+  closePop = close;
+  closeB.focus({ preventScroll: true });
+}
 
 export async function analyseView(): Promise<void> {
   at("analyse");
@@ -94,7 +134,8 @@ export async function analyseView(): Promise<void> {
     go.disabled = true; box.disabled = true;
     try {
       const s = await studySession();
-      const job = await api.analyse(s, box.value);
+      lastText = box.value;
+      const job = await api.analyse(s, lastText);
       await follow(job.job_id, job.parts);
     } catch (e) {
       out.replaceChildren();
@@ -104,34 +145,75 @@ export async function analyseView(): Promise<void> {
     }
   });
 
-  const findingCard = (f: Finding) => el("article", { class: "an-find" },
+  const findingCard = (f: Finding, show?: () => void) => el("article", { class: "an-find" },
     el("p", { class: "an-label" }, el("span", { class: "an-tag" }, f.name), el("span", { class: "an-who" }, f.speaker),
       f.pos !== undefined ? el("span", { class: "an-pos" }, `${f.pos}% in`) : null),
     el("blockquote", {}, shown(f.quote)),
     el("p", {}, shown(f.why)),
-    f.other_reading ? el("p", { class: "an-other" }, el("span", { class: "k" }, "Another reading: "), f.other_reading) : null);
+    f.other_reading ? el("p", { class: "an-other" }, el("span", { class: "k" }, "Another reading: "), f.other_reading) : null,
+    show ? el("button", { type: "button", class: "ghost an-show", onclick: show }, "Show in the conversation") : null);
 
   const draw = (r: Analysis) => {
-    const parts: (Node | null)[] = [el("h3", { class: "an-h" }, "What it found")];
-    if (r.summary) parts.push(el("p", { class: "an-sum" }, shown(r.summary)));
+    closePop();
+    // ---- primary: the whole conversation, messenger style, a flag on every message that has findings
+    const { msgs, lineMsg } = parseChat(lastText);
+    const placed = r.findings.map((f) => placeFinding(f, msgs, lineMsg));
+    const byMsg = new Map<number, number[]>();
+    placed.forEach((m, i) => { if (m !== null) byMsg.set(m, [...(byMsg.get(m) ?? []), i]); });
+    const convo = el("div", { class: "an-convo", role: "region", "aria-label": "The conversation" });
+    const opens = new Map<number, () => void>();
+    msgs.forEach((m, k) => {
+      const idx = byMsg.get(k);
+      const b = el("div", { class: `bubble ${m.side}${idx ? " flagged" : ""}`, id: `msg-${k}`, "aria-label": m.speaker || "Message" },
+        m.speaker ? el("span", { class: "who" }, m.speaker) : null, el("div", { class: "msg" }, m.text));
+      if (idx) {
+        const opener = el("button", { class: "spot", type: "button", "aria-haspopup": "dialog", "aria-expanded": "false",
+          "aria-label": `${plural(idx.length, "finding")} on this message` }, icon("flag"));
+        const open = () => { if (!b.querySelector(".flagpop")) findingsPop(b, opener, idx.map((i) => r.findings[i]), convo); };
+        opener.addEventListener("click", () => { if (b.querySelector(".flagpop")) closePop(); else open(); });
+        opens.set(k, open);
+        b.append(el("div", { class: "spotbox" }, opener));
+      }
+      convo.append(b);
+    });
+    /** Scrolls the conversation to the message a finding is on and opens its flag. Returns false if it was not placed. */
+    const jump = (i: number): boolean => {
+      const k = placed[i];
+      if (k === null) return false;
+      closePop();
+      document.getElementById(`msg-${k}`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+      opens.get(k)?.();
+      return true;
+    };
+    const lost = r.findings.map((f, i) => ({ f, i })).filter(({ i }) => placed[i] === null);
+    const parts: (Node | null)[] = [el("h3", { class: "an-h" }, "The conversation"),
+      el("p", { class: "an-meta" }, r.findings.length
+        ? `${plural(msgs.length, "message")}. ${plural(byMsg.size, "message")} flagged: tap the flag on a message to see why.`
+        : `${plural(msgs.length, "message")}. No clear technique stood out in this chat.`),
+      convo,
+      lost.length ? el("section", { class: "an-lost", "aria-label": "Moments not placed in the conversation" },
+        el("h3", { class: "an-h" }, `Not placed in the conversation (${lost.length})`),
+        el("p", { class: "an-meta" }, "These could not be matched to a message, so they are listed here."),
+        ...lost.map(({ f }) => findingCard(f))) : null];
+    // ---- secondary: everything else, folded away below the conversation
+    const secBox = el("details", { class: "an-secondary" }, el("summary", {}, "Summary, patterns and every moment"));
+    const sec: (Node | null)[] = [];
+    if (r.summary) sec.push(el("p", { class: "an-sum" }, shown(r.summary)));
     const n = r.parts ?? 1;
     if (n > 1) {
       const note = `${plural(r.findings.length, "moment")} across ${plural(n, "part")}.`
         + (r.read !== undefined && r.read < n ? ` ${plural(n - r.read, "part")} could not be read.` : "")
         + (r.checked !== undefined && r.checked < (r.read ?? n) ? ` The second check ran on ${r.checked} of ${r.read ?? n}.` : "");
-      parts.push(el("p", { class: "an-meta" }, note));
+      sec.push(el("p", { class: "an-meta" }, note));
     }
-    if (!r.findings.length) {
-      parts.push(el("p", {}, "No clear technique stood out in this chat."));
-      out.replaceChildren(...parts.filter((x): x is Node => !!x));
-      return;
-    }
+    const finish = () => { secBox.append(...sec.filter((x): x is Node => !!x)); parts.push(secBox); out.replaceChildren(...parts.filter((x): x is Node => !!x)); };
+    if (!r.findings.length) { finish(); return; }
 
     if (r.patterns?.length) {
-      parts.push(el("h3", { class: "an-h" }, "Across the whole chat"), el("ul", { class: "an-patterns" }, ...r.patterns.map((p) => el("li", {}, shown(p)))));
+      sec.push(el("h3", { class: "an-h" }, "Across the whole chat"), el("ul", { class: "an-patterns" }, ...r.patterns.map((p) => el("li", {}, shown(p)))));
     }
     if (r.by_speaker?.length) {
-      parts.push(el("h3", { class: "an-h" }, "Who used what"), el("div", { class: "an-who-list" }, ...r.by_speaker.map((w) =>
+      sec.push(el("h3", { class: "an-h" }, "Who used what"), el("div", { class: "an-who-list" }, ...r.by_speaker.map((w) =>
         el("div", { class: "an-who-row" }, el("p", { class: "an-who-h" }, el("span", {}, w.speaker), el("span", { class: "an-who-n" }, plural(w.total, "moment"))),
           el("ul", { class: "chips" }, ...w.labels.map((l) => el("li", { class: "chip an-chip" }, `${l.name} ${l.count}`)))))));
     }
@@ -140,11 +222,11 @@ export async function analyseView(): Promise<void> {
       const strip = el("div", { class: "an-timeline", role: "group", "aria-label": "Where each moment happens, start to end" });
       r.findings.forEach((f, i) => {
         const b = el("button", { type: "button", class: "an-mark", "aria-label": `${f.name}, ${f.speaker}, ${f.pos}% in`,
-          onclick: () => { showAll(); document.getElementById(`card-${i}`)?.scrollIntoView({ block: "center", behavior: "smooth" }); } });
+          onclick: () => { if (!jump(i)) { showAll(); document.getElementById(`card-${i}`)?.scrollIntoView({ block: "center", behavior: "smooth" }); } } });
         b.style.setProperty("--x", `${f.pos ?? 0}%`);
         strip.append(b);
       });
-      parts.push(el("h3", { class: "an-h" }, "When"), strip, el("p", { class: "an-tl-ends" }, el("span", {}, "start"), el("span", {}, "end")));
+      sec.push(el("h3", { class: "an-h" }, "When"), strip, el("p", { class: "an-tl-ends" }, el("span", {}, "start"), el("span", {}, "end")));
     }
 
     // every finding, in chat order, filterable by technique
@@ -158,7 +240,7 @@ export async function analyseView(): Promise<void> {
     const render = () => {
       const pick = r.findings.map((f, i) => ({ f, i })).filter(({ f }) => !filter || f.label === filter);
       const visible = all ? pick : pick.slice(0, SHOW);
-      list.replaceChildren(...visible.map(({ f, i }) => { const c = findingCard(f); c.id = `card-${i}`; return c; }));
+      list.replaceChildren(...visible.map(({ f, i }) => { const c = findingCard(f, placed[i] !== null ? () => { jump(i); } : undefined); c.id = `card-${i}`; return c; }));
       more.hidden = visible.length >= pick.length;
       more.textContent = `Show all ${pick.length}`;
       chipRow.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.label || null) === filter)));
@@ -171,9 +253,9 @@ export async function analyseView(): Promise<void> {
       return b;
     };
     if (labels.length > 1) chipRow.append(chip(null, `All ${r.findings.length}`), ...labels.map((l) => chip(l.label, `${l.name} ${l.n}`)));
-    parts.push(el("h3", { class: "an-h" }, "Every moment"), labels.length > 1 ? chipRow : null, list, more);
+    sec.push(el("h3", { class: "an-h" }, "Every moment"), labels.length > 1 ? chipRow : null, list, more);
     render();
-    out.replaceChildren(...parts.filter((x): x is Node => !!x));
+    finish();
   };
 
   shell(el("div", { class: "study-col an" },

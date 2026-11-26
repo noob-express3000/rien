@@ -53,7 +53,7 @@ export interface QuizContent {
 }
 /** One exchange with the Study tutor. The tutor keeps nothing: the browser sends the last few exchanges each time. */
 export interface TutorTurn { role: "you" | "rien"; text: string }
-export interface Finding { quote: string; speaker: string; label: string; name: string; why: string; other_reading: string; pos?: number }
+export interface Finding { quote: string; speaker: string; label: string; name: string; why: string; other_reading: string; pos?: number; line?: number }
 export interface SpeakerRow { speaker: string; total: number; labels: { label: string; name: string; count: number }[] }
 export interface Analysis {
   summary: string; findings: Finding[]; masked: boolean;

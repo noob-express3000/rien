@@ -367,7 +367,7 @@ def main() -> int:
             def at_corner(loc, side="right"):  # position: fixed, inside the viewport, near the bottom corner on `side`
                 assert loc.evaluate("e => getComputedStyle(e.closest('.corner')).position") == "fixed", "the trigger is fixed"
                 b, vw, vh = loc.bounding_box(), page.viewport_size["width"], page.viewport_size["height"]
-                assert 0 <= b["x"] and b["x"] + b["width"] <= vw and 0 <= b["y"] and b["y"] + b["height"] <= vh, f"off screen: {b}"
+                assert b["x"] >= 0 and b["x"] + b["width"] <= vw and b["y"] >= 0 and b["y"] + b["height"] <= vh, f"off screen: {b}"
                 assert b["y"] + b["height"] > vh * 0.6, f"not near the bottom: {b}"
                 gap = b["x"] if side == "left" else vw - (b["x"] + b["width"])
                 assert gap < 40, f"not at the {side} edge: {b}"
@@ -521,7 +521,7 @@ def main() -> int:
             assert at_corner_study == "fixed", at_corner_study
             page.locator(".page-body, .canvas-body").first.evaluate("e => { e.scrollTop = e.scrollHeight; }")
             ab = ask_btn.bounding_box()
-            assert 0 <= ab["x"] and ab["x"] + ab["width"] <= page.viewport_size["width"] and ab["y"] + ab["height"] <= page.viewport_size["height"], ab
+            assert ab["x"] >= 0 and ab["x"] + ab["width"] <= page.viewport_size["width"] and ab["y"] + ab["height"] <= page.viewport_size["height"], ab
             assert page.viewport_size["width"] - (ab["x"] + ab["width"]) < 40 and ab["y"] > page.viewport_size["height"] * 0.5, ab
             ask_btn.click()
             ask = page.locator(".popup-box .ask")
@@ -567,11 +567,50 @@ def main() -> int:
             expect(page.locator("#analyse-text")).to_have_value(re.compile(r"^Sam: everyone is going"))
             expect(page.locator(".an-count")).not_to_have_class(re.compile(r"\bover\b"))
             an_go.click()
-            expect(page.locator(".an-find").first).to_be_visible(timeout=15000)
-            expect(page.locator(".an-tag", has_text=re.compile("social proof", re.I))).to_have_count(1)
+            # the whole pasted conversation comes back as a messenger window (owner, 2026-11-26): one bubble per message,
+            # the first speaker on the right like "you", the other on the left; the original text, unmasked, as the reader wrote it
+            convo = page.locator(".an-convo")
+            expect(convo.locator(".bubble").first).to_be_visible(timeout=15000)
+            expect(convo.locator(".bubble")).to_have_count(3)
+            expect(convo.locator(".bubble.me")).to_have_count(2)
+            expect(convo.locator(".bubble.ai")).to_have_count(1)
+            expect(convo.locator(".bubble").nth(0)).to_contain_text("everyone is going")
+            expect(convo.locator(".bubble").nth(1)).to_contain_text("I'm not sure")
+            expect(convo.locator(".bubble.ai .who")).to_have_text("Alex")
+            expect(convo.locator(".bubble").nth(2)).to_contain_text("sam@example.com")
+            # a flag only on messages with findings; it opens a flag-style popover with them, and Esc closes it
+            flagged = convo.locator(".bubble.flagged")
+            assert flagged.count() >= 1
+            expect(convo.locator(".bubble.ai .spot")).to_have_count(0)  # Alex said nothing the model flagged
+            flag0 = convo.locator(".bubble").nth(0).locator("button.spot")
+            flag0.click()
+            apop = page.locator(".an-pop")
+            expect(apop).to_have_count(1)
+            expect(apop).to_be_visible()
+            expect(apop.locator(".an-tag", has_text=re.compile("social proof", re.I))).to_have_count(1)
+            assert convo.locator(".bubble").nth(0).locator(".an-pop").count() == 1, "the popover belongs to its bubble"
+            assert flag0.get_attribute("aria-expanded") == "true"
+            page.keyboard.press("Escape")
+            expect(apop).to_have_count(0)
+            assert page.evaluate("document.activeElement.getAttribute('aria-label')").endswith("on this message")
+            flag0.click()
+            page.mouse.click(5, 5)  # a tap outside closes it too
+            expect(apop).to_have_count(0)
+            flag0.click()
+            page.get_by_role("button", name="Close findings").click()
+            expect(apop).to_have_count(0)
+            expect(page.locator(".an-lost")).to_have_count(0)  # every finding found its message
+            # the summary, patterns, who used what and every moment sit below, folded away
+            expect(page.locator(".an-find").first).to_be_hidden()
+            page.locator(".an-secondary > summary").click()
+            expect(page.locator(".an-find").first).to_be_visible()
+            expect(page.locator(".an-tag", has_text=re.compile("social proof", re.I))).to_have_count(1)  # its card only: the popover is closed
             expect(page.get_by_text("How to push back")).to_have_count(0)  # no relationship advice (owner, 2026-11-21)
-            assert "sam@example.com" not in page.locator(".an-out").inner_text(), "the e-mail should be masked"
+            assert "sam@example.com" not in page.locator(".an-secondary").inner_text(), "the e-mail should be masked in the findings"
             expect(page.locator(".an-find blockquote", has_text="[email hidden]")).to_have_count(1)
+            page.locator(".an-find .an-show").first.click()  # a card jumps to its message and opens the flag
+            expect(page.locator(".an-pop")).to_have_count(1)
+            page.keyboard.press("Escape")
             page.screenshot(path=str(SHOTS / "5-analyse.png"), full_page=True)
             # the chat here ended before the reload a few steps back, and a reload wipes chatSnapshot(): Chat now falls
             # through to a fresh server read, which (correctly) sends an ended session straight to Reveal, same as a
@@ -580,6 +619,8 @@ def main() -> int:
             go("Chat")
             expect(page.locator(".page-h")).to_have_text("Reveal")
             go("Analyse")  # moving around keeps the draft and the result in this tab
+            expect(page.locator(".an-convo .bubble")).to_have_count(3)
+            page.locator(".an-secondary > summary").click()
             expect(page.locator(".an-find").first).to_be_visible()
 
             # --- a long chat (about 45,000 characters): read in parts in the background, then the whole-chat view
@@ -599,18 +640,36 @@ def main() -> int:
             page.set_input_files("#analyse-file", str(long_txt))
             expect(page.locator(".an-count")).to_contain_text("parts")
             an_go.click()
-            expect(page.get_by_role("heading", name="Who used what")).to_be_visible(timeout=30000)
+            expect(page.locator(".an-convo .bubble").first).to_be_visible(timeout=30000)
+            expect(page.locator(".an-convo .bubble")).to_have_count(1000)  # every line of the pasted chat, none dropped
+            n_jordan = sum(r.startswith("Jordan:") for r in rows)  # Jordan speaks first, so sits on the right
+            assert page.locator(".an-convo .bubble.me").count() == n_jordan and page.locator(".an-convo .bubble.ai").count() == 1000 - n_jordan
+            n_flagged = page.locator(".an-convo .bubble.flagged").count()
+            assert 5 <= n_flagged <= 80, n_flagged
+            # a flag lands on the right line: the bubble for line 13 is a "number 13" message, and says so in its popover
+            b13 = page.locator("#msg-13")
+            expect(b13).to_contain_text("number 13,")
+            assert "flagged" in b13.get_attribute("class")
+            b13.locator("button.spot").click()
+            expect(b13.locator(".an-pop .an-tag").first).to_be_visible()
+            page.keyboard.press("Escape")
+            lost = page.locator(".an-lost .an-find").count()
+            print(f"long chat: {n_flagged} flagged messages, {lost} findings not placed")
+            page.locator(".an-secondary > summary").click()
+            expect(page.get_by_role("heading", name="Who used what")).to_be_visible()
             expect(page.get_by_role("heading", name="Across the whole chat")).to_be_visible()
-            expect(page.locator(".an-meta")).to_contain_text("parts")
+            expect(page.locator(".an-meta", has_text="parts").first).to_be_visible()
             n_marks = page.locator(".an-mark").count()
             assert n_marks > 10, f"the timeline should mark every moment: {n_marks}"
             assert "Avery" not in page.locator(".an-out").inner_text(), "stand-in names must never show"
             expect(page.locator(".an-who-h", has_text="Jordan")).to_have_count(1)
-            total = page.locator(".an-find").count()
+            total = page.locator(".an-list .an-find").count()
             page.locator(".an-filter").get_by_role("button", name=re.compile(r"^guilt", re.I)).click()
-            expect(page.locator(".an-find .an-tag", has_text=re.compile(r"^(?!guilt).*$", re.I))).to_have_count(0)
-            assert page.locator(".an-find").count() < total
-            page.locator(".an-mark").last.click()  # a mark jumps to its moment, showing all
+            expect(page.locator(".an-list .an-find .an-tag", has_text=re.compile(r"^(?!guilt).*$", re.I))).to_have_count(0)
+            assert page.locator(".an-list .an-find").count() < total
+            page.locator(".an-mark").last.click()  # a mark jumps to its message in the conversation and opens its flag
+            expect(page.locator(".an-pop")).to_have_count(1)
+            page.keyboard.press("Escape")
             page.screenshot(path=str(SHOTS / "5-analyse-long.png"), full_page=True)
 
             # --- after a deploy, an open tab offers a reload (never forces one)

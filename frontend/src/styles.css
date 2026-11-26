@@ -606,3 +606,26 @@ kbd { font: inherit; font-family: ui-monospace, "DejaVu Sans Mono", monospace; f
 .corner-close { width: 2.2rem; height: 2.2rem; }
 .corner-pop .symrow { margin-top: 0; justify-content: center; }
 .rewind .stage { padding-bottom: 4.5rem; }  /* the last line clears the corner trigger */
+
+/* Analyse: the conversation as a messenger window (owner, 2026-11-26). Same bubbles as the chat and the replay; a flag on every
+   message that has findings, opening the flag popover with them. */
+.an-convo { min-height: min(21rem, 68vh); max-height: min(68vh, 44rem); overflow-y: auto; overscroll-behavior: contain; padding: .2rem .6rem .6rem; border-radius: var(--r);
+  background: var(--surface); scrollbar-width: none; }
+.an-convo::-webkit-scrollbar { display: none; }
+.an-convo .bubble { padding-right: 2.6rem; min-height: 2.6rem; }
+.an-convo .bubble .who { color: var(--dim); font-size: 1rem; letter-spacing: .04em; }
+.an-convo .bubble.me .msg, .an-convo .bubble.ai .msg { font-size: 1.2rem; }
+.an-convo .bubble .spotbox { position: absolute; right: .3rem; bottom: .2rem; margin: 0; }
+.an-convo .bubble.flagged { box-shadow: inset 3px 0 0 var(--rien); }
+.an-convo .bubble.flagged .spot { opacity: 1; color: var(--rien); }
+.an-pop { left: 0; right: auto; width: min(21rem, 78vw); top: calc(100% + .3rem); }
+.an-convo .bubble.me .an-pop { left: auto; right: 0; }
+.an-pop.up { top: auto; bottom: calc(100% + .3rem); }
+.an-pop .fp-list { max-height: 14rem; }
+.an-pop .an-fp { display: flex; flex-direction: column; gap: .15rem; cursor: default; box-shadow: inset 0 -1px 0 var(--line); border-radius: 0; }
+.an-pop .an-fp:last-child { box-shadow: none; }
+.an-fp-why { font-size: 1.05rem; line-height: 1.25; }
+.an-fp-other { font-size: .98rem; color: var(--dim); }
+.an-secondary { margin-top: 1.2rem; }
+.an-secondary > summary { cursor: pointer; padding: .5rem 0; color: var(--me); }
+.an-show { margin-top: .4rem; }

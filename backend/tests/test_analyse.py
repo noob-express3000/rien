@@ -278,3 +278,24 @@ def test_the_lambda_worker_reads_the_compressed_chat(store, monkeypatch):
     assert main.handler({"rien_worker": "analyse", "session_id": sid, "job_id": job["job_id"], "z": z}, None) == {"worker": "done"}
     assert c.get(f"/v1/sessions/{sid}/analyse/{job['job_id']}", headers=h).json()["status"] == "DONE"
     assert len(z) < 300_000 and len(base64.b64encode(zlib.compress(long_chat(4000).encode(), 9))) < 256_000
+
+
+def test_each_finding_carries_the_line_it_starts_on_in_the_readers_own_text(store):
+    """The page puts a finding on its message by this number (owner, 2026-11-26), so it must hold in the ORIGINAL text, with
+    contact details masked and names swapped out, CRLF line endings and leading blank lines (both trimmed server side)."""
+    c, sid, h = _client(store)
+    text = "\r\n\r\n" + CHAT.replace("\n", "\r\n")
+    d, _ = analyse(c, sid, h, text)
+    lines = text.replace("\r\n", "\n").strip().split("\n")
+    assert d["findings"]
+    for f in d["findings"]:
+        assert isinstance(f["line"], int)
+        assert " ".join(f["quote"].split()[:2]).lower() in " ".join(lines[f["line"]].split()).lower().replace("{email}", "")
+
+
+def test_locate_finds_a_quote_that_spans_a_line_break_and_gives_up_honestly():
+    part = "Sam: you always\nsay that, honestly"
+    assert an.locate(part, "you always say that") == part.index("you always")
+    assert an.locate(part, "not in there at all") == -1
+    out = an.merge_parts([(0, part, {"findings": [{"quote": "not in there at all", "label": "GUILT"}]})], part)
+    assert "line" not in out[0]  # unplaceable: no line, the page lists it as unplaced instead of guessing
