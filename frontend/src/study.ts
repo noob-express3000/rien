@@ -4,6 +4,7 @@
 // tactic, then fair or foul; or one RIEN wrote live). Text only, never innerHTML.
 import { api, studySession, type LibraryTopic, type QuizContent } from "./api";
 import { el } from "./dom";
+import { cornerTrigger } from "./corner";
 import { at, errorText, openPopup, shell } from "./frame";
 import { icon } from "./icon";
 import { chatExamples } from "./reveal";
@@ -82,11 +83,13 @@ function lessons(data: QuizContent): HTMLElement[] {
   ];
 }
 
-/** Opens the tutor in a popup instead of inline (owner, 2026-11-25: looks nicer). */
+/** The tutor trigger: the shared fixed-corner icon (corner.ts), which opens the same popup as before. It stays in view
+ *  however far the lesson is scrolled (owner, 2026-11-26). Bottom right, the shared default. */
 function askButton(key: string, starters: string[], heading: string): HTMLElement {
-  return el("button", { type: "button", class: "ghost ask-open", "aria-haspopup": "dialog",
-    onclick: () => openPopup(heading, tutorInline(key, starters, heading)) },
-    icon("chat"), heading);
+  const c = cornerTrigger({ label: heading, icon: "chat", modal: true,
+    onOpen: () => openPopup(heading, tutorInline(key, starters, heading)) });
+  c.button.title = heading;
+  return c.root;
 }
 
 function lesson(t: LibraryTopic): HTMLElement[] {

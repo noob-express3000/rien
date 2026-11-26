@@ -212,6 +212,16 @@ def split_parts(chat: str, size: int = PART_CHARS, overlap: int = PART_OVERLAP) 
     return parts
 
 
+def locate(part: str, quote: str) -> int:
+    """Index of `quote` in `part`, or -1. The quote was cleaned (spaces collapsed, edge quote marks removed), so a quote that
+    spanned a line break is found by letting any run of whitespace stand for its spaces."""
+    i = part.find(quote)
+    if i >= 0 or not quote.split():
+        return i
+    m = re.search(r"\s+".join(re.escape(w) for w in quote.split()), part, re.I)
+    return m.start() if m else -1
+
+
 def merge_parts(cleaned: list[tuple[int, str, dict]], chat: str) -> list[dict]:
     """Findings from every part, in the order they occur in the whole chat, each with its position (0 to 100), duplicates from
     the overlap removed (same quote and label)."""
@@ -222,9 +232,15 @@ def merge_parts(cleaned: list[tuple[int, str, dict]], chat: str) -> list[dict]:
             if key in seen:
                 continue
             seen.add(key)
-            i = part.find(f["quote"])
-            at = offset + (i if i >= 0 else 0)
-            out.append({**f, "at": at, "pos": round(100 * at / max(1, len(chat)))})
+            i = locate(part, f["quote"])
+            at = offset + max(i, 0)
+            g = {**f, "at": at, "pos": round(100 * at / max(1, len(chat)))}
+            if i >= 0:
+                # the line (0-based) the quote starts on. Masking and stand-in names never add or remove a line break, and
+                # the server trims and normalises line endings before this runs, so it is the same line index in the
+                # reader's own text once the page applies the same trim: the page can put the finding on its message
+                g["line"] = chat.count("\n", 0, at)
+            out.append(g)
     out.sort(key=lambda f: f["at"])
     for f in out:
         del f["at"]

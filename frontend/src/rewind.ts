@@ -1,6 +1,7 @@
 // The Rewind: replays the conversation and types the AI's case notes after each reply.
 // Notes come from recorded events (see backend/app/reveal_extras.py), never from private reasoning.
 import type { Claim } from "./api";
+import { cornerTrigger } from "./corner";
 import { el } from "./dom";
 import { icon, type IconName } from "./icon";
 import { richNodes } from "./rich";
@@ -54,7 +55,11 @@ export function rewindPlayer(notes: Claim[]): HTMLElement {
   const play = sym("play", "Play", "primary");
   const step = sym("step", "Step");
   const skip = sym("skip", "Skip to end");
+  // play / step / skip live in the shared fixed-corner panel (corner.ts), so they stay reachable while the stage scrolls
+  // (owner, 2026-11-26). The trigger's own icon shows whether it is playing; closing the panel never stops playback.
   const controls = el("div", { class: "row symrow" }, play, step, skip);
+  const corner = cornerTrigger({ label: "Replay controls", icon: "play", panel: controls });
+  const showState = () => corner.setIcon(playing ? "pause" : i >= steps.length ? "again" : "play");
 
   const reveal = (s: Step) => { s.node.hidden = false; if (s.text !== undefined) s.node.textContent = s.text; };
   // The page follows the replay by itself, unless the reader scrolls away; pressing Play or Step follows again.
@@ -93,7 +98,7 @@ export function rewindPlayer(notes: Claim[]): HTMLElement {
   }
 
   function done(): void {
-    playing = false; setSym(play, "again", "Replay"); step.disabled = true; skip.disabled = true;
+    playing = false; setSym(play, "again", "Replay"); step.disabled = true; skip.disabled = true; showState();
   }
 
   async function loop(): Promise<void> {
@@ -110,10 +115,11 @@ export function rewindPlayer(notes: Claim[]): HTMLElement {
     playing = !playing;
     follow = true;
     setSym(play, playing ? "pause" : "play", playing ? "Pause" : "Play");
+    showState();
     if (playing) void loop(); else token++;
   });
   step.addEventListener("click", async () => {
-    playing = false; setSym(play, "play", "Play");
+    playing = false; setSym(play, "play", "Play"); showState();
     follow = true;
     const my = ++token;
     await runStep(my);
@@ -126,11 +132,11 @@ export function rewindPlayer(notes: Claim[]): HTMLElement {
     done();
   });
 
-  const box = el("div", { class: "rewind" }, controls, stage);
+  const box = el("div", { class: "rewind" }, stage, corner.root);
   if (prefersReducedMotion()) { // show everything immediately, no typing
     steps.forEach(reveal);
     i = steps.length;
-    controls.hidden = true;
+    corner.root.hidden = true;
   }
   return box;
 }
