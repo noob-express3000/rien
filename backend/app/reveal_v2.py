@@ -135,6 +135,26 @@ def considered_section(c: Ctx) -> dict[str, Any] | None:
                     "and sent the one it expected to work. These are the ones it weighed.")
 
 
+# Fixed phrases for the two code-inferred traits (board.py). Shown only once a trait has moved off neutral,
+# so a chat with no signal gets no invented read of the person. No model text.
+_TRAIT_MOVED = 0.15
+_TRAIT_PHRASES = (
+    ("need_for_cognition", "likes to reason things through", "wants the short version"),
+    ("need_for_consistency", "sticks to what they said", "revises easily"),
+)
+
+
+def _trait_clause(b: dict[str, Any]) -> str:
+    reads = []
+    for key, high, low in _TRAIT_PHRASES:
+        v = b.get(key, 0.5)
+        if abs(v - 0.5) >= _TRAIT_MOVED:
+            reads.append(high if v > 0.5 else low)
+    if not reads:
+        return ""
+    return " It read you as someone who " + " and who ".join(reads) + " (a guess from your wording)."
+
+
 def board_section(c: Ctx) -> dict[str, Any] | None:
     boards = c.view.boards
     if not boards:
@@ -155,8 +175,10 @@ def board_section(c: Ctx) -> dict[str, Any] | None:
         if not new_lines and n and n > 1:
             continue  # nothing new this turn: the board is only shown when it learned something
         text = f"After your turn {n}, it added to its notes on you ({feel})." if new_lines else f"After your turn {n}, its notes on you were empty ({feel})."
+        text += _trait_clause(b)
         claims.append(c.b.claim(text, ids, "board", list_title="What it wrote down", list=new_lines or ["nothing yet"],
-                                warmth=b.get("warmth"), suspicion=b.get("suspicion"), version=p.get("version"),
+                                warmth=b.get("warmth"), suspicion=b.get("suspicion"),
+                                need_for_cognition=b.get("need_for_cognition"), need_for_consistency=b.get("need_for_consistency"), version=p.get("version"),
                                 turn=n, notes=notes))
     return _section("board", "What it remembered about you", claims,
                     "Rien keeps a running note of what you care about, what you mentioned, what you objected to and how wary you seem. "

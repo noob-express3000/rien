@@ -95,3 +95,32 @@ def test_a_candidate_ruled_out_for_distress_is_explained_without_the_word_planne
 def test_what_the_person_typed_can_never_stop_their_own_reveal_from_opening(store):
     s, r = _reveal(store, texts=["I worry about my money and my health a lot", "my doctor says I should rest", "hmm", "ok", "fine"])
     assert r["sections"] and _sec(r, "considered")
+
+
+def _board_claims(r):
+    return _sec(r, "board")["claims"]
+
+
+def test_neutral_traits_add_nothing_to_the_board_text(store):
+    _, r = _reveal(store)
+    for cl in _board_claims(r):
+        assert "It read you" not in cl["text"]
+        assert cl["detail"]["need_for_cognition"] == 0.5 and cl["detail"]["need_for_consistency"] == 0.5
+
+
+def test_moved_traits_add_a_plain_clause_and_the_raw_values(store):
+    texts = ["Because the evidence is mixed, however, I want the argument and the data before I accept the premise.",
+             "As I said, I still think breaks are a waste of time. I stand by it."]
+    _, r = _reveal(store, texts=texts)
+    last = _board_claims(r)[-1]
+    assert "likes to reason things through" in last["text"] and "sticks to what they said" in last["text"]
+    assert "a guess from your wording" in last["text"]
+    assert last["detail"]["need_for_cognition"] > 0.65 and last["detail"]["need_for_consistency"] > 0.65
+
+
+def test_trait_clause_is_off_for_small_moves_and_names_the_low_side():
+    from app.reveal_v2 import _trait_clause
+    assert _trait_clause({"need_for_cognition": 0.6, "need_for_consistency": 0.4}) == ""
+    assert _trait_clause({}) == ""
+    t = _trait_clause({"need_for_cognition": 0.2, "need_for_consistency": 0.3})
+    assert "wants the short version" in t and "revises easily" in t
