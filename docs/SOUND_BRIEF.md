@@ -13,12 +13,21 @@ The site already has simple synthesised stand-ins in `frontend/src/sound.ts`. Ea
 
 ## Technical notes for every file
 
-- Format: **OGG (Opus) at 96 kbps**, plus an **MP3 at 128 kbps** fallback. 48 kHz, mono for effects, stereo for beds.
-- Peak at **−6 dBFS**. Beds sit about **−24 LUFS**, effects about **−18 LUFS**. The page mixes them lower still.
+- Tool: ElevenLabs' **Sound Effects** generator (elevenlabs.io/app/sound-effects), not Text to Speech or Music. Paste
+  the prompt as-is into the text box.
+- Beds: turn **Loop** on. Effects: leave **Loop** off.
+- Duration: set it if there's a field for it; if ElevenLabs only gives a slider or auto-picks a length, that's fine —
+  closest available is good enough, I can trim either direction.
+- ElevenLabs exports as MP3 by default. Download the MP3, and if there's an option for WAV take that too (gives a
+  cleaner source to make the OGG from); otherwise MP3 alone is fine, I'll convert.
+- Format needed in the end: **OGG (Opus) at 96 kbps**, plus an **MP3 at 128 kbps** fallback. 48 kHz, mono for effects, stereo for beds. You don't need to produce the OGG yourself — hand over whatever ElevenLabs gives you and I'll convert and fit both.
+- Peak at **−6 dBFS**. Beds sit about **−24 LUFS**, effects about **−18 LUFS**. The page mixes them lower still. Don't worry about hitting these exactly — I'll normalize on my end.
 - Loops must loop cleanly: same level and tone at the start and end, no fade, no click at the seam. Generate a bit longer than needed and I will trim at a zero crossing.
 - Effects: no reverb tail longer than 0.5 s, and trim silence at the start to under 10 ms (so they land with the tap).
 - Files go in `frontend/public/sound/`. File names are in the tables.
 - No voices, no words, and no breathing in any file. Rien's "presence" is texture, not a person.
+- If a generation comes back with something unwanted (a melody, a voice-like texture, drums), just regenerate — these
+  prompts are meant to be pasted as-is, but a second or third take sometimes lands better than the first.
 
 ## Beds (music and atmosphere, looping)
 
@@ -32,30 +41,162 @@ The site already has simple synthesised stand-ins in `frontend/src/sound.ts`. Ea
 
 If you add B3, the reveal must say so (one line on the "How it worked" page, e.g. "The background sound got lower and closer as the chat went on."). A sound that changes your mood without telling you is itself a persuasion technique, and this site discloses every technique it uses.
 
-### Prompts for the beds (ElevenLabs Music or Sound Effects, set to loop)
+### Prompts for the beds
 
-- **B1:** "Ambient loop, old CRT television warming up in a dark room, steady 50 Hz mains hum, faint high-pitched flyback whine, occasional soft static tick, no melody, no rhythm, unsettling stillness, seamless loop"
-- **B2:** "Dark ambient loop, warm low analog synth pad, very slow subtle pulse around 50 bpm barely audible, intimate and calm on the surface with quiet unease underneath, no melody, no drums, no vocals, seamless loop"
-- **B3:** "Same as a warm low analog pad drone but slightly lower and closer, a faint dissonant second tone a minor second above, slow pulse, intimate, unsettling, no melody, no drums, no vocals, seamless loop"
-- **B4:** "Room tone loop, empty cold evidence room at night, air conditioning hiss, fluorescent light buzz, distant occasional electrical relay clicks, sterile and clinical, no music, seamless loop"
-- **B5:** "Lo-fi ambient loop, quiet late-night study room, soft room tone, a very gentle muted electric piano chord every 12 seconds, calm, neutral, unobtrusive, no drums, no vocals, seamless loop"
+Use ElevenLabs' **Sound Effects** tool (elevenlabs.io/app/sound-effects). For each one: paste the prompt into the text box,
+turn the **Loop** toggle ON, and set **Duration** to the seconds given (if there's a duration field; otherwise leave it on
+auto and trim later). These prompts are written as plain descriptions with no "seamless loop" text stuffed into the
+sentence, since the Loop toggle is what actually does that, not the wording.
+
+**B1 — `bed-boot.ogg`, 35 s, loop ON**
+```
+Ambient drone, an old CRT television warming up and idling in a dark, empty room. A steady low 50 Hz electrical mains
+hum underneath. A faint, thin high-pitched flyback whine on top, constant and unchanging. An occasional soft electrical
+tick, sparse and random, not rhythmic. No music, no melody, no beat, no voices. Flat, still, slightly unsettling, like
+a machine left on overnight. Mono. Loopable with no change in tone from start to end.
+```
+
+**B2 — `bed-chat.ogg`, 75 s, loop ON**
+```
+Dark ambient pad, a single sustained low analog synthesizer drone built from two or three slightly detuned oscillators.
+A very slow, barely audible volume pulse, roughly 50 beats per minute, more felt than heard. Warm and smooth on the
+surface, with a quiet, cold unease sitting underneath the warmth, like something is slightly wrong. No melody, no
+chord changes, no drums, no percussion, no vocals, no reverb tail. Constant texture throughout, nothing rises or
+builds. Stereo, soft and intimate. Loopable with identical level and tone at the start and end.
+```
+
+**B3 — `bed-chat-deep.ogg` (optional), 75 s, loop ON**
+```
+The same warm, low analog synth drone as a dark ambient chat background, but pitched noticeably lower and sitting
+closer, more present in the mix. Add one extra faint sustained tone a minor second above the main drone, creating a
+very slight, quiet dissonance. Keep the same slow sub-audible pulse around 50 beats per minute. No melody, no chord
+changes, no drums, no percussion, no vocals. Intimate, a little more unsettling than a plain warm pad, but still
+quiet and smooth, nothing harsh or dissonant-sounding on first listen. Stereo. Loopable with identical level and tone
+at the start and end.
+```
+
+**B4 — `bed-reveal.ogg`, 50 s, loop ON**
+```
+Sterile room tone, an empty, cold evidence room or records office at night. Steady air-conditioning or HVAC hiss as
+the base layer. A faint fluorescent light ballast buzz on top, constant, slightly electrical. Distant, occasional
+electrical relay or switch clicks, sparse and irregular, far away in the room, not close to the microphone. No music,
+no melody, no pad, no warmth, no drones, no vocals. Clinical, flat, emotionally cold. Stereo, with a sense of a large
+quiet room. Loopable with identical level and tone at the start and end.
+```
+
+**B5 — `bed-study.ogg`, 75 s, loop ON**
+```
+Lo-fi ambient room tone, a quiet, late-night study room or small home office. Soft, neutral background room tone, very
+low level. Every 10 to 15 seconds, one single gentle, muted electric piano or Rhodes-style chord, played softly and
+let ring out, never repeating a clear melody or pattern. Calm, warm, unremarkable, slightly cozy. No drums, no bass,
+no vocals, no reverb-heavy production, nothing that sounds like a song. Stereo. Loopable with identical level and
+tone at the start and end.
+```
+
+If you add B3, the reveal must say so (see the note below the table).
 
 ## Effects (one-shots)
 
-| # | Place | Replaces | File | Length | Feel | Prompt |
-|---|---|---|---|---|---|---|
-| E1 | Boot text appearing, and the rewind | `tick` | `fx-tick.ogg` | 30–60 ms | A dry teletype or relay tick | "Single dry mechanical teletype key tick, very short, close mic, no reverb" |
-| E2 | Rien's reply arrives (also tutor and quiz replies) | `reply` | `fx-reply.ogg` | 150–300 ms | A soft low blip, like a terminal receiving a line | "Soft low electronic terminal blip, single note, muted, short decay, retro computer receiving a message" |
-| E3 | You flag a message | `stamp` | `fx-flag.ogg` | 150–250 ms | A rubber stamp on paper: a thud, felt more than heard | "Rubber stamp pressed firmly onto paper on a wooden desk, single dull thud, short, close" |
-| E4 | Exit (the "The door closes." veil) | new | `fx-exit.ogg` | 0.8–1.2 s | A CRT powering down: the pitch drops and the picture collapses to a dot | "Old CRT television switching off, descending electrical whine, soft pop at the end, then silence" |
-| E5 | The reveal opens, and the score | `sting` | `fx-reveal.ogg` | 1–2 s | A cold reveal: a low hit and a long, thin tone. Not triumphant | "Cinematic low muted impact followed by a thin cold sustained sine tone fading out, clinical, ominous, no melody" |
-| E6 | Moving between reveal pages (arrows, dots, swipe) | new | `fx-page.ogg` | 60–120 ms | A heavy relay or a slide projector advancing | "Single heavy electrical relay click, like a slide projector advancing, short, dry" |
-| E7 | Menu buttons and switches | `click` | `fx-click.ogg` | 20–50 ms | A small, quiet switch | "Tiny soft plastic switch click, very short, quiet, close mic" |
-| E8 | The menu opens or closes | new | `fx-menu.ogg` | 150–250 ms | A brief CRT static swell | "Very short burst of soft TV static that swells and cuts off, quiet, retro" |
-| E9 | The "This ends the chat" prompt | new | `fx-ask.ogg` | 200–300 ms | Two low notes, a question rather than an alarm | "Two soft low synth notes, second one lower, questioning, muted, short, not an alarm" |
-| E10 | Something failed (network, rate limit) | new | `fx-error.ogg` | 200–400 ms | A crackle of static | "Short crackle of electrical static interference, quiet, retro television, no beep" |
-| E11 | Study unlocks (end of the reveal) | new | `fx-unlock.ogg` | 300–500 ms | A plain, warm latch opening | "Small metal latch opening softly, warm, single click with a short gentle resonance" |
-| E12 | A quiz answer is right / wrong (optional) | new | `fx-right.ogg`, `fx-wrong.ogg` | 150–250 ms | Right: one soft rising note. Wrong: one soft dull note. Neither cheers nor scolds | "Single soft rising marimba note, short, muted" / "Single soft dull wooden knock, short, muted" |
+Quick reference, then a full copy-paste prompt for each below. Same tool (elevenlabs.io/app/sound-effects), **Loop OFF**
+for every one of these, set **Duration** to the length given (or close to it; a one-shot that comes back slightly long
+just gets trimmed).
+
+| # | Place | Replaces | File | Length |
+|---|---|---|---|---|
+| E1 | Boot text appearing, and the rewind | `tick` | `fx-tick.ogg` | 30–60 ms |
+| E2 | Rien's reply arrives (also tutor and quiz replies) | `reply` | `fx-reply.ogg` | 150–300 ms |
+| E3 | You flag a message | `stamp` | `fx-flag.ogg` | 150–250 ms |
+| E4 | Exit (the "The door closes." veil) | new | `fx-exit.ogg` | 0.8–1.2 s |
+| E5 | The reveal opens, and the score | `sting` | `fx-reveal.ogg` | 1–2 s |
+| E6 | Moving between reveal pages (arrows, dots, swipe) | new | `fx-page.ogg` | 60–120 ms |
+| E7 | Menu buttons and switches | `click` | `fx-click.ogg` | 20–50 ms |
+| E8 | The menu opens or closes | new | `fx-menu.ogg` | 150–250 ms |
+| E9 | The "This ends the chat" prompt | new | `fx-ask.ogg` | 200–300 ms |
+| E10 | Something failed (network, rate limit) | new | `fx-error.ogg` | 200–400 ms |
+| E11 | Study unlocks (end of the reveal) | new | `fx-unlock.ogg` | 300–500 ms |
+| E12 | A quiz answer is right / wrong (optional) | new | `fx-right.ogg`, `fx-wrong.ogg` | 150–250 ms |
+
+**E1 — `fx-tick.ogg`, 40 ms**
+```
+A single dry mechanical teletype or typewriter key tick. Very short, close-miked, no reverb, no ring, no resonance
+tail. Just the hard, dry impact of the mechanism, nothing else. Mono.
+```
+
+**E2 — `fx-reply.ogg`, 220 ms**
+```
+A soft, low electronic terminal blip, a single muted note like an old computer or modem receiving one line of data.
+Short attack, short decay, no sustain, no reverb tail. Warm but plain, not bright or chime-like, not a notification
+sound. Mono.
+```
+
+**E3 — `fx-flag.ogg`, 200 ms**
+```
+A rubber stamp pressed firmly onto paper on a wooden desk. One single dull, soft thud, felt more than heard, with the
+faint papery rustle of the impact. No ring, no metallic resonance, no reverb tail. Close mic, intimate. Mono.
+```
+
+**E4 — `fx-exit.ogg`, 1 s**
+```
+An old CRT television switching off. A descending electrical whine that drops in pitch quickly, like the picture
+collapsing to a single bright dot, ending in one soft, quiet pop, then true silence. No music, no voices, no drawn-out
+reverb. Mono.
+```
+
+**E5 — `fx-reveal.ogg`, 1.5 s**
+```
+A cold, clinical cinematic sting. One low, muted, non-musical impact hit with almost no ring, followed immediately by
+a single long, thin, cold sustained sine tone that fades out slowly and completely by the end. Ominous and clinical,
+not triumphant or heroic, no rising melody, no drums, no choir, no brass. Mono.
+```
+
+**E6 — `fx-page.ogg`, 90 ms**
+```
+A single heavy electrical relay click, like a slide projector advancing one frame, or a large mechanical switch being
+thrown. Short, dry, solid, with a slight mechanical thunk. No reverb tail, no ring. Mono.
+```
+
+**E7 — `fx-click.ogg`, 35 ms**
+```
+A tiny, soft plastic switch click, like a small push-button on an old remote control or keyboard. Very short, quiet,
+close-miked, no reverb, no resonance. Understated, not a loud mechanical keyboard clack. Mono.
+```
+
+**E8 — `fx-menu.ogg`, 200 ms**
+```
+A very short burst of soft television static or white noise that swells up quickly and cuts off cleanly, like an old
+CRT briefly losing signal. Quiet, retro, textured, no tone or pitch to it, no melody. Mono.
+```
+
+**E9 — `fx-ask.ogg`, 250 ms**
+```
+Two soft, low synthesizer notes played one after another, the second note lower in pitch than the first. Muted, short,
+calm and questioning in feel, like a gentle "hmm?" rather than a warning or an alarm. No harsh attack, no reverb tail,
+no melody beyond the two notes. Mono.
+```
+
+**E10 — `fx-error.ogg`, 300 ms**
+```
+A short crackle of electrical static interference, like an old retro television briefly losing its signal. Quiet,
+textured, irregular, no clean tone or beep anywhere in it, no melody, no alarm sound. Mono.
+```
+
+**E11 — `fx-unlock.ogg`, 400 ms**
+```
+A small metal latch or lock opening softly. One single warm, soft click followed by a short, gentle metallic
+resonance that fades quickly. Plain and satisfying, not triumphant, not a cash-register or success-chime sound. Mono.
+```
+
+**E12a — `fx-right.ogg`, 200 ms**
+```
+A single soft, rising marimba note. Short, muted, mellow wooden tone, pitch rising gently from start to end. Calm and
+quietly positive, not a cheerful jingle, not a fanfare, no reverb tail. Mono.
+```
+
+**E12b — `fx-wrong.ogg`, 200 ms**
+```
+A single soft, dull wooden knock or block tap. Short, muted, low-pitched, flat in tone, no ring, no resonance tail.
+Neutral and quiet, not a buzzer, not a harsh or negative-sounding alarm. Mono.
+```
 
 ## Rules the sounds must keep
 
