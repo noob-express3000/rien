@@ -1,5 +1,9 @@
 """The Study library (knowledge/library.json): topics on biases, ego defences, perception and social behaviour, each with an
-evidence label. Shown in Study, and searched for the tutor's reference notes. Never used by the chat's persuasion engine.
+evidence label. Shown in Study, searched for the tutor's reference notes, and (via `search()`) read by the chat's writer too
+(engine_v2.py's `_playbook_for_writer`): up to 2 topics matched against what the person just said are folded in beside the
+psychology.json playbook picks, quietly, the same as the rest of the research (response-writer.md's "use them invisibly").
+This stopped being true the moment it was written (owner, 2026-11-25, PR library-and-quiz-fabrication) -- fixed here, since
+the comment above still said "never" after that landed.
 
 The search is plain word overlap: small, predictable, and with no model call.
 """
