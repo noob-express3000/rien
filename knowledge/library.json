@@ -23,6 +23,26 @@
       "sources": [{"title": "The psychology of sunk cost", "source": "Arkes, H. R., & Blumer, C. (1985). Organizational Behavior and Human Decision Processes, 35(1), 124-140"}]
     },
     {
+      "id": "loss_aversion", "group": "Cognitive biases", "title": "Loss aversion",
+      "aliases": ["loss aversion", "losses hurt more", "fear of losing", "prospect theory"],
+      "summary": "A loss feels worse than a gain of the same size feels good, so we will turn down fair bets and cling to what we have to avoid losing it. The core pattern is well replicated, but how large the effect is varies a lot between people and situations.",
+      "example": "You would not flip a coin to win 100 or lose 100, even though the odds are fair, because losing 100 stings more than winning 100 pleases.",
+      "exploited": "'Only 3 left', 'your free trial ends today' and 'you will lose your saved progress' all make the ask about avoiding a loss, which pushes harder than the same offer described as a gain.",
+      "spot": "Restate the choice as what you end up with either way, then ask whether you would want it if nothing were being taken away.",
+      "evidence": "mixed",
+      "sources": [{"title": "Prospect theory: An analysis of decision under risk", "source": "Kahneman, D., & Tversky, A. (1979). Econometrica, 47(2), 263-291"}, {"title": "Advances in prospect theory: Cumulative representation of uncertainty", "source": "Tversky, A., & Kahneman, D. (1992). Journal of Risk and Uncertainty, 5(4), 297-323"}, {"title": "The loss of loss aversion: Will it loom larger than its gain?", "source": "Gal, D., & Rucker, D. D. (2018). Journal of Consumer Psychology, 28(3), 497-516"}]
+    },
+    {
+      "id": "framing_effect", "group": "Cognitive biases", "title": "Framing effect",
+      "aliases": ["framing", "how it is worded", "glass half full", "90% survive vs 10% die", "spin"],
+      "summary": "The same facts lead to different choices depending on how they are worded, for example as lives saved or as deaths, or as 90% fat free or 10% fat. It differs from loss aversion, which is about why losses weigh more. Framing is about the wording that triggers it.",
+      "example": "A treatment described as 'saves 200 of 600 people' is preferred to one described as '400 of 600 people die', though they are the same outcome.",
+      "exploited": "A persuader picks the wording that favours their ask, such as 'save 20 pounds a month' versus 'stop wasting 20 pounds a month', and leaves the equivalent description out.",
+      "spot": "Re-say the claim in the opposite frame (gain as loss, percentage as count) and see whether your answer changes.",
+      "evidence": "strong",
+      "sources": [{"title": "The framing of decisions and the psychology of choice", "source": "Tversky, A., & Kahneman, D. (1981). Science, 211(4481), 453-458"}, {"title": "All frames are not created equal: A typology and critical analysis of framing effects", "source": "Levin, I. P., Schneider, S. L., & Gaeth, G. J. (1998). Organizational Behavior and Human Decision Processes, 76(2), 149-188"}]
+    },
+    {
       "id": "availability", "group": "Cognitive biases", "title": "Availability heuristic",
       "aliases": ["availability", "vivid", "what comes to mind", "news makes it seem common"],
       "summary": "We judge how likely or common something is by how easily examples come to mind, so vivid or recent events feel more frequent than they are.",
@@ -164,6 +184,36 @@
       "sources": [{"title": "Is there a universal positivity bias in attributions? A meta-analytic review", "source": "Mezulis, A. H., Abramson, L. Y., Hyde, J. S., & Hankin, B. L. (2004). Psychological Bulletin, 130(5), 711-747"}]
     },
     {
+      "id": "displacement", "group": "Ego defences and the self", "title": "Displacement",
+      "aliases": ["displacement", "taking it out on someone", "kick the dog", "scapegoating", "misdirected anger"],
+      "summary": "Directing a feeling, usually anger, at a safer target than the real source. Displaced aggression itself is well supported in experiments. Whether it works as a Freudian defence that discharges the feeling is less certain.",
+      "example": "After being criticised by a manager, you snap at your partner over something small when you get home.",
+      "exploited": "A persuader who knows you are angry at someone out of reach can point it at a convenient target, such as a rival, a group or a product, and call it justice.",
+      "spot": "When anger feels out of proportion to what is in front of you, ask who or what it was really about before you act on it.",
+      "evidence": "strong",
+      "sources": [{"title": "Displaced aggression is alive and well: A meta-analytic review", "source": "Marcus-Newhall, A., Pedersen, W. C., Carlson, M., & Miller, N. (2000). Journal of Personality and Social Psychology, 78(4), 670-689"}, {"title": "The Ego and the Mechanisms of Defence", "source": "Freud, A. (1936)."}]
+    },
+    {
+      "id": "sublimation", "group": "Ego defences and the self", "title": "Sublimation",
+      "aliases": ["sublimation", "channelling urges", "turning feelings into work", "creative outlet"],
+      "summary": "Turning an unacceptable impulse into something socially valued, such as art, sport or work. It is one of the classic defences but has little direct experimental testing, so treat it as a useful idea more than an established finding.",
+      "example": "Someone who is angry and restless goes for a hard run or writes music about it instead of lashing out.",
+      "exploited": "A persuader can offer a cause, a group or a project as the 'worthy' outlet for a strong feeling, so the feeling gets spent on their goals.",
+      "spot": "If a sudden burst of commitment follows an upsetting event, ask whether the cause is yours or just the nearest place to put the feeling.",
+      "evidence": "weak",
+      "sources": [{"title": "Sublimation, culture, and creativity", "source": "Kim, E., Zeppenfeld, V., & Cohen, D. (2013). Journal of Personality and Social Psychology, 105(4), 639-666"}, {"title": "Three Essays on the Theory of Sexuality", "source": "Freud, S. (1905)."}]
+    },
+    {
+      "id": "intellectualization", "group": "Ego defences and the self", "title": "Intellectualization",
+      "aliases": ["intellectualization", "intellectualisation", "overthinking feelings", "staying clinical", "detached analysis"],
+      "summary": "Handling a threatening or painful situation through facts, logic and jargon so the feeling is kept at a distance. It is a classic defence and is described in clinical work, with little direct lab evidence.",
+      "example": "After a frightening diagnosis, someone reads every paper on the condition and talks only about statistics, never about being afraid.",
+      "exploited": "A persuader can keep you in a detached, technical debate so you never stop to check how you feel about the decision, or can supply impressive-sounding detail that makes a weak case feel thorough.",
+      "spot": "Ask yourself what you feel about this, not just what you think of it, and say it aloud or write it down before you decide.",
+      "evidence": "weak",
+      "sources": [{"title": "The Ego and the Mechanisms of Defence", "source": "Freud, A. (1936)."}, {"title": "Adaptation to Life", "source": "Vaillant, G. E. (1977). Little, Brown"}, {"title": "Defense mechanisms in psychology today: Further processes for adaptation", "source": "Cramer, P. (2000). American Psychologist, 55(6), 637-646"}]
+    },
+    {
       "id": "ego_depletion", "group": "Ego defences and the self", "title": "Ego depletion",
       "aliases": ["ego depletion", "willpower runs out", "self control tank", "decision fatigue"],
       "summary": "The idea that self-control is a tank that empties as you use it. Large preregistered replications found little or no effect, so treat it as unproven.",
@@ -287,6 +337,16 @@
         {"title": "Interpersonal dynamics in a simulated prison", "source": "Haney, C., Banks, C., & Zimbardo, P. (1973). International Journal of Criminology and Penology, 1, 69-97"},
         {"title": "Debunking the Stanford Prison Experiment", "source": "Le Texier, T. (2019). American Psychologist, 74(7), 823-839"}
       ]
+    },
+    {
+      "id": "groupthink", "group": "Social behaviour", "title": "Groupthink",
+      "aliases": ["groupthink", "everyone agreed", "nobody disagreed", "yes-man", "echo chamber"],
+      "summary": "A cohesive group that wants harmony can stop testing its own plans, silence doubters and feel sure it is right. Janis built the idea from case studies of policy failures. Later tests found some of its conditions matter but not the full pattern.",
+      "example": "A team all likes its plan, the one person with doubts stays quiet, and everyone takes the silence as agreement.",
+      "exploited": "A persuader can use apparent group unity ('everyone here already agreed') to make dissent feel disloyal, or cut you off from people who would challenge the idea.",
+      "spot": "Name a devil's advocate, ask for objections one at a time before anyone states a view, and treat unanimous agreement as a reason to look harder.",
+      "evidence": "mixed",
+      "sources": [{"title": "Victims of Groupthink", "source": "Janis, I. L. (1972). Houghton Mifflin"}, {"title": "Alive and well after 25 years: A review of groupthink research", "source": "Esser, J. K. (1998). Organizational Behavior and Human Decision Processes, 73(2-3), 116-141"}]
     },
     {
       "id": "bystander", "group": "Social behaviour", "title": "The bystander effect",
