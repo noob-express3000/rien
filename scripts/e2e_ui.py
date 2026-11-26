@@ -34,6 +34,9 @@ from app.providers import FakeProvider  # noqa: E402
 from app.store import InMemoryStore, hash_code  # noqa: E402
 from playwright.sync_api import expect, sync_playwright  # noqa: E402
 
+sys.path.insert(0, str(ROOT / "scripts"))
+from palettes import load_themes  # noqa: E402  (the theme values come from frontend/src/themes.ts, the one place they live)
+
 SHOTS = ROOT / "docs" / "screenshots" / "e2e"  # generated, git-ignored; the curated os-*.png are kept by hand
 CHROMIUM = os.environ.get("CHROMIUM", "/inner_container/opt/playwright/chromium-1232/chrome-linux64/chrome")
 
@@ -216,33 +219,47 @@ def main() -> int:
             before = mute.inner_text()
             mute.click()
             expect(mute).not_to_have_text(before)
-            # the theme picker: a small popover over the button, one row per theme (owner, 2026-11-21: the old button "did nothing")
-            me = lambda: page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--me').trim()")  # noqa: E731
-            fog = me()
+            # the theme picker: a small popover over the button, one row per theme, scrollable (owner, 2026-11-21: the old button "did nothing")
+            themes = {th["name"]: th for th in load_themes()}
+            tokens = ("bg", "text", "dim", "me", "rien")
+            root_vars = lambda: page.evaluate(  # noqa: E731
+                "t => t.map(k => getComputedStyle(document.documentElement).getPropertyValue('--' + k).trim().toLowerCase())", list(tokens))
+            fog = root_vars()
+            assert fog == [themes["Fog"][k] for k in tokens], fog
             m.get_by_role("button", name="Colour theme").click()
             picker = m.get_by_role("dialog", name="Colour theme")
             expect(picker).to_be_visible()
             names = [x.strip() for x in picker.locator(".theme-row").all_inner_texts()]
-            assert names[:3] == ["Fog", "Sand", "Sage"] and len(names) >= 6, names
+            assert names == list(themes), names  # one row per theme, in themes.ts order
+            assert len(names) >= 12
             page.wait_for_timeout(400)  # let the popover finish rising
-            assert picker.locator(".theme-row").last.bounding_box()["y"] + 20 < page.locator(".menu-foot").bounding_box()["y"], "the picker overlaps the buttons"
+            picker.locator(".theme-row").last.scroll_into_view_if_needed()
+            box, foot = picker.bounding_box(), m.get_by_role("button", name="Colour theme").bounding_box()  # the buttons, not their padding
+            assert box["y"] >= 0 and box["y"] + box["height"] <= foot["y"] + 1, f"the picker overlaps the buttons or leaves the screen: {box}"
+            last = picker.locator(".theme-row").last.bounding_box()
+            lst = picker.locator(".fp-list").bounding_box()
+            assert lst["y"] - 1 <= last["y"] and last["y"] + last["height"] <= lst["y"] + lst["height"] + 1, "the last row is not scrolled into view"
+            chip = picker.locator(".theme-row", has_text="Midnight").locator(".swatch")  # a palette chip: the room with you and Rien in it
+            kids = chip.evaluate("e => [e, ...e.children].map(x => getComputedStyle(x).backgroundColor)")
+            hexrgb = lambda h: "rgb({}, {}, {})".format(*(int(h[i:i + 2], 16) for i in (1, 3, 5)))  # noqa: E731
+            assert kids == [hexrgb(themes["Midnight"][k]) for k in ("bg", "me", "rien")], kids
             page.screenshot(path=str(SHOTS / "2b-theme-picker.png"))
             picker.get_by_role("button", name="Sand").click()
             expect(picker).to_have_count(0)  # choosing closes it
-            assert me() == "#d4c4a6", me()
+            assert root_vars() == [themes["Sand"][k] for k in tokens], root_vars()
             expect(m.get_by_role("button", name="Colour theme")).to_contain_text("SAND")
-            rien_before = page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--rien')")
             page.keyboard.press("Escape")
             page.reload()
             dismiss_boot(page)
             expect(menu().locator(".menu-foot .mute").first).not_to_have_text(before)  # remembered
-            assert me() == "#d4c4a6", "the theme is remembered"
-            assert page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--rien')") == rien_before
+            assert root_vars() == [themes["Sand"][k] for k in tokens], "the theme is remembered, all five colours"
             m = menu()
             m.locator(".menu-foot .mute").first.click()
             m.get_by_role("button", name="Colour theme").click()
-            m.get_by_role("dialog", name="Colour theme").get_by_role("button", name="Fog").click()
-            assert me() == fog, "back to the default"
+            reopened = m.get_by_role("dialog", name="Colour theme")
+            assert reopened.locator(".theme-row.on").inner_text().strip() == "Sand"
+            reopened.get_by_role("button", name="Fog").click()
+            assert root_vars() == fog, "back to the default, all five"
             assert not page.evaluate("document.documentElement.getAttribute('style')"), "the default leaves nothing set"
             m.get_by_role("button", name="Colour theme").click()  # Esc closes the picker first, then the menu
             page.keyboard.press("Escape")
@@ -564,6 +581,60 @@ def main() -> int:
             toast.get_by_role("button", name="LATER").click()
             expect(toast).to_have_count(0)
             page.unroute("**/v1/**")
+
+            # --- the agreement and the intro are exempt from themes: under a non-default theme (one with a non-red Rien too) they
+            # still render in the default look. A fresh context has not agreed, so a load reaches the intro and then the agreement.
+            rgb = hexrgb
+
+            def sty(loc, prop):  # a computed style of the first match
+                return loc.first.evaluate(f"e => getComputedStyle(e).{prop}")
+
+            dflt = themes["Fog"]
+            for tname in ("Midnight", "Oxblood"):
+                th = themes[tname]
+                ex = browser.new_context(viewport={"width": 1000, "height": 900})
+                ex.add_init_script(f"localStorage.setItem('rien.theme', '{th['id']}')")
+                ep = ex.new_page()
+                ep.goto(base)
+                got = ep.evaluate("t => t.map(k => getComputedStyle(document.documentElement).getPropertyValue('--' + k).trim().toLowerCase())", list(tokens))
+                assert got == [th[k] for k in tokens], (tname, got)
+                assert ep.evaluate("getComputedStyle(document.body).backgroundColor") == rgb(th["bg"]), "the app itself is themed"
+                expect(ep.locator(".boot")).to_be_visible()
+                ep.keyboard.press("Space")
+                intro = ep.locator(".intro-screen")
+                try:
+                    intro.wait_for(timeout=3000)
+                except Exception:  # noqa: BLE001  (no intro video in this build: the agreement check below still runs)
+                    intro = None
+                if intro:
+                    assert sty(ep.locator(".intro-screen"), "backgroundColor") == rgb(dflt["bg"]), (tname, "intro background")
+                    assert sty(ep.locator(".intro-screen .skip"), "color") == rgb(dflt["text"]), (tname, "skip colour")
+                    ep.screenshot(path=str(SHOTS / f"2c-intro-{th['id']}.png"))
+                    intro.get_by_role("button", name="SKIP").click()
+                expect(ep.locator(".intro-screen")).to_have_count(0)
+                dlg = ep.get_by_role("dialog", name="User agreement")
+                expect(dlg).to_be_visible()
+                ep.keyboard.press("End")
+                expect(dlg.locator("#eula-ok")).to_be_visible()
+                ec = lambda sel, prop, d=dlg: sty(d.locator(sel), prop)  # noqa: E731
+                assert dlg.evaluate("e => getComputedStyle(e).backgroundColor") == rgb(dflt["bg"]), (tname, "agreement background")
+                assert ec(".eula-scroll h2", "color") == rgb(dflt["me"]) == "rgb(169, 188, 203)", (tname, "heading")
+                assert ec(".eula-scroll h3", "color") == rgb(dflt["me"]), (tname, "subheading")
+                assert ec(".eula-scroll p", "color") == rgb(dflt["text"]), (tname, "body text")
+                assert ec(".eula-scroll hr", "backgroundColor") == ep.evaluate(
+                    "t => { const d = document.createElement('div'); d.style.setProperty('background', t); document.body.append(d); "
+                    "const c = getComputedStyle(d).backgroundColor; d.remove(); return c }",
+                    f"color-mix(in srgb, {dflt['text']} 14%, {dflt['bg']})"), (tname, "rule line is a tint of the default five")
+                assert ec("#code", "backgroundColor") != rgb(th["bg"]) or th["bg"] == dflt["bg"], (tname, "code input")
+                dlg.locator("#eula-ok").check()
+                dlg.locator("#code").fill("wrong-code")
+                assert ec(".eula-end .primary", "backgroundColor") == rgb(dflt["me"]), (tname, "primary button")
+                assert ec(".eula-end .primary", "color") == rgb(dflt["bg"]), (tname, "primary button text")
+                dlg.get_by_role("button", name="I AGREE").click()
+                expect(dlg.locator(".eula-code .error")).to_contain_text("not valid")
+                assert ec(".eula-code .error", "color") == rgb(dflt["rien"]), (tname, "error colour is the default Rien")
+                ep.screenshot(path=str(SHOTS / f"2d-agreement-{th['id']}.png"))
+                ex.close()
 
             # --- every load gets the full boot screen now, no "seen it this session already" skip (owner, 2026-11-25:
             # the site never needs reloading, so a reload is a deliberate choice, read the same as switching the machine
