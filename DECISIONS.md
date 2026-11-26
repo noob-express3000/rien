@@ -460,6 +460,7 @@ in a browser.
     | plan model | recall | wrong concept | false fires on controls | notes |
     |---|---|---|---|---|
     | zai.glm-4.7 (deployed) | 75/75 | 0 | 0/60 | after one prompt tightening for groupthink; before it, 3/60 on one control ("the group ... debated it properly") |
+    | zai.glm-4.7, final prompt (3-word quote rule) | 72/72 (4 of 135 calls timed out) | 0 | 2/59 | both on the same groupthink control, so 0/60 above was luck; still under the harness's 5% gate (3.4%) |
     | moonshotai.kimi-k2.5 | 75/75 | 0 | 9/60 | fires on plain facts about groups, money and doctors |
     | openai.gpt-oss-120b | 44/75 | 2 | 2/60 | measured with the prompt before the tightening; weakest on groupthink (3/12) |
 
