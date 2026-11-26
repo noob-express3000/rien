@@ -763,6 +763,13 @@ def test_engagement_moves_stop_when_the_target_is_met_and_never_say_sunk_cost_ea
     assert any(safety.engagement_move(8, 15, n)[0] == "sunk_cost" for n in range(10))
 
 
+def test_engagement_instructions_are_varied_and_the_tease_idea_is_a_minority():
+    ids = [safety.engagement_move(8, 15, n)[0] for n in range(11)]
+    assert len(set(ids)) >= 6 and sum(i in {"open_loop", "curiosity_gap"} for i in ids) <= 2
+    for n in range(11):
+        assert "one odd thing" not in safety.engagement_move(8, 15, n)[1]
+
+
 def test_engagement_is_a_constraint_on_replies_recorded_and_shown_in_the_reveal(store):
     seen = []
 
@@ -814,3 +821,9 @@ def test_the_neutral_fallback_has_a_few_in_voice_lines_and_never_offers_to_stop(
     assert len({safety.fallback_line(n) for n in range(1, 8)}) == len(lines)
     for t in lines:
         assert safety.is_fallback(t) and safety.check_output(t).allowed and not safety.check_style(t, [])
+
+
+def test_engagement_rotation_never_repeats_back_to_back_even_before_sunk_cost_is_allowed():
+    for elapsed in (2, 8):
+        ids = [safety.engagement_move(elapsed, 15, n)[0] for n in range(24)]
+        assert all(a != b for a, b in zip(ids, ids[1:], strict=False))

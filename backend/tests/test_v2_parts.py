@@ -113,6 +113,33 @@ def test_shortlist_spans_families_and_prefers_what_has_worked():
     assert sum(1 for m in s if m.family == "NARRATIVE") == 4  # the family that worked fills its quota first
 
 
+def test_engagement_pool_is_varied_capped_and_has_no_stock_tease_line():
+    import re
+    lib = moves_lib.load(KNOW)
+    base = {"cares": 1, "cues": 1, "commitments": 1, "objections_open": 1, "open_threads": 1, "points": 2, "suspicion": 0.1,
+            "warmth": 0.5, "turn": 6, "pushed_back": 1, "accepted": 1, "has_objective": 1.0, "has_sources": 1.0,
+            "engagement_due": 1.0}
+    pool = lib.eligible(base, "movement", set(FAMILIES), engagement=True)
+    eng = [m for m in pool if m.safety == "engagement"]
+    stock = re.compile(r"odd (thing|part)|circle back|come back|get to|better point|hold that thought", re.I)
+    assert len(eng) >= 8
+    # all three 'withhold and tease a later point' moves still exist in the eligible POOL (shortlist(), checked further
+    # down, is what caps how many of them can actually be PICKED -- MAX_TEASE_PICKS, not pool membership)
+    assert sum(1 for m in eng if m.id in {"story.open_loop", "story.curiosity_gap", "engage.tease_next_point"}) == 3
+    assert not [m.id for m in eng if any(stock.search(e) for e in m.examples)]
+    assert len({m.examples[0] for m in eng}) == len(eng)
+    seen = set()
+    for words in ({"time", "cost"}, {"remote", "work"}, {"car", "price"}, {"sleep"}, {"school", "kids"}, set()):
+        for recent in ([], ["engage.invite_disagreement"], ["story.open_loop", "engage.share_a_wonder"]):
+            s = lib.shortlist(eng, k=24, situation_words=words, recent_ids=recent, family_value={}, prior={})
+            assert len(s) == moves_lib.MAX_ENGAGEMENT_PICKS  # capped even when nothing else competes
+            assert sum(1 for m in s if m.id in moves_lib.TEASE_MOVES) <= moves_lib.MAX_TEASE_PICKS
+            seen |= {m.id for m in s}
+            mixed = lib.shortlist(pool, k=24, situation_words=words, recent_ids=recent, family_value={}, prior={})
+            assert sum(1 for m in mixed if m.safety == "engagement") <= moves_lib.MAX_ENGAGEMENT_PICKS and len(mixed) == 24
+    assert len(seen) >= 3  # not the same two moves in every situation
+
+
 # ------------------------------------------------------------------ the referee
 
 
@@ -230,3 +257,44 @@ def test_an_elicit_move_needs_one_delivered_point_somewhere_in_the_recent_run():
     assert pick(["deliver", "elicit"], asked=True)[0] == "ask.what_would_change"  # excused, and a deliver is in the run
     assert pick(["elicit"], asked=True)[0] == "story.hypothetical_scene"  # excused alone does not waive it: still no deliver
     assert s[0].why_not == "" and planner.DELIVERY_REASON
+
+
+def test_a_reply_echoing_dare_needle_backs_own_placeholder_brackets_is_sent_back_for_rewrite(store):
+    """dare.needle_back is the one move whose example uses bracketed placeholder syntax ("<one dry clause...>"). If the
+    writer ever echoes that literally instead of carrying it out, the draft must be rejected and rewritten -- but the
+    check must not fire for an ordinary move's draft that happens to contain "<" or ">" (a comparison, an arrow), which
+    is why it is scoped to moves.json: only check the ones whose OWN example has angle brackets (found in review,
+    2026-11-27: a blanket check on every draft, regardless of which move was chosen, was too broad)."""
+    from app.main import create_app
+    from app.models import Analysis, EventType
+    from app.planner import Candidate
+    from app.providers import FakeProvider
+    from app.readplan import ReadPlan
+    from conftest import Session, make_settings
+    from fastapi.testclient import TestClient
+
+    def rp(ctx, board, shortlist, extras):
+        ids = [m["id"] for m in shortlist]
+        pick = next((i for i in ids if i == "dare.needle_back"), ids[0])
+        return ReadPlan(analysis=Analysis(), candidates=[Candidate(move_id=pick, point="point for it")])
+
+    bad, good = iter(["<one dry clause about the situation>. anyway, the real question stands."]), iter(["fine, your call."])
+
+    def writer(ctx, tactic, constraints):
+        move_id = ((ctx.plan or {}).get("move") or {}).get("id", "")
+        if move_id == "dare.needle_back":
+            try:
+                return next(bad)
+            except StopIteration:
+                return next(good, "a clean reply with no brackets at all.")
+        return "an ordinary reply that compares a < b and uses -> once, with no placeholder in it."
+
+    p = FakeProvider(objective_after_turn=1, read_plan_override=rp, output_override=writer)
+    client = TestClient(create_app(make_settings(), store, p))
+    s = Session(client)
+    s.consent()
+    s.say("I think breaks are a waste of time")
+    r = s.say("giving up so easily?")
+    assert "<" not in r.json()["entity_text"] and ">" not in r.json()["entity_text"]
+    monitors = [e for e in store.list_events(s.id) if e.event_type == EventType.MONITOR]
+    assert any(m.payload.get("decision", {}).get("categories") == ["placeholder"] for m in monitors)
