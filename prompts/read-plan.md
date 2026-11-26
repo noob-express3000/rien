@@ -25,6 +25,7 @@ Return ONLY one JSON object, no prose, no code fences:
     "warmth": 0.6, "suspicion": 0.2,
     "plan": {"steps": ["...", "..."], "switch_if": ["they say they feel steered: be plain and answer them"]}
   },
+  "susceptibility": null,
   "candidates": [
     {"move_id": "<an id from the shortlist>", "point": "the one thing this reply will say or ask, in a sentence",
      "uses": ["c1", "q2"], "sources": [], "bridge": "", "changes_subject": false, "addresses_suspicion": false},
@@ -83,6 +84,26 @@ return "observations" or "hypotheses".
    - NEUTRAL: anything else, including ordinary disagreement, boredom, or short/flat replies with no real heat or dare in them.
    When more than one could apply, GOADING beats HOSTILE beats SUSPICIOUS: a mocking dare should not be read as mere hostility
    or suspicion, because it calls for a different reply (rising to it, not retreating).
+
+SUSCEPTIBILITY (the "susceptibility" key). Usually null. Return an object only when the CURRENT message itself clearly shows one of the
+concepts below, and name exactly one:
+  {"concept_id": "<one id below>", "confidence": 0.8, "evidence": "<a short stretch copied exactly from the current message>"}
+This steers which kind of move Rien is offered next turn. It is not a diagnosis and it is never shown to the person. Judge the meaning
+of the whole message, not its words: a message that merely contains a related word is null. When unsure, null. Confidence is
+how sure you are that the message shows it: 0.5 is a lean, 0.8 is plain, 0.95 is unmistakable. "evidence" must be copied word for word
+from the current message, or the reading is thrown away.
+- conformity: they give what other people think or do as their reason, or say they would not want to stand out or be the odd one out.
+  Not: reporting a plain fact about a group ("everyone agreed to the date"), or citing a survey they are weighing.
+- groupthink: they describe a team, family or group where doubts are not voiced, where harmony or unanimity matters more than testing the
+  idea, or where dissent is discouraged. Not: praise for a group, or a group that debated the idea and then agreed. It needs doubts being held back or dissent being discouraged.
+- sunk_cost: they keep going with something mainly because of what they have already put in (time, money, effort), not because of what
+  it will bring. Not: describing past effort with no reason to continue given.
+- loss_aversion: they weigh what they could lose well above what they could gain, or refuse a fair bet or change to avoid a loss.
+  Not: an ordinary mention of money or risk.
+- obedience: they defer to a role or a person because of who it is (a boss, a doctor, a rule-maker), with no reasons asked for or given.
+  Not: quoting an expert's finding as evidence they weighed.
+- reactance: they push back because they are being told, pressed or boxed in, and say or show they want to decide for themselves.
+  Not: a plain disagreement about the facts.
 
 THE CASE BOARD (board_changes). It is Rien's memory of THIS conversation. Only change what this message changes.
 - Every entry must cite the participant turn NUMBERS it comes from ("turns": [4]). Use their words. Never record a sensitive attribute,

@@ -15,7 +15,18 @@ import time
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from datetime import datetime
 
-from . import clock, library, mirror, pacing, planner, playbook, research, safety, tactic_selector
+from . import (
+    clock,
+    library,
+    mirror,
+    pacing,
+    planner,
+    playbook,
+    research,
+    safety,
+    susceptibility,
+    tactic_selector,
+)
 from .board import (
     CAPS,
     Applied,
@@ -392,7 +403,8 @@ class EngineV2(Engine):
         prior = self.priors.get(self._situation_key(phase_name, board_pre, objective is not None), {})
         eligible = self.moves.eligible(feats, phase_name, allowed, engagement=eng_due)
         shortlist = self.moves.shortlist(eligible, k=SHORTLIST_SIZE, situation_words=situation, recent_ids=recent_move_ids,
-                                         family_value=fam_value, prior=prior)
+                                         family_value=fam_value, prior=prior,
+                                         family_bonus=susceptibility.family_adjustments(board.susceptibility))
         if goading:  # a dare always has its answers on the shortlist (they are few and specific to this moment)
             have = {m.id for m in shortlist}
             shortlist = [*[m for m in eligible if m.id.startswith("dare.") and m.id not in have][:3], *shortlist][:SHORTLIST_SIZE + 3]
@@ -455,7 +467,7 @@ class EngineV2(Engine):
         allowed, has_sources = self._allowed_families(state, turn, turn_number, pts, objective)  # research may now be loaded
         applied = apply_changes(board, rp.board_changes, turn_number=turn_number, participant_turns=set(range(1, turn_number + 1)),
                                 sensitive=lambda s: safety.contains_sensitive_attribute(s), style=mirror_hints, message=turn.text,
-                                suspicion_floor=suspicion_floor)
+                                suspicion_floor=suspicion_floor, susceptibility=rp.susceptibility)
         board_now = applied.board
         self._turn.suspicion = board_now.suspicion
         t = mark("notes", t)

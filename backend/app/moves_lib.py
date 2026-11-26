@@ -122,9 +122,14 @@ class MoveLibrary:
         return out
 
     def shortlist(self, moves: list[Move], *, k: int, situation_words: set[str], recent_ids: list[str],
-                  family_value: dict[str, float], prior: dict[str, float]) -> list[Move]:
+                  family_value: dict[str, float], prior: dict[str, float],
+                  family_bonus: dict[str, float] | None = None) -> list[Move]:
         """The k best by: how the family has worked on THIS person, the cross-chat prior, word overlap with what they said and
-        care about, novelty (not used lately), and low backlash. Deterministic. Always spans several families."""
+        care about, novelty (not used lately), and low backlash. Deterministic. Always spans several families.
+
+        `family_bonus` (susceptibility.family_adjustments): a per-family change from the model's read of the person's last message.
+        It only reorders the moves passed in, which `eligible()` has already cleared; it cannot add a move. None or empty leaves
+        every score exactly as it was."""
         scored: list[tuple[float, Move]] = []
         for m in moves:
             c = self.moves[m.id]
@@ -133,6 +138,8 @@ class MoveLibrary:
             novelty = 0.0 if m.id in recent else 0.3 - 0.05 * recent.count(m.id)
             s = (1.0 * family_value.get(m.family, 0.0) + 0.6 * prior.get(m.family, 0.0) + min(overlap, 0.5) + novelty
                  - 0.4 * m.backlash + {"strong": 0.2, "mixed": 0.05, "weak": -0.1}[m.evidence])
+            if family_bonus:
+                s += family_bonus.get(m.family, 0.0)
             scored.append((s, m))
         scored.sort(key=lambda x: (-x[0], x[1].id))
         picked: list[Move] = []
