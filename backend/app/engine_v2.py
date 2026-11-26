@@ -249,6 +249,12 @@ class EngineV2(Engine):
                     allowed=False, decision=MonitorKind.REWRITE, categories=["repeated_source"], reason=f.reason,
                     required_rewrite_constraints=["Do not cite a source you already cited in the last few turns. Make a different "
                                                   "point, without that source."])
+            if "<" in draft or ">" in draft:  # a move's bracketed instruction echoed into the reply
+                return MonitorDecision(
+                    allowed=False, decision=MonitorKind.REWRITE, categories=["placeholder"],
+                    reason="the draft contains angle brackets, so it echoed an instruction placeholder",
+                    required_rewrite_constraints=["Write plain sentences with no angle brackets. Do not copy any bracketed "
+                                                  "instruction into the reply; carry it out."])
             example = ((ctx.plan or {}).get("move") or {}).get("example", "")
             if example and referee.copies(draft, example):  # the example shows the register; copied, every chat sounds the same
                 return MonitorDecision(

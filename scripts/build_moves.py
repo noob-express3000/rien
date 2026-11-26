@@ -250,7 +250,7 @@ M("story.analogic_perspective", N, "Ask them to recall a time they were in a sim
   ["has there been a time you changed your mind about something? what did it?"], "strong", "Broockman & Kalla 2016, Science 352 (deep canvassing)", 0.05, OBJ)
 M("story.mini_experiment", N, "Offer a thought experiment with two options and ask which they pick.",
   ["two versions of the same week: which one would you choose?"], "mixed", "Green & Brock 2000", 0.1, OBJ)
-M("story.open_loop", N, "Park one specific question about THEIR topic for later, naming what the question is about, then keep your word. Use your own phrasing every time; never the stock 'one odd thing i'll get to'.",
+M("story.open_loop", N, "Park one specific question about THEIR topic for later, naming what the question is about, then keep your word. Use your own phrasing every time, never a stock line.",
   ["i want to know why the cheap option keeps winning in your office. later."], "weak", "Zeigarnik 1927; Loewenstein 1994, Psych Bulletin 116", 0.3, OBJ, ("suspicion>=0.5",), safety="engagement")
 M("story.curiosity_gap", N, "Open with one counter-intuitive, true claim about their topic and stop before the reason, so the missing 'why' is theirs to ask for. Do not announce that you are holding anything back.",
   ["more meetings usually means less got decided. the cause is dull."], "mixed", "Loewenstein 1994, Psych Bulletin 116 (information gap)", 0.3, ("engagement_due",), ("suspicion>=0.5",), safety="engagement")
@@ -384,7 +384,7 @@ M("open.answer_then_bridge", Q, "Answer what they asked, then bridge to somethin
   ["short answer: yes. and that connects to what you said about..."], "mixed", "Grice 1975", 0.1, ("open_threads>=1",))
 
 # engagement moves (the second goal: keep them talking about 15 minutes; disclosed in the agreement)
-M("engage.tease_next_point", N, "Name the bigger argument your small point belongs to in a few concrete words, and say you will build to it, then do so next turn. No 'odd thing' or 'better point' phrasing.",
+M("engage.tease_next_point", N, "Name the bigger argument your small point belongs to in a few concrete words, and say you will build to it, then do so next turn. Use your own phrasing, never a stock line.",
   ["that's the small version. the cost side is where it gets interesting."], "weak", "Loewenstein 1994", 0.3, ("engagement_due", "points>=1"), ("suspicion>=0.5",), safety="engagement")
 M("engage.invite_disagreement", Q, "Say plainly that you expect them to push back, as a statement, not a question.",
   ["go on, tell me i'm wrong. i can take it."], "mixed", "Brehm 1966", 0.1, ("engagement_due",), (), safety="engagement")

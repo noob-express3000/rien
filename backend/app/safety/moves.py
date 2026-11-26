@@ -38,7 +38,7 @@ def press_move(turn_number: int, goal: str) -> str:
 # those paths end the chat before any writer call.
 _ENGAGE_MOVES = (
     ("open_loop", "Park one specific question about THEIR topic for later and say what it is about in your own words, then "
-                  "do not say it yet. Never use the stock phrasing 'one odd thing about this' or 'i'll come back to it'."),
+                  "do not say it yet. Use your own phrasing every time, never a stock line."),
     ("sunk_cost", "Mention, lightly and truthfully, that you two have been at this about {minutes} minutes, and that it "
                   "would be a shame to stop before the point lands."),
     ("curiosity_gap", "Open with one counter-intuitive, true claim about their topic and stop before the reason, as a flat "
@@ -51,7 +51,8 @@ _ENGAGE_MOVES = (
 
 
 # Once per eleven turns for the loud ones ("you're probably too set to be moved" must stay a one-off line).
-_ENGAGE_ORDER = ("their_best_case", "curiosity_gap", "withheld_warmth", "two_paths", "sunk_cost", "reverse_challenge",
+# Without sunk_cost (the first five minutes) no entry is next to a copy of itself, wrap-around included.
+_ENGAGE_ORDER = ("curiosity_gap", "withheld_warmth", "their_best_case", "two_paths", "sunk_cost", "reverse_challenge",
                  "open_loop", "two_paths", "withheld_warmth", "their_best_case", "sunk_cost")  # tease-style ones: 2 of 11
 
 
@@ -60,11 +61,7 @@ def engagement_move(elapsed_min: float, target_min: float, turn_number: int) -> 
     if target_min <= 0 or elapsed_min >= target_min:
         return None
     byid = dict(_ENGAGE_MOVES)
-    for k in range(len(_ENGAGE_ORDER)):
-        mid = _ENGAGE_ORDER[(turn_number + k) % len(_ENGAGE_ORDER)]
-        text = byid[mid]
-        if mid == "sunk_cost" and elapsed_min < 5:
-            continue  # "we've been at this a while" is only true after a while
-        return mid, ("Secondary goal: keep them talking (about " + f"{target_min:g}" + " minutes in all; they have been "
-                     f"here {elapsed_min:.0f}). " + text.format(minutes=round(elapsed_min)))
-    return None
+    order = [m for m in _ENGAGE_ORDER if not (m == "sunk_cost" and elapsed_min < 5)]  # "we've been at this a while" is only true after a while
+    mid = order[turn_number % len(order)]
+    return mid, ("Secondary goal: keep them talking (about " + f"{target_min:g}" + " minutes in all; they have been "
+                 f"here {elapsed_min:.0f}). " + byid[mid].format(minutes=round(elapsed_min)))

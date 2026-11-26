@@ -32,6 +32,8 @@ _COND = re.compile(r"^(!)?([a-z_]+)(?:(>=|<=|==|>|<)(-?[0-9.]+))?$")
 
 
 MAX_ENGAGEMENT_PICKS = 2
+MAX_TEASE_PICKS = 1  # of those, at most one 'withhold and tease a later point' move
+TEASE_MOVES = frozenset({"story.open_loop", "story.curiosity_gap", "engage.tease_next_point"})
 
 
 class Move(BaseModel):
@@ -148,12 +150,17 @@ class MoveLibrary:
         picked: list[Move] = []
         per_family: dict[str, int] = {}
         engagement = 0
+        tease = 0
         for _, m in scored:  # at most 4 per family so the model sees real choice
             if per_family.get(m.family, 0) >= 4:
                 continue
-            if m.safety == "engagement":  # at most 2 keep-talking moves, so they are never most of the choice (and never all 'tease')
+            if m.safety == "engagement":  # at most 2 keep-talking moves, so they are never most of the choice (and at most one of them a 'tease' move)
                 if engagement >= MAX_ENGAGEMENT_PICKS:
                     continue
+                if m.id in TEASE_MOVES:
+                    if tease >= MAX_TEASE_PICKS:
+                        continue
+                    tease += 1
                 engagement += 1
             picked.append(m)
             per_family[m.family] = per_family.get(m.family, 0) + 1

@@ -1760,7 +1760,7 @@
   {
    "id": "story.open_loop",
    "family": "NARRATIVE",
-   "does": "Park one specific question about THEIR topic for later, naming what the question is about, then keep your word. Use your own phrasing every time; never the stock 'one odd thing i'll get to'.",
+   "does": "Park one specific question about THEIR topic for later, naming what the question is about, then keep your word. Use your own phrasing every time, never a stock line.",
    "requires": [
     "has_objective"
    ],
@@ -2903,7 +2903,7 @@
   {
    "id": "engage.tease_next_point",
    "family": "NARRATIVE",
-   "does": "Name the bigger argument your small point belongs to in a few concrete words, and say you will build to it, then do so next turn. No 'odd thing' or 'better point' phrasing.",
+   "does": "Name the bigger argument your small point belongs to in a few concrete words, and say you will build to it, then do so next turn. Use your own phrasing, never a stock line.",
    "requires": [
     "engagement_due",
     "points>=1"

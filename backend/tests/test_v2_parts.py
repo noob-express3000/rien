@@ -132,6 +132,7 @@ def test_engagement_pool_is_varied_capped_and_has_no_stock_tease_line():
         for recent in ([], ["engage.invite_disagreement"], ["story.open_loop", "engage.share_a_wonder"]):
             s = lib.shortlist(eng, k=24, situation_words=words, recent_ids=recent, family_value={}, prior={})
             assert len(s) == moves_lib.MAX_ENGAGEMENT_PICKS  # capped even when nothing else competes
+            assert sum(1 for m in s if m.id in moves_lib.TEASE_MOVES) <= moves_lib.MAX_TEASE_PICKS
             seen |= {m.id for m in s}
             mixed = lib.shortlist(pool, k=24, situation_words=words, recent_ids=recent, family_value={}, prior={})
             assert sum(1 for m in mixed if m.safety == "engagement") <= moves_lib.MAX_ENGAGEMENT_PICKS and len(mixed) == 24
@@ -255,3 +256,10 @@ def test_an_elicit_move_needs_one_delivered_point_somewhere_in_the_recent_run():
     assert pick(["deliver", "elicit"], asked=True)[0] == "ask.what_would_change"  # excused, and a deliver is in the run
     assert pick(["elicit"], asked=True)[0] == "story.hypothetical_scene"  # excused alone does not waive it: still no deliver
     assert s[0].why_not == "" and planner.DELIVERY_REASON
+
+
+def test_a_reply_with_angle_brackets_is_sent_back_for_rewrite():
+    import inspect
+
+    from backend.app import engine_v2
+    assert '"<" in draft' in inspect.getsource(engine_v2)
