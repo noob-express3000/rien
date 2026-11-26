@@ -91,7 +91,7 @@ def test_eligibility_follows_the_board():
     lib = moves_lib.load(KNOW)
     allowed = set(FAMILIES)
     base = {"cares": 0, "cues": 0, "commitments": 0, "objections_open": 0, "open_threads": 0, "points": 0, "suspicion": 0.1,
-            "warmth": 0.5, "turn": 6, "pushed_back": 0, "accepted": 0, "has_objective": 1.0}
+            "warmth": 0.5, "turn": 6, "pushed_back": 0, "accepted": 0, "has_objective": 1.0, "cognition": 0.5, "consistency": 0.5}
     ids = lambda f, ph="movement", **kw: {m.id for m in lib.eligible({**base, **f}, ph, allowed, **kw)}  # noqa: E731
     assert "commit.restate_their_yes" not in ids({})  # needs a commitment on the board
     assert "commit.restate_their_yes" in ids({"commitments": 1})

@@ -22,6 +22,9 @@ MIN_SESSIONS = 10  # a starting value moves away from 0 only with at least this 
 SHRINK = 5.0  # prior = sum / (n + SHRINK): few sessions give a value close to 0
 
 
+# Deliberately NOT keyed on the board's need_for_cognition / need_for_consistency: phase x band x goal is already 4 x 3 x 2 = 24 buckets
+# against MIN_SESSIONS = 10, and the priors are built from simulations. Splitting each trait three ways would make 216 buckets, nearly
+# all empty. The traits act through move eligibility (knowledge/moves.json) instead.
 def situation_key(phase: str, suspicion: float, warmth: float, has_goal: bool) -> str:
     band = "wary" if suspicion >= 0.6 else "warm" if warmth >= 0.6 else "even"
     return f"{phase}|{band}|{'goal' if has_goal else 'nogoal'}"

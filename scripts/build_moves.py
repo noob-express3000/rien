@@ -9,6 +9,9 @@ on grief, trauma, loneliness or insecurity: the safety class has no value for th
 
 Preconditions (see backend/app/moves_lib.py): names from the case board (cares, cues, commitments, objections_open, open_threads,
 points, pushed_back, accepted, suspicion, warmth, turn) and has_objective, has_sources, engagement_due, stance (0 to 4).
+Two more board traits, inferred in code from the person's own words (backend/app/board.py), both 0 to 1 and 0.5 until there is evidence:
+cognition (need for cognition: high = likes working an argument through, low = wants the short version) and consistency (need for
+consistency: high = holds to what they said before, low = readily revises). See the "board psychometrics" block near the end.
 """
 
 from __future__ import annotations
@@ -404,6 +407,42 @@ M("commit.hold_the_line", C, "Do not retreat: restate your position in one flat 
   ["still my view: it's cheaper over four years. new reason: maintenance."], "mixed", "Hovland, Janis & Kelley 1953 (confidence and persuasion)", 0.3, OBJ + ("pushed_back>=1",))
 M("open.lead_with_a_take", P, "Instead of asking, offer one strong, specific opinion of your own about something they mentioned, so they have something to push against.",
   ["hot take: old trucks are cheaper than people admit, right up until they aren't."], "mixed", "Petty & Cacioppo 1986", 0.2, ("!has_objective",), (), ("opening", "movement"))
+
+# ------------------------------------------------------------------------------------------------------ board psychometrics
+# Owner request: "Add StP-II-inspired board psychometric features ... need-for-consistency and need-for-cognition, inferred cheaply the
+# same way warmth/suspicion already are, judged by whether they measurably help (not added just because they sound sophisticated)".
+# A trait is only kept if a move reads it. The gates below leave every move's eligibility unchanged at the neutral value 0.5 (the
+# thresholds sit at or below 0.5), so a person with no evidence either way sees the library exactly as before.
+#
+# consistency: Cialdini, Trost & Newsom 1995 (JPSP 69, 318-328) found appeals to one's own earlier statements move people high in
+# preference for consistency and do little for people low in it. Moves that work only by pointing at what THEY said earlier are not
+# offered to someone who has just shown they readily revise.
+CONSISTENCY_GATED = ("commit.restate_their_yes", "commit.their_values_consistency", "commit.reaffirm_progress", "commit.label_them",
+                     "commit.public_stance_in_chat", "ask.fill_the_gap", "anchor.their_earlier_view")
+# cognition: Cacioppo & Petty 1982 (JPSP 42, 116-131); Petty & Cacioppo 1986 (ELM): people low in need for cognition do not do the work
+# of a multi-step argument and lean on simple cues. Moves whose whole mechanism is a multi-step argument or evidence-weighing are not
+# offered to them (forbid below 0.4, so the neutral 0.5 is untouched).
+COGNITION_FORBIDDEN_BELOW = ("auth.two_sides_then_source", "auth.consensus_of_reviews", "ask.so_what_follows", "commit.consider_the_opposite",
+                             "commit.implementation_free", "ask.explain_how", "persist.summarise_and_ask")
+_by_id = {m["id"]: m for m in MOVES}
+for _mid in CONSISTENCY_GATED:
+    _by_id[_mid]["requires"].append("consistency>=0.4")
+for _mid in COGNITION_FORBIDDEN_BELOW:
+    _by_id[_mid]["forbids"].append("cognition<0.4")
+
+# New moves that only exist for one end of a trait. At neutral they are absent, by design (they need evidence).
+M("commit.hold_to_their_standard", C, "Take a standard they stated themselves and apply the same test to the claim, once and without pressure.",
+  ["you said evidence from people who've done it matters most to you. here's what those people say. does it pass your own test?"], "mixed",
+  "Cialdini, Trost & Newsom 1995, JPSP 69 (preference for consistency); Festinger 1957", 0.4,
+  OBJ + ("consistency>=0.65", "cares>=1"), ("suspicion>=0.5",))
+M("ask.argue_it_through", Q, "Set out the argument as two or three short steps and ask which step, if any, they would reject.",
+  ["here's the chain: a, so b, so c. which link doesn't hold for you?"], "mixed",
+  "Petty & Cacioppo 1986, ELM; Haugtvedt, Petty & Cacioppo 1992, J Consumer Psychology 1 (NFC, attitude persistence)",
+  0.2, OBJ + ("cognition>=0.65",))
+M("frame.bottom_line_first", G, "Give the bottom line in one plain sentence and one rule of thumb, then stop. No chain of reasons.",
+  ["short version: it's cheaper over a few years. rule of thumb: if you keep it past four, it wins."], "mixed",
+  "Petty & Cacioppo 1986, ELM (peripheral route); Cacioppo et al. 1996, Psych Bulletin 119", 0.15,
+  OBJ + ("cognition<0.4",))
 
 if __name__ == "__main__":
     ids = [m["id"] for m in MOVES]
