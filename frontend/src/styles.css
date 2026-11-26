@@ -8,7 +8,7 @@
   --text: #ebe7e0;
   --dim: #9a9893;
   --me: #a9bccb;
-  --rien: #ef4a50;
+  --rien: #ef4c52;
 }
 /* themes are data (themes.ts): the picker sets --me on <html>; the default is the value above */
 
