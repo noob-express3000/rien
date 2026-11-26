@@ -188,6 +188,25 @@ Neutral and quiet, not a buzzer, not a harsh or negative-sounding alarm. Mono.
 - **The typing ticks (E1)** play on every third character at most, so they never become a buzz.
 - **Sound never carries information you cannot get otherwise.** Every sound pairs with something on screen.
 
-## When the files are ready
+## Status
 
-Send them over (or drop them in `frontend/public/sound/`) and I will wire them into `sound.ts` with the synth versions kept as the fallback, add them to the CSP-safe build, and check levels against the chat.
+The files are wired in. `frontend/src/sound.ts` loads them from `/sound/` after the first tap (Ogg Opus where the browser plays it,
+MP3 otherwise) and plays them through the same master volume and mute switch as before. The synthesised sounds stay as the fallback: if
+a file is missing or fails to decode, the synth plays (or nothing, for sounds that never had one). A one-shot never waits for a file.
+
+Shipped in `frontend/public/sound/` (each as `.ogg` and `.mp3`):
+
+- Effects (mono): `fx-tick`, `fx-reply`, `fx-flag`, `fx-exit`, `fx-reveal`, `fx-page`, `fx-click`, `fx-menu`, `fx-ask`, `fx-error`,
+  `fx-unlock`, `fx-right`, `fx-wrong`.
+- Beds (stereo, looped without a seam): `bed-boot` (on the agreement), `bed-chat`, `bed-chat-deep` (crossfaded in from turn 8),
+  `bed-reveal`.
+
+Not shipped: **`bed-study.ogg`** has no recording yet, so prompt B5 above is still outstanding. Until it exists, Study and Analyse
+are quiet (the reveal bed fades out when you go there). Dropping the raw take into `frontend/sound-src/` and adding it to `SOURCES`
+in `scripts/build_sound.py` is all it needs; then call `sound.bed("study")` from `study.ts` (add `"study"` to the `Bed` type).
+
+Because `bed-chat-deep` is used, the last page of the reveal says so: "The background sound got lower and closer as the chat went on."
+
+The raw ElevenLabs takes live in `frontend/sound-src/` (not served or built). The second boot take (`Old_CRT_television_w_#1`, 15 s)
+is unused. To regenerate the shipped files: `python scripts/build_sound.py` (needs ffmpeg on PATH, the `imageio-ffmpeg` package, or
+`FFMPEG=/path/to/ffmpeg`); `python scripts/build_sound.py --check` prints each file's length, peak, loudness and loop seam.

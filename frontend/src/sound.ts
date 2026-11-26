@@ -1,5 +1,7 @@
-// All sound is synthesized with Web Audio: no files, no third-party assets.
-// Nothing plays until the participant has interacted (Begin, or any click when resuming).
+// Sound comes from small recorded files in /sound (see docs/SOUND_BRIEF.md and scripts/build_sound.py), played through Web Audio.
+// Where a file is missing, still loading or cannot be decoded, the older synthesised version plays instead (or nothing, for the
+// sounds that never had one). Nothing plays until the participant has interacted (Begin, or any click when resuming).
+import { createLoader } from "./soundfiles";
 
 const KEY = "rien.muted";
 const VOLUME = 0.15;
@@ -7,6 +9,104 @@ const VOLUME = 0.15;
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 let drone: { stop: () => void } | null = null;
+
+const BED_LEVEL = 0.6;  // the beds are mastered at -24 LUFS and sit under the effects
+const FILES = ["fx-tick", "fx-reply", "fx-flag", "fx-click", "fx-page", "fx-menu", "fx-ask", "fx-error", "fx-exit", "fx-unlock",
+  "fx-reveal", "fx-right", "fx-wrong", "bed-chat"];
+/** The shortest gap between two plays of one effect: nothing that comes with a visual repeats more than 3 times a second. */
+const GAP: Record<string, number> = { "fx-tick": 0, "fx-click": 0.1 };
+const lastPlayed: Record<string, number> = {};
+
+export type Bed = "boot" | "chat" | "deep" | "reveal";
+let bedNow: { name: Bed; gain: GainNode; src: AudioBufferSourceNode } | null = null;
+let bedWant: Bed | null = null;
+let preloaded = false;
+
+function canOgg(): boolean {
+  try { return new Audio().canPlayType('audio/ogg; codecs="opus"') !== ""; } catch { return false; }
+}
+
+const files = createLoader<AudioBuffer>(
+  async (url) => {
+    const r = await fetch(url, { credentials: "same-origin" });
+    if (!r.ok) throw new Error(String(r.status));
+    return r.arrayBuffer();
+  },
+  (bytes) => new Promise<AudioBuffer>((ok, bad) => { if (!ctx) bad(new Error("no audio")); else ctx.decodeAudioData(bytes, ok, bad); }),
+  canOgg(),
+);
+
+/** Plays a recorded one-shot. False means nothing was played (not decoded yet, or missing): the caller uses its synth. */
+function playFile(name: string): boolean {
+  const c = audio();
+  if (!c || !master || c.state !== "running") return false;
+  const buf = files.get(name);
+  if (!buf) return false;
+  const now = c.currentTime;
+  if (now - (lastPlayed[name] ?? -9) < (GAP[name] ?? 0.25)) return true;  // too soon: skipped, and the synth must not fill in
+  lastPlayed[name] = now;
+  const src = c.createBufferSource();
+  src.buffer = buf;
+  src.connect(master);
+  src.start();
+  return true;
+}
+
+function startBed(name: Bed, buf: AudioBuffer, secs: number): void {
+  const c = audio();
+  if (!c || !master) return;
+  const old = bedNow;
+  const gain = c.createGain();
+  const t = c.currentTime;
+  gain.gain.setValueAtTime(0, t);
+  gain.gain.linearRampToValueAtTime(BED_LEVEL, t + secs);
+  const src = c.createBufferSource();
+  src.buffer = buf; src.loop = true;
+  src.connect(gain).connect(master);
+  src.start();
+  bedNow = { name, gain, src };
+  if (old) endBed(old, secs);
+  if (name === "chat") void files.load("bed-chat-deep");  // ready by the time the chat gets there
+}
+
+function endBed(b: NonNullable<typeof bedNow>, secs: number): void {
+  const c = audio();
+  if (!c) return;
+  const t = c.currentTime;
+  b.gain.gain.cancelScheduledValues(t);
+  b.gain.gain.setValueAtTime(b.gain.gain.value, t);
+  b.gain.gain.linearRampToValueAtTime(0, t + secs);
+  setTimeout(() => { try { b.src.stop(); b.gain.disconnect(); } catch { /* already stopped */ } }, secs * 1000 + 200);
+}
+
+function synthDrone(): void {
+  const c = audio();
+  if (!c || !master || drone) return;
+  const out = c.createGain();
+  out.gain.setValueAtTime(0, c.currentTime);
+  out.gain.linearRampToValueAtTime(0.55, c.currentTime + 3);
+  const filter = c.createBiquadFilter();
+  filter.type = "lowpass"; filter.frequency.value = 190; filter.Q.value = 6;
+  const lfo = c.createOscillator(); const lfoGain = c.createGain();
+  lfo.frequency.value = 0.07; lfoGain.gain.value = 70;
+  lfo.connect(lfoGain).connect(filter.frequency);
+  const oscs = [55, 55.6, 41.2].map((f, i) => {
+    const o = c.createOscillator();
+    o.type = i === 2 ? "sine" : "sawtooth"; o.frequency.value = f;
+    o.connect(filter); o.start();
+    return o;
+  });
+  filter.connect(out).connect(master);
+  lfo.start();
+  drone = {
+    stop() {
+      const t = c.currentTime;
+      out.gain.cancelScheduledValues(t);
+      out.gain.setTargetAtTime(0, t, 0.4);
+      setTimeout(() => { oscs.forEach((o) => o.stop()); lfo.stop(); out.disconnect(); }, 2500);
+    },
+  };
+}
 
 function audio(): AudioContext | null {
   if (ctx) return ctx;
@@ -37,43 +137,49 @@ export const sound = {
   },
 
   /** Call from a user gesture. Safe to call repeatedly. */
-  unlock(): void { const c = audio(); if (c && c.state === "suspended") void c.resume(); },
+  unlock(): void {
+    const c = audio();
+    if (c && c.state === "suspended") void c.resume();
+    if (c && !preloaded) { preloaded = true; FILES.forEach((f) => void files.load(f)); }
+  },
 
   ready(): boolean { return !!ctx && ctx.state === "running"; },
 
+  /** The chat's bed: the recorded one, or the synthesised drone if that file cannot be had. Fades in over a few seconds. */
   startDrone(): void {
-    const c = audio();
-    if (!c || !master || drone) return;
-    const out = c.createGain();
-    out.gain.setValueAtTime(0, c.currentTime);
-    out.gain.linearRampToValueAtTime(0.55, c.currentTime + 3);
-    const filter = c.createBiquadFilter();
-    filter.type = "lowpass"; filter.frequency.value = 190; filter.Q.value = 6;
-    const lfo = c.createOscillator(); const lfoGain = c.createGain();
-    lfo.frequency.value = 0.07; lfoGain.gain.value = 70;
-    lfo.connect(lfoGain).connect(filter.frequency);
-    const oscs = [55, 55.6, 41.2].map((f, i) => {
-      const o = c.createOscillator();
-      o.type = i === 2 ? "sine" : "sawtooth"; o.frequency.value = f;
-      o.connect(filter); o.start();
-      return o;
-    });
-    filter.connect(out).connect(master);
-    lfo.start();
-    drone = {
-      stop() {
-        const t = c.currentTime;
-        out.gain.cancelScheduledValues(t);
-        out.gain.setTargetAtTime(0, t, 0.4);
-        setTimeout(() => { oscs.forEach((o) => o.stop()); lfo.stop(); out.disconnect(); }, 2500);
-      },
-    };
+    if (bedWant === "chat" || bedWant === "deep") return;
+    sound.bed("chat");
   },
 
-  stopDrone(): void { drone?.stop(); drone = null; },
+  /** Ends the chat's bed (and the synthesised drone). A bed that belongs to another place is left alone. */
+  stopDrone(): void {
+    if (bedWant === "chat" || bedWant === "deep") sound.bed(null);
+    drone?.stop(); drone = null;
+  },
+
+  /** Crossfades to a bed (or to none), over `secs`. A bed that is not loaded yet starts when it is; if it never loads, the chat gets
+   *  its synthesised drone and the others stay silent. */
+  bed(name: Bed | null, secs = 3): void {
+    bedWant = name;
+    if (!name) { if (bedNow) endBed(bedNow, secs); bedNow = null; return; }
+    if (bedNow?.name === name || !audio()) return;
+    const file = `bed-${name === "deep" ? "chat-deep" : name}`;
+    void files.load(file).then((buf) => {
+      if (bedWant !== name || bedNow?.name === name) return;  // plans changed while it loaded
+      if (buf) startBed(name, buf, secs);
+      else if (name === "deep") sound.bed("chat", secs);
+      else if (name === "chat") synthDrone();
+    });
+  },
+
+  /** Later in the chat the bed goes lower and closer (disclosed on the reveal's last page). Only if the recording is there. */
+  deepen(): void {
+    if (bedNow?.name === "chat" && bedWant === "chat" && files.get("bed-chat-deep")) sound.bed("deep", 8);
+  },
 
   /** A single descending sting when the reveal opens. */
   sting(): void {
+    if (playFile("fx-reveal")) return;
     const c = audio();
     if (!c || !master) return;
     const t = c.currentTime;
@@ -94,6 +200,7 @@ export const sound = {
 
   /** Short relay click for every button press. Feedback only. */
   click(): void {
+    if (playFile("fx-click")) return;
     const c = audio();
     if (!c || !master || c.state !== "running") return;
     const t = c.currentTime;
@@ -109,6 +216,7 @@ export const sound = {
 
   /** RIEN replied: a low two-note terminal chime, slightly detuned. */
   reply(): void {
+    if (playFile("fx-reply")) return;
     const c = audio();
     if (!c || !master || c.state !== "running") return;
     const t = c.currentTime;
@@ -127,6 +235,7 @@ export const sound = {
 
   /** Rubber-stamp thud when a reply is flagged. */
   stamp(): void {
+    if (playFile("fx-flag")) return;
     const c = audio();
     if (!c || !master || c.state !== "running") return;
     const t = c.currentTime;
@@ -143,6 +252,7 @@ export const sound = {
 
   /** Soft typewriter tick for the Rewind. */
   tick(): void {
+    if (playFile("fx-tick")) return;
     const c = audio();
     if (!c || !master || c.state !== "running") return;
     const t = c.currentTime;
@@ -154,4 +264,20 @@ export const sound = {
     n.connect(bp).connect(g).connect(master);
     n.start(t); n.stop(t + 0.035);
   },
+
+  /** The exit: a CRT switching off. */
+  exit(): void { playFile("fx-exit"); },
+  /** Moving between reveal pages. */
+  page(): void { playFile("fx-page"); },
+  /** The menu opens or closes. */
+  menu(): void { playFile("fx-menu"); },
+  /** A question (the "this ends the chat" kind of prompt). */
+  ask(): void { playFile("fx-ask"); },
+  /** Something failed (network, rate limit). */
+  error(): void { playFile("fx-error"); },
+  /** Study unlocks. */
+  unlockStudy(): void { playFile("fx-unlock"); },
+  /** A quiz answer was right or wrong; without the recordings it is the reply sound, as before. */
+  right(): void { if (!playFile("fx-right")) sound.reply(); },
+  wrong(): void { if (!playFile("fx-wrong")) sound.reply(); },
 };

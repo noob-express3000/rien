@@ -339,6 +339,7 @@ function pages(s: Saved, r: Reveal, refresh: () => void): Page[] {
       el("button", { class: "ghost", type: "button", onclick: async () => {
         await downloadCard({ caught: v("caught"), used: v("used"), turns: r.session.turn_count, shift });
       } }, "Download my result card")),
+    el("p", { class: "k" }, "The background sound got lower and closer as the chat went on."),
     finePrint(r),
   ] });
   return out;
@@ -349,6 +350,7 @@ export function renderReveal(s: Saved, r: Reveal, first: boolean): void {
   setSession(s, r.session.status);
   at("reveal");
   sound.stopDrone();
+  sound.bed("reveal", 4);
   if (first) { sound.sting(); pageIndex = 0; }
   const note = el("p", { class: "error", role: "alert" });
   let list: Page[] = [];
@@ -369,7 +371,11 @@ export function renderReveal(s: Saved, r: Reveal, first: boolean): void {
   const dots = el("div", { class: "dots", role: "tablist", "aria-label": "Sections" });
   const count = el("span", { class: "page-n", "aria-live": "polite" });
   const show = (n: number, focus = true) => {
+    const before = pageIndex;
     pageIndex = Math.max(0, Math.min(list.length - 1, n));
+    if (focus && pageIndex !== before) {  // a move the reader made (not a rebuild after a correction)
+      if (pageIndex === list.length - 1) sound.unlockStudy(); else sound.page();
+    }
     const p = list[pageIndex];
     title.textContent = p.title;
     intro.textContent = p.intro ?? "";

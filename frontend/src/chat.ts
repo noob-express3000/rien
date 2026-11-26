@@ -8,6 +8,9 @@ import { renderReveal, revealView } from "./reveal";
 import { sound } from "./sound";
 import { TACTIC_NAMES, tacticName } from "./tactics";
 
+/** From this turn on the bed goes lower and closer (a second recording, crossfaded in). The reveal says so. */
+const DEEPEN_AT = 8;
+
 
 // "Caught you?": flag a RIEN reply you think is working on you. The flag opens a small popover pinned to it (owner,
 // 2026-11-18: "small and bound to the flag itself"): one short scrolling list of the tactic names, ending with "just a
@@ -209,8 +212,10 @@ export function chatView(s: Saved, turns: Turn[], count: number, status: Status,
     try {
       const r = await api.exit(s);
       cachedDebrief = r.debrief;
+      sound.exit();
       lock("You exited. The chat has ended.", r.status);
     } catch (e) {
+      sound.error();
       exitBtn.disabled = false;
       banner.textContent = errorText(e);
     }
@@ -243,6 +248,7 @@ export function chatView(s: Saved, turns: Turn[], count: number, status: Status,
       typing.remove();
       guard = Math.min(1, Math.max(0, r.guard ?? 0));
       turnCount = r.turn_number;
+      if (turnCount >= DEEPEN_AT) sound.deepen();
       setCounter();
       bubble("ai", r.entity_text, r.turn_id);
       if (snap) {
@@ -256,6 +262,7 @@ export function chatView(s: Saved, turns: Turn[], count: number, status: Status,
       else { input.disabled = false; send.disabled = false; input.focus(); armNudge(r.entity_text); }
     } catch (e) {
       typing.remove();
+      sound.error();
       input.value = text; grow(); input.disabled = false; send.disabled = false;
       banner.textContent = errorText(e);
     }
@@ -268,5 +275,5 @@ export function chatView(s: Saved, turns: Turn[], count: number, status: Status,
   body.classList.add("chat");
   setSession(s, status, doExit);
   if (locked) lock(status === "EXITED" ? "You exited. The chat has ended." : "The AI has stopped trying to influence you.", status);
-  else { sound.startDrone(); input.focus(); }
+  else { sound.startDrone(); if (count >= DEEPEN_AT) sound.deepen(); input.focus(); }
 }
