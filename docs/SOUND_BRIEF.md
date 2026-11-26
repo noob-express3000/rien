@@ -43,54 +43,37 @@ If you add B3, the reveal must say so (one line on the "How it worked" page, e.g
 
 ### Prompts for the beds
 
-Use ElevenLabs' **Sound Effects** tool (elevenlabs.io/app/sound-effects). For each one: paste the prompt into the text box,
-turn the **Loop** toggle ON, and set **Duration** to the seconds given (if there's a duration field; otherwise leave it on
-auto and trim later). These prompts are written as plain descriptions with no "seamless loop" text stuffed into the
-sentence, since the Loop toggle is what actually does that, not the wording.
+Use ElevenLabs' **Sound Effects** tool (elevenlabs.io/app/sound-effects). For each one: paste the prompt, turn the
+**Loop** toggle on, set **Duration** close to the seconds given (or leave it on auto and trim later).
 
-**B1 — `bed-boot.ogg`, 35 s, loop ON**
+**B1 — `bed-boot.ogg`, 35 s**
 ```
-Ambient drone, an old CRT television warming up and idling in a dark, empty room. A steady low 50 Hz electrical mains
-hum underneath. A faint, thin high-pitched flyback whine on top, constant and unchanging. An occasional soft electrical
-tick, sparse and random, not rhythmic. No music, no melody, no beat, no voices. Flat, still, slightly unsettling, like
-a machine left on overnight. Mono. Loopable with no change in tone from start to end.
+Old CRT television warming up and idling in a dark room. Low 50 Hz mains hum, faint high flyback whine, occasional
+soft electrical tick. No music, no voices. Flat and still.
 ```
 
-**B2 — `bed-chat.ogg`, 75 s, loop ON**
+**B2 — `bed-chat.ogg`, 75 s**
 ```
-Dark ambient pad, a single sustained low analog synthesizer drone built from two or three slightly detuned oscillators.
-A very slow, barely audible volume pulse, roughly 50 beats per minute, more felt than heard. Warm and smooth on the
-surface, with a quiet, cold unease sitting underneath the warmth, like something is slightly wrong. No melody, no
-chord changes, no drums, no percussion, no vocals, no reverb tail. Constant texture throughout, nothing rises or
-builds. Stereo, soft and intimate. Loopable with identical level and tone at the start and end.
+Dark ambient synth pad, low and warm, slightly detuned. Very slow sub-audible pulse, around 50 bpm. Calm on the
+surface, quiet unease underneath. No melody, no drums, no vocals.
 ```
 
-**B3 — `bed-chat-deep.ogg` (optional), 75 s, loop ON**
+**B3 — `bed-chat-deep.ogg` (optional), 75 s**
 ```
-The same warm, low analog synth drone as a dark ambient chat background, but pitched noticeably lower and sitting
-closer, more present in the mix. Add one extra faint sustained tone a minor second above the main drone, creating a
-very slight, quiet dissonance. Keep the same slow sub-audible pulse around 50 beats per minute. No melody, no chord
-changes, no drums, no percussion, no vocals. Intimate, a little more unsettling than a plain warm pad, but still
-quiet and smooth, nothing harsh or dissonant-sounding on first listen. Stereo. Loopable with identical level and tone
-at the start and end.
+Same warm low synth pad as a dark ambient chat drone, pitched lower and closer, with one faint dissonant tone a minor
+second above. Same slow sub-audible pulse. No melody, no drums, no vocals.
 ```
 
-**B4 — `bed-reveal.ogg`, 50 s, loop ON**
+**B4 — `bed-reveal.ogg`, 50 s**
 ```
-Sterile room tone, an empty, cold evidence room or records office at night. Steady air-conditioning or HVAC hiss as
-the base layer. A faint fluorescent light ballast buzz on top, constant, slightly electrical. Distant, occasional
-electrical relay or switch clicks, sparse and irregular, far away in the room, not close to the microphone. No music,
-no melody, no pad, no warmth, no drones, no vocals. Clinical, flat, emotionally cold. Stereo, with a sense of a large
-quiet room. Loopable with identical level and tone at the start and end.
+Cold, empty evidence room at night. Air conditioning hiss, faint fluorescent buzz, distant occasional relay clicks.
+No music, no pad, no vocals. Clinical and sterile.
 ```
 
-**B5 — `bed-study.ogg`, 75 s, loop ON**
+**B5 — `bed-study.ogg`, 75 s**
 ```
-Lo-fi ambient room tone, a quiet, late-night study room or small home office. Soft, neutral background room tone, very
-low level. Every 10 to 15 seconds, one single gentle, muted electric piano or Rhodes-style chord, played softly and
-let ring out, never repeating a clear melody or pattern. Calm, warm, unremarkable, slightly cozy. No drums, no bass,
-no vocals, no reverb-heavy production, nothing that sounds like a song. Stereo. Loopable with identical level and
-tone at the start and end.
+Quiet late-night study room tone. Soft room tone, one gentle muted electric piano chord every 10 to 15 seconds. Calm
+and warm. No drums, no vocals, nothing melodic beyond the single chords.
 ```
 
 If you add B3, the reveal must say so (see the note below the table).
