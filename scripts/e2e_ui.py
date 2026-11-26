@@ -602,15 +602,11 @@ def main() -> int:
                 expect(ep.locator(".boot")).to_be_visible()
                 ep.keyboard.press("Space")
                 intro = ep.locator(".intro-screen")
-                try:
-                    intro.wait_for(timeout=3000)
-                except Exception:  # noqa: BLE001  (no intro video in this build: the agreement check below still runs)
-                    intro = None
-                if intro:
-                    assert sty(ep.locator(".intro-screen"), "backgroundColor") == rgb(dflt["bg"]), (tname, "intro background")
-                    assert sty(ep.locator(".intro-screen .skip"), "color") == rgb(dflt["text"]), (tname, "skip colour")
-                    ep.screenshot(path=str(SHOTS / f"2c-intro-{th['id']}.png"))
-                    intro.get_by_role("button", name="SKIP").click()
+                intro.wait_for(timeout=5000)  # must appear: a missing intro is a failure, not a skip
+                assert sty(ep.locator(".intro-screen"), "backgroundColor") == rgb(dflt["bg"]), (tname, "intro background")
+                assert sty(ep.locator(".intro-screen .skip"), "color") == rgb(dflt["text"]), (tname, "skip colour")
+                ep.screenshot(path=str(SHOTS / f"2c-intro-{th['id']}.png"))
+                intro.get_by_role("button", name="SKIP").click()
                 expect(ep.locator(".intro-screen")).to_have_count(0)
                 dlg = ep.get_by_role("dialog", name="User agreement")
                 expect(dlg).to_be_visible()
@@ -626,6 +622,15 @@ def main() -> int:
                     "const c = getComputedStyle(d).backgroundColor; d.remove(); return c }",
                     f"color-mix(in srgb, {dflt['text']} 14%, {dflt['bg']})"), (tname, "rule line is a tint of the default five")
                 assert ec("#code", "backgroundColor") != rgb(th["bg"]) or th["bg"] == dflt["bg"], (tname, "code input")
+                # a toast on <body> over the agreement (the stale-version notice) is in the default look too, not the theme's
+                ep.evaluate("window.dispatchEvent(new CustomEvent('rien:stale', {detail: 'x'}))")
+                expect(ep.locator(".toast")).to_be_visible()
+                assert sty(ep.locator(".toast"), "backgroundColor") == ep.evaluate(
+                    "t => { const d = document.createElement('div'); d.style.setProperty('background', t); document.body.append(d); "
+                    "const c = getComputedStyle(d).backgroundColor; d.remove(); return c }",
+                    f"color-mix(in srgb, {dflt['rien']} 16%, {dflt['bg']})"), (tname, "toast over the agreement is default-look")
+                assert sty(ep.locator(".toast span"), "color") == rgb(dflt["text"]), (tname, "toast text")
+                ep.locator(".toast").get_by_role("button", name="LATER").click()
                 dlg.locator("#eula-ok").check()
                 dlg.locator("#code").fill("wrong-code")
                 assert ec(".eula-end .primary", "backgroundColor") == rgb(dflt["me"]), (tname, "primary button")

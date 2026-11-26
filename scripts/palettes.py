@@ -179,6 +179,9 @@ def compute_rien(bg: str, text: str, dim: str, me: str) -> str:
     For each candidate hue (RIEN_HUES order) that keeps clear of me's hue (50 degrees, when me is coloured) and of a tinted
     bg's hue (40 degrees), find the lightness nearest RIEN_L0 (darker first on ties: Rien is dark and aggressive) at which
     every Rien contrast pair passes, then require CIELAB distance >= 35 from me and >= 30 from text and dim."""
+    # The saturation cutoffs (0.15 me, 0.25 room) are a cliff: a room at 0.24 (Rose) skips the room-hue rule. That is safe, not a
+    # gap: below the cutoff the room is near-neutral, and a candidate near its hue is still held by the contrast pairs and the
+    # CIELAB distance gates below (test_theme.py checks every shipped theme against all of them).
     me_h, me_s, _ = _hsl(me)
     bg_h, bg_s, _ = _hsl(bg)
     steps = int(1 / RIEN_STEP)

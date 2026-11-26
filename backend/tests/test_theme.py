@@ -153,7 +153,7 @@ def test_compute_rien_over_a_grid_of_me_hues_satisfies_every_constraint_or_raise
     try:
         rien = compute_rien(bg, text, dim, me)
     except ValueError:
-        return
+        pytest.skip("no Rien fits this me hue")  # a skip, not a pass; the test below counts how many hues succeed
     t = with_mixes({"bg": bg, "text": text, "dim": dim, "me": me, "rien": rien})
     for fg, back, need, what in PAIRS_E:
         if "rien" in (fg, back) or "rien_bg" in (fg, back):  # the pairs between the other colours are the palette's, not Rien's
@@ -162,6 +162,21 @@ def test_compute_rien_over_a_grid_of_me_hues_satisfies_every_constraint_or_raise
     assert delta_e76(rien, me) >= 35 and delta_e76(rien, text) >= 30 and delta_e76(rien, dim) >= 30
     assert hue_gap(_hsl(rien)[0], hue) >= 49  # 50 degrees, less hex rounding
     assert any(hue_gap(_hsl(rien)[0], h) < 1 for h in RIEN_HUES)
+
+
+def test_compute_rien_succeeds_for_most_me_hues():
+    import colorsys
+
+    ok = 0
+    for hue in range(0, 360, 30):
+        r, g, b = colorsys.hls_to_rgb(hue / 360, 0.78, 0.55)
+        me = "#" + "".join(f"{round(c * 255):02x}" for c in (r, g, b))
+        try:
+            compute_rien("#0c0c0d", "#ebe7e0", "#9a9893", me)
+            ok += 1
+        except ValueError:
+            pass
+    assert ok >= 10, ok  # of 12; a function that always raised would pass the grid test above vacuously
 
 
 def test_the_picker_sets_exactly_the_five_tokens_and_a_swatch_background():
@@ -214,14 +229,29 @@ def test_the_exempt_screens_set_their_own_text_colour(screen):
 
 def test_every_colour_the_exempt_screens_use_goes_through_a_variable():
     """The scoped redeclaration only covers colours that are var(--...). A raw hex or named colour would be unthemed but also
-    unreviewed; allow only var(), black shade, transparent and currentColor."""
-    for sel in (".eula-", ".intro-screen"):
-        for rule in re.finditer(r"(?m)^(" + re.escape(sel) + r"[^{]*)\{([^}]*)\}", CSS):
-            for decl in rule.group(2).split(";"):
-                prop, _, val = decl.partition(":")
-                if prop.strip() in ("color", "background", "background-color", "border-color", "box-shadow", "outline-color", "border"):
-                    assert not HEX.search(val) or val.strip() in ("#000", "#000000"), (rule.group(1), decl)
-                    assert not re.search(r"(?<![\w-])(red|blue|green|white|gray|grey)\b", val), (rule.group(1), decl)
+    unreviewed; allow only var(), black shade, transparent and currentColor. Every rule is parsed (comments stripped, comma
+    groups and nested at-rules included) and any rule whose selector mentions an exempt screen is checked, in any property."""
+    css = re.sub(r"/\*.*?\*/", "", CSS, flags=re.S)
+    checked = 0
+    for rule in re.finditer(r"([^{}]+)\{([^{}]*)\}", css):
+        selector, body = rule.group(1).strip(), rule.group(2)
+        if not re.search(r"\.eula-|\.intro-screen", selector) or selector.startswith(":root,"):  # the redeclaration itself
+            continue
+        checked += 1
+        for decl in body.split(";"):
+            prop, _, val = decl.partition(":")
+            if prop.strip().startswith("--"):
+                continue
+            assert not (HEX.search(val) and val.strip() not in ("#000", "#000000")), (selector, decl)
+            assert not re.search(r"(?<![\w-])(red|blue|green|white|gray|grey|yellow|orange|purple|pink)\b", val), (selector, decl)
+    assert checked >= 20, checked  # the parser really saw the exempt screens' rules
+
+
+def test_popups_over_the_exempt_screens_get_the_default_look():
+    """Toasts and overlays are appended to <body>, outside the two screens; while a screen is up they redeclare the defaults too."""
+    css = re.sub(r"/\*.*?\*/", "", CSS, flags=re.S)
+    sel = "body:has(.eula-screen, .intro-screen) > :is(.toast, .overlay)"
+    assert css.count(sel + " {") == 3  # five colours, tints, and the text colour
 
 
 def test_motion_is_opt_in_and_no_fast_flashing():
