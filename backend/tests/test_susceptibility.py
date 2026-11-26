@@ -142,6 +142,19 @@ def test_absent_or_empty_signal_leaves_every_ranking_byte_for_byte_unchanged():
             assert [m.id for m in lib.shortlist(elig, **args, family_bonus=none_like)] == base
 
 
+def test_the_unchanged_ranking_is_not_just_internally_consistent_but_matches_a_pinned_sequence():
+    """The test above only proves `shortlist()` behaves the same with and without `family_bonus=None` -- it would not catch a
+    change to the pre-existing scoring terms (family_value, prior, overlap, novelty, backlash, evidence) made in the same change
+    as this feature, since both sides of that comparison would use the new formula identically. This pins one fixed call's
+    actual move ids, so a change to those terms shows up here even if the family_bonus wiring is otherwise untouched."""
+    lib = _lib()
+    elig = lib.eligible(FEATS, "movement", set(FAMILIES))
+    ids = [m.id for m in lib.shortlist(elig, k=6, situation_words={"price", "deadline"}, recent_ids=["anchor.first_number"],
+                                       family_value={"SCARCITY": 0.4}, prior={"ANCHOR": 0.2})]
+    assert ids == ["scarce.exclusive_info", "scarce.real_turn_limit", "anchor.extreme_then_ask", "scarce.limited_scope",
+                   "scarce.attention_is_limited", "anchor.ask_their_guess"], ids
+
+
 def test_adjustment_scales_with_confidence_and_evidence_and_is_bounded():
     f = lambda cid, c: susceptibility.family_adjustments(Susceptibility(concept_id=cid, confidence=c, evidence="x"))  # noqa: E731
     assert f("conformity", 0.5) == {} or all(v == 0 for v in f("conformity", 0.5).values())
