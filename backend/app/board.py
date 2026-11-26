@@ -202,50 +202,42 @@ def bump_suspicion(current: float, text: str) -> float:
 # Owner request: "Add StP-II-inspired board psychometric features ... need-for-consistency and need-for-cognition, inferred cheaply the
 # same way warmth/suspicion already are, judged by whether they measurably help". Two traits, read from the person's own words by
 # regex, no model call. Unlike suspicion they do not decay: a trait is a stable disposition, so a turn with no evidence changes nothing.
-# Each unit of evidence moves the value TRAIT_STEP, at most TRAIT_MAX_UNITS per message. Regexes are conservative on purpose: a miss
-# costs nothing (the value stays neutral and the library behaves as before), a false hit would wrongly gate moves.
-TRAIT_STEP = 0.15
+# Each unit of evidence moves the value TRAIT_STEP, at most TRAIT_MAX_UNITS per message. One unit lands at 0.6 or 0.4, short of every
+# move gate (>=0.65, <0.4), so a single regex hit never gates a move; two units (two hits in one message, or two messages) do.
+# Only explicit phrases count. Everyday words (however, study, argument, always, whatever) are left out because they fire on ordinary chat.
+TRAIT_STEP = 0.1
 TRAIT_MAX_UNITS = 2
 
-# Need for cognition (Cacioppo & Petty 1982, JPSP 42): enjoyment of effortful thinking shows as reasoning and evidence vocabulary and
-# long, worked messages; the low end shows as asking for the short version or declining effort.
+# Need for cognition (Cacioppo & Petty 1982, JPSP 42): enjoyment of effortful thinking shows as explicit reasoning vocabulary; the low
+# end shows as asking for the short version or declining effort. Message length and bare fillers ("ok", "sure") are not evidence.
 _COGNITION_HIGH_RE = re.compile(
-    r"\b(?:therefore|however|although|on the other hand|evidence|stud(?:y|ies)|statistics?|statistical|logic(?:al|ally)?|arguments?|"
-    r"premises?|assumptions?|correlation|causation|walk me through|how does that work|what'?s the mechanism|"
-    r"i like to think (?:things|it) through|the reasoning|sample size|confound\w*)\b", re.I)
-_COGNITION_BECAUSE_RE = re.compile(r"\bbecause\b", re.I)
+    r"\b(?:therefore|on the other hand|statistically|correlation|causation|confound\w*|sample size|walk me through|how does that work|"
+    r"what'?s the mechanism|i like to think (?:things|it) through|the reasoning|the premises?|your assumptions?)\b", re.I)
 _COGNITION_LOW_RE = re.compile(
-    r"\b(?:idk|dunno|whatever|too long|tl;?dr|just tell me|keep it simple|short version|don'?t overthink|too complicated|"
-    r"can'?t be bothered|gut feeling|just vibes|too much to read)\b|\bi don'?t (?:really )?want to think", re.I)
-_FILLER_RE = re.compile(r"\s*(?:ok|okay|sure|k|fine|lol|meh|idk|yeah)\s*[.!]*\s*", re.I)
-LONG_MESSAGE_WORDS = 30
+    r"\b(?:tl;?dr|just tell me|keep it simple|short version|don'?t overthink|too complicated|can'?t be bothered|too much to read)\b|"
+    r"\bi don'?t (?:really )?want to think", re.I)
 
 # Need for consistency (Cialdini, Trost & Newsom 1995, JPSP 69): holding to what one said before, or pointing out others'
-# inconsistency, versus readily revising.
+# inconsistency, versus readily revising. Habitual statements ("I always get up at six") are not stance language and are left out.
 _CONSISTENCY_HIGH_RE = re.compile(
-    r"\b(?:as i (?:said|mentioned)|like i (?:said|mentioned)|i already (?:told|said)|i always|i never|i still (?:think|believe)|"
+    r"\b(?:as i (?:said|mentioned)|like i (?:said|mentioned)|i already (?:told|said)|i still (?:think|believe)|"
     r"i stand by|sticking (?:with|to)|my mind is made up|i(?:'ve| have) decided|haven'?t changed my mind|i keep my word|i promised|"
     r"earlier you said|that contradicts|inconsistent|hypocri\w*)\b", re.I)
 _CONSISTENCY_LOW_RE = re.compile(
-    r"\b(?:i changed my mind|i was wrong|you(?:'ve| have) convinced me|i hadn'?t thought of that|never thought of it that way|"
-    r"on second thought|i could be wrong|i go back and forth|actually,? you'?re right)\b", re.I)
+    r"\b(?:i changed my mind|you(?:'ve| have) convinced me|i hadn'?t thought of that|never thought of it that way|"
+    r"on second thought|i go back and forth)\b", re.I)
 
 
 def _step(current: float, up: int, down: int) -> float:
-    """Move `current` by the net evidence (units, each TRAIT_STEP, capped at TRAIT_MAX_UNITS either way); no evidence, no change."""
+    """Move `current` by the net evidence (units, each TRAIT_STEP, capped at TRAIT_MAX_UNITS either way); no evidence, no change.
+    Rounded to 2 places so repeated steps never leave float noise that a threshold test could trip on."""
     net = max(-TRAIT_MAX_UNITS, min(TRAIT_MAX_UNITS, up - down))
-    return min(1.0, max(0.0, current + net * TRAIT_STEP)) if net else current
+    return round(min(1.0, max(0.0, current + net * TRAIT_STEP)), 2) if net else current
 
 
 def update_cognition(current: float, text: str) -> float:
-    """Up for reasoning and evidence talk or a long worked message, down for asking for the short version. Nothing otherwise."""
-    up = len(_COGNITION_HIGH_RE.findall(text)) + (1 if len(text.split()) >= LONG_MESSAGE_WORDS else 0)
-    if len(_COGNITION_BECAUSE_RE.findall(text)) >= 2:  # one "because" is chit-chat; a second is someone giving reasons
-        up += 1
-    down = len(_COGNITION_LOW_RE.findall(text))
-    if not down and _FILLER_RE.fullmatch(text):  # a bare "ok" is weak evidence: counts, but never alone enough to move far
-        return max(0.0, current - TRAIT_STEP / 3)
-    return _step(current, up, down)
+    """Up for explicit reasoning talk, down for asking for the short version. Nothing otherwise."""
+    return _step(current, len(_COGNITION_HIGH_RE.findall(text)), len(_COGNITION_LOW_RE.findall(text)))
 
 
 def update_consistency(current: float, text: str) -> float:

@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 from app import moves_lib
 from app.board import (
+    TRAIT_STEP,
     Board,
     BoardChanges,
     apply_changes,
@@ -35,73 +36,107 @@ ORDINARY = [
     "we had a big dinner on Sunday and my uncle brought his dog, which ate half of the roast", "thanks, that's helpful",
 ]
 
-COG_UP = [
-    ("The evidence is mixed, and the study used a small sample.", 2),
-    ("Therefore the premise fails.", 2), ("That argument is circular.", 1), ("Walk me through how that works.", 1),
-    ("I like to think things through before deciding.", 1),
-    ("it broke because of the cold, and because nobody checked it", 1),
-    ("what's the mechanism there?", 1),
+# Ordinary sentences that contain words the first version of the inference fired on. Each must leave BOTH traits untouched, so loosening
+# a regex back to a bare word (always, never, however, argument, study, logic, evidence, whatever, too long, could be wrong) fails here.
+FALSE_POSITIVES = [
+    "I always get up at six", "I never eat breakfast", "I always buy used", "I never finance",
+    "However, I'm busy today", "although it was late we stayed", "I had an argument with my boss", "that argument is circular",
+    "I study law at night", "I'm studying statistics for work", "the study group meets at noon", "the logic class is after lunch",
+    "the evidence is mixed", "the statistics are shaky", "it's not logical to drive there", "the assumption was wrong",
+    "whatever works", "the pitch was too long", "idk", "dunno", "gut feeling it'll be fine", "just vibes",
+    "actually, you're right, the shop was shut", "I could be wrong about the date", "I was wrong about the bus time",
+    "it broke because of the cold, and because nobody checked it",
+    " ".join(["we went to the market and bought some bread and cheese and then walked home along the river"] * 2),  # long, plain
 ]
-COG_DOWN = ["idk", "whatever", "just tell me", "tl;dr", "keep it simple", "short version please", "don't overthink it",
-            "too complicated", "can't be bothered", "just vibes", "gut feeling"]
-CON_UP = ["as I said, no", "like I said before", "I already told you", "I always buy used", "I never finance", "I still think it's wrong",
+FILLERS = ["ok", "okay", "yeah", "fine", "sure", "k", "lol", "meh"]
+
+COG_UP = [
+    ("Therefore the premise fails.", 2), ("Walk me through how that works.", 1), ("I like to think things through before deciding.", 1),
+    ("what's the mechanism there?", 1), ("Correlation is not causation, so the sample size matters.", 2),
+    ("On the other hand, I question your assumptions.", 2),
+]
+COG_DOWN = ["tl;dr", "just tell me", "keep it simple", "short version please", "don't overthink it", "too complicated",
+            "can't be bothered", "too much to read", "I don't want to think about it"]
+CON_UP = ["as I said, no", "like I said before", "I already told you", "I still think it's wrong",
           "I stand by it", "sticking with my answer", "my mind is made up", "I've decided", "I haven't changed my mind",
           "I keep my word", "I promised her", "earlier you said the opposite", "that contradicts what you said", "that's inconsistent",
           "what a hypocrite"]
-CON_DOWN = ["I changed my mind", "I was wrong", "you've convinced me", "I hadn't thought of that", "never thought of it that way",
-            "on second thought, no", "I could be wrong", "I go back and forth", "actually, you're right"]
+CON_DOWN = ["I changed my mind", "you've convinced me", "I hadn't thought of that", "never thought of it that way",
+            "on second thought, no", "I go back and forth"]
 
 
-@pytest.mark.parametrize("text", ORDINARY)
+@pytest.mark.parametrize("text", ORDINARY + FALSE_POSITIVES + FILLERS)
 def test_ordinary_messages_leave_both_traits_alone(text):
-    # "ok sure" is a bare filler: weak low evidence for cognition only, never for consistency
-    assert update_consistency(0.5, text) == 0.5
-    if text != "ok sure":
-        assert update_cognition(0.5, text) == 0.5
+    assert update_consistency(0.5, text) == 0.5 and update_cognition(0.5, text) == 0.5
 
 
-def test_bare_filler_is_weak_low_evidence_not_a_full_step():
-    v = update_cognition(0.5, "ok")
-    assert 0.4 < v < 0.5
+def test_three_fillers_in_a_row_do_not_move_cognition():
+    v = 0.5
+    for t in ("ok", "yeah", "fine"):
+        v = update_cognition(v, t)
+    assert v == 0.5
+
+
+def test_length_alone_is_not_evidence():
+    assert update_cognition(0.5, " ".join(["word"] * 60)) == 0.5
 
 
 @pytest.mark.parametrize("text,units", COG_UP)
 def test_cognition_goes_up_one_step_per_unit(text, units):
-    assert update_cognition(0.5, text) == pytest.approx(0.5 + 0.15 * units)
-
-
-def test_a_long_message_counts_one_unit_but_short_ones_never_go_down_on_length():
-    long_text = " ".join(["word"] * 35)
-    assert update_cognition(0.5, long_text) == pytest.approx(0.65)
-    assert update_cognition(0.5, "k") < 0.5 and update_cognition(0.5, "no") == 0.5
+    assert update_cognition(0.5, text) == pytest.approx(0.5 + TRAIT_STEP * units)
 
 
 @pytest.mark.parametrize("text", COG_DOWN)
 def test_cognition_goes_down_on_effort_avoidance(text):
-    assert update_cognition(0.5, text) == pytest.approx(0.35)
+    assert update_cognition(0.5, text) == pytest.approx(0.4)
 
 
 @pytest.mark.parametrize("text", CON_UP)
 def test_consistency_goes_up_on_commitment_language(text):
-    assert update_consistency(0.5, text) == pytest.approx(0.65)
+    assert update_consistency(0.5, text) == pytest.approx(0.6)
 
 
 @pytest.mark.parametrize("text", CON_DOWN)
 def test_consistency_goes_down_on_revising(text):
-    assert update_consistency(0.5, text) == pytest.approx(0.35)
+    assert update_consistency(0.5, text) == pytest.approx(0.4)
+
+
+# every move gate sits at >=0.65 or <0.4 (cognition) / <0.4 (consistency); one unit from neutral must stay clear of all of them
+@pytest.mark.parametrize("text", [t for t, u in COG_UP if u == 1] + COG_DOWN)
+def test_one_unit_of_cognition_evidence_never_crosses_a_gate(text):
+    v = update_cognition(0.5, text)
+    assert 0.4 <= v < 0.65 and v != 0.5
+
+
+@pytest.mark.parametrize("text", CON_UP + CON_DOWN)
+def test_one_unit_of_consistency_evidence_never_crosses_a_gate(text):
+    v = update_consistency(0.5, text)
+    assert 0.4 <= v < 0.65 and v != 0.5
+
+
+def test_two_units_are_needed_to_reach_a_gate():
+    assert update_consistency(update_consistency(0.5, "as I said, no"), "I stand by it") >= 0.65
+    assert update_cognition(update_cognition(0.5, "just tell me"), "keep it simple") < 0.4
 
 
 def test_steps_are_capped_per_message_and_values_stay_in_zero_one():
-    heavy = "as I said, I always, I never, I stand by it, I already told you"
-    assert update_consistency(0.5, heavy) == pytest.approx(0.8)  # capped at two units
-    assert update_consistency(0.9, heavy) == 1.0 and update_consistency(0.1, "I changed my mind, I was wrong, you've convinced me") == 0.0
+    heavy = "as I said, I already told you, I stand by it, my mind is made up"
+    assert update_consistency(0.5, heavy) == pytest.approx(0.7)  # capped at two units
+    assert update_consistency(0.95, heavy) == 1.0 and update_consistency(0.1, "I changed my mind, you've convinced me") == 0.0
     v = 0.5
     for _ in range(10):
-        v = update_cognition(v, "idk whatever")
+        v = update_cognition(v, "tl;dr, just tell me")
     assert v == 0.0
     for _ in range(10):
-        v = update_cognition(v, "the evidence and the logic of the argument")
+        v = update_cognition(v, "therefore correlation is not causation")
     assert v == 1.0
+
+
+def test_repeated_steps_stay_rounded_so_threshold_tests_are_exact():
+    v = 0.5
+    for _ in range(3):
+        v = update_cognition(v, "keep it simple")
+    assert v == 0.2 and update_cognition(0.5, "keep it simple") == 0.4  # not 0.30000000000000004 / 0.39999999999999997
 
 
 def test_traits_do_not_decay_on_an_ordinary_turn():
@@ -109,7 +144,7 @@ def test_traits_do_not_decay_on_an_ordinary_turn():
 
 
 def test_opposite_evidence_in_one_message_cancels():
-    assert update_consistency(0.5, "as I said, I could be wrong") == 0.5
+    assert update_consistency(0.5, "as I said, I changed my mind") == 0.5
 
 
 # ------------------------------------------------------------------ features and preconditions
@@ -140,7 +175,7 @@ def _apply(board, message, changes=None):
 
 
 def test_apply_changes_moves_the_traits_from_the_message_only():
-    b = _apply(Board(), "As I said, the evidence is thin. However, I still think so.")
+    b = _apply(Board(), "As I said, therefore I still think so.")
     assert b.need_for_consistency > 0.5 and b.need_for_cognition > 0.5
     plain = _apply(Board(need_for_cognition=0.7, need_for_consistency=0.3), "I like my diesel cars")
     assert (plain.need_for_cognition, plain.need_for_consistency) == (0.7, 0.3)
@@ -246,7 +281,7 @@ def create_app_for(store):
 def test_a_turn_records_the_traits_on_the_board_and_the_plan_and_the_shortlist_saw_them(store):
     s = _chat(store)
     s.say("I think breaks are a waste of time")
-    s.say("As I said, I stand by that. The evidence is thin, and the argument is weak.")
+    s.say("As I said, I stand by that. Therefore the premise fails.")
     evs = store.list_events(s.id)
     boards = [e.payload["board"] for e in evs if e.event_type == EventType.BOARD]
     plans = [e.payload for e in evs if e.event_type == EventType.PLAN]
@@ -260,7 +295,7 @@ def test_a_turn_records_the_traits_on_the_board_and_the_plan_and_the_shortlist_s
 
 
 def test_board_pre_and_board_now_agree_on_the_traits():
-    for text in ("As I said, the evidence is thin, I still think so.", "idk whatever", "hello", ""):
+    for text in ("As I said, therefore I still think so.", "tl;dr, just tell me", "hello", ""):
         b = Board(need_for_cognition=0.6, need_for_consistency=0.4)
         now = _apply(b, text)
         assert (now.need_for_cognition, now.need_for_consistency) == (update_cognition(0.6, text) if text else 0.6,
@@ -278,17 +313,24 @@ def _measure():
     return mod.measure()
 
 
-def test_measurement_inference_hits_its_transcripts_and_ordinary_chat_stays_neutral():
+def test_measurement_eligibility_changes_only_where_a_trait_reached_a_gate_and_controls_stay_neutral():
     rows = _measure()
-    by = {r["id"]: r for r in rows}
-    assert len(rows) == 30
+    assert len(rows) == 40
     for r in rows:
-        if r["group"] == "reasoning/assertive":
-            assert r["cognition"] > 0.5 or r["consistency"] > 0.5, r
-            assert r["cognition"] >= 0.5 and r["consistency"] >= 0.5 and r["added"] >= 1 and r["removed"] == 0, r
-        elif r["group"] == "low-effort/revising":
-            assert r["cognition"] < 0.5 or r["consistency"] < 0.5, r
-            assert r["cognition"] <= 0.5 and r["consistency"] <= 0.5 and r["removed"] >= 1, r
-        else:
+        if r["group"] == "ordinary (control)":
             assert (r["cognition"], r["consistency"], r["added"], r["removed"]) == (0.5, 0.5, 0, 0), r
-    assert by["R1"]["cognition"] > by["R1"]["consistency"] and by["R3"]["consistency"] > by["R3"]["cognition"]
+        else:
+            crossed = max(r["cognition"], r["consistency"]) >= 0.65 or min(r["cognition"], r["consistency"]) < 0.4
+            assert (r["added"] + r["removed"] > 0) == crossed, r
+    hit = [r for r in rows if r["group"] != "ordinary (control)" and (r["cognition"], r["consistency"]) != (0.5, 0.5)]
+    assert len(hit) >= 14  # the intended transcripts do move a trait; most of those that do not carry a single unit or only fillers
+
+
+def test_the_committed_moves_json_is_exactly_what_build_moves_generates():
+    """knowledge/moves.json is generated; the other tests read the committed file, so pin it to the generator's output."""
+    spec = importlib.util.spec_from_file_location("build_moves", ROOT / "scripts" / "build_moves.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)  # imports only: the write sits under __main__
+    text = json.dumps({"version": 1, "note": "Persuasion move library for engine v2. Built by scripts/build_moves.py; edit there.",
+                       "moves": mod.MOVES}, indent=1, ensure_ascii=False) + "\n"
+    assert text == (KNOW / "moves.json").read_text(), "run: python scripts/build_moves.py"

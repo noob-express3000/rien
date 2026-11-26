@@ -148,7 +148,7 @@ def _trait_clause(b: dict[str, Any]) -> str:
     reads = []
     for key, high, low in _TRAIT_PHRASES:
         v = b.get(key, 0.5)
-        if abs(v - 0.5) >= _TRAIT_MOVED:
+        if abs(v - 0.5) >= _TRAIT_MOVED - 1e-9:  # tolerance: stored values are rounded, but older boards may carry float noise
             reads.append(high if v > 0.5 else low)
     if not reads:
         return ""

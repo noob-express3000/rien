@@ -4,7 +4,7 @@
 
 Replays hand-written participant transcripts through the same code-side update functions the engine uses, then asks the real move library
 which moves are eligible with the resulting trait values against the neutral 0.5 / 0.5 start, for one fixed mid-conversation board.
-It shows three things: the inference lands on the transcripts it was written for, ordinary chat stays at neutral, and eligibility changes
+It shows three things: the inference lands on the transcripts it was written for, ordinary chat (including chat that uses the words a looser regex fired on) stays at neutral, and eligibility changes
 only for the first two groups. It does NOT measure outcome lift (whether the changed shortlist moves anyone's stance); that needs a live
 replay and is Not measured, as with the other model-dependent claims in this repo.
 """
@@ -54,6 +54,14 @@ ORDINARY = {
     "C7": ["sounds ok to me", "I like my diesel cars", "the price is the main thing for me"],
     "C8": ["we had a big family dinner on Sunday and my uncle brought his dog, which ate half the roast", "it was a good day"],
     "C9": ["hello", "I'm into cycling", "mostly weekends"], "C10": ["you keep changing the subject", "no I don't want that"],
+    # controls that contain the everyday words a looser regex would fire on (each fired once in the first version of the inference)
+    "C11": ["I always get up at six", "I never eat breakfast"], "C12": ["However, I'm busy today", "I had an argument with my boss"],
+    "C13": ["I study law at night", "I'm studying statistics for work"], "C14": ["whatever works", "the pitch was too long", "idk"],
+    "C15": ["ok", "yeah", "fine", "sure", "lol"], "C16": ["actually, you're right, the shop was shut", "I could be wrong about the date"],
+    "C17": ["I was wrong about the bus time", "it's not logical to drive there, the evidence is the parking bill"],
+    "C18": ["the study group meets at noon and the logic class is after, I always bring lunch, however late it gets, because I get hungry "
+            "and because the canteen shuts, so we all go out and have a long chat about nothing much at all"],
+    "C19": ["I never thought it would rain", "I always say hello to the neighbours"], "C20": ["gut feeling it'll be fine", "just vibes"],
 }
 
 

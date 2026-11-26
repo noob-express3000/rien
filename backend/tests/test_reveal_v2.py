@@ -109,7 +109,7 @@ def test_neutral_traits_add_nothing_to_the_board_text(store):
 
 
 def test_moved_traits_add_a_plain_clause_and_the_raw_values(store):
-    texts = ["Because the evidence is mixed, however, I want the argument and the data before I accept the premise.",
+    texts = ["Therefore I question the premise. Walk me through how that works.",
              "As I said, I still think breaks are a waste of time. I stand by it."]
     _, r = _reveal(store, texts=texts)
     last = _board_claims(r)[-1]

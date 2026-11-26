@@ -390,7 +390,7 @@ Then `apply_changes`:
    `bump_suspicion`'s own -0.05 default.
 5. **Need for cognition and need for consistency** (`need_for_cognition`, `need_for_consistency`, both 0 to 1,
    start 0.5) are set only by code: `update_cognition` / `update_consistency` count regex evidence in the latest
-   participant message and move the value by 0.15 per unit (at most 2 units), toward high or low. No evidence means
+   participant message and move the value by 0.1 per unit (at most 2 units, rounded to 2 places; one unit stays short of every move gate), toward high or low. No evidence means
    no change (a trait does not decay). `engine_v2` computes them on `board_pre` as well, so shortlist eligibility
    sees the current message. They appear in `Board.features()` as `cognition` and `consistency`, in move
    preconditions and in the `PLAN` event; they are not in `BoardChanges`, the read-plan prompt or the writer prompt.
