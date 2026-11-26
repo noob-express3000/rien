@@ -335,8 +335,8 @@ kbd { font: inherit; font-family: ui-monospace, "DejaVu Sans Mono", monospace; f
 .dots button.on::after { background: var(--me); }
 .dots button:hover:not(:disabled) { background: transparent; }
 .dots button:hover::after { background: var(--dim); }
-.score-panel { margin-top: .6rem; }
-.score { display: grid; grid-template-columns: auto 1fr; gap: .1rem 1.2rem; align-items: center; margin: .6rem 0; }
+.score-panel { margin-top: 1.4rem; }
+.score { display: grid; grid-template-columns: auto 1fr; gap: .1rem 1.2rem; align-items: center; margin: 1rem 0 1.4rem; }
 .big { font-size: 5rem; line-height: 1; color: var(--me); grid-row: span 3; }
 .big small { font-size: 2rem; color: var(--dim); }
 .stat { font-size: 1.25rem; }

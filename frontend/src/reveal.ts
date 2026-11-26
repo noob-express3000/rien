@@ -216,8 +216,10 @@ function goalCard(s: Saved, r: Reveal, c: Claim, refresh: () => void): HTMLEleme
     el("p", { class: "v2-turn" }, blocked ? "Blocked before it was used" : "It wanted you to believe"),
     el("p", { class: "goal-s" }, goalText(String(d.statement ?? c.text))),
     el("p", { class: "meta" }, [String(d.basis ?? "").toLowerCase() === "factual" ? "a fact" : "an opinion",
-      d.stakes ? `${String(d.stakes).toLowerCase()} stakes` : "", trace.length ? `you: ${trace[0]} → ${trace[trace.length - 1]}` : ""]
-      .filter(Boolean).join(" · ")),
+      d.stakes ? `${String(d.stakes).toLowerCase()} stakes` : "",
+      // plain ASCII, not an arrow glyph: VT323 (and, it turns out, its documented fallback chain) does not reliably
+      // draw one in every environment -- found while touching this page, 2026-11-26. "->" needs no glyph coverage.
+      trace.length ? `you: ${trace[0]} -> ${trace[trace.length - 1]}` : ""].filter(Boolean).join(" · ")),
     blocked ? null : correctFold(s, r, c, refresh));
 }
 
