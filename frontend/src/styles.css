@@ -7,7 +7,15 @@
    themselves, which shadows the theme inherited from <html>, so they always render in the default look. A toast or overlay appended
    to <body> while either screen is up (stale-version notice, safety net, F1 help) gets the same, so nothing themed sits above them.
    backend/tests/test_theme.py checks these exact tokens and their contrast, every theme included. */
-:root, .eula-screen, .intro-screen, body:has(.eula-screen, .intro-screen) > :is(.toast, .overlay) {
+:root, .eula-screen, .intro-screen {
+  --bg: #0c0c0d;
+  --text: #ebe7e0;
+  --dim: #9a9893;
+  --me: #a9bccb;
+  --rien: #ef4c52;
+}
+/* separate rule on purpose: an engine without :has() drops this one and keeps the palette above */
+body:has(.eula-screen, .intro-screen) > :is(.toast, .overlay) {
   --bg: #0c0c0d;
   --text: #ebe7e0;
   --dim: #9a9893;
@@ -19,7 +27,15 @@
 body:has(.eula-screen, .intro-screen) > :is(.toast, .overlay) { color: var(--text); }  /* the colour would inherit the themed body text */
 
 /* the tints (not colours of their own); resolved on each element that declares them, so the exempt screens recompute from their own five */
-:root, .eula-screen, .intro-screen, body:has(.eula-screen, .intro-screen) > :is(.toast, .overlay) {
+:root, .eula-screen, .intro-screen {
+  --surface: color-mix(in srgb, var(--text) 5%, var(--bg));
+  --surface-2: color-mix(in srgb, var(--text) 9%, var(--bg));
+  --line: color-mix(in srgb, var(--text) 14%, var(--bg));
+  --me-bg: color-mix(in srgb, var(--me) 18%, var(--bg));
+  --rien-bg: color-mix(in srgb, var(--rien) 16%, var(--bg));
+  --rien-line: color-mix(in srgb, var(--rien) 40%, var(--bg));
+}
+body:has(.eula-screen, .intro-screen) > :is(.toast, .overlay) {
   --surface: color-mix(in srgb, var(--text) 5%, var(--bg));
   --surface-2: color-mix(in srgb, var(--text) 9%, var(--bg));
   --line: color-mix(in srgb, var(--text) 14%, var(--bg));

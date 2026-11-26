@@ -252,6 +252,17 @@ def test_popups_over_the_exempt_screens_get_the_default_look():
     css = re.sub(r"/\*.*?\*/", "", CSS, flags=re.S)
     sel = "body:has(.eula-screen, .intro-screen) > :is(.toast, .overlay)"
     assert css.count(sel + " {") == 3  # five colours, tints, and the text colour
+    for name in ("--bg", "--text", "--dim", "--me", "--rien", "--surface", "--rien-line"):
+        rules = [m.group(2) for m in re.finditer(r"([^{}]+)\{([^{}]*)\}", css) if m.group(1).strip() == sel and name + ":" in m.group(2)]
+        assert len(rules) == 1, name
+
+
+def test_no_selector_list_with_root_contains_has():
+    """An engine without :has() drops a whole rule whose selector list contains it; :root must never share such a list."""
+    for m in re.finditer(r"([^{}]+)\{", CSS):
+        selector = m.group(1).strip()
+        if ":root" in selector:
+            assert ":has(" not in selector, selector
 
 
 def test_motion_is_opt_in_and_no_fast_flashing():
