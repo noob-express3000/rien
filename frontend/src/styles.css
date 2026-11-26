@@ -587,3 +587,22 @@ kbd { font: inherit; font-family: ui-monospace, "DejaVu Sans Mono", monospace; f
 .fine { margin-top: 1.4rem; color: var(--dim); }
 .fine p, .fine li { font-size: 1rem; }
 .fine-in { margin: .6rem 0; }
+
+/* the shared fixed-corner trigger (corner.ts): pinned to the viewport near a bottom corner, so it stays reachable however far
+   the page scrolls. Right by default (thumb, and it matches the chat flag); a use can ask for left. --corner-bottom clears the
+   reveal's page arrows. Its panel is the flag popover, opening upward from the trigger. */
+.corner { position: fixed; z-index: 40; bottom: calc(var(--corner-bottom, 5.4rem) + env(safe-area-inset-bottom)); }
+.corner[hidden] { display: none; }
+.corner-right { right: max(.8rem, env(safe-area-inset-right)); }
+.corner-left { left: max(.8rem, env(safe-area-inset-left)); }
+.corner-btn { width: 3.2rem; height: 3.2rem; min-height: 3.2rem; padding: 0; border-radius: 999px; display: grid; place-items: center;
+  background: var(--surface-2); color: var(--me); box-shadow: 0 6px 18px rgba(0, 0, 0, .6), inset 0 0 0 1px var(--line); }
+.corner-btn:hover:not(:disabled), .corner-btn[aria-expanded="true"] { background: var(--surface); }
+.corner-pop { bottom: calc(100% + .5rem); top: auto; width: min(16rem, 86vw); padding: .2rem .5rem .5rem; }
+.corner-right .corner-pop { right: 0; left: auto; }
+.corner-left .corner-pop { left: 0; right: auto; }
+.corner-pop[hidden] { display: none; }
+.corner-pop-head { display: flex; justify-content: flex-end; }
+.corner-close { width: 2.2rem; height: 2.2rem; }
+.corner-pop .symrow { margin-top: 0; justify-content: center; }
+.rewind .stage { padding-bottom: 4.5rem; }  /* the last line clears the corner trigger */

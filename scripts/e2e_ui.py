@@ -359,10 +359,45 @@ def main() -> int:
             expect(title).to_have_text("Replay")
             notes = page.locator(".rewind .note")
             expect(notes.first).to_be_hidden()
+            # play / step / skip live in the shared fixed-corner trigger (owner, 2026-11-26), not an inline row
+            ctl = page.get_by_role("button", name="Replay controls", exact=True)
+            expect(ctl).to_be_visible()
+            assert page.locator(".rewind .symrow").is_hidden(), "the controls are in the corner panel, closed to begin with"
+
+            def at_corner(loc, side="right"):  # position: fixed, inside the viewport, near the bottom corner on `side`
+                assert loc.evaluate("e => getComputedStyle(e.closest('.corner')).position") == "fixed", "the trigger is fixed"
+                b, vw, vh = loc.bounding_box(), page.viewport_size["width"], page.viewport_size["height"]
+                assert 0 <= b["x"] and b["x"] + b["width"] <= vw and 0 <= b["y"] and b["y"] + b["height"] <= vh, f"off screen: {b}"
+                assert b["y"] + b["height"] > vh * 0.6, f"not near the bottom: {b}"
+                gap = b["x"] if side == "left" else vw - (b["x"] + b["width"])
+                assert gap < 40, f"not at the {side} edge: {b}"
+                nav = page.locator(".page-nav .iconbtn").first.bounding_box()
+                assert b["y"] + b["height"] <= nav["y"] + 1 or b["x"] + b["width"] < nav["x"] or b["x"] > nav["x"] + nav["width"], "covers the page arrows"
+            at_corner(ctl)
+            ctl.click()
+            expect(page.locator(".corner-pop")).to_be_visible()
+            page.keyboard.press("Escape")  # Esc closes it and returns focus to the trigger
+            expect(page.locator(".corner-pop")).to_be_hidden()
+            assert page.evaluate("document.activeElement.getAttribute('aria-label')") == "Replay controls"
+            ctl.click()
+            page.mouse.click(5, 5)  # a tap outside closes it
+            expect(page.locator(".corner-pop")).to_be_hidden()
+            ctl.click()
+            page.get_by_role("button", name="Close Replay controls").click()
+            expect(page.locator(".corner-pop")).to_be_hidden()
+            ctl.click()
             page.get_by_role("button", name="Play", exact=True).click()
+            page.keyboard.press("Escape")  # closing the panel must not stop the replay
             expect(notes.first).to_be_visible(timeout=15000)  # played at reading speed
+            # still reachable mid-playback, after the page scrolled by itself: the trigger has not moved
+            at_corner(ctl)
+            page.locator(".page-body").evaluate("e => { e.scrollTop = e.scrollHeight; }")
+            at_corner(ctl)
+            ctl.click()
             page.get_by_role("button", name="Pause", exact=True).click()
+            page.get_by_role("button", name="Step", exact=True).click()  # step works from the corner too
             page.get_by_role("button", name="Skip to end").click()
+            page.keyboard.press("Escape")
             expect(page.locator(".rewind .line.flag").first).to_contain_text("You flagged this")
             page.screenshot(path=str(SHOTS / "4b-rewind.png"))
             # "Your stance" (a separate graph page), "Its moves" and "Its read on you" (the hypothesis-correction page)
@@ -480,7 +515,15 @@ def main() -> int:
             page.locator(".lesson-row", has=page.locator(".lr-title", has_text="Rapport building")).click()
             # the move is chosen by the board, so whether this particular lesson has an example in THIS chat varies
             # Ask RIEN opened in a popup, not inline, since 2026-11-25 ("looks nicer that way")
-            page.get_by_role("button", name="Ask RIEN about this").click()
+            # the trigger is the shared fixed-corner icon: pinned bottom right and still on screen after scrolling the lesson
+            ask_btn = page.get_by_role("button", name="Ask RIEN about this")
+            at_corner_study = ask_btn.evaluate("e => getComputedStyle(e.closest('.corner')).position")
+            assert at_corner_study == "fixed", at_corner_study
+            page.locator(".page-body, .canvas-body").first.evaluate("e => { e.scrollTop = e.scrollHeight; }")
+            ab = ask_btn.bounding_box()
+            assert 0 <= ab["x"] and ab["x"] + ab["width"] <= page.viewport_size["width"] and ab["y"] + ab["height"] <= page.viewport_size["height"], ab
+            assert page.viewport_size["width"] - (ab["x"] + ab["width"]) < 40 and ab["y"] > page.viewport_size["height"] * 0.5, ab
+            ask_btn.click()
             ask = page.locator(".popup-box .ask")
             expect(ask).to_be_visible()
             ask.locator("textarea").fill("What is the sunk cost fallacy?")
