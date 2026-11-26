@@ -648,8 +648,14 @@ class EngineV2(Engine):
         picks = self.playbook.select(phase_name=phase_name, tactic=tactic, text=text, recent_ids=recent_ids)
         out = [{"id": d["document_id"], "title": d["title"], "move": d["move"], "avoid": d["avoid"], "source": d["source"]}
               for d in picks]
+        # a library topic's evidence label (library.json's own honesty rating: strong/mixed/weak) used to be read by
+        # search() and thrown away here -- a "weak" finding like sublimation or intellectualization reached the writer
+        # with the exact same unqualified confidence as a "strong" one like confirmation bias. `caveat` tells the writer
+        # to hedge it the way response-writer.md already asks for elsewhere ("no overclaiming"), instead of stating a
+        # thin finding as flatly as a well-replicated one.
         for t in library.search(self.s.knowledge_dir, text, n=2):
-            out.append({"id": t["id"], "title": t["title"], "move": t["note"], "avoid": "", "source": "; ".join(t["sources"])})
+            out.append({"id": t["id"], "title": t["title"], "move": t["note"], "avoid": "", "source": "; ".join(t["sources"]),
+                       "caveat": "" if t["evidence"] == "strong" else "this finding is disputed or thin; do not state it flatly"})
         return out[:4]  # the writer gets at most 4 entries total either way (owner's own prompt: "use them invisibly", not a lecture)
 
     @staticmethod
