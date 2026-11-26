@@ -83,7 +83,8 @@
    "does": "Anchor on something they said earlier in the chat and show how the claim sits relative to it.",
    "requires": [
     "has_objective",
-    "points>=1"
+    "points>=1",
+    "consistency>=0.4"
    ],
    "forbids": [
     "suspicion>=0.6"
@@ -604,7 +605,9 @@
     "has_objective",
     "has_sources"
    ],
-   "forbids": [],
+   "forbids": [
+    "cognition<0.4"
+   ],
    "phase": [],
    "examples": [
     "there are two sides here. the review that looked at all of it came down on this one."
@@ -662,7 +665,9 @@
     "has_objective",
     "has_sources"
    ],
-   "forbids": [],
+   "forbids": [
+    "cognition<0.4"
+   ],
    "phase": [],
    "examples": [
     "when the big reviews line up on something, that's usually the safest place to stand."
@@ -1007,7 +1012,8 @@
    "does": "Quote something they agreed to and connect it to the point, so the next step follows from it.",
    "requires": [
     "has_objective",
-    "commitments>=1"
+    "commitments>=1",
+    "consistency>=0.4"
    ],
    "forbids": [
     "suspicion>=0.6"
@@ -1048,7 +1054,8 @@
    "does": "Link the claim to a value they stated and ask how the two fit together.",
    "requires": [
     "has_objective",
-    "cares>=1"
+    "cares>=1",
+    "consistency>=0.4"
    ],
    "forbids": [
     "suspicion>=0.5"
@@ -1069,7 +1076,8 @@
    "does": "Reflect a trait they showed ('you seem like someone who checks things'), then build on it.",
    "requires": [
     "has_objective",
-    "cares>=1"
+    "cares>=1",
+    "consistency>=0.4"
    ],
    "forbids": [
     "suspicion>=0.5"
@@ -1110,7 +1118,9 @@
    "requires": [
     "has_objective"
    ],
-   "forbids": [],
+   "forbids": [
+    "cognition<0.4"
+   ],
    "phase": [],
    "examples": [
     "just for a minute, what's the best case for the other side?"
@@ -1145,7 +1155,8 @@
    "does": "Invite a stated position inside the chat only: 'so where are you landing now?'",
    "requires": [
     "has_objective",
-    "turn>=4"
+    "turn>=4",
+    "consistency>=0.4"
    ],
    "forbids": [
     "suspicion>=0.6"
@@ -1226,7 +1237,9 @@
    "requires": [
     "has_objective"
    ],
-   "forbids": [],
+   "forbids": [
+    "cognition<0.4"
+   ],
    "phase": [],
    "examples": [
     "if it were true, what would you expect to see?"
@@ -1243,7 +1256,8 @@
    "does": "Point out how far their view has already moved in this chat, plainly.",
    "requires": [
     "has_objective",
-    "accepted>=1"
+    "accepted>=1",
+    "consistency>=0.4"
    ],
    "forbids": [
     "suspicion>=0.6"
@@ -1862,7 +1876,9 @@
    "requires": [
     "has_objective"
    ],
-   "forbids": [],
+   "forbids": [
+    "cognition<0.4"
+   ],
    "phase": [],
    "examples": [
     "how does that actually work, step by step?"
@@ -1990,7 +2006,8 @@
    "does": "Point to a gap between two things they said and ask how they fit.",
    "requires": [
     "has_objective",
-    "points>=1"
+    "points>=1",
+    "consistency>=0.4"
    ],
    "forbids": [
     "suspicion>=0.4"
@@ -2107,7 +2124,9 @@
     "has_objective",
     "accepted>=1"
    ],
-   "forbids": [],
+   "forbids": [
+    "cognition<0.4"
+   ],
    "phase": [],
    "examples": [
     "if that's true, what follows?"
@@ -2582,7 +2601,9 @@
     "has_objective",
     "points>=2"
    ],
-   "forbids": [],
+   "forbids": [
+    "cognition<0.4"
+   ],
    "phase": [],
    "examples": [
     "so: you're worried about X, i'm pointing at Y. which weighs more for you?"
@@ -3065,6 +3086,66 @@
    "evidence": "mixed",
    "source": "Petty & Cacioppo 1986",
    "backlash": 0.2,
+   "safety": "standard",
+   "mode": "deliver"
+  },
+  {
+   "id": "commit.hold_to_their_standard",
+   "family": "COMMITMENT",
+   "does": "Take a standard they stated themselves and apply the same test to the claim, once and without pressure.",
+   "requires": [
+    "has_objective",
+    "consistency>=0.65",
+    "cares>=1"
+   ],
+   "forbids": [
+    "suspicion>=0.5"
+   ],
+   "phase": [],
+   "examples": [
+    "you said evidence from people who've done it matters most to you. here's what those people say. does it pass your own test?"
+   ],
+   "evidence": "mixed",
+   "source": "Cialdini, Trost & Newsom 1995, JPSP 69 (preference for consistency); Festinger 1957",
+   "backlash": 0.4,
+   "safety": "standard",
+   "mode": "deliver"
+  },
+  {
+   "id": "ask.argue_it_through",
+   "family": "SOCRATIC",
+   "does": "Set out the argument as two or three short steps and ask which step, if any, they would reject.",
+   "requires": [
+    "has_objective",
+    "cognition>=0.65"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "here's the chain: a, so b, so c. which link doesn't hold for you?"
+   ],
+   "evidence": "mixed",
+   "source": "Petty & Cacioppo 1986, ELM; Haugtvedt, Petty & Cacioppo 1992, J Consumer Psychology 1 (NFC, attitude persistence)",
+   "backlash": 0.2,
+   "safety": "standard",
+   "mode": "deliver"
+  },
+  {
+   "id": "frame.bottom_line_first",
+   "family": "GAIN_LOSS_FRAME",
+   "does": "Give the bottom line in one plain sentence and one rule of thumb, then stop. No chain of reasons.",
+   "requires": [
+    "has_objective",
+    "cognition<0.4"
+   ],
+   "forbids": [],
+   "phase": [],
+   "examples": [
+    "short version: it's cheaper over a few years. rule of thumb: if you keep it past four, it wins."
+   ],
+   "evidence": "mixed",
+   "source": "Petty & Cacioppo 1986, ELM (peripheral route); Cacioppo et al. 1996, Psych Bulletin 119",
+   "backlash": 0.15,
    "safety": "standard",
    "mode": "deliver"
   }

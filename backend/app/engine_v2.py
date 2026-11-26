@@ -16,7 +16,17 @@ from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from datetime import datetime
 
 from . import clock, library, mirror, pacing, planner, playbook, research, safety, tactic_selector
-from .board import CAPS, Applied, Board, add_point, apply_changes, bump_suspicion, is_goading
+from .board import (
+    CAPS,
+    Applied,
+    Board,
+    add_point,
+    apply_changes,
+    bump_suspicion,
+    is_goading,
+    update_cognition,
+    update_consistency,
+)
 from .board import for_prompt as board_prompt
 from .engine import Engine
 from .folding import View, fold_events
@@ -350,6 +360,9 @@ class EngineV2(Engine):
         board_pre = board.model_copy(deep=True)
         board_pre.suspicion = bump_suspicion(board.suspicion, turn.text)
         self._turn.suspicion = board_pre.suspicion
+        # the same code-side trait reads apply_changes makes for board_now, taken early so the shortlist sees this turn's message
+        board_pre.need_for_cognition = update_cognition(board.need_for_cognition, turn.text)
+        board_pre.need_for_consistency = update_consistency(board.need_for_consistency, turn.text)
         goading = is_goading(turn.text)
         self._turn.goading = goading
 
@@ -538,6 +551,7 @@ class EngineV2(Engine):
                            for s in scored],
             "phase": phase_name, "shortlist": [m.id for m in shortlist], "goal": goal, "stage_ms": stage,
             "suspicion": board_now.suspicion, "warmth": board_now.warmth,
+            "cognition": board_now.need_for_cognition, "consistency": board_now.need_for_consistency,
         }, turn_id=turn.turn_id)
         if best is None:  # every candidate failed the referee: a plain answer from the proven path
             self._record_notes(sid, turn, notes, usages)

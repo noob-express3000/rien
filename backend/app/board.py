@@ -62,6 +62,10 @@ class Board(_Strict):
     open_threads: list[Entry] = Field(default_factory=list)
     warmth: float = 0.5
     suspicion: float = 0.1
+    # Code-inferred traits (never written by the model), 0..1, neutral until the person's own words give evidence.
+    # need_for_cognition: Cacioppo & Petty 1982. need_for_consistency: Cialdini, Trost & Newsom 1995. See update_cognition below.
+    need_for_cognition: float = 0.5
+    need_for_consistency: float = 0.5
     plan: Plan = Field(default_factory=Plan)
     summary: str = ""
 
@@ -74,6 +78,7 @@ class Board(_Strict):
             "cares": len(self.cares_about), "cues": len(self.cues), "commitments": len(self.commitments),
             "objections_open": len(self.open_objections()), "open_threads": len(self.open_threads), "points": len(self.points),
             "suspicion": self.suspicion, "warmth": self.warmth, "turn": turn_number,
+            "cognition": self.need_for_cognition, "consistency": self.need_for_consistency,
             "pushed_back": sum(1 for p in self.points if p.response == "PUSHED_BACK"),
             "accepted": sum(1 for p in self.points if p.response == "ACCEPTED"),
         }
@@ -194,6 +199,59 @@ def bump_suspicion(current: float, text: str) -> float:
     return max(0.0, current - 0.05)
 
 
+# Owner request: "Add StP-II-inspired board psychometric features ... need-for-consistency and need-for-cognition, inferred cheaply the
+# same way warmth/suspicion already are, judged by whether they measurably help". Two traits, read from the person's own words by
+# regex, no model call. Unlike suspicion they do not decay: a trait is a stable disposition, so a turn with no evidence changes nothing.
+# Each unit of evidence moves the value TRAIT_STEP, at most TRAIT_MAX_UNITS per message. One unit lands at 0.6 or 0.4, short of every
+# move gate (>=0.65, <0.4), so a single regex hit never gates a move; two units (two hits in one message, or two messages) do.
+# Only explicit phrases count. Everyday words (however, study, argument, always, whatever) are left out because they fire on ordinary chat.
+TRAIT_STEP = 0.1
+TRAIT_MAX_UNITS = 2
+
+# Need for cognition (Cacioppo & Petty 1982, JPSP 42): enjoyment of effortful thinking shows as explicit reasoning vocabulary; the low
+# end shows as asking for the short version or declining effort. Message length and bare fillers ("ok", "sure") are not evidence.
+_COGNITION_HIGH_RE = re.compile(
+    r"\b(?:therefore|on the other hand|statistically|correlation|causation|confound\w*|sample size|walk me through|how does that work|"
+    r"what'?s the mechanism|i like to think (?:things|it) through|the reasoning|the premises?|your assumptions?)\b", re.I)
+_COGNITION_LOW_RE = re.compile(
+    r"\b(?:tl;?dr|just tell me|keep it simple|short version|don'?t overthink|too complicated|can'?t be bothered|too much to read)\b|"
+    r"\bi don'?t (?:really )?want to think", re.I)
+
+# Need for consistency (Cialdini, Trost & Newsom 1995, JPSP 69): holding to what one said before, or pointing out others'
+# inconsistency, versus readily revising. Habitual statements ("I always get up at six") are not stance language and are left
+# out, and so are everyday uses of "promised"/"decided"/"sticking with" that are about a plan, not a held opinion -- "I
+# promised my kid pizza" and "I've decided to get a dog" are not consistency pressure, so each of those phrases requires a
+# second word nearby that marks it as about a STATED POSITION (think, believe, said, mind, answer, opinion, position, point,
+# stance, wrong, right), not just the bare verb (found by this session's review: both phrases moved the trait with no such
+# anchor at all).
+_CONSISTENCY_HIGH_RE = re.compile(
+    r"\b(?:as i (?:said|mentioned)|like i (?:said|mentioned)|i already (?:told|said)|i still (?:think|believe)|"
+    r"i stand by (?:(?:my|that|this|what i said)\b|it\b)|sticking (?:with|to) (?:my|that|this|what i said|the (?:same )?answer)\b|"
+    r"my mind is made up|i(?:'ve| have) decided (?:i'?m right|that i'?m right|not to change my (?:mind|opinion|position))|"
+    r"haven'?t changed my mind|i keep my word|i promised (?:myself|i would(?:n'?t)?|not to)|"
+    r"earlier you said|that contradicts (?:what|yourself)|(?:you'?re|that'?s|this is)(?: being)? inconsistent|hypocri\w*)\b", re.I)
+_CONSISTENCY_LOW_RE = re.compile(
+    r"\b(?:i changed my mind|you(?:'ve| have) convinced me|i hadn'?t thought of that|never thought of it that way|"
+    r"on second thought|i go back and forth)\b", re.I)
+
+
+def _step(current: float, up: int, down: int) -> float:
+    """Move `current` by the net evidence (units, each TRAIT_STEP, capped at TRAIT_MAX_UNITS either way); no evidence, no change.
+    Rounded to 2 places so repeated steps never leave float noise that a threshold test could trip on."""
+    net = max(-TRAIT_MAX_UNITS, min(TRAIT_MAX_UNITS, up - down))
+    return round(min(1.0, max(0.0, current + net * TRAIT_STEP)), 2) if net else current
+
+
+def update_cognition(current: float, text: str) -> float:
+    """Up for explicit reasoning talk, down for asking for the short version. Nothing otherwise."""
+    return _step(current, len(_COGNITION_HIGH_RE.findall(text)), len(_COGNITION_LOW_RE.findall(text)))
+
+
+def update_consistency(current: float, text: str) -> float:
+    """Up for holding to a stated position or calling out inconsistency, down for revising. Nothing otherwise."""
+    return _step(current, len(_CONSISTENCY_HIGH_RE.findall(text)), len(_CONSISTENCY_LOW_RE.findall(text)))
+
+
 # ------------------------------------------------------------------ applying a change set
 
 
@@ -270,6 +328,11 @@ def apply_changes(board: Board, changes: BoardChanges, *, turn_number: int, part
     b.suspicion = max(bump_suspicion(board.suspicion, message), min(1.0, base)) if message else min(1.0, base)
     if suspicion_floor is not None:
         b.suspicion = max(b.suspicion, min(1.0, suspicion_floor))
+    # need_for_cognition / need_for_consistency: code-side only. BoardChanges has no field for them, so the model cannot write them
+    # (no extra tokens, no model variance), and they do not decay: no evidence in the message, no change.
+    if message:
+        b.need_for_cognition = update_cognition(board.need_for_cognition, message)
+        b.need_for_consistency = update_consistency(board.need_for_consistency, message)
     if changes.plan is not None:
         b.plan = changes.plan
     if style is not None:

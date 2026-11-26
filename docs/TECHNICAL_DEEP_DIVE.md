@@ -143,7 +143,7 @@ happens. Below is that function, stage by stage, matching its own internal `mark
    `TacticPolicyContext` (has real sources been read? has the participant given social proof themselves? is this
    past the warning turn for scarcity?). Only tactics that pass become `allowed_families` for the move-eligibility
    filter.
-5. **Move eligibility filtering** (`MoveLibrary.eligible`, `moves_lib.py`): out of the full 154-move library, keeps
+5. **Move eligibility filtering** (`MoveLibrary.eligible`, `moves_lib.py`): out of the full 163-move library, keeps
    only moves whose `family` is in `allowed_families`, whose `phase` (if any) matches the current conversational
    phase, whose `safety` class isn't `"engagement"` unless the engagement goal is actually due, and whose
    precondition expressions (`requires`/`forbids`, parsed by `parse_cond` into `Cond` dataclasses evaluated against
@@ -388,6 +388,12 @@ Then `apply_changes`:
    `suspicion_floor` was passed in (from `_resolve_tone`'s SUSPICIOUS branch, fixed at 0.6), the result is raised to
    at least that floor too. Suspicion can only be pushed up by these mechanisms or decay naturally downward via
    `bump_suspicion`'s own -0.05 default.
+5. **Need for cognition and need for consistency** (`need_for_cognition`, `need_for_consistency`, both 0 to 1,
+   start 0.5) are set only by code: `update_cognition` / `update_consistency` count regex evidence in the latest
+   participant message and move the value by 0.1 per unit (at most 2 units, rounded to 2 places; one unit stays short of every move gate), toward high or low. No evidence means
+   no change (a trait does not decay). `engine_v2` computes them on `board_pre` as well, so shortlist eligibility
+   sees the current message. They appear in `Board.features()` as `cognition` and `consistency`, in move
+   preconditions and in the `PLAN` event; they are not in `BoardChanges`, the read-plan prompt or the writer prompt.
 
 ### 4.3 `bump_suspicion` and the dare/accusation distinction
 
