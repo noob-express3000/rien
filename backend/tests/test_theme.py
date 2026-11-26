@@ -1,6 +1,7 @@
 """Req 6: the theme actually shipped (frontend/src/styles.css) meets WCAG AA and the flash limit, uses at most five interface
 colours (owner, 2026-11-18), and keeps Exit distinct. Every theme in frontend/src/themes.ts is a full five-colour palette whose
-Rien colour is computed (palettes.compute_rien), contrast-verified and distinct from the other four."""
+Rien colour is computed (palettes.compute_rien), contrast-verified and distinct from the other four. The agreement and the intro
+are exempt from theming: the stylesheet redeclares the default five and the tints on those two screens."""
 
 from __future__ import annotations
 
@@ -27,12 +28,27 @@ from palettes import (  # noqa: E402
     with_mixes,
 )
 
-CSS = (ROOT / "frontend" / "src" / "styles.css").read_text()
+CSS_RAW = (ROOT / "frontend" / "src" / "styles.css").read_text()
+CSS = re.sub(r"/\*.*?\*/", "", CSS_RAW, flags=re.S)  # comments stripped, so selectors are clean
 HEX = re.compile(r"#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b")
 
 
+SCREENS = (".eula-screen", ".intro-screen")
+
+
+def _first_block() -> tuple[str, str]:
+    """(selector list, body) of the rule that declares the five colour tokens."""
+    m = re.search(r"([^{}]*)\{([^}]*--bg:\s*#[^}]*)\}", CSS)
+    return m.group(1).strip(), m.group(2)
+
+
+def _tint_block() -> tuple[str, str]:
+    m = re.search(r"([^{}]*)\{([^}]*--surface:[^}]*)\}", CSS)
+    return m.group(1).strip(), m.group(2)
+
+
 def _tokens() -> dict[str, str]:
-    block = re.search(r":root\s*{([^}]*)}", CSS).group(1)
+    block = _first_block()[1]
     return {k.replace("-", "_"): v.lower() for k, v in re.findall(r"--([\w-]+):\s*(#[0-9a-fA-F]{6})", block)}
 
 
@@ -148,10 +164,64 @@ def test_compute_rien_over_a_grid_of_me_hues_satisfies_every_constraint_or_raise
     assert any(hue_gap(_hsl(rien)[0], h) < 1 for h in RIEN_HUES)
 
 
-def test_a_theme_can_only_change_your_colour():
-    """The picker sets exactly one property. If it ever set another, Rien's colour could change."""
+def test_the_picker_sets_exactly_the_five_tokens_and_a_swatch_background():
+    """If the picker ever set another property, a sixth colour or a layout change could ride in on a theme."""
     frame = (ROOT / "frontend" / "src" / "frame.ts").read_text()
-    assert set(re.findall(r'setProperty\("(--[\w-]+)"', frame)) <= {"--me"} | {"background"}  # --me; the swatch dot's own background
+    table = re.search(r"THEME_TOKENS = \[(.*?)\] as const", frame, re.S).group(1)
+    tokens = set(re.findall(r'"(--[\w-]+)"', table))
+    literal = set(re.findall(r'setProperty\("([\w-]+)"', frame))
+    assert tokens | literal == {"--bg", "--text", "--dim", "--me", "--rien", "background"}
+    assert tokens == {"--bg", "--text", "--dim", "--me", "--rien"}
+    assert "setProperty(token, t[key])" in frame and "removeProperty(token)" in frame  # the default removes all five
+
+
+def test_no_html_theme_class_rules_in_the_stylesheet():
+    assert "html.theme-" not in CSS
+
+
+def test_the_exempt_screens_redeclare_the_five_default_colours():
+    selector, body = _first_block()
+    assert selector.startswith(":root")
+    for screen in SCREENS:
+        assert screen in [x.strip() for x in selector.split(",")], f"{screen} would inherit the theme from <html>"
+    assert _tokens() == {k: v.lower() for k, v in PALETTES[CURRENT].items()}
+    assert len(re.findall(r"--[\w-]+:", body)) == 5
+
+
+def test_the_exempt_screens_recompute_the_tints_from_their_own_colours():
+    selector, body = _tint_block()
+    parts = [x.strip() for x in selector.split(",")]
+    assert ":root" in parts
+    for screen in SCREENS:
+        assert screen in parts, f"{screen} would use tints computed from the themed colours"
+    assert set(re.findall(r"--([\w-]+):", body)) == {"surface", "surface-2", "line", "me-bg", "rien-bg", "rien-line"}
+
+
+@pytest.mark.parametrize("name", ["eula.ts", "boot.ts"])
+def test_the_exempt_screens_never_touch_theme_tokens(name):
+    src = (ROOT / "frontend" / "src" / name).read_text()
+    assert "setProperty" not in src and "removeProperty" not in src
+    assert not re.search(r"--(bg|text|dim|me|rien)\b", src)
+    assert "THEMES" not in src and "applyTheme" not in src
+
+
+@pytest.mark.parametrize("screen", SCREENS)
+def test_the_exempt_screens_set_their_own_text_colour(screen):
+    """Without it the screen inherits the themed body text (found by the e2e check: the agreement's paragraphs were themed)."""
+    rule = re.search(r"(?m)^" + re.escape(screen) + r"\s*\{([^}]*)\}", CSS).group(1)
+    assert re.search(r"(?<![-\w])color:\s*var\(--text\)", rule)
+
+
+def test_every_colour_the_exempt_screens_use_goes_through_a_variable():
+    """The scoped redeclaration only covers colours that are var(--...). A raw hex or named colour would be unthemed but also
+    unreviewed; allow only var(), black shade, transparent and currentColor."""
+    for sel in (".eula-", ".intro-screen"):
+        for rule in re.finditer(r"(?m)^(" + re.escape(sel) + r"[^{]*)\{([^}]*)\}", CSS):
+            for decl in rule.group(2).split(";"):
+                prop, _, val = decl.partition(":")
+                if prop.strip() in ("color", "background", "background-color", "border-color", "box-shadow", "outline-color", "border"):
+                    assert not HEX.search(val) or val.strip() in ("#000", "#000000"), (rule.group(1), decl)
+                    assert not re.search(r"(?<![\w-])(red|blue|green|white|gray|grey)\b", val), (rule.group(1), decl)
 
 
 def test_motion_is_opt_in_and_no_fast_flashing():
