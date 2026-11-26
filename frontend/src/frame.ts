@@ -169,8 +169,11 @@ const motionButton = () => toggle("mute", "Motion",
   () => (document.documentElement.classList.contains("reduce-motion") ? ["still", "MOTION OFF"] : ["motion", "MOTION ON"]),
   () => { const off = document.documentElement.classList.toggle("reduce-motion"); localStorage.setItem(MOTION_KEY, off ? "1" : "0"); });
 
-// Colour themes change YOUR colour and the room's tint only; Rien's colour never changes (owner, 2026-11-18). Remembered in
-// this browser. Every theme's pairs are contrast-tested (backend/tests/test_theme.py).
+// A colour theme is a full five-colour palette (themes.ts): the room, text, dim text, YOUR colour and RIEN's, and every tint in
+// styles.css follows. Rien's colour is computed per theme, so it may leave red (owner, 2026-11-18: "you are neutral, friendly and
+// unassuming; Rien is always dark and aggressive"; this session: "We cannot guarantee red will always stand out"). The agreement
+// and the intro are exempt and always render in the default look (styles.css). Remembered in this browser. Every theme's pairs
+// are contrast-tested (backend/tests/test_theme.py).
 const THEME_KEY = "rien.theme";
 const currentTheme = (): Theme => {
   const id = localStorage.getItem(THEME_KEY);
@@ -178,13 +181,16 @@ const currentTheme = (): Theme => {
 };
 // Set through the style object, not a stylesheet rule, so a new theme is one line of data (themes.ts) and the strict content
 // security policy (no inline styles in markup) is untouched: the CSSOM is allowed. The default is the value in styles.css.
+const THEME_TOKENS = [["--bg", "bg"], ["--text", "text"], ["--dim", "dim"], ["--me", "me"], ["--rien", "rien"]] as const;
 const applyTheme = (t: Theme) => {
   const root = document.documentElement.style;
-  if (t.id === DEFAULT_THEME.id) root.removeProperty("--me"); else root.setProperty("--me", t.me);
+  for (const [token, key] of THEME_TOKENS) {
+    if (t.id === DEFAULT_THEME.id) root.removeProperty(token); else root.setProperty(token, t[key]);
+  }
 };
 applyTheme(currentTheme());
 
-/** The theme picker: a small popover over the theme button, like the flag (owner, 2026-11-21). One row per theme, your colour as a dot. */
+/** The theme picker: a small popover over the theme button, like the flag (owner, 2026-11-21). One row per theme, its palette as a small chip. */
 function themeButton(): HTMLElement {
   const wrap = el("div", { class: "sys-wrap" });
   const btn = el("button", { class: "sys theme", type: "button", "aria-label": "Colour theme", "aria-haspopup": "dialog", "aria-expanded": "false" });
@@ -203,8 +209,12 @@ function themeButton(): HTMLElement {
     pop = el("div", { class: "flagpop up themepop", role: "dialog", "aria-label": "Colour theme" },
       el("div", { class: "fp-list" }, ...THEMES.map((t) => {
         const row = el("button", { type: "button", class: `fp-row theme-row${t.id === now.id ? " on" : ""}`, "aria-pressed": String(t.id === now.id) },
-          el("i", { class: "swatch", "aria-hidden": "true" }), t.name);
-        (row.querySelector(".swatch") as HTMLElement).style.setProperty("background", t.me);  // the dot is the colour itself
+          el("i", { class: "swatch", "aria-hidden": "true" }, el("span"), el("span")), t.name);
+        const chip = row.querySelector(".swatch") as HTMLElement;  // the chip is the colours themselves: the room, with you and Rien in it
+        const [meDot, rienDot] = Array.from(chip.children) as HTMLElement[];
+        chip.style.setProperty("background", t.bg);
+        meDot.style.setProperty("background", t.me);
+        rienDot.style.setProperty("background", t.rien);
         row.addEventListener("click", () => { localStorage.setItem(THEME_KEY, t.id); applyTheme(t); draw(); close(); btn.focus(); });
         return row;
       })));
@@ -212,7 +222,9 @@ function themeButton(): HTMLElement {
     btn.setAttribute("aria-expanded", "true");
     document.addEventListener("keydown", onKey, true);
     document.addEventListener("pointerdown", onOutside, true);
-    pop.querySelector<HTMLElement>(".on")?.focus({ preventScroll: true });
+    const on = pop.querySelector<HTMLElement>(".on");
+    on?.focus({ preventScroll: true });
+    on?.scrollIntoView({ block: "nearest" });  // the list scrolls: bring the current theme into view
   };
   btn.addEventListener("click", () => (pop ? close() : open()));
   draw();

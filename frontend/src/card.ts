@@ -28,7 +28,7 @@ function drawCard(d: CardData): HTMLCanvasElement {
   const css = getComputedStyle(document.documentElement);
   const col = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback;
   const bg = col("--bg", "#0c0c0d"), text = col("--text", "#ebe7e0"), dim = col("--dim", "#9a9893");
-  const me = col("--me", "#a9bccb"), rien = col("--rien", "#ef4a50");
+  const me = col("--me", "#a9bccb"), rien = col("--rien", "#ef4c52");
   g.fillStyle = bg; g.fillRect(0, 0, S, S);
   const rg = g.createRadialGradient(S / 2, 320, 40, S / 2, 320, 620);
   rg.addColorStop(0, mix(rien, bg, 0.22)); rg.addColorStop(1, bg);
