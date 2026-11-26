@@ -13,6 +13,7 @@ import logging
 import re
 import time
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
+from concurrent.futures import TimeoutError as FutureTimeout
 from datetime import datetime
 
 from . import (
@@ -60,6 +61,7 @@ from .moves_lib import Move, MoveLibrary, for_prompt
 from .moves_lib import load as load_moves
 from .providers import Context, GuardrailBlocked, ProviderError
 from .safety import referee
+from .susceptibility import Susceptibility
 
 log = logging.getLogger(__name__)
 
@@ -379,6 +381,15 @@ class EngineV2(Engine):
 
         # --- 1. which moves fit this person and this moment
         ctx = self._build_context(state, turns, turn, turn_number, view, objective)
+        # Same-turn susceptibility (DECISIONS #41): start the pre-read now so it runs beside the code-only work below, and wait for
+        # it (a short, bounded wait) just before the shortlist. Off, too short to hold a quote, or the call cannot start: nothing here.
+        pre_fut: Future | None = None
+        if self.s.susceptibility_preread and susceptibility.can_show(turn.text):
+            try:
+                self._guard("read_susceptibility")
+                pre_fut = self._work.submit(self.provider.read_susceptibility, ctx)
+            except ProviderError as e:
+                log.warning("pre-read not started: %s", e)
         mirror_hints = mirror.style_hints(person_texts)
         ctx.mirror = mirror_hints
         allowed, has_sources = self._allowed_families(state, turn, turn_number, pts, objective)
@@ -402,9 +413,14 @@ class EngineV2(Engine):
         situation |= set(_WORD.findall(turn.text.lower()))
         prior = self.priors.get(self._situation_key(phase_name, board_pre, objective is not None), {})
         eligible = self.moves.eligible(feats, phase_name, allowed, engagement=eng_due)
+        # board_pre.susceptibility is still the PREVIOUS turn's read (the one-turn lag) unless the pre-read answers in time, in which
+        # case this message's own read, checked the same way, steers this turn. Only a usable answer replaces it; a null answer is usable.
+        pre_ok, pre_read = self._await_preread(pre_fut, turn, usages, stage)
+        if pre_ok:
+            board_pre.susceptibility = pre_read
         shortlist = self.moves.shortlist(eligible, k=SHORTLIST_SIZE, situation_words=situation, recent_ids=recent_move_ids,
                                          family_value=fam_value, prior=prior,
-                                         family_bonus=susceptibility.family_adjustments(board.susceptibility))
+                                         family_bonus=susceptibility.family_adjustments(board_pre.susceptibility))
         if goading:  # a dare always has its answers on the shortlist (they are few and specific to this moment)
             have = {m.id for m in shortlist}
             shortlist = [*[m for m in eligible if m.id.startswith("dare.") and m.id not in have][:3], *shortlist][:SHORTLIST_SIZE + 3]
@@ -467,7 +483,8 @@ class EngineV2(Engine):
         allowed, has_sources = self._allowed_families(state, turn, turn_number, pts, objective)  # research may now be loaded
         applied = apply_changes(board, rp.board_changes, turn_number=turn_number, participant_turns=set(range(1, turn_number + 1)),
                                 sensitive=lambda s: safety.contains_sensitive_attribute(s), style=mirror_hints, message=turn.text,
-                                suspicion_floor=suspicion_floor, susceptibility=rp.susceptibility)
+                                suspicion_floor=suspicion_floor,
+                                susceptibility=pre_read if pre_read is not None else rp.susceptibility)  # what steered this turn, else read_plan's
         board_now = applied.board
         self._turn.suspicion = board_now.suspicion
         t = mark("notes", t)
@@ -716,6 +733,26 @@ class EngineV2(Engine):
         self._record_observations(sid, turn, analysis)
         self._record_hypotheses(sid, turn, input_event_id=turn.event_ids[0], analysis=analysis, view=view,
                                 valid_turn_ids=participant_ids)
+
+    def _await_preread(self, fut: Future | None, turn: Turn, usages: list[Usage], stage: dict[str, int]) -> tuple[bool, Susceptibility | None]:
+        """(usable, read). The pre-read's answer after the same quote check apply_changes makes, or (False, None) when it was not
+        started, came too late, or failed: the caller then keeps the previous turn's read, so the turn is exactly as it was without it.
+        Never raises and never writes a MODEL_ERROR event (a missing optional read is not a failed turn)."""
+        if fut is None:
+            return False, None
+        started = time.monotonic()
+        try:
+            read, u = fut.result(timeout=self.s.susceptibility_preread_seconds)
+        except FutureTimeout:
+            log.warning("pre-read took longer than %.1fs; using the previous turn's read", self.s.susceptibility_preread_seconds)
+            return False, None
+        except Exception as e:  # noqa: BLE001 - any provider failure degrades to the lagged read
+            log.warning("pre-read failed: %s: %s", type(e).__name__, str(e)[:160])
+            return False, None
+        finally:
+            stage["preread_wait"] = int((time.monotonic() - started) * 1000)
+        usages.append(u)
+        return True, susceptibility.accept(read, turn.text)
 
     def _prediction_check(self, sid: str, turn: Turn, view: View, analysis, board: Board, board_pre: Board) -> None:
         """Compare what the last plan predicted with what the person actually did (R4.5)."""

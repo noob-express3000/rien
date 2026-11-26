@@ -46,6 +46,11 @@ class Settings:
     # 2026-11-25: analysis_model_id (openai.gpt-oss-120b) would not reliably propose n_candidates candidates even
     # after two separate prompt fixes (verified live, three test turns, full shortlist, still 3 of 4); this lets
     # read_plan alone try a different model without changing analyze's model or cost.
+    # Same-turn susceptibility (DECISIONS #41): a small extra call reads the message BEFORE the shortlist is built, so the read steers
+    # this turn's replies instead of the next turn's. Off by default: the turn waits for it (up to the timeout below), which is new latency.
+    susceptibility_preread: bool = False
+    susceptibility_model_id: str = ""  # the pre-read's model; empty = plan_model_id (the model the read was measured on)
+    susceptibility_preread_seconds: float = 2.5  # the longest the turn waits for it; later than this the previous turn's read is used
     writer_model_id: str = ""  # the voice; empty = entity_model_id
     backup_writer_model_id: str = ""  # fast, steady model that writes the reply if the writer stalls
     guardrail_id: str = ""
@@ -117,6 +122,9 @@ class Settings:
             small_model_id=os.environ.get("BEDROCK_SMALL_MODEL_ID", ""),
             analysis_model_id=os.environ.get("BEDROCK_ANALYSIS_MODEL_ID", ""),
             plan_model_id=os.environ.get("BEDROCK_PLAN_MODEL_ID", ""),
+            susceptibility_preread=os.environ.get("SUSCEPTIBILITY_PREREAD", "0").strip().lower() in ("1", "true", "yes"),
+            susceptibility_model_id=os.environ.get("BEDROCK_SUSCEPTIBILITY_MODEL_ID", ""),
+            susceptibility_preread_seconds=float(os.environ.get("SUSCEPTIBILITY_PREREAD_SECONDS", "2.5")),
             writer_model_id=os.environ.get("BEDROCK_WRITER_MODEL_ID", ""),
             backup_writer_model_id=os.environ.get("BEDROCK_BACKUP_WRITER_MODEL_ID", ""),
             guardrail_id=os.environ.get("BEDROCK_GUARDRAIL_ID", ""),
@@ -173,6 +181,8 @@ class Settings:
             raise ConfigError(f"STORAGE must be memory|aws, got {self.storage!r}")
         if not self.invite_pepper:
             raise ConfigError("INVITE_PEPPER is required")
+        if self.susceptibility_preread and not 0 < self.susceptibility_preread_seconds <= 10:
+            raise ConfigError("SUSCEPTIBILITY_PREREAD_SECONDS must be above 0 and at most 10 (the turn waits for it)")
         if self.provider in ("bedrock", "mantle"):
             missing = [
                 n
@@ -204,7 +214,7 @@ class Settings:
             # MantleProvider refuses to start unless the account's retention mode there is "none"
             return f"{self.bedrock_region} only, with zero data retention by the model service"
         scopes = {_routing_scope(m) for m in (self.entity_model_id, self.small_model_id, self.writer_model_id,
-                                                   self.backup_writer_model_id, self.plan_model_id) if m}
+                                                   self.backup_writer_model_id, self.plan_model_id, self.susceptibility_model_id) if m}
         if "global" in scopes:
             return f"any AWS region worldwide (global cross-region inference, called from {self.bedrock_region})"
         geo = sorted(s for s in scopes if s)

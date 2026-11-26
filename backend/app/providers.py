@@ -32,6 +32,7 @@ from .models import (
 from .planner import Prediction
 from .readplan import ReadPlan
 from .safety import DISTRESS_RE, SAFE_FALLBACK_MESSAGE, check_output
+from .susceptibility import Susceptibility
 
 
 class ProviderError(Exception):
@@ -112,6 +113,10 @@ class Provider(Protocol):
 
     def read_plan(self, ctx: Context, board: dict, shortlist: list[dict], extras: dict) -> tuple[ReadPlan, Usage]:
         """Engine v2: read the person (analysis + board change set) and propose candidate moves from the shortlist."""
+
+    def read_susceptibility(self, ctx: Context) -> tuple[Susceptibility | None, Usage]:
+        """Engine v2 pre-read: ONLY the susceptibility read (susceptibility.lenient applied), from the current message and the last
+        few turns, so it can run before the shortlist exists. The engine runs susceptibility.accept on the result."""
 
     def simulate(self, board: dict, recent: list[dict], goal: dict | None, candidate: dict) -> tuple[Prediction, Usage]:
         """Engine v2: how a simulated version of the person would answer one candidate."""
@@ -237,10 +242,12 @@ class FakeProvider:
         input_block_substring: str | None = None,
         objective_after_turn: int = 3,
         read_plan_override: Callable[..., ReadPlan] | None = None,
+        susceptibility_override: Callable[[Context], Susceptibility | None] | None = None,
         simulate_override: Callable[..., Prediction] | None = None,
         tone_override: str | Callable[[str], str] | None = None,
     ) -> None:
         self.read_plan_override = read_plan_override
+        self.susceptibility_override = susceptibility_override
         self.simulate_override = simulate_override
         self.tone_override = tone_override
         self.tactic_sequence = tactic_sequence or DEFAULT_TACTIC_SEQUENCE
@@ -283,6 +290,12 @@ class FakeProvider:
                   "uses": [], "sources": [], "bridge": "", "changes_subject": False, "addresses_suspicion": False} for m in picked]
         data = {**analysis.model_dump(mode="json"), "board_changes": changes, "candidates": cands}
         return ReadPlan.parse(data), _usage(ctx.message.text, "plan", "read_plan")
+
+    def read_susceptibility(self, ctx: Context) -> tuple[Susceptibility | None, Usage]:
+        """Deterministic stand-in: no read (the normal answer) unless a test steers it with `susceptibility_override`."""
+        self._enter("read_susceptibility")
+        read = self.susceptibility_override(ctx) if self.susceptibility_override is not None else None
+        return read, _usage(ctx.message.text, "susceptibility", "read_susceptibility")
 
     def simulate(self, board: dict, recent: list[dict], goal: dict | None, candidate: dict) -> tuple[Prediction, Usage]:
         self._enter("simulate")

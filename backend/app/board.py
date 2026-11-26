@@ -71,7 +71,8 @@ class Board(_Strict):
     plan: Plan = Field(default_factory=Plan)
     summary: str = ""
     # The model's read of which library.json concept this turn's message shows (susceptibility.py). Checked by code before it is
-    # kept, replaced every turn, and used only to rank the NEXT turn's shortlist. Not part of features(): no move gates on it.
+    # kept, replaced every turn, and used to rank a shortlist: the NEXT turn's by default, or this turn's when the pre-read answers in time
+    # (DECISIONS #41, engine_v2 sets board_pre.susceptibility). Not part of features(): no move gates on it.
     susceptibility: Susceptibility | None = None
 
     def open_objections(self) -> list[Objection]:
