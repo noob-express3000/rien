@@ -17,8 +17,8 @@ checks in susceptibility.accept) against the real move library, and the harness 
   4. ranking: with the signal applied to MoveLibrary.shortlist() on one fixed mid-conversation board, the boosted family's moves must
      rise when it fires, and the shortlist must be IDENTICAL to the no-signal shortlist when it does not.
 
-It reports rates with counts; it does not decide pass or fail for you beyond the exit code of the hard checks (ranking identity on
-silence, and no fire on the plain-chat controls above the stated tolerance). It does not measure whether a changed shortlist moves
+It reports rates with counts. The exit code is 1 when any hard check fails: ranking identity on silence, false fires on the
+controls above MAX_FALSE_FIRE_RATE (5% of control runs), or recall below MIN_RECALL (80% of runs on messages that show a concept). It does not measure whether a changed shortlist moves
 anyone's stance; that needs a live replay with people, and is Not measured.
 """
 
@@ -139,6 +139,9 @@ def one(provider, lib, concept, message):
             "boost_rank_gain": _rank_gain(base, shifted, susceptibility.CONCEPTS[kept.concept_id].boost) if kept else 0,
             "latency_ms": usage.latency_ms, "output_tokens": usage.output_tokens, "cost_usd": usage.estimated_cost_usd}
 
+MAX_FALSE_FIRE_RATE = 0.05
+MIN_RECALL = 0.80
+
 
 def _rank_gain(base, shifted, fams) -> int:
     """How many more moves of the boosted families are in the shortlist's top 10 than before."""
@@ -167,6 +170,7 @@ def summarise(rows: list[dict]) -> dict:
             "fired_and_shortlist_changed": f"{sum(1 for r in ok if r['fired'] and r['shortlist_changed'])}/{sum(1 for r in ok if r['fired'])}",
             "mean_boost_rank_gain_when_fired": round(sum(r["boost_rank_gain"] for r in ok if r["fired"]) / max(1, sum(1 for r in ok if r["fired"])), 2),
             "silent_but_shortlist_changed": len(silent_changed),
+            "false_fire_rate": round(len(ffire) / max(1, len(neg)), 4), "recall_rate": round(len(hit) / max(1, len(pos)), 4),
             "latency_ms_p50_p90": _pcts([r["latency_ms"] for r in ok]), "output_tokens_mean": round(sum(r["output_tokens"] for r in ok) / max(1, len(ok))),
             "cost_usd_per_call": round(sum(r["cost_usd"] for r in ok) / max(1, len(ok)), 5)}
 
@@ -207,7 +211,7 @@ def main() -> int:
         print(f"\n=== plan model: {model}  ({len(CASES)} messages x {a.runs} runs)")
         for k, v in s.items():
             print(f"  {k}: {v}")
-        hard_fail |= s["silent_but_shortlist_changed"] > 0
+        hard_fail |= s["silent_but_shortlist_changed"] > 0 or s["false_fire_rate"] > MAX_FALSE_FIRE_RATE or s["recall_rate"] < MIN_RECALL
     if a.json:
         Path(a.json).write_text(json.dumps(report, indent=1))
     return 1 if hard_fail else 0

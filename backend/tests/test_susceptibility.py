@@ -92,6 +92,15 @@ def test_the_quote_must_be_in_the_persons_message():
     assert susceptibility.accept(None, "anything") is None
 
 
+def test_a_one_word_or_mid_word_quote_is_not_evidence():
+    read = Susceptibility(concept_id="sunk_cost", confidence=0.9, evidence="the")
+    assert susceptibility.accept(read, "I put in the money") is None  # one word
+    assert susceptibility.accept(read.model_copy(update={"evidence": "put in"}), "I put in the money") is None  # two words
+    assert susceptibility.accept(read.model_copy(update={"evidence": "in too muc"}), "I put in too much money") is None  # mid-word
+    assert susceptibility.accept(read.model_copy(update={"evidence": "ut in too"}), "I put in too much money") is None  # mid-word start
+    assert susceptibility.accept(read.model_copy(update={"evidence": "in too much"}), "I put in too much money") is not None
+
+
 def test_apply_changes_keeps_a_checked_read_and_replaces_it_every_turn():
     read = Susceptibility(concept_id="conformity", confidence=0.8, evidence="odd one out")
     kw = dict(turn_number=2, participant_turns={1, 2}, sensitive=lambda t: False)

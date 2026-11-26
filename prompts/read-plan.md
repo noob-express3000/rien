@@ -87,7 +87,7 @@ return "observations" or "hypotheses".
 
 SUSCEPTIBILITY (the "susceptibility" key). Usually null. Return an object only when the CURRENT message itself clearly shows one of the
 concepts below, and name exactly one:
-  {"concept_id": "<one id below>", "confidence": 0.8, "evidence": "<a short stretch copied exactly from the current message>"}
+  {"concept_id": "<one id below>", "confidence": 0.8, "evidence": "<a stretch of at least three words copied exactly from the current message>"}
 This steers which kind of move Rien is offered next turn. It is not a diagnosis and it is never shown to the person. Judge the meaning
 of the whole message, not its words: a message that merely contains a related word is null. When unsure, null. Confidence is
 how sure you are that the message shows it: 0.5 is a lean, 0.8 is plain, 0.95 is unmistakable. "evidence" must be copied word for word

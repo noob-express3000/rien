@@ -84,16 +84,22 @@ def lenient(data: Any) -> Susceptibility | None:
     return Susceptibility(concept_id=cid, confidence=min(1.0, float(conf)), evidence=quote.strip()[:QUOTE_MAX] if isinstance(quote, str) else "")
 
 
+MIN_QUOTE_WORDS = 3
+
+
 def _norm(t: str) -> str:
     return " ".join(re.findall(r"[a-z0-9']+", t.lower()))
 
 
 def accept(read: Susceptibility | None, message: str) -> Susceptibility | None:
-    """The read the code is willing to keep: its quote must be a stretch of THIS message (case and punctuation aside)."""
+    """The read the code is willing to keep: its quote must be a whole-word stretch of THIS message (case and punctuation aside)
+    of at least MIN_QUOTE_WORDS words, so "the" or a fragment inside a longer word is not evidence."""
     if read is None or not read.evidence:
         return None
     q = _norm(read.evidence)
-    return read if q and q in _norm(message) else None
+    if len(q.split()) < MIN_QUOTE_WORDS:
+        return None
+    return read if f" {q} " in f" {_norm(message)} " else None
 
 
 def family_adjustments(read: Susceptibility | None) -> dict[str, float]:
