@@ -26,8 +26,8 @@ from .store import InMemoryStore, Store, hash_code
 
 log = logging.getLogger("rien")
 
-# Security headers on every response (2026-11-18). The page loads only its own script, stylesheet, fonts and the optional intro
-# video; nothing inline, no eval, no other origin. `data:` is the empty favicon and `blob:` the share-card download. No frames,
+# Security headers on every response (2026-11-18). The page loads only its own script, stylesheet, fonts, sound files and the
+# optional intro video; nothing inline, no eval, no other origin. `data:` is the empty favicon and `blob:` the share-card download. No frames,
 # either way. HSTS is honoured over HTTPS only (the deployed site); local http is unaffected.
 APP_CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; "
            "connect-src 'self'; media-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; "
@@ -89,9 +89,11 @@ def build_invoker(s: Settings, engine: EngineV2):
     return run_in_thread
 
 
-# Python does not know these, so the font went out as application/octet-stream
+# Python does not know these (a bare Lambda has no mime.types), so the font went out as application/octet-stream
 mimetypes.add_type("font/ttf", ".ttf")
 mimetypes.add_type("font/woff2", ".woff2")
+mimetypes.add_type("audio/ogg", ".ogg")
+mimetypes.add_type("audio/mpeg", ".mp3")
 
 # Sent gzip-compressed when the browser accepts it (owner, 2026-11-22: the site was slow on a desktop; the script, styles and font
 # went out uncompressed, about 260 KB where 80 KB would do). Never video or images: they are compressed already, and the video is
@@ -189,7 +191,7 @@ def create_app(
             for h in ("etag", "last-modified"):
                 if h in resp.headers:
                     del resp.headers[h]
-        else:  # fonts, the intro video: revalidate (they change size when they change)
+        else:  # fonts, sound files, the intro video: revalidate (they change size when they change)
             resp.headers.setdefault("Cache-Control", "no-cache")
         return await compressed(request, resp)
 

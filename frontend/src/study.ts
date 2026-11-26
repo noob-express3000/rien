@@ -37,6 +37,7 @@ const DOUBT: Record<string, string> = { mixed: "Evidence is mixed", weak: "Dispu
 
 export async function studyView(p: Place = place): Promise<void> {
   at("study");
+  sound.bed(null);  // there is no recording for the study room yet (bed-study); Study is quiet until there is
   if (p !== place) openLesson = null;
   place = p;
   const stage = el("div", { class: "study-stage" }, el("p", { class: "status" }, "Loading…"));
@@ -144,7 +145,7 @@ function practice(data: QuizContent, stage: HTMLElement): void {
     const finish = (fair: boolean) => {
       results.push({ card_id: card.id, guess, fair_guess: fair });
       const ok = guess === card.tactic;
-      sound.reply();
+      if (ok && fair === card.fair) sound.right(); else sound.wrong();
       verdict.append(el("p", { class: ok && fair === card.fair ? "good" : "miss" },
         `${ok ? "Right" : `It was ${tacticName(card.tactic)}`}. ${fair === card.fair ? "And yes, " : "But actually, "}this was ${card.fair ? "fair persuasion" : "manipulation"}: ${card.why}`),
       el("button", { class: "primary", type: "button", onclick: next }, i >= deck.length ? "See results" : "Next"));
@@ -187,7 +188,7 @@ async function liveRound(stage: HTMLElement): Promise<void> {
     chips(r.options, async (k) => {
       try {
         const a = await api.quizAnswer(s, r.round_id, k);
-        sound.reply();
+        if (a.correct) sound.right(); else sound.wrong();
         out.append(el("p", { class: a.correct ? "good" : "miss" }, a.correct ? "Caught." : `Not quite: it was ${tacticName(a.answer)}.`),
           el("p", {}, a.explanation),
           el("button", { class: "primary", type: "button", onclick: () => void liveRound(stage).catch((e) => stage.replaceChildren(el("p", { class: "error" }, errorText(e)))) }, "Another"));

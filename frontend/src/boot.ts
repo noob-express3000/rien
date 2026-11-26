@@ -88,10 +88,10 @@ export async function bootSequence(): Promise<void> {
   };
   window.addEventListener("keydown", press, { once: true });
   hit.addEventListener("click", press, { once: true });
-  for (const line of LINES) {
+  for (const [n, line] of LINES.entries()) {
     if (pressed) break;
     pre.textContent += `${line}\n`;
-    sound.tick();
+    if (n % 2 === 0) sound.tick();  // lines come about four a second: tick every other one
     await sleep(line.includes("FAILED") ? 650 : 260);
   }
   // the typing is over: the skip-press listener has done its job, so only one press can ever start the intro

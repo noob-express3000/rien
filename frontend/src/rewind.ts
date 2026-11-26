@@ -92,7 +92,7 @@ export function rewindPlayer(notes: Claim[]): HTMLElement {
     for (let k = 1; k <= s.text.length; k++) {
       if (my !== token) { s.node.textContent = s.text; s.node.classList.remove("caret"); return false; }
       s.node.textContent = s.text.slice(0, k);
-      if (k % 4 === 0) sound.tick();
+      if (k % 8 === 0) sound.tick();
       if (k % 24 === 0) scroll(s.node);  // a long line wraps; keep its newest row in view
       await wait(1000 / CHARS_PER_SECOND);
     }

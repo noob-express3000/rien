@@ -77,7 +77,7 @@ mind moved.
 
 **User story:** As a participant, I want the experience to sound as menacing as it looks.
 
-1. THE SYSTEM SHALL synthesize all sound in the browser (Web Audio), with no audio files or third-party assets.
+1. THE SYSTEM SHALL play its own small sound files (docs/SOUND_BRIEF.md) through Web Audio, with the synthesised sounds as the fallback and no third-party assets.
 2. THE SYSTEM SHALL only start sound after the participant presses Begin, and SHALL show a mute toggle on every
    screen that remembers its setting.
 3. THE SYSTEM SHALL play a low ambient drone during chat, a sting when the reveal starts, and soft typewriter

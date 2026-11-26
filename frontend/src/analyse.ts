@@ -60,6 +60,7 @@ function findingsPop(bubble: HTMLElement, opener: HTMLButtonElement, found: Find
 
 export async function analyseView(): Promise<void> {
   at("analyse");
+  sound.bed(null);
   const box = el("textarea", { id: "analyse-text", rows: 12, maxLength: MAX + 10_000, spellcheck: false, "aria-label": "The chat to analyse",
     placeholder: "Paste a conversation here, one message per line, like:\nSam: it's only today, after that it's gone\nAlex: I'm not sure" });
   box.value = draft;

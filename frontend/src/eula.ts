@@ -4,6 +4,7 @@
 // immersive"). A keyboard user can skip straight to the literal part, the text that is recorded. Text only, never innerHTML.
 import { ApiError, api, invite } from "./api";
 import { el } from "./dom";
+import { sound } from "./sound";
 
 const KEY = "rien.eula";
 
@@ -35,6 +36,7 @@ function eulaAccepted(version: string): boolean { return localStorage.getItem(KE
 export async function ensureEula(): Promise<void> {
   const { version, text, invite_required: needCode } = await api.eula();
   if (eulaAccepted(version) && (!needCode || invite.get())) return;
+  sound.bed("boot");  // the chat's own bed crossfades it away
   await new Promise<void>((resolve) => {
     const body = render(text);
     const real = body.find((n) => n.tagName === "H3" && /WHAT ACTUALLY HAPPENS/.test(n.textContent ?? ""));  // the recorded text

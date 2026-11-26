@@ -53,6 +53,7 @@ const ended = () => !!ui.s && !!ui.status && ENDED.includes(ui.status);
 
 /** A small in-voice question with two answers. Resolves true for yes. Esc or a tap outside is no. */
 export function ask(question: string, yes: string, no = "Stay"): Promise<boolean> {
+  sound.ask();
   return new Promise((resolve) => {
     const done = (v: boolean) => { overlay.remove(); document.removeEventListener("keydown", onKey, true); resolve(v); };
     const onKey = (ev: KeyboardEvent) => { if (ev.key === "Escape") { ev.stopPropagation(); done(false); } };
@@ -264,10 +265,14 @@ function installShortcuts(): void {
 
 // ------------------------------------------------------------------ the menu: three places in order, settings at the foot
 
-function closeMenu(): void { document.querySelector(".drawer")?.remove(); }
+function closeMenu(): void {
+  const open = document.querySelector(".drawer");
+  if (open) { open.remove(); sound.menu(); }
+}
 
 function openMenu(): void {
-  closeMenu();
+  document.querySelector(".drawer")?.remove();
+  sound.menu();
   const why = el("p", { class: "menu-why", "aria-live": "polite" });
   // every row is the same grid: [icon column][name][end]; a locked row still answers a tap, with the reason, instead of doing nothing
   const row = (it: Item) => {
@@ -285,7 +290,7 @@ function openMenu(): void {
   };
   const panel: HTMLElement = el("nav", { class: "drawer-panel", "aria-label": "Menu" },
     el("div", { class: "drawer-head" }, el("span", { class: "wordmark" }, "RIEN"),
-      el("button", { type: "button", class: "iconbtn close", "aria-label": "Close the menu", onclick: closeMenu }, icon("close"))),
+      el("button", { type: "button", class: "iconbtn close", "data-silent": "1", "aria-label": "Close the menu", onclick: closeMenu }, icon("close"))),
     el("div", { class: "menu-scroll" }, el("div", { class: "items" }, ...items().map(row)), why),
     el("div", { class: "menu-foot", role: "group", "aria-label": "Settings" },
       muteButton(), motionButton(), themeButton(), keysButton()));
@@ -304,7 +309,7 @@ export function shellWith(head: { left?: Node | null; right?: Node | null }, ...
   clear(canvas);
   // Exit belongs to the chat (the chat passes it in as `right`): persuasion only happens in the chat, so that is where Exit lives.
   canvas.append(el("header", { class: "bar" },
-    el("button", { type: "button", class: "mark iconbtn", "aria-label": "Menu", "aria-haspopup": "dialog", onclick: () => openMenu() }, icon("menu")),
+    el("button", { type: "button", class: "mark iconbtn", "data-silent": "1", "aria-label": "Menu", "aria-haspopup": "dialog", onclick: () => openMenu() }, icon("menu")),
     el("span", { class: "bar-mid" }, head.left ?? null),
     el("span", { class: "bar-r" }, head.right ?? null)), body);
   body.scrollTop = 0;
@@ -336,6 +341,8 @@ async function newChat(): Promise<void> {
   }
   saved.clear();
   sound.stopDrone();
+  sound.bed(null);  // the reveal's bed too: if the agreement was accepted before, nothing else replaces it
+  sound.resetDeep();
   setSession(null, null);
   at("chat");
   await routes.consent();

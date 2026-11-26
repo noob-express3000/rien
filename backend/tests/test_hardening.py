@@ -164,3 +164,21 @@ def test_text_and_fonts_are_sent_compressed_but_video_and_ranges_are_not(tmp_pat
     api = c.get("/v1/eula", headers=gz)
     assert api.headers["content-encoding"] == "gzip" and api.json()["version"]
     assert gzip.decompress(gzip.compress(b"x")) == b"x"
+
+
+def test_sound_files_are_served_as_audio_with_the_security_headers(tmp_path, monkeypatch):
+    from app.main import APP_CSP, SECURITY_HEADERS
+
+    (tmp_path / "sound").mkdir()
+    (tmp_path / "index.html").write_text("<html></html>")
+    (tmp_path / "sound" / "fx-tick.ogg").write_bytes(b"OggS" + b"\0" * 2000)
+    (tmp_path / "sound" / "fx-tick.mp3").write_bytes(b"ID3" + b"\0" * 2000)
+    monkeypatch.setenv("FRONTEND_DIR", str(tmp_path))
+    c = TestClient(create_app(make_settings(), fresh_store(), FakeProvider()))
+    for name, ctype in (("ogg", "audio/ogg"), ("mp3", "audio/mpeg")):
+        r = c.get(f"/sound/fx-tick.{name}", headers={"Accept-Encoding": "gzip"})
+        assert r.status_code == 200 and r.headers["content-type"].startswith(ctype)
+        assert "content-encoding" not in r.headers and r.headers["cache-control"] == "no-cache"
+        assert r.headers["content-security-policy"] == APP_CSP
+        for k, v in SECURITY_HEADERS.items():
+            assert r.headers.get(k) == v
