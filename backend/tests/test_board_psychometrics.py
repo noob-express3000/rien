@@ -58,14 +58,24 @@ COG_UP = [
 COG_DOWN = ["tl;dr", "just tell me", "keep it simple", "short version please", "don't overthink it", "too complicated",
             "can't be bothered", "too much to read", "I don't want to think about it"]
 CON_UP = ["as I said, no", "like I said before", "I already told you", "I still think it's wrong",
-          "I stand by it", "sticking with my answer", "my mind is made up", "I've decided", "I haven't changed my mind",
-          "I keep my word", "I promised her", "earlier you said the opposite", "that contradicts what you said", "that's inconsistent",
-          "what a hypocrite"]
+          "I stand by it", "sticking with my answer", "my mind is made up", "I've decided not to change my mind",
+          "I haven't changed my mind", "I keep my word", "I promised myself I wouldn't give in", "earlier you said the opposite",
+          "that contradicts what you said", "that's inconsistent", "what a hypocrite"]
 CON_DOWN = ["I changed my mind", "you've convinced me", "I hadn't thought of that", "never thought of it that way",
             "on second thought, no", "I go back and forth"]
 
 
-@pytest.mark.parametrize("text", ORDINARY + FALSE_POSITIVES + FILLERS)
+# Bare uses of "promised"/"decided"/"sticking with"/"inconsistent" are about an everyday plan, not a held opinion, and must not
+# move the trait on their own (found in review: "I promised my kid pizza", "I've decided to get a dog", "I'm sticking with pizza
+# for dinner" and "the wifi is inconsistent" all moved need_for_consistency before this list existed).
+EVERYDAY_COMMITMENT_WORDS = [
+    "I promised my kid pizza tonight", "I've decided to get a dog", "I'm sticking with pizza for dinner",
+    "the wifi is inconsistent here", "I promised to call my mum later", "we decided to leave early",
+    "the bus schedule is inconsistent this week",
+]
+
+
+@pytest.mark.parametrize("text", ORDINARY + FALSE_POSITIVES + FILLERS + EVERYDAY_COMMITMENT_WORDS)
 def test_ordinary_messages_leave_both_traits_alone(text):
     assert update_consistency(0.5, text) == 0.5 and update_cognition(0.5, text) == 0.5
 

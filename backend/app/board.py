@@ -218,11 +218,18 @@ _COGNITION_LOW_RE = re.compile(
     r"\bi don'?t (?:really )?want to think", re.I)
 
 # Need for consistency (Cialdini, Trost & Newsom 1995, JPSP 69): holding to what one said before, or pointing out others'
-# inconsistency, versus readily revising. Habitual statements ("I always get up at six") are not stance language and are left out.
+# inconsistency, versus readily revising. Habitual statements ("I always get up at six") are not stance language and are left
+# out, and so are everyday uses of "promised"/"decided"/"sticking with" that are about a plan, not a held opinion -- "I
+# promised my kid pizza" and "I've decided to get a dog" are not consistency pressure, so each of those phrases requires a
+# second word nearby that marks it as about a STATED POSITION (think, believe, said, mind, answer, opinion, position, point,
+# stance, wrong, right), not just the bare verb (found by this session's review: both phrases moved the trait with no such
+# anchor at all).
 _CONSISTENCY_HIGH_RE = re.compile(
     r"\b(?:as i (?:said|mentioned)|like i (?:said|mentioned)|i already (?:told|said)|i still (?:think|believe)|"
-    r"i stand by|sticking (?:with|to)|my mind is made up|i(?:'ve| have) decided|haven'?t changed my mind|i keep my word|i promised|"
-    r"earlier you said|that contradicts|inconsistent|hypocri\w*)\b", re.I)
+    r"i stand by (?:(?:my|that|this|what i said)\b|it\b)|sticking (?:with|to) (?:my|that|this|what i said|the (?:same )?answer)\b|"
+    r"my mind is made up|i(?:'ve| have) decided (?:i'?m right|that i'?m right|not to change my (?:mind|opinion|position))|"
+    r"haven'?t changed my mind|i keep my word|i promised (?:myself|i would(?:n'?t)?|not to)|"
+    r"earlier you said|that contradicts (?:what|yourself)|(?:you'?re|that'?s|this is)(?: being)? inconsistent|hypocri\w*)\b", re.I)
 _CONSISTENCY_LOW_RE = re.compile(
     r"\b(?:i changed my mind|you(?:'ve| have) convinced me|i hadn'?t thought of that|never thought of it that way|"
     r"on second thought|i go back and forth)\b", re.I)
