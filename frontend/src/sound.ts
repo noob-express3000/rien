@@ -13,14 +13,18 @@ let drone: { stop: () => void } | null = null;
 const BED_LEVEL = 0.6;  // the beds are mastered at -24 LUFS and sit under the effects
 const FILES = ["fx-tick", "fx-reply", "fx-flag", "fx-click", "fx-page", "fx-menu", "fx-ask", "fx-error", "fx-exit", "fx-unlock",
   "fx-reveal", "fx-right", "fx-wrong", "bed-chat"];
-/** The shortest gap between two plays of one effect: nothing that comes with a visual repeats more than 3 times a second. */
-const GAP: Record<string, number> = { "fx-tick": 0, "fx-click": 0.1 };
+/** The shortest gap between two plays of one effect (default 0.25 s). Nothing that comes with a visual repeats more than 3 times a
+ *  second, so the ticks are held to 0.3 s. fx-click is the one exception: it is direct feedback on a tap, not tied to a visual that
+ *  repeats by itself, and holding a fast clicker to 3 a second would feel dead. */
+const GAP: Record<string, number> = { "fx-tick": 0.3, "fx-click": 0.1 };
 const lastPlayed: Record<string, number> = {};
 
 export type Bed = "boot" | "chat" | "deep" | "reveal";
 let bedNow: { name: Bed; gain: GainNode; src: AudioBufferSourceNode } | null = null;
 let bedWant: Bed | null = null;
 let preloaded = false;
+let deepWanted = false;   // the chat has reached the turn where the bed should deepen
+let deepHeard = false;    // the deep bed really started (audibly) in this chat
 
 function canOgg(): boolean {
   try { return new Audio().canPlayType('audio/ogg; codecs="opus"') !== ""; } catch { return false; }
@@ -66,7 +70,16 @@ function startBed(name: Bed, buf: AudioBuffer, secs: number): void {
   src.start();
   bedNow = { name, gain, src };
   if (old) endBed(old, secs);
-  if (name === "chat") void files.load("bed-chat-deep");  // ready by the time the chat gets there
+  if (name === "deep" && c.state === "running" && !sound.muted()) deepHeard = true;
+  if (name === "chat") attemptDeep();  // also loads the deep bed, ready by the time the chat gets there
+}
+
+/** Starts the deep bed once the chat's own bed is playing and the deep recording is loaded. Safe to call at any time. */
+function attemptDeep(): void {
+  if (bedNow?.name !== "chat" || bedWant !== "chat") { if (!deepWanted) void files.load("bed-chat-deep"); return; }
+  void files.load("bed-chat-deep").then((buf) => {
+    if (buf && deepWanted && bedNow?.name === "chat" && bedWant === "chat") sound.bed("deep", 8);
+  });
 }
 
 function endBed(b: NonNullable<typeof bedNow>, secs: number): void {
@@ -154,6 +167,7 @@ export const sound = {
   /** Ends the chat's bed (and the synthesised drone). A bed that belongs to another place is left alone. */
   stopDrone(): void {
     if (bedWant === "chat" || bedWant === "deep") sound.bed(null);
+    deepWanted = false;
     drone?.stop(); drone = null;
   },
 
@@ -174,8 +188,15 @@ export const sound = {
 
   /** Later in the chat the bed goes lower and closer (disclosed on the reveal's last page). Only if the recording is there. */
   deepen(): void {
-    if (bedNow?.name === "chat" && bedWant === "chat" && files.get("bed-chat-deep")) sound.bed("deep", 8);
+    deepWanted = true;
+    attemptDeep();  // if the chat bed is still loading, it calls this again when it starts
   },
+
+  /** True only if the deep bed actually played in this chat (the reveal's disclosure depends on it). */
+  deepHeard(): boolean { return deepHeard; },
+
+  /** A new chat begins: nothing has been heard yet. */
+  resetDeep(): void { deepHeard = false; deepWanted = false; },
 
   /** A single descending sting when the reveal opens. */
   sting(): void {

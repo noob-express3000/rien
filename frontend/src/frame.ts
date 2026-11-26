@@ -341,6 +341,8 @@ async function newChat(): Promise<void> {
   }
   saved.clear();
   sound.stopDrone();
+  sound.bed(null);  // the reveal's bed too: if the agreement was accepted before, nothing else replaces it
+  sound.resetDeep();
   setSession(null, null);
   at("chat");
   await routes.consent();

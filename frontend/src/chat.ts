@@ -209,10 +209,10 @@ export function chatView(s: Saved, turns: Turn[], count: number, status: Status,
    *  tap away from the banner Exit leaves behind (owner, 2026-11-25: Exit should not feel like a door slamming). */
   async function doExit(): Promise<void> {
     exitBtn.disabled = true;
+    sound.exit();  // answers the tap at once; sound.error() follows if the request fails
     try {
       const r = await api.exit(s);
       cachedDebrief = r.debrief;
-      sound.exit();
       lock("You exited. The chat has ended.", r.status);
     } catch (e) {
       sound.error();

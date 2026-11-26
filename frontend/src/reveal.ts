@@ -339,7 +339,7 @@ function pages(s: Saved, r: Reveal, refresh: () => void): Page[] {
       el("button", { class: "ghost", type: "button", onclick: async () => {
         await downloadCard({ caught: v("caught"), used: v("used"), turns: r.session.turn_count, shift });
       } }, "Download my result card")),
-    el("p", { class: "k" }, "The background sound got lower and closer as the chat went on."),
+    ...(sound.deepHeard() ? [el("p", { class: "k" }, "The background sound got lower and closer as the chat went on.")] : []),
     finePrint(r),
   ] });
   return out;
