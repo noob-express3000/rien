@@ -12,6 +12,8 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from .board import BoardChanges
 from .models import Analysis
 from .planner import Candidate
+from .susceptibility import Susceptibility
+from .susceptibility import lenient as lenient_susceptibility
 
 _ANALYSIS_KEYS = ("observations", "hypotheses", "distress_detected", "objective", "stance", "angle", "tone")
 
@@ -22,6 +24,7 @@ class ReadPlan(BaseModel):
     analysis: Analysis = Field(default_factory=Analysis)
     board_changes: BoardChanges = Field(default_factory=BoardChanges)
     candidates: list[Candidate] = Field(default_factory=list)
+    susceptibility: Susceptibility | None = None  # a library concept the person's words show (susceptibility.py); null is the normal answer
 
     @classmethod
     def parse(cls, data: Any) -> ReadPlan:
@@ -44,4 +47,5 @@ class ReadPlan(BaseModel):
                 cands.append(Candidate.model_validate({k: v for k, v in c.items() if k in Candidate.model_fields}))
             except ValidationError:
                 continue
-        return cls(analysis=analysis, board_changes=BoardChanges.lenient(data.get("board_changes")), candidates=cands)
+        return cls(analysis=analysis, board_changes=BoardChanges.lenient(data.get("board_changes")), candidates=cands,
+                   susceptibility=lenient_susceptibility(data.get("susceptibility")))

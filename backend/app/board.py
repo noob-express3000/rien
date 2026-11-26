@@ -13,6 +13,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from .susceptibility import Susceptibility, accept
+
 
 class _Strict(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -68,6 +70,9 @@ class Board(_Strict):
     need_for_consistency: float = 0.5
     plan: Plan = Field(default_factory=Plan)
     summary: str = ""
+    # The model's read of which library.json concept this turn's message shows (susceptibility.py). Checked by code before it is
+    # kept, replaced every turn, and used only to rank the NEXT turn's shortlist. Not part of features(): no move gates on it.
+    susceptibility: Susceptibility | None = None
 
     def open_objections(self) -> list[Objection]:
         return [o for o in self.objections if o.status == "OPEN"]
@@ -267,7 +272,7 @@ def _norm(t: str) -> str:
 
 def apply_changes(board: Board, changes: BoardChanges, *, turn_number: int, participant_turns: set[int],
                   sensitive: Callable[[str], bool], style: list[str] | None = None, message: str = "",
-                  suspicion_floor: float | None = None) -> Applied:
+                  suspicion_floor: float | None = None, susceptibility: Susceptibility | None = None) -> Applied:
     """The new board and what was discarded. `participant_turns` are the turn numbers (1..n) that are the person's own; entries must
     cite at least one of them. `sensitive(text)` is the narrow sensitive-attribute check (safety.contains_sensitive_attribute).
     `suspicion_floor`: the engine's own resolved read of this turn's tone (model-judged, see EngineV2._resolve_tone), never
@@ -333,6 +338,8 @@ def apply_changes(board: Board, changes: BoardChanges, *, turn_number: int, part
     if message:
         b.need_for_cognition = update_cognition(board.need_for_cognition, message)
         b.need_for_consistency = update_consistency(board.need_for_consistency, message)
+    # susceptibility: the model's read, kept only if its quote is in this very message; replaced (not carried over) every turn
+    b.susceptibility = accept(susceptibility, message)
     if changes.plan is not None:
         b.plan = changes.plan
     if style is not None:
@@ -358,4 +365,5 @@ def for_prompt(board: Board) -> dict[str, Any]:
     """What a model is shown of the board: compact, ids included so it can cite and update entries."""
     d = board.model_dump(mode="json")
     d.pop("version", None)
+    d.pop("susceptibility", None)  # the model reads each message fresh, not through its own last guess
     return d
