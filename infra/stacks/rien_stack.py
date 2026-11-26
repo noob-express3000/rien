@@ -128,6 +128,9 @@ class RienStack(Stack):
                 "BEDROCK_SMALL_MODEL_ID": ctx("small_model_id") or "",
                 "BEDROCK_ANALYSIS_MODEL_ID": ctx("analysis_model_id") or "",
                 "BEDROCK_PLAN_MODEL_ID": ctx("plan_model_id") or "",
+                # same-turn susceptibility read (DECISIONS #41): off unless the context turns it on
+                "SUSCEPTIBILITY_PREREAD": str(ctx("susceptibility_preread") or "0"),
+                "BEDROCK_SUSCEPTIBILITY_MODEL_ID": ctx("susceptibility_model_id") or "",
                 "BEDROCK_WRITER_MODEL_ID": ctx("writer_model_id") or "",
                 "BEDROCK_BACKUP_WRITER_MODEL_ID": ctx("backup_writer_model_id") or "",
                 "EXA_SECRET_NAME": ctx("exa_secret_name") or "",

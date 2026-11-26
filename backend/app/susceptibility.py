@@ -1,8 +1,8 @@
 """Susceptibility: a library.json concept the person's OWN words show, read by the model, trusted only after code checks it.
 
 Owner, 2026-11-26: library.json concepts should shape which MOVE is chosen, not just how the reply is worded, and "regex is
-unreliable for inference. We have already proved that." So no pattern match decides anything here. The same read_plan call that
-already reads the message (no second call) may name ONE concept from the closed vocabulary below, with a confidence and a short
+unreliable for inference. We have already proved that." So no pattern match decides anything here. The read_plan call that
+already reads the message (and, optionally, the small pre-read call) may name ONE concept from the closed vocabulary below, with a confidence and a short
 quote of the person's own words. Code then:
 
   * drops a concept outside the vocabulary (the model cannot invent one),
@@ -11,9 +11,11 @@ quote of the person's own words. Code then:
   * and turns what is left into a small, bounded bonus on the ranking of moves that are ALREADY eligible.
 
 The reading never makes a move legal. `MoveLibrary.eligible()` (the safety layer: honesty gates, preconditions, phases) runs first
-and is untouched; the bonus only reorders `MoveLibrary.shortlist()`. The reading is taken from one turn's message and used on the
-NEXT turn's shortlist (the shortlist has to exist before read_plan runs, because read_plan chooses from it), and it is replaced
-every turn, so it never goes stale.
+and is untouched; the bonus only reorders `MoveLibrary.shortlist()`. By default the reading is taken from one turn's message and used on
+the NEXT turn's shortlist (the shortlist has to exist before read_plan runs, because read_plan chooses from it). With the optional
+pre-read on (Settings.susceptibility_preread, DECISIONS #41) a small separate call reads the message BEFORE the shortlist is built, so
+the same turn is steered; when that call is off, late, fails or reads nothing usable, the read from read_plan and the one-turn lag
+apply exactly as before. Either way it is replaced every turn, so it never goes stale.
 
 Which topics are here: only those that (a) show in what a person writes, (b) have an honest link to a tactic family, and (c) are not
 rated "weak" in library.json. Left out on purpose: topics about memory and perception (change_blindness, misinformation_effect,
@@ -85,6 +87,12 @@ def lenient(data: Any) -> Susceptibility | None:
 
 
 MIN_QUOTE_WORDS = 3
+
+
+def can_show(message: str) -> bool:
+    """False when the message is too short to hold an acceptable quote (accept() needs MIN_QUOTE_WORDS words), so no read of it could
+    survive the code checks. The pre-read call (engine_v2) is skipped for these: no cost, no wait, and no change in what is kept."""
+    return len(_norm(message).split()) >= MIN_QUOTE_WORDS
 
 
 def _norm(t: str) -> str:

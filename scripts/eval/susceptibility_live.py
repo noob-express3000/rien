@@ -3,6 +3,8 @@
     python scripts/eval/susceptibility_live.py                       # the deployed plan model, 3 runs per message
     python scripts/eval/susceptibility_live.py --models zai.glm-4.7 openai.gpt-oss-120b moonshotai.kimi-k2.5 --runs 3
     python scripts/eval/susceptibility_live.py --json out.json
+    python scripts/eval/susceptibility_live.py --mode preread        # the same-turn pre-read call (DECISIONS #41) instead of read_plan
+    python scripts/eval/susceptibility_live.py --mode preread --workers 1 --runs 2   # latency: one call at a time, as in a quiet turn
 
 Needs AWS credentials for the bedrock-mantle endpoint (the same ones scripts/eval/llm.py uses). The synthetic messages below are
 hand-written; nothing here touches participant data.
@@ -16,6 +18,12 @@ checks in susceptibility.accept) against the real move library, and the harness 
   3. wrong concept: a fire that names a different concept than the one the message shows.
   4. ranking: with the signal applied to MoveLibrary.shortlist() on one fixed mid-conversation board, the boosted family's moves must
      rise when it fires, and the shortlist must be IDENTICAL to the no-signal shortlist when it does not.
+
+--mode preread measures the small same-turn call (provider.read_susceptibility, prompts/read-susceptibility.md) on the SAME corpus and
+the SAME checks, so its recall and false fires compare directly with the read_plan-embedded read. It differs in two ways on purpose:
+a call that fails or exceeds the app's pre-read timeout (--preread-seconds) is NOT retried (in the app that turn falls back to the
+one-turn lag), and the number of such calls is reported as `errors` and gated (MAX_ERROR_RATE) because each one is a turn that gets
+no same-turn effect. `effective_recall` counts those as misses; `recall` is over the calls that completed.
 
 It reports rates with counts. The exit code is 1 when any hard check fails: ranking identity on silence, false fires on the
 controls above MAX_FALSE_FIRE_RATE (5% of control runs), or recall below MIN_RECALL (80% of runs on messages that show a concept). It does not measure whether a changed shortlist moves
@@ -119,17 +127,29 @@ def ask(provider: MantleProvider, lib: moves_lib.MoveLibrary, message: str):
     return rp, usage
 
 
-def one(provider, lib, concept, message):
+def ask_preread(provider: MantleProvider, lib: moves_lib.MoveLibrary, message: str):
+    """The same-turn pre-read: only the message and the last turns go in; no board, no shortlist. Returns (read, usage)."""
+    turns = [TurnView(f"t{i}", i, sp, tx) for i, (sp, tx) in enumerate(PRIOR_TURNS, 1)]
+    cur = TurnView("t99", 6, "PARTICIPANT", message)
+    ctx = Context(summary="", recent_turns=turns, message=cur, turn_number=6, turn_limit=30)
+    return provider.read_susceptibility(ctx)
+
+
+def one(provider, lib, concept, message, mode="readplan"):
     err = None
-    for _ in range(3):  # a timeout is a transport failure, not a judgment: retry it (the app's own read_plan timeout is kept)
-        try:
-            rp, usage = ask(provider, lib, message)
+    for _ in range(1 if mode == "preread" else 3):  # a read_plan timeout is a transport failure, not a judgment: retry it. The pre-read is not:
+        try:  # in the app a late pre-read means the turn falls back to the one-turn lag, so that is what the harness counts
+            if mode == "preread":
+                raw, usage = ask_preread(provider, lib, message)
+            else:
+                rp, usage = ask(provider, lib, message)
+                raw = rp.susceptibility
             break
         except ProviderError as e:
             err = e
     else:
         return {"concept": concept, "message": message, "error": str(err)[:100]}
-    raw = rp.susceptibility  # already parsed: vocabulary and floor applied
+    # raw is already parsed: vocabulary and floor applied
     kept = susceptibility.accept(raw, message)  # the quote check, as board.apply_changes does it
     bonus = susceptibility.family_adjustments(kept)
     base, shifted = shortlist_for(lib, None), shortlist_for(lib, bonus)
@@ -141,6 +161,7 @@ def one(provider, lib, concept, message):
 
 MAX_FALSE_FIRE_RATE = 0.05
 MIN_RECALL = 0.80
+MAX_ERROR_RATE = 0.10  # pre-read mode only: calls that failed or ran past the timeout (each is a turn with no same-turn effect)
 
 
 def _rank_gain(base, shifted, fams) -> int:
@@ -162,6 +183,8 @@ def summarise(rows: list[dict]) -> dict:
         by[r["concept"]][0] += r["fired"] == r["concept"]
     silent_changed = [r for r in ok if not r["fired"] and r["shortlist_changed"]]
     return {"n": len(rows), "errors": len(rows) - len(ok), "error_kinds": Counter(r["error"] for r in rows if "error" in r).most_common(3), "recall": f"{len(hit)}/{len(pos)}",
+            "effective_recall": f"{len(hit)}/{len(pos) + sum(1 for r in rows if 'error' in r and r['concept'])}",
+            "error_rate": round((len(rows) - len(ok)) / max(1, len(rows)), 4),
             "recall_by_concept": {k: f"{a}/{b}" for k, (a, b) in sorted(by.items())},
             "wrong_concept": f"{len(wrong)}/{len(pos)}", "false_fires": f"{len(ffire)}/{len(neg)}",
             "false_fire_examples": Counter(r["message"][:70] for r in ffire).most_common(8),
@@ -186,6 +209,9 @@ def main() -> int:
     ap.add_argument("--runs", type=int, default=3)
     ap.add_argument("--baseline-prompt-ref", default=None,
                     help="git ref whose prompts/read-plan.md replaces the current one (A/B for latency and cost: the prompt before this feature)")
+    ap.add_argument("--mode", choices=["readplan", "preread"], default="readplan",
+                    help="readplan: the susceptibility read inside read_plan (default, as before); preread: the small same-turn call")
+    ap.add_argument("--preread-seconds", type=float, default=None, help="pre-read timeout (default: Settings.susceptibility_preread_seconds)")
     ap.add_argument("--json", default=None)
     ap.add_argument("--workers", type=int, default=4)
     a = ap.parse_args()
@@ -202,16 +228,20 @@ def main() -> int:
             pdir = Path(tempfile.mkdtemp())
             shutil.copytree(ROOT / "prompts", pdir, dirs_exist_ok=True)
             (pdir / "read-plan.md").write_text(subprocess.check_output(["git", "show", f"{a.baseline_prompt_ref}:prompts/read-plan.md"], cwd=ROOT, text=True))
-        provider = MantleProvider(live_settings(plan_model_id=model, prompts_dir=pdir), verify_retention=False)
+        extra = {"susceptibility_model_id": model} if a.mode == "preread" else {}
+        if a.preread_seconds:
+            extra["susceptibility_preread_seconds"] = a.preread_seconds
+        provider = MantleProvider(live_settings(plan_model_id=model, prompts_dir=pdir, **extra), verify_retention=False)
         jobs = [(c, m) for c, m in CASES for _ in range(a.runs)]
         with ThreadPoolExecutor(a.workers) as ex:
-            rows = list(ex.map(lambda j, pv=provider: one(pv, lib, *j), jobs))
+            rows = list(ex.map(lambda j, pv=provider: one(pv, lib, *j, mode=a.mode), jobs))
         s = summarise(rows)
         report[model] = {"summary": s, "rows": rows}
-        print(f"\n=== plan model: {model}  ({len(CASES)} messages x {a.runs} runs)")
+        print(f"\n=== {a.mode} model: {model}  ({len(CASES)} messages x {a.runs} runs, {a.workers} at a time)")
         for k, v in s.items():
             print(f"  {k}: {v}")
-        hard_fail |= s["silent_but_shortlist_changed"] > 0 or s["false_fire_rate"] > MAX_FALSE_FIRE_RATE or s["recall_rate"] < MIN_RECALL
+        hard_fail |= s["silent_but_shortlist_changed"] > 0 or s["false_fire_rate"] > MAX_FALSE_FIRE_RATE or s["recall_rate"] < MIN_RECALL \
+            or (a.mode == "preread" and s["error_rate"] > MAX_ERROR_RATE)
     if a.json:
         Path(a.json).write_text(json.dumps(report, indent=1))
     return 1 if hard_fail else 0

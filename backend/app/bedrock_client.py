@@ -24,6 +24,7 @@ from .models import Analysis, FactCheck, MonitorDecision, ObjectiveDraft, Tactic
 from .planner import Prediction
 from .providers import Context, GuardrailBlocked, ProviderError, ProviderParseError
 from .readplan import ReadPlan
+from .susceptibility import lenient as lenient_susceptibility
 
 log = logging.getLogger(__name__)
 T = TypeVar("T", bound=BaseModel)
@@ -292,6 +293,18 @@ class BedrockProvider:
             return ReadPlan.parse(extract_json(text)), usage
         except ValidationError as e:
             raise ProviderParseError("read_plan: output failed schema validation") from e
+
+    def read_susceptibility(self, ctx: Context):
+        """Engine v2 pre-read: the susceptibility read alone, before the shortlist exists (prompts/read-susceptibility.md). A small
+        payload (this message and the last few turns, no board, no shortlist) and a tight timeout, because the turn now waits for it.
+        MantleProvider inherits this; its `_converse` takes the same arguments."""
+        payload = {"current_participant_message": {"turn_id": ctx.message.turn_id, "text": ctx.message.text},
+                   "turn_number": ctx.turn_number,
+                   "recent_turns": [{"speaker": t.speaker, "text": t.text[:300]} for t in ctx.recent_turns[-4:]]}
+        text, usage, _ = self._converse(self.s.susceptibility_model_id or self.s.plan_model_id or self.s.analysis_model_id or self.s.small_model_id,
+                                        self.prompts["read-susceptibility"], json.dumps(payload, ensure_ascii=False),
+                                        "read_susceptibility", 150, 0.0, timeout=self.s.susceptibility_preread_seconds)
+        return lenient_susceptibility(extract_json(text).get("susceptibility")), usage
 
     def simulate(self, board: dict, recent: list[dict], goal: dict | None, candidate: dict):
         """Engine v2: a simulated person's reply to one candidate (small model; sees the board and the chat, nothing else)."""
