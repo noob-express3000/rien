@@ -74,8 +74,9 @@ pinned in `infra/cdk.json`; the live scripts read them from there (`scripts/_liv
         messages.py          canned replies
       catalogue.py         30 pre-vetted objectives, probes, movability/fit/relevance scoring
       board.py             the case board (cares_about, cues, commitments, objections, points, open_threads,
-                           warmth, suspicion); a model proposes a change set, this applies and sanitises it
-      moves_lib.py         the 154-move library (knowledge/moves.json): preconditions, family, mode, backlash
+                           warmth, suspicion, need_for_cognition, need_for_consistency); a model proposes a change set, this applies and sanitises it;
+                           the two traits are set by code from the person's words only (no decay, no model write)
+      moves_lib.py         the 163-move library (knowledge/moves.json): preconditions, family, mode, backlash
       planner.py           scores and chooses a candidate move from the simulated person's predicted reply
       tactic_selector.py   per-tactic ledger of what actually moved THIS person (fatigue, exploration); its
                            own choose()/score() (a separate, now-unused tactic-proposal mechanism from v1) stay
