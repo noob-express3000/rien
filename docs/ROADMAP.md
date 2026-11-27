@@ -28,6 +28,8 @@ The build is functionally complete; this phase was clean-up. What remains needs 
 | Claude and Nova quota 0 | BLOCKED | Not used |
 | Safety patterns English only | LIMIT | Enforced: other languages get a fixed reply and are not persuaded |
 | Analyse: support resources, screenshots | IDEA | Owner: "not for now"; `docs/RISKS_AND_SAFEGUARDS.md` notes the gap |
+| Full site test pass, desktop and mobile | OWNER | Weekend sprint; everything since the sound/video wiring (PRs #62, #63) has only been checked programmatically, never watched or heard in a real browser |
+| Archaic-parts sweep: stale docs, dead code, copy/comment drift | OWNER | Weekend sprint, same pass. Check docs against current code (numbers, model names, file names — the kind of thing #49/#50 caught before), orphaned functions with no remaining caller outside their own test, and comments/copy that describe behaviour the code no longer matches (the Exit "door closes" CSS-comment-vs-`fx-exit` mismatch found in the sound-wiring review is the template for this) |
 
 ## Rien engine v2: live (2026-11-20)
 
