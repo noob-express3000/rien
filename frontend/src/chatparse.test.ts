@@ -48,7 +48,12 @@ test("two self-labels (Me and You) say nothing reliable, so the sides are neutra
 });
 
 test("one named speaker is just one side", () => {
-  assert.deepEqual(parseChat("Sam: a\nSam: b").msgs.map((m) => m.side), ["me", "me"]);
+  assert.deepEqual(parseChat("Sam: a\nSam: b").msgs.map((m) => m.side), ["a", "a"]);
+});
+
+test("one named speaker who is not a self-label is neutral, never \"me\"; a lone self-label is still \"me\"", () => {
+  assert.deepEqual(parseChat("Sam: hi\nSam: you there?").msgs.map((m) => m.side), ["a", "a"]);
+  assert.deepEqual(parseChat("Me: hi\nMe: you there?").msgs.map((m) => m.side), ["me", "me"]);
 });
 
 test("an unlabelled chat has no speakers and stays on one side", () => {

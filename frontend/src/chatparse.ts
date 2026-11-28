@@ -54,7 +54,7 @@ export function parseChat(raw: string): { msgs: Msg[]; lineMsg: number[]; speake
   msgs.forEach((m) => {
     const k = speakerKey(m.speaker);
     if (!labelled) m.side = "me";  // an unlabelled chat is all one side
-    else if (speakers.length === 1) m.side = "me";  // one person talking: no one to tell apart
+    else if (speakers.length === 1) m.side = me !== null ? "me" : "a";  // one person talking: "me" only if they said so, else neutral
     else if (me !== null) m.side = k === me ? "me" : "ai";
     else m.side = k === first ? "a" : "b";  // an orphan line before the first name is "b"
   });
