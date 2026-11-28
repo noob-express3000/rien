@@ -116,3 +116,32 @@ def test_long_answers_are_cut_at_a_sentence():
     text = "One two three. " * 100
     out = _trim(text, 20)
     assert out.endswith(".") and len(out.split()) <= 20
+
+
+def test_for_you_lesson_is_written_by_the_tutor_and_stores_no_text(client, engine):
+    sid, h = _study(client)
+    r = client.post(f"/v1/sessions/{sid}/lesson", headers=h)
+    assert r.status_code == 200
+    j = r.json()
+    assert j["text"] and j["topic"]
+    ev = [e for e in engine.store.list_events(sid) if e.event_type == EventType.TUTOR]
+    assert len(ev) == 1 and ev[0].payload["lesson"] is True
+    assert j["text"] not in json.dumps(ev[0].payload)
+    assert not engine.store.list_turns(sid), "no chat turn is read or written"
+
+
+def test_for_you_lesson_prefers_a_tactic_the_person_missed_and_varies(client):
+    sid, h = _study(client)
+    cards = client.get("/v1/quiz").json()["cards"]
+    card = cards[0]
+    wrong = next(k for k in client.get("/v1/quiz").json()["tactics"] if k != card["tactic"])
+    client.post(f"/v1/sessions/{sid}/quiz/cards", headers=h,
+                json={"results": [{"card_id": card["id"], "guess": wrong, "fair_guess": None}]})
+    first = client.post(f"/v1/sessions/{sid}/lesson", headers=h).json()
+    assert first["topic"] == card["tactic"]
+    second = client.post(f"/v1/sessions/{sid}/lesson", headers=h).json()
+    assert second["topic"] != first["topic"]
+
+
+def test_for_you_lesson_needs_a_session(client):
+    assert client.post("/v1/sessions/nope/lesson").status_code in (401, 403, 404)

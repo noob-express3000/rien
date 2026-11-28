@@ -1,12 +1,13 @@
-// STUDY (owner, 2026-11-18; redesigned 2026-11-20: "too much going on... doesn't look professional"). It opens after a reveal.
-// Two places only: Lessons (a plain list of topics; each opens its own page with a short explanation, how it is used on you, how to
-// notice it, how it showed up in YOUR chat, and a question box for RIEN with its persuasion switched off) and Practice (name the
-// tactic, then fair or foul; or one RIEN wrote live). Text only, never innerHTML.
+// STUDY (owner, 2026-11-18; redesigned 2026-11-20 and 2026-11-26). It opens after a reveal. No page header: the three places
+// (Lessons, Quiz, For You) sit in the top bar. Lessons: a plain list of topics, each with its own page; the tutor in the corner
+// is the deeper-explanation mechanism. Quiz: name the tactic, 10 seconds a question, on a pick it moves on. For You: a short
+// lesson RIEN writes (tutor model, persuasion off, nothing from the chat). Text only, never innerHTML.
 import { api, studySession, type LibraryTopic, type QuizContent } from "./api";
 import { el } from "./dom";
 import { cornerTrigger } from "./corner";
-import { at, errorText, openPopup, shell } from "./frame";
+import { at, errorText, openPopup, shellWith } from "./frame";
 import { icon } from "./icon";
+import { barFraction, startQuestion, type QuestionClock } from "./quiztimer";
 import { chatExamples } from "./reveal";
 import { richNodes } from "./rich";
 import { sound } from "./sound";
@@ -28,29 +29,39 @@ const withoutTitle = (s: string, title: string) => {
 };
 const firstSentence = (s: string) => (s.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? s).trim();
 
-type Place = "lessons" | "practice";
+type Place = "lessons" | "quiz" | "foryou";
 let place: Place = "lessons";
 let openLesson: string | null = null;
+
+/** The running question clock and bar ticker: stopped whenever the stage is rebuilt, so nothing fires once Study is left. */
+let clock: QuestionClock | null = null;
+let ticker: ReturnType<typeof setInterval> | null = null;
+function stopClock(): void {
+  clock?.cancel(); clock = null;
+  if (ticker !== null) { clearInterval(ticker); ticker = null; }
+}
 
 /** Evidence, in plain words. Only the doubtful ones are flagged: a lesson that is well supported needs no label. */
 const DOUBT: Record<string, string> = { mixed: "Evidence is mixed", weak: "Disputed: this finding has not held up well" };
 
 export async function studyView(p: Place = place): Promise<void> {
   at("study");
+  stopClock();
   sound.bed(null);  // there is no recording for the study room yet (bed-study); Study is quiet until there is
   if (p !== place) openLesson = null;
   place = p;
   const stage = el("div", { class: "study-stage" }, el("p", { class: "status" }, "Loading…"));
   const nav = el("div", { class: "seg", role: "tablist", "aria-label": "Study" },
-    ...([["lessons", "Lessons"], ["practice", "Practice"]] as [Place, string][]).map(([k, label]) =>
+    ...([["lessons", "Lessons"], ["quiz", "Quiz"], ["foryou", "For You"]] as [Place, string][]).map(([k, label]) =>
       el("button", { type: "button", role: "tab", class: "seg-b", "aria-selected": String(k === p),
         onclick: () => { openLesson = null; void studyView(k); } }, label)));
-  const body = shell(el("div", { class: "study-col" }, el("h2", { class: "view-h" }, "Study"), nav, stage));
+  const body = shellWith({ left: nav }, el("div", { class: "study-col" }, stage));
   body.classList.add("study-body");
   try {
     const data = await load();
     if (p === "lessons") { const t = openLesson ? topics(data).find((x) => x.id === openLesson) : undefined; stage.replaceChildren(...(t ? lesson(t) : lessons(data))); }
-    else practice(data, stage);
+    else if (p === "quiz") practice(data, stage);
+    else forYou(stage);
   } catch (e) { stage.replaceChildren(el("p", { class: "error", role: "alert" }, errorText(e))); }
 }
 
@@ -73,22 +84,20 @@ function lessons(data: QuizContent): HTMLElement[] {
   const all = topics(data);
   const groups = [...new Set(all.map((t) => t.group))];
   return [
-    el("p", { class: "lead" }, "How people are moved, and how minds protect themselves. Pick a lesson."),
     ...groups.map((g) => el("section", { class: "lessons" }, el("h3", { class: "grp" }, g),
       ...all.filter((t) => t.group === g).map((t) => el("button", { type: "button", class: "lesson-row", onclick: () => { openLesson = t.id; void studyView("lessons"); } },
         el("span", { class: "lr-text" }, el("span", { class: "lr-title" }, t.title), el("span", { class: "lr-sum" }, firstSentence(t.summary))),
         t.evidence !== "strong" ? el("span", { class: `doubt doubt-${t.evidence}` }, t.evidence === "weak" ? "Disputed" : "Mixed") : null,
         icon("right"))))),
-    askButton("general", ["How do scammers use urgency?", "Which famous psychology findings did not replicate?",
-      "Why does anchoring work even when I know the number is made up?"], "Ask RIEN anything"),
+    askButton("general", "Ask RIEN"),
   ];
 }
 
 /** The tutor trigger: the shared fixed-corner icon (corner.ts), which opens the same popup as before. It stays in view
  *  however far the lesson is scrolled (owner, 2026-11-26). Bottom right, the shared default. */
-function askButton(key: string, starters: string[], heading: string): HTMLElement {
+function askButton(key: string, heading: string): HTMLElement {
   const c = cornerTrigger({ label: heading, icon: "chat", modal: true,
-    onOpen: () => openPopup(heading, tutorInline(key, starters, heading)) });
+    onOpen: () => openPopup(heading, tutorInline(key)) });
   c.button.title = heading;
   return c.root;
 }
@@ -110,88 +119,113 @@ function lesson(t: LibraryTopic): HTMLElement[] {
     // EULA does not disclose; a link is just a link (owner, 2026-11-25)
     t.video_url ? el("p", { class: "part video-link" },
       el("a", { href: t.video_url, target: "_blank", rel: "noopener noreferrer" }, icon("right"), "Watch: a real example of this")) : null,
-    askButton(t.id, [`Explain ${t.title.toLowerCase()} in plain words`, "Give me a real-world example", "How do I resist it?"], "Ask RIEN about this"),
+    askButton(t.id, "Ask RIEN"),
   ].filter((x): x is HTMLElement => x !== null);
 }
 
-// ------------------------------------------------------------------ practice
+// ------------------------------------------------------------------ quiz
 
-function chips(options: string[], onPick: (k: string) => void): HTMLElement {
+/** Thin time bar for the question. Smooth CSS run over the whole ten seconds; with reduced motion it steps once a second. */
+function timerBar(): HTMLElement {
+  const bar = el("div", { class: "qtimer", role: "presentation" }, el("i", {}));
+  const fill = bar.firstElementChild as HTMLElement;
+  if (document.documentElement.classList.contains("reduce-motion") || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const t0 = Date.now();
+    bar.classList.add("steps");
+    fill.style.width = "100%";
+    ticker = setInterval(() => { fill.style.width = `${barFraction(Date.now() - t0) * 100}%`; }, 1000);
+  }
+  return bar;
+}
+
+function chips(options: string[], onPick: (k: string, b: HTMLButtonElement) => void): HTMLElement {
   const row = el("div", { class: "answers", role: "group" });
   options.forEach((k) => {
     const b = el("button", { class: "chip answer", type: "button" }, tacticName(k));
-    b.addEventListener("click", () => { row.querySelectorAll("button").forEach((x) => { (x as HTMLButtonElement).disabled = true; }); b.classList.add("on"); onPick(k); });
+    b.addEventListener("click", () => onPick(k, b));
     row.append(b);
   });
   return row;
 }
+const lock = (row: HTMLElement) => row.querySelectorAll("button").forEach((x) => { (x as HTMLButtonElement).disabled = true; });
 
 function practice(data: QuizContent, stage: HTMLElement): void {
-  // every card, shuffled: it used to stop at 12 of the 22 that exist (owner, 2026-11-25), a pacing choice from when there
-  // were fewer; no reason left to hide a third of the deck, and this scales on its own as more cards are added.
+  // every card, shuffled; each is timed (QUESTION_MS) and a pick moves on by itself. The fair/foul step was dropped to keep the
+  // round quick, so fair_guess is recorded as null.
   const deck = shuffled(data.cards);
   const keys = Object.keys(TACTIC_NAMES).filter((k) => k !== "SAFE_FALLBACK");
   const results: { card_id: string; guess: string | null; fair_guess: boolean | null }[] = [];
   let i = 0;
-  const live = el("button", { class: "linkish", type: "button", onclick: () => void liveRound(stage).catch((e) => stage.replaceChildren(el("p", { class: "error" }, errorText(e)))) },
-    "Or try one RIEN writes just for you");
   const next = () => {
+    stopClock();
+    if (!stage.isConnected) return;
     if (i >= deck.length) return summary();
     const card = deck[i++];
     const options = shuffled([card.tactic, ...shuffled(keys.filter((k) => k !== card.tactic)).slice(0, 3)]);
-    const fairRow = el("div", { class: "answers fair" });
-    const verdict = el("div", { class: "verdict" });
     let guess: string | null = null;
-    const finish = (fair: boolean) => {
-      results.push({ card_id: card.id, guess, fair_guess: fair });
-      const ok = guess === card.tactic;
-      if (ok && fair === card.fair) sound.right(); else sound.wrong();
-      verdict.append(el("p", { class: ok && fair === card.fair ? "good" : "miss" },
-        `${ok ? "Right" : `It was ${tacticName(card.tactic)}`}. ${fair === card.fair ? "And yes, " : "But actually, "}this was ${card.fair ? "fair persuasion" : "manipulation"}: ${card.why}`),
-      el("button", { class: "primary", type: "button", onclick: next }, i >= deck.length ? "See results" : "Next"));
-    };
-    stage.replaceChildren(
-      el("div", { class: "progress", "aria-label": `Card ${i} of ${deck.length}` }, el("i", { style: `width:${(i / deck.length) * 100}%` })),
-      el("p", { class: "step" }, `Card ${i} of ${deck.length}`),
-      el("p", { class: "ask-q" }, "What is being done here?"), el("blockquote", { class: "card-text" }, card.text),
-      chips(options, (k) => {
-        guess = k;
-        fairRow.append(el("p", { class: "ask-q" }, "Is that fair persuasion, or manipulation?"));
-        [["Fair persuasion", true], ["Manipulation", false]].forEach(([label, v]) => {
-          const b = el("button", { class: "chip answer", type: "button" }, label as string);
-          b.addEventListener("click", () => { fairRow.querySelectorAll("button").forEach((x) => { (x as HTMLButtonElement).disabled = true; }); finish(v as boolean); });
-          fairRow.append(b);
-        });
-      }), fairRow, verdict, ...(i === 1 ? [live] : []));
+    const row = chips(options, (k, b) => {
+      if (!clock || clock.settled) return;
+      guess = k; b.classList.add(k === card.tactic ? "right" : "wrong");
+      clock.pick();
+    });
+    stage.replaceChildren(timerBar(), el("blockquote", { class: "card-text" }, card.text), row);
+    clock = startQuestion((picked) => {
+      lock(row);
+      results.push({ card_id: card.id, guess: picked ? guess : null, fair_guess: null });
+      if (picked && guess === card.tactic) sound.right(); else sound.wrong();
+      row.querySelectorAll("button").forEach((b, n) => { if (options[n] === card.tactic) b.classList.add("right"); });
+    }, next);
   };
   const summary = () => {
     const right = results.filter((r, n) => r.guess === deck[n].tactic).length;
-    const fairRight = results.filter((r, n) => r.fair_guess === deck[n].fair).length;
     const missed = [...new Set(results.map((r, n) => (r.guess === deck[n].tactic ? null : deck[n].tactic)).filter(Boolean))] as string[];
     void studySession().then((s) => api.quizCards(s, results)).catch(() => undefined);
-    stage.replaceChildren(el("h3", { class: "lesson-h" }, "Results"),
-      el("p", { class: "lesson-sum" }, `You named the tactic ${right} of ${deck.length} times, and called fair or foul correctly ${fairRight} of ${deck.length}.`),
-      missed.length ? el("section", { class: "part" }, el("h3", { class: "part-h" }, "Worth another look"),
-        ...missed.map((k) => el("p", {}, `${sentence(tacticName(k))}: ${withoutTitle(data.tactics[k]?.explanation ?? "", sentence(tacticName(k)))}`))) : el("p", {}, "No blind spots this round."),
-      el("div", { class: "row" }, el("button", { class: "primary with-icon", type: "button", onclick: () => practice(data, stage) }, icon("again"), "Again"), live));
+    stage.replaceChildren(el("h3", { class: "lesson-h" }, `${right} of ${deck.length}`),
+      ...(missed.length ? [el("section", { class: "part" },
+        ...missed.map((k) => el("p", {}, `${sentence(tacticName(k))}: ${withoutTitle(data.tactics[k]?.explanation ?? "", sentence(tacticName(k)))}`)))] : []),
+      el("div", { class: "row" },
+        el("button", { class: "primary with-icon", type: "button", onclick: () => practice(data, stage) }, icon("again"), "Again"),
+        el("button", { class: "linkish", type: "button", onclick: () => void liveRound(stage).catch((e) => stage.replaceChildren(el("p", { class: "error" }, errorText(e)))) }, "RIEN writes one")));
   };
   next();
 }
 
+/** The live round: RIEN writes one, ten seconds, a pick shows the answer briefly and the next one is written. A timeout skips it. */
 async function liveRound(stage: HTMLElement): Promise<void> {
-  stage.replaceChildren(el("p", { class: "status" }, "RIEN is writing one…"));
+  stopClock();
+  stage.replaceChildren(el("p", { class: "status" }, "…"));
   const s = await studySession();
   const r = await api.quizRound(s);
+  if (!stage.isConnected) return;
+  const again = () => { if (!stage.isConnected) return; void liveRound(stage).catch((e) => { if (stage.isConnected) stage.replaceChildren(el("p", { class: "error" }, errorText(e))); }); };
   const out = el("div", { class: "verdict" });
-  stage.replaceChildren(el("p", { class: "ask-q" }, "RIEN wrote this using one technique. Which?"),
-    el("div", { class: "bubble ai" }, el("div", { class: "msg" }, ...richNodes(r.text))),
-    chips(r.options, async (k) => {
-      try {
-        const a = await api.quizAnswer(s, r.round_id, k);
-        if (a.correct) sound.right(); else sound.wrong();
-        out.append(el("p", { class: a.correct ? "good" : "miss" }, a.correct ? "Caught." : `Not quite: it was ${tacticName(a.answer)}.`),
-          el("p", {}, a.explanation),
-          el("button", { class: "primary", type: "button", onclick: () => void liveRound(stage).catch((e) => stage.replaceChildren(el("p", { class: "error" }, errorText(e)))) }, "Another"));
-      } catch (e) { out.append(el("p", { class: "error" }, errorText(e))); }
-    }), out);
+  const row = chips(r.options, (k, b) => {
+    if (!clock?.pick()) return;
+    lock(row); b.classList.add("on");
+    void api.quizAnswer(s, r.round_id, k).then((a) => {
+      if (a.correct) sound.right(); else sound.wrong();
+      row.querySelectorAll("button").forEach((x, n) => { if (r.options[n] === a.answer) x.classList.add("right"); else if (x === b) x.classList.add("wrong"); });
+      out.append(el("p", {}, a.explanation));
+    }).catch((e) => out.append(el("p", { class: "error" }, errorText(e))));
+  });
+  stage.replaceChildren(timerBar(), el("div", { class: "bubble ai" }, el("div", { class: "msg" }, ...richNodes(r.text))), row, out);
+  // a pick leaves a little longer to read the one-line explanation than a card does
+  clock = startQuestion((picked) => { if (!picked) lock(row); }, again, { feedbackMs: 2500 });
+}
+
+// ------------------------------------------------------------------ for you
+
+/** RIEN writes a short lesson for this person. The server picks it (a tactic missed in the quiz, else any topic); nothing is
+ *  sent from here and nothing from any chat is read. */
+function forYou(stage: HTMLElement): void {
+  const write = async () => {
+    stage.replaceChildren(el("p", { class: "status" }, "…"));
+    try {
+      const r = await api.lesson(await studySession());
+      stage.replaceChildren(el("div", { class: "bubble ai" }, el("div", { class: "msg" }, ...richNodes(r.text))), el("div", { class: "row" }, again));
+    } catch (e) { stage.replaceChildren(el("p", { class: "error", role: "alert" }, errorText(e)), el("div", { class: "row" }, again)); }
+  };
+  const again: HTMLElement = el("button", { class: "primary", type: "button", onclick: () => void write() }, "Another");
+  const first = el("button", { class: "primary", type: "button", onclick: () => void write() }, "Write one for me");
+  stage.replaceChildren(el("div", { class: "row" }, first));
 }

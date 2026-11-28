@@ -197,6 +197,12 @@ def tutor(body: TutorIn, session: Session = Depends(auth_session), engine: Engin
     return engine.tutor(session.session_id, body.text, [t.model_dump() for t in body.history])
 
 
+@router.post("/v1/sessions/{session_id}/lesson")
+def lesson(session: Session = Depends(auth_session), engine: Engine = Depends(get_engine)) -> dict[str, Any]:
+    """Study's For You: a short lesson RIEN writes. Takes nothing from the client and never touches the chat."""
+    return engine.lesson(session.session_id)
+
+
 @router.post("/v1/sessions/{session_id}/nudge")
 def nudge(
     session: Session = Depends(auth_session), engine: Engine = Depends(get_engine)
