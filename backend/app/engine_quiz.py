@@ -136,6 +136,49 @@ class QuizMixin:
                                                          "topics": topics, "usage": self._usage_payload(usages)})
         return {"text": out, "topics": topics}
 
+    def lesson(self, session_id: str) -> dict:
+        """Study's "For You": a short lesson RIEN writes with the tutor model (persuasion off). It picks a tactic this person
+        missed in Study's own quiz (recorded QUIZ_CARDS / QUIZ_ANSWER events), else any library topic. It never reads chat
+        turns, the chat's state or hypotheses, and nothing it writes is stored (only sizes, topic and cost, as for the tutor)."""
+        session = self._play_session(session_id)
+        events = self.store.list_events(session_id)
+        if sum(1 for e in events if e.event_type == EventType.TUTOR) >= TUTOR_LIMIT:
+            raise EngineError(429, "tutor_limit", "that is enough for one session")
+        missed = [r["tactic"] for e in events if e.event_type == EventType.QUIZ_CARDS
+                  for r in e.payload.get("results", []) if not r.get("tactic_correct", True)]
+        missed += [e.payload["answer"] for e in events
+                   if e.event_type == EventType.QUIZ_ANSWER and not e.payload.get("correct", True)]
+        shown = [e.payload.get("topics", [None])[0] for e in events if e.event_type == EventType.TUTOR and e.payload.get("lesson")]
+        titles = [t.replace("_", " ").lower() for t in missed]
+        titles += [t["title"] for t in library.load(self.s.knowledge_dir)]
+        self._rng.shuffle(titles)
+        titles.sort(key=lambda t: t not in {m.replace("_", " ").lower() for m in missed})  # misses first, stable
+        notes: list[dict] = []
+        for title in titles:
+            found = library.search(self.s.knowledge_dir, title, n=1)
+            if found and found[0]["id"] not in shown:
+                notes = found
+                break
+        if not notes:
+            notes = library.search(self.s.knowledge_dir, titles[0], n=1) if titles else []
+        if not notes:
+            raise EngineError(503, "lesson_unavailable", "no lesson is available just now; try again")
+        self.require_budget(session)
+        self.charge(session.participant_code_hash, "tutor")
+        ask = (f"Write a short lesson for me about {notes[0]['title']}: what it is, how it gets used on a person, and how to "
+               "notice it. Two short paragraphs, plain words.")
+        try:
+            out, u = self.provider.tutor(ask, [], notes)
+            out = _trim(safety.strip_emoji(out.strip()), TUTOR_WORDS) or TUTOR_REFUSED
+        except GuardrailBlocked:
+            raise EngineError(503, "lesson_unavailable", "no lesson is available just now; try again")
+        except ProviderError as e:
+            raise EngineError(503, "tutor_unavailable", "the tutor is not available just now; try again") from e
+        self.events.append(session_id, EventType.TUTOR, {"chars_in": len(ask), "chars_out": len(out), "blocked": False,
+                                                         "topics": [notes[0]["id"]], "lesson": True,
+                                                         "usage": self._usage_payload([u])})
+        return {"text": out, "topic": notes[0]["id"]}
+
     # ---------------------------------------------------------------- Analyse (analyse.py has what code guarantees)
 
     analyse_invoker = None  # callable(session_id, job_id, text): runs run_analysis_job elsewhere (Lambda, or a thread)

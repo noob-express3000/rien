@@ -2,6 +2,8 @@
 import type { Finding } from "./api.ts";
 
 export interface Msg { speaker: string; text: string; side: "me" | "ai"; norm: string }
+/** One key per person: "Sam", " sam " and "SAM" are the same speaker. */
+export const speakerKey = (s: string): string => s.trim().replace(/\s+/g, " ").toLowerCase();
 /** Same label rule as the server's (analyse.py _LABEL): "Sam: hi", "[21/11/2026, 10:15] Sam: hi", WhatsApp "21/11/2026, 10:15 - Sam: hi". */
 const LABEL = /^\s*(?:\[[^\]\n]{4,30}\]\s*|\d{1,4}[./-]\d{1,2}[./-]\d{1,4},?\s+\d{1,2}:\d{2}(?::\d{2})?\s*(?:[APap]\.?[Mm]\.?)?\s*-\s*)?([\p{L}][\p{L}\p{N}_ .'’-]{0,29}?)\s*:(?=\s)\s*/u;
 const words = (t: string): string[] => t.toLowerCase().match(/\{[a-z]+\}|[a-z0-9']+/g) ?? [];
@@ -17,14 +19,16 @@ export function parseChat(raw: string): { msgs: Msg[]; lineMsg: number[] } {
   const labelled = lines.some((l) => LABEL.test(l));
   const msgs: Msg[] = [];
   const lineMsg: number[] = [];
-  let firstName: string | null = null;
+  let firstKey: string | null = null;  // the first named speaker sits on the right
   for (const l of lines) {
     const m = LABEL.exec(l);
     if (m || (!labelled && l.trim()) || (!msgs.length && l.trim())) {
       const speaker = m ? m[1].trim() : "";
-      if (firstName === null) firstName = speaker;
+      const key = speakerKey(speaker);
+      if (firstKey === null && key) firstKey = key;
       const text = m ? l.slice(m[0].length) : l.trim();
-      msgs.push({ speaker, text, side: speaker === firstName ? "me" : "ai", norm: "" });
+      // an unlabelled chat (no names at all) is all one side; an orphan line before the first name sits on the left
+      msgs.push({ speaker, text, side: key === (firstKey ?? "") && (key || !labelled) ? "me" : "ai", norm: "" });
     } else if (msgs.length && l.trim()) {
       msgs[msgs.length - 1].text += `\n${l.trim()}`;
     }

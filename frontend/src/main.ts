@@ -1,6 +1,6 @@
 import "./styles.css";
 import { analyseView } from "./analyse";
-import { api, saved } from "./api";
+import { ApiError, api, saved } from "./api";
 import { bootSequence, maybeIntro } from "./boot";
 import { chatSnapshot, chatView } from "./chat";
 import { consentView } from "./consent";
@@ -34,7 +34,9 @@ async function resume(): Promise<void> {
     if (ENDED.includes(cur.status)) { at("reveal"); return revealView(s); }
     at("chat");
     chatView(s, cur.turns, cur.turn_count, cur.status, cur.spotted_turn_ids ?? []);
-  } catch {
+  } catch (e) {
+    // only a token the server refuses or no longer knows is dropped; a dropped connection keeps it (the page offers a reload)
+    if (!(e instanceof ApiError && [401, 403, 404, 410].includes(e.status))) throw e;
     saved.clear();
     return consentView();
   }

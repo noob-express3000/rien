@@ -5,7 +5,7 @@
 // A reload is now a deliberate choice, read the same as "you just switched the machine on", so it gets the full ceremony
 // every time, unconditionally -- including under reduced motion (owner, same note: "reduced motion is not an option
 // during boot. We use motion."). This changes only the gating, not the sequence itself: nothing about the chat session
-// (sessionStorage's separate "rien.session" key) is touched, so a reload still finds the chat exactly as it was.
+// (localStorage's separate "rien.session" key) is touched, so a reload still finds the chat exactly as it was.
 // Browsers allow sound only after a tap or a key press, so the intro starts from one: the press that skips the boot text, or, if
 // there was none, a "press any key" that the boot screen ends on.
 import { api } from "./api";

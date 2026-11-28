@@ -20,3 +20,13 @@ test("a finding goes by its line, else by its quote with placeholders as wildcar
   assert.equal(placeFinding(f("mail me at {EMAIL} today"), msgs, lineMsg), 1);
   assert.equal(placeFinding(f("never said this"), msgs, lineMsg), null);
 });
+
+test("sides are by speaker: case and spacing do not make a new person, everyone but the first speaker is on the left", () => {
+  const { msgs } = parseChat("Sam: a\nalex: b\nSAM: c\n  Jo : d\nAlex: e");
+  assert.deepEqual(msgs.map((m) => m.side), ["me", "ai", "me", "ai", "ai"]);
+});
+
+test("a line before the first name does not take the right-hand side from the first speaker", () => {
+  const { msgs } = parseChat("intro line\nSam: a\nAlex: b");
+  assert.deepEqual(msgs.map((m) => m.side), ["ai", "me", "ai"]);
+});

@@ -44,3 +44,10 @@ test("a missing file, an HTML answer or a decode error ends as null, once, witho
   }
   assert.equal(fetched, 3, "no retries");
 });
+
+test("the reveal says the background sound deepened only when it was heard", async () => {
+  const { deepDisclosure, DEEP_DISCLOSURE } = await import("./soundfiles.ts");
+  assert.equal(deepDisclosure(true), DEEP_DISCLOSURE);
+  assert.match(DEEP_DISCLOSURE, /lower and closer/);
+  assert.equal(deepDisclosure(false), null);
+});

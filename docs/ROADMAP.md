@@ -51,6 +51,12 @@ screenshots:
   evidence label, one practice question), the tutor at the foot of each lesson, "your chat as the case study" linking reveal turns
   to lessons, short comebacks, a one-page cheat sheet. No new topics.
 
+Owner, 2026-11-26 (supersedes the direction above): minimalism means removing descriptive text. Study has no header; Lessons,
+Quiz and For You sit in the top bar. The tutor (corner icon) has no starter chips or description and is the deeper-explanation
+mechanism for lessons; it needs a demo to the owner. Every quiz question is timed (10 s, thin bar that does not flash) and moves on
+at once after a pick, or on timeout; the fair/manipulation step was dropped (recorded as null). For You is a short lesson RIEN
+writes (`POST /v1/sessions/{id}/lesson`, tutor model, persuasion off, reads only Study's own quiz misses, never the chat).
+
 ## Done (this phase, newest first)
 
 - Arcade leftovers removed and questions stopped being a crutch (2026-11-24): confirmed via a live DynamoDB scan that no

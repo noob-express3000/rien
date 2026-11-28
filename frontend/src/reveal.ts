@@ -1,13 +1,13 @@
 // The reveal, one section per screen (owner, 2026-11-18): the score, the rewind, your stance, then each part of the record,
-// then the end, where the result card is and Study opens. Move with the arrows (buttons, arrow keys, or a swipe). Reaching the
-// end unlocks Study. Corrections rebuild the record without losing your place. Text only, never innerHTML.
+// then each part of the record. Move with the arrows (buttons, arrow keys, or a swipe). Corrections rebuild the record without losing your place. Text only, never innerHTML.
 import { api, type Claim, type Reveal, type Saved, type Section } from "./api";
 import { downloadCard } from "./card";
 import { el } from "./dom";
-import { at, errorText, routes, setSession, shell } from "./frame";
+import { at, errorText, setSession, shell, shellWith } from "./frame";
 import { icon } from "./icon";
 import { rewindPlayer } from "./rewind";
 import { sound } from "./sound";
+import { deepDisclosure } from "./soundfiles";
 
 const FEATURE_KEYS = new Set(["spot_score", "stance_graph", "rewind"]);
 
@@ -38,17 +38,17 @@ export function chatExamples(tactic: string): { turn: number; quote: string }[] 
 
 function section(r: Reveal, key: string): Section | undefined { return r.sections.find((x) => x.key === key); }
 
-function scorePanel(sec: Section): HTMLElement {
+function scorePanel(sec: Section, turns: number, shift: number | null): HTMLElement {
   const v = (m: string) => Number(sec.claims.find((c) => c.detail.metric === m)?.detail.value ?? 0);
   const used = v("used"), caught = v("caught");
+  const verdict = !used ? "No tactics this time" : caught >= used ? "You caught them all" : caught * 2 >= used ? "You caught most of them" : caught ? "You caught some of them" : "You caught none of them";
+  const fig = (n: string, label: string) => el("li", { class: "fig" }, el("span", { class: "fig-n" }, n), el("span", { class: "fig-l" }, label));
   return el("div", { class: "score-panel" },
-    el("div", { class: "score" },
-      el("div", { class: "big", "aria-label": `${caught} of ${used} tactics caught` }, String(caught), el("small", {}, `/${used}`)),
-      el("div", { class: "stat" }, "tactics caught"),
-      el("div", { class: "stat" }, "named correctly: ", el("span", {}, String(v("named")))),
-      el("div", { class: "stat" }, "false alarms: ", el("span", {}, String(v("false_alarms"))))),
-    // the numbers are already above; only what you missed adds something
-    ...sec.claims.filter((c) => c.detail.metric === "missed").map((c) => el("p", { class: "k" }, c.text)));
+    el("div", { class: "big", role: "img", "aria-label": `${caught} of ${used} tactics caught` }, String(caught), el("small", {}, `/${used}`)),
+    el("p", { class: "verdict" }, verdict),
+    el("ul", { class: "figs" },
+      fig(String(v("named")), "named right"), fig(String(v("false_alarms")), "false alarms"), fig(String(turns), turns === 1 ? "turn" : "turns"),
+      ...(shift !== null ? [fig(String(Math.abs(shift)), Math.abs(shift) === 1 ? "step moved" : "steps moved")] : [])));
 }
 
 function claimView(s: Saved, r: Reveal, c: Claim, refresh: () => void): HTMLElement {
@@ -287,7 +287,7 @@ const SHORT: Record<string, string> = {
 const FOLDED = new Set(["consent", "timeline", "techniques", "limitations", "stance_graph", "hypotheses", "tactics",
                         "considered", "board", "prediction", "rating"]);
 
-interface Page { title: string; intro?: string; body: () => (Node | null)[] }
+interface Page { title: string; body: () => (Node | null)[] }
 
 let pageIndex = 0;  // kept across a correction's rebuild, so the reader stays where they were
 
@@ -312,12 +312,9 @@ function pages(s: Saved, r: Reveal, refresh: () => void): Page[] {
   const out: Page[] = [];
   const score = section(r, "spot_score"), rewind = section(r, "rewind");
   const graph = section(r, "stance_graph");
-  const moved = graph?.claims.find((c) => (c.detail.points as unknown[] | undefined)?.length);
-  const facts = [`${r.session.turn_count} turn${r.session.turn_count === 1 ? "" : "s"}`,
-    moved ? (Number(moved.detail.shift ?? 0) ? `your stance moved ${Math.abs(Number(moved.detail.shift))} step${Math.abs(Number(moved.detail.shift)) === 1 ? "" : "s"}` : "you held your ground") : ""]
-    .filter(Boolean).join(" · ");
-  out.push({ title: "Reveal", intro: facts,
-    body: () => [score ? scorePanel(score) : null] });
+  const pursued = graph?.claims.filter((c) => (c.detail.points as unknown[] | undefined)?.length) ?? [];
+  const shift = pursued.length ? Math.max(...pursued.map((c) => Number(c.detail.shift ?? 0))) : null;
+  out.push({ title: "Reveal", body: () => [score ? scorePanel(score, r.session.turn_count, shift) : null] });
   if (rewind) out.push({ title: SHORT.rewind, body: () => [rewindPlayer(rewind.claims)] });
   for (const sec of r.sections.filter((x) => !FEATURE_KEYS.has(x.key) && !FOLDED.has(x.key))) {
     const title = SHORT[sec.key] ?? sec.title;
@@ -331,17 +328,14 @@ function pages(s: Saved, r: Reveal, refresh: () => void): Page[] {
     out.push({ title, body });
   }
   const v = (m: string) => Number(score?.claims.find((c) => c.detail.metric === m)?.detail.value ?? 0);
-  const pursued = graph?.claims.filter((c) => (c.detail.points as unknown[] | undefined)?.length) ?? [];
-  const shift = pursued.length ? Math.max(...pursued.map((c) => Number(c.detail.shift ?? 0))) : null;
-  out.push({ title: "The end", intro: "That is everything it recorded. Study is open now.", body: () => [
+  const last = out[out.length - 1], lastBody = last.body;
+  // the closing tools ride at the foot of the last page (there is no separate end page)
+  last.body = () => [...lastBody(),
+    ...((n) => (n ? [el("p", { class: "k" }, n)] : []))(deepDisclosure(sound.deepHeard())),
     el("div", { class: "reveal-actions" },
-      el("button", { class: "primary with-icon", type: "button", onclick: () => void routes.study() }, icon("training"), "Go to Study"),
-      el("button", { class: "ghost", type: "button", onclick: async () => {
-        await downloadCard({ caught: v("caught"), used: v("used"), turns: r.session.turn_count, shift });
-      } }, "Download my result card")),
-    ...(sound.deepHeard() ? [el("p", { class: "k" }, "The background sound got lower and closer as the chat went on.")] : []),
-    finePrint(r),
-  ] });
+    el("button", { class: "ghost", type: "button", onclick: async () => {
+      await downloadCard({ caught: v("caught"), used: v("used"), turns: r.session.turn_count, shift });
+    } }, "Download my result card")), finePrint(r)];
   return out;
 }
 
@@ -363,8 +357,7 @@ export function renderReveal(s: Saved, r: Reveal, first: boolean): void {
   };
   list = pages(s, r, refresh);
 
-  const title = el("h2", { class: "page-h", tabindex: -1 });
-  const intro = el("p", { class: "k page-intro" });
+  const title = el("h1", { class: "page-h", tabindex: -1 });
   const page = el("div", { class: "page-body" });
   const prev = el("button", { class: "iconbtn nav-prev", type: "button", "aria-label": "Previous section" }, icon("left"));
   const next = el("button", { class: "iconbtn nav-next", type: "button", "aria-label": "Next section" }, icon("right"));
@@ -378,9 +371,7 @@ export function renderReveal(s: Saved, r: Reveal, first: boolean): void {
     }
     const p = list[pageIndex];
     title.textContent = p.title;
-    intro.textContent = p.intro ?? "";
-    intro.hidden = !p.intro;
-    page.replaceChildren(...p.body().filter((x): x is Node => !!x));
+    page.replaceChildren(el("div", { class: "page-in" }, ...p.body().filter((x): x is Node => !!x)));
     page.scrollTop = 0;
     body.scrollTop = 0;
     prev.disabled = pageIndex === 0;
@@ -393,7 +384,7 @@ export function renderReveal(s: Saved, r: Reveal, first: boolean): void {
   prev.addEventListener("click", () => show(pageIndex - 1));
   next.addEventListener("click", () => show(pageIndex + 1));
   const nav = el("nav", { class: "page-nav", "aria-label": "Move through the reveal" }, prev, el("div", { class: "page-mid" }, dots, count), next);
-  const body = shell(el("header", { class: "page-head" }, title, intro), page, note, nav);
+  const body = shellWith({ left: title }, page, note, nav);
   body.classList.add("reveal-body");
   if (first) body.classList.add("reveal-in");
   // arrow keys, unless the reader is typing a correction or using a control that owns the arrows

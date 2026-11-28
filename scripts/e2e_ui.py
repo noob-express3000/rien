@@ -545,7 +545,7 @@ def main() -> int:
             page.get_by_role("button", name="Or try one RIEN writes just for you").click()
             page.locator(".answers button").first.click()
             expect(page.get_by_role("button", name="Another")).to_be_visible()
-            assert page.evaluate("sessionStorage.getItem('rien.study')"), "Study runs under its own session"
+            assert page.evaluate("localStorage.getItem('rien.study')"), "Study runs under its own session"
             page.set_viewport_size({"width": 390, "height": 844})
             page.get_by_role("tab", name="Lessons").click()
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"), "Study scrolls sideways on a phone"

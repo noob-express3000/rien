@@ -225,9 +225,9 @@ select { width: auto; }
 .drawer-head { display: flex; align-items: center; justify-content: space-between; height: 3.8rem; padding: 0 6px 0 var(--pad); flex: none; }
 .wordmark { color: var(--me); font-size: 1.8rem; letter-spacing: .45em; text-shadow: 0 0 10px color-mix(in srgb, var(--me) 45%, transparent); }
 .menu-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: .4rem 0; }
-.items { display: flex; flex-direction: column; }
+.items { display: flex; flex-direction: column; gap: .35rem; padding: .5rem 0; }
 .item { position: relative; display: grid; grid-template-columns: var(--icon) 1fr auto; column-gap: var(--gap); align-items: center;
-  width: 100%; height: 3.2rem; padding: 0 var(--pad); text-align: left; font-size: 1.4rem; letter-spacing: .06em; color: var(--text);
+  width: 100%; height: 3.6rem; padding: 0 var(--pad); text-align: left; font-size: 1.4rem; letter-spacing: .06em; color: var(--text);
   background: transparent; border-radius: 0; text-shadow: 0 0 8px color-mix(in srgb, var(--text) 25%, transparent); }
 .item:hover:not(:disabled), .item:focus-visible { background: var(--surface); outline: 0; }
 .item.locked { color: var(--dim); text-shadow: none; }
@@ -249,7 +249,7 @@ select { width: auto; }
   flex: none; box-shadow: 0 0 0 2px var(--line); }  /* a palette chip: the room, with your colour and Rien's inside (set inline through the CSSOM) */
 .theme-row .swatch span { width: .6rem; height: .6rem; border-radius: 50%; }
 .theme-row.on { color: var(--me); background: var(--surface); }
-.menu-foot { position: relative; z-index: 1; flex: none; display: flex; gap: 2px; padding: .5rem 8px .7rem; box-shadow: inset 0 1px 0 var(--line); }
+.menu-foot { position: relative; z-index: 1; flex: none; display: flex; gap: .4rem; padding: .8rem 10px 1rem; box-shadow: inset 0 1px 0 var(--line); }
 .sys { flex: 1; display: flex; flex-direction: column; align-items: center; gap: .3rem; padding: .5rem .2rem; background: transparent;
   border-radius: var(--r-sm); min-height: 0; }
 .sys .icon { width: 1.4rem; height: 1.4rem; }
@@ -314,17 +314,19 @@ kbd { font: inherit; font-family: ui-monospace, "DejaVu Sans Mono", monospace; f
 .toast button { font-size: 1rem; min-height: 2.4rem; }
 
 /* ------------------------------------------------------------------ the reveal: one section per screen, arrows to move */
-.canvas-body.reveal-body { display: flex; flex-direction: column; padding-bottom: 0; }
-.page-head { flex: none; margin: .2rem 0 .4rem; }
-.page-h { outline: 0; }
-.page-intro { margin: .2rem 0 0; }
-.page-body { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 1rem; touch-action: pan-y; }
-.page-nav { flex: none; display: grid; grid-template-columns: 3rem 1fr 3rem; align-items: center; gap: .5rem;
-  padding: .5rem 0 calc(.6rem + env(safe-area-inset-bottom)); }
-.page-nav .iconbtn { width: 3rem; height: 3rem; background: var(--surface); }
+.canvas-body.reveal-body { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0; }
+.page-h { outline: 0; margin: 0; font-size: 1.5rem; letter-spacing: .12em; color: var(--text); font-weight: normal; }
+.bar-mid:has(.page-h) { color: var(--text); padding-left: .4rem; }
+/* each page's content sits in the middle of the screen; a long page scrolls, a short one is centred */
+.page-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; padding: 1rem 0 1.6rem; touch-action: pan-y; }
+.page-in { margin: auto; width: 100%; display: grid; gap: 1.4rem; }
+/* the pager is pinned under the scrolling page, grouped and centred, and never moves with it */
+.page-nav { flex: none; display: flex; align-items: center; justify-content: center; gap: 1.2rem; margin: .4rem auto calc(.9rem + env(safe-area-inset-bottom));
+  padding: .4rem .7rem; background: var(--surface); border-radius: 999px; box-shadow: inset 0 0 0 1px var(--line); }
+.page-nav .iconbtn { width: 2.8rem; height: 2.8rem; background: transparent; }
 .page-nav .iconbtn:disabled { opacity: .25; }
-.page-mid { display: flex; flex-direction: column; align-items: center; gap: .2rem; }
-.page-n { color: var(--dim); font-size: 1rem; letter-spacing: .1em; }
+.page-mid { display: flex; flex-direction: column; align-items: center; gap: .1rem; min-width: 5rem; }
+.page-n { color: var(--dim); font-size: .9rem; letter-spacing: .1em; }
 .dots { display: flex; gap: .35rem; justify-content: center; flex-wrap: wrap; }
 .dots i { width: .6rem; height: .6rem; border-radius: 999px; background: var(--line); display: block; }
 .dots .now, .dots i.on { background: var(--me); }
@@ -335,19 +337,23 @@ kbd { font: inherit; font-family: ui-monospace, "DejaVu Sans Mono", monospace; f
 .dots button.on::after { background: var(--me); }
 .dots button:hover:not(:disabled) { background: transparent; }
 .dots button:hover::after { background: var(--dim); }
-.score-panel { margin-top: 1.4rem; }
-.score { display: grid; grid-template-columns: auto 1fr; gap: .1rem 1.2rem; align-items: center; margin: 1rem 0 1.4rem; }
-.big { font-size: 5rem; line-height: 1; color: var(--me); grid-row: span 3; }
-.big small { font-size: 2rem; color: var(--dim); }
+.score-panel { display: grid; justify-items: center; text-align: center; gap: 1.2rem; }
+.big { font-size: 8rem; line-height: 1; color: var(--me); text-shadow: 0 0 18px color-mix(in srgb, var(--me) 40%, transparent); }
+.big small { font-size: 3rem; color: var(--dim); }
+.verdict { margin: 0; font-size: 1.8rem; letter-spacing: .06em; }
+.figs { list-style: none; margin: .6rem 0 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 1rem 2.2rem; }
+.fig { display: grid; justify-items: center; gap: .1rem; }
+.fig-n { font-size: 2rem; color: var(--me); line-height: 1; }
+.fig-l { font-size: 1rem; color: var(--dim); letter-spacing: .08em; }
 .stat { font-size: 1.25rem; }
 .stat span { color: var(--me); }
-.claim { padding: .5rem 0 .5rem 1rem; margin: .8rem 0; box-shadow: inset 2px 0 0 var(--line); }
+.claim { padding: .5rem 0 .5rem 1rem; margin: 1.1rem 0; box-shadow: inset 2px 0 0 var(--line); }
 .claim.hypothesis { box-shadow: inset 2px 0 0 var(--me); }
 .claim.objective { box-shadow: inset 2px 0 0 var(--rien); }
 .claim p { margin: .2rem 0; } .claim ul { margin: .2rem 0 .4rem 1.1rem; padding: 0; }
 .rate { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .6rem; align-items: center; }
 .rate input { flex: 1; min-width: 10rem; }
-.reveal-actions { display: flex; flex-direction: column; gap: .6rem; margin-top: 1.2rem; max-width: 26rem; }
+.reveal-actions { display: flex; flex-direction: column; gap: .8rem; margin-top: 1.2rem; max-width: 26rem; }
 .reveal-actions button { width: 100%; min-height: 3.2rem; justify-content: center; }
 /* the rewind */
 .rewind .stage { max-height: none; }
@@ -378,14 +384,13 @@ kbd { font: inherit; font-family: ui-monospace, "DejaVu Sans Mono", monospace; f
    One calm column. Two places (Lessons, Practice) as a segmented control; a lesson list of plain rows; a lesson page; practice.
    Bigger body text, sentence-case headings, one accent, hairlines instead of boxes, nothing floating over the page. */
 .study-col { max-width: 40rem; margin-inline: auto; width: 100%; }
-.study-col .view-h { font-size: 2rem; margin: .6rem 0 .9rem; }
-.seg { display: inline-flex; padding: .2rem; gap: .2rem; border-radius: 999px; background: var(--surface); margin-bottom: 1.4rem; width: auto; }
-.seg-b { background: transparent; border-radius: 999px; padding: .35rem 1.3rem; font-size: 1.25rem; color: var(--dim); min-height: 0; }
+.seg { display: inline-flex; padding: .2rem; gap: .2rem; border-radius: 999px; background: var(--surface); width: auto; }
+.seg-b { background: transparent; border-radius: 999px; padding: .3rem 1rem; font-size: 1.2rem; color: var(--dim); min-height: 0; }
 .seg-b:hover:not(:disabled) { background: transparent; color: var(--text); }
 .seg-b[aria-selected="true"] { background: var(--bg); color: var(--text); box-shadow: inset 0 0 0 1px var(--line); }
-.study-stage { display: grid; gap: 0; }
+.study-col { padding-top: 1rem; }
+.study-stage { display: grid; gap: 1.4rem; }
 .study-stage p { font-size: 1.3rem; line-height: 1.5; margin: .2rem 0 .8rem; }
-.lead { color: var(--dim); font-size: 1.35rem !important; margin-bottom: 1.2rem !important; }
 .grp { font-size: 1.15rem; color: var(--dim); font-weight: normal; margin: 1.8rem 0 .3rem; letter-spacing: .02em; }
 .lessons { display: block; }
 .lesson-row { display: flex; align-items: center; gap: .9rem; width: 100%; text-align: left; background: transparent; border-radius: 0;
@@ -415,21 +420,22 @@ kbd { font: inherit; font-family: ui-monospace, "DejaVu Sans Mono", monospace; f
 .sources ul { font-size: 1.05rem; color: var(--dim); margin: .4rem 0 0 1.1rem; padding: 0; }
 /* ask: the question box at the foot of a lesson (and of the list) */
 .ask { margin: 2rem 0 1rem; padding-top: 1.1rem; box-shadow: inset 0 1px 0 var(--line); }
-.ask-h { font-size: 1.5rem; color: var(--text); margin: 0 0 .1rem; }
-.ask .ask-sub { color: var(--dim); font-size: 1.05rem; margin: 0 0 .8rem; }
 .ask-log { display: grid; gap: .5rem; }
 .ask-log .bubble { max-width: 94%; }
 .ask-log .bubble .msg { font-size: 1.25rem; margin: 0; }
-.ask-start { display: flex; flex-wrap: wrap; gap: .5rem; margin: .4rem 0 .7rem; }
-.ask-start .chip { font-size: 1.1rem; padding: .35rem .9rem; text-align: left; line-height: 1.25; }
 .ask-form { margin-top: .6rem; }
 .ask-form textarea { font-size: 1.25rem; min-height: 2.9rem; }
 .ask-form .send { width: 2.9rem; height: 2.9rem; min-height: 2.9rem; }
 .ask-err { margin: .2rem 0 0 !important; font-size: 1.05rem !important; }
 /* practice */
+/* the quiz clock: one thin bar that runs down over the ten seconds, smoothly (no flashing); stepped once a second when motion is reduced */
+.qtimer { height: .3rem; border-radius: 999px; background: var(--surface); overflow: hidden; }
+.qtimer i { display: block; height: 100%; width: 100%; background: var(--me); transform-origin: left; }
+@keyframes qrun { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+.answers .chip.right { box-shadow: inset 0 0 0 2px var(--me); color: var(--text); }
+.answers .chip.wrong { box-shadow: inset 0 0 0 2px var(--rien); color: var(--text); }
 .progress { height: .3rem; border-radius: 999px; background: var(--surface); overflow: hidden; margin: .2rem 0 .5rem; }
 .progress i { display: block; height: 100%; background: var(--me); transition: width .25s ease; }
-.step { color: var(--dim); font-size: 1.1rem !important; margin: 0 0 .8rem !important; }
 .ask-q { color: var(--dim); font-size: 1.15rem !important; margin: 1rem 0 .3rem !important; }
 .card-text { font-size: 1.5rem; line-height: 1.4; margin: .2rem 0 .6rem; padding: .4rem 1rem; }
 .answers { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin: .5rem 0 .6rem; }
@@ -449,6 +455,7 @@ kbd { font: inherit; font-family: ui-monospace, "DejaVu Sans Mono", monospace; f
    Nothing flashes faster than 3 times a second: Rien's bubble breathes slowly, the caret blinks at about 1 Hz, the reveal and the
    stamp play once, the popover and the agreement's last lines rise once. */
 @media (prefers-reduced-motion: no-preference) {
+  .qtimer:not(.steps) i { animation: qrun 10s linear 1 forwards; }
   .bubble.ai { animation: breathe 5s ease-in-out infinite; }
   .reveal-in { animation: corrupt .9s ease-out 1; }
   .caret::after { animation: blink 1.1s steps(1, end) infinite; }
@@ -477,7 +484,6 @@ kbd { font: inherit; font-family: ui-monospace, "DejaVu Sans Mono", monospace; f
   .bubble .msg, .composer textarea { font-size: 1.2rem; }
   .bubble.ai .msg { font-size: calc(1.2rem + var(--guard) * .15rem); }
   .answers { grid-template-columns: 1fr; }
-  .study-col .view-h { font-size: 1.8rem; }
   .lesson-h { font-size: 1.9rem; }
   .lr-title { font-size: 1.4rem; }
 }
@@ -508,7 +514,7 @@ kbd { font: inherit; font-family: ui-monospace, "DejaVu Sans Mono", monospace; f
 .an-other { color: var(--dim); }
 .an-prog { display: grid; gap: .5rem; margin: 1rem 0; color: var(--dim); }
 .an-prog .meter-bar { height: .5rem; }
-.an-meta { color: var(--dim); font-size: 1.05rem; margin-top: -.2rem; }
+.an-meta { color: var(--dim); font-size: 1.05rem; }
 .an-pos { color: var(--dim); margin-left: auto; font-size: 1rem; }
 .an-patterns { margin: .2rem 0 .4rem 1.1rem; padding: 0; }
 .an-patterns li { margin: .35rem 0; }
@@ -579,7 +585,7 @@ kbd { font: inherit; font-family: ui-monospace, "DejaVu Sans Mono", monospace; f
 .obs { list-style: none; margin: .2rem 0; padding: 0; display: grid; gap: .45rem; }
 .obs li { padding-left: .8rem; box-shadow: inset 2px 0 0 var(--line); }
 .obs-alt { display: block; }
-.moves { list-style: none; margin: .2rem 0; padding: 0; display: grid; gap: .6rem; }
+.moves { list-style: none; margin: .2rem 0; padding: 0; display: grid; gap: 1rem; }
 .moves li { background: var(--surface); border-radius: var(--r-sm); padding: .5rem .8rem; }
 .moves li p { margin: .15rem 0; }
 .fix { margin-top: .4rem; }
@@ -609,8 +615,21 @@ kbd { font: inherit; font-family: ui-monospace, "DejaVu Sans Mono", monospace; f
 
 /* Analyse: the conversation as a messenger window (owner, 2026-11-26). Same bubbles as the chat and the replay; a flag on every
    message that has findings, opening the flag popover with them. */
-.an-convo { min-height: min(21rem, 68vh); max-height: min(68vh, 44rem); overflow-y: auto; overscroll-behavior: contain; padding: .2rem .6rem .6rem; border-radius: var(--r);
+.canvas-body.an-full { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0; }
+.an-bar { flex: none; display: flex; align-items: center; gap: .6rem; padding: .2rem 0 .5rem; }
+.an-bar .an-toggle { margin-left: auto; }
+.an-none { color: var(--dim); font-size: 1.05rem; }
+.an-toggle[aria-pressed="true"] { background: var(--me); color: var(--bg); }
+.an-convo { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scroll-behavior: smooth;
+  touch-action: pan-y; padding: .2rem .6rem calc(.8rem + env(safe-area-inset-bottom)); border-radius: var(--r) var(--r) 0 0;
   background: var(--surface); scrollbar-width: none; }
+.an-convo[hidden], .an-details[hidden] { display: none; }
+.an-details { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scroll-behavior: smooth;
+  padding-bottom: calc(1rem + env(safe-area-inset-bottom)); scrollbar-width: none; }
+.an-details::-webkit-scrollbar { display: none; }
+/* long chats: unflagged bubbles are not laid out until near the screen (a flagged one keeps its popover from being clipped) */
+.an-convo .bubble:not(.flagged) { content-visibility: auto; contain-intrinsic-size: auto 4.5rem; }
+.an-tags { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .3rem; padding-right: .2rem; font-size: .95rem; }
 .an-convo::-webkit-scrollbar { display: none; }
 .an-convo .bubble { padding-right: 2.6rem; min-height: 2.6rem; }
 .an-convo .bubble .who { color: var(--dim); font-size: 1rem; letter-spacing: .04em; }
@@ -626,6 +645,6 @@ kbd { font: inherit; font-family: ui-monospace, "DejaVu Sans Mono", monospace; f
 .an-pop .an-fp:last-child { box-shadow: none; }
 .an-fp-why { font-size: 1.05rem; line-height: 1.25; }
 .an-fp-other { font-size: .98rem; color: var(--dim); }
-.an-secondary { margin-top: 1.2rem; }
-.an-secondary > summary { cursor: pointer; padding: .5rem 0; color: var(--me); }
 .an-show { margin-top: .4rem; }
+
+.empty-col { display: grid; gap: 1.4rem; justify-items: center; text-align: center; margin: auto; }
