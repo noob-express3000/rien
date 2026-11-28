@@ -30,3 +30,22 @@ test("a line before the first name does not take the right-hand side from the fi
   const { msgs } = parseChat("intro line\nSam: a\nAlex: b");
   assert.deepEqual(msgs.map((m) => m.side), ["ai", "me", "ai"]);
 });
+
+test("the reader can say who they are: that speaker is on the right whoever spoke first", () => {
+  const text = "Sam: a\nAlex: b\nsam: c";
+  const r = parseChat(text, "alex");
+  assert.deepEqual(r.msgs.map((m) => m.side), ["ai", "me", "ai"]);
+  assert.deepEqual(r.speakers, [{ key: "sam", name: "Sam" }, { key: "alex", name: "Alex" }]);
+  assert.deepEqual(parseChat(text).msgs.map((m) => m.side), ["me", "ai", "me"]);  // the default is still the first speaker
+});
+
+test("a chosen speaker who is not in the chat falls back to the first speaker; an orphan line stays on the left", () => {
+  assert.deepEqual(parseChat("Sam: a\nAlex: b", "nobody").msgs.map((m) => m.side), ["me", "ai"]);
+  assert.deepEqual(parseChat("intro\nSam: a\nAlex: b", "alex").msgs.map((m) => m.side), ["ai", "ai", "me"]);
+});
+
+test("an unlabelled chat has no speakers to choose from and stays on one side", () => {
+  const r = parseChat("a\nb", "x");
+  assert.deepEqual(r.speakers, []);
+  assert.deepEqual(r.msgs.map((m) => m.side), ["me", "me"]);
+});
