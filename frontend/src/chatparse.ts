@@ -1,7 +1,10 @@
 // Reads a pasted chat into messages and puts a finding on the message it belongs to. Pure (no DOM), so it is unit-tested.
 import type { Finding } from "./api.ts";
 
-export interface Msg { speaker: string; text: string; side: "me" | "ai"; norm: string }
+/** "me" / "ai": the reader and the other person, known from a self-label. "a" / "b": two people whose roles are not known, drawn
+ *  alike in neutral colours (a on the right, b on the left); nobody is shown as the aggressor without a reason. */
+export type Side = "me" | "ai" | "a" | "b";
+export interface Msg { speaker: string; text: string; side: Side; norm: string }
 /** One key per person: "Sam", " sam " and "SAM" are the same speaker. */
 export const speakerKey = (s: string): string => s.trim().replace(/\s+/g, " ").toLowerCase();
 /** Same label rule as the server's (analyse.py _LABEL): "Sam: hi", "[21/11/2026, 10:15] Sam: hi", WhatsApp "21/11/2026, 10:15 - Sam: hi". */
@@ -11,11 +14,22 @@ const words = (t: string): string[] => t.toLowerCase().match(/\{[a-z]+\}|[a-z0-9
 /** The server trims the chat and reads CRLF as LF before it counts lines; doing the same here makes its `line` numbers ours. */
 export const normaliseChat = (t: string): string => t.replace(/\r\n/g, "\n").trim();
 
+/** Labels that mean "the person who pasted this", mirroring the server's self-reference words in analyse.py (_NOT_NAMES: me, you, i,
+ *  us, we, ...), limited to the ones that name one person. Keep the two lists in step by hand. */
+export const SELF_LABELS: ReadonlySet<string> = new Set(["me", "you", "i", "myself"]);
+
+/** Who is "me" from the chat itself: the one speaker labelled "Me" or "You" (any case); null when there is none or more than one. */
+export function selfKey(speakers: { key: string }[]): string | null {
+  const own = speakers.filter((x) => SELF_LABELS.has(x.key));
+  return own.length === 1 ? own[0].key : null;
+}
+
 /** One message per labelled line; a line with no label continues the message before it. The speaker `meKey` (a speakerKey) sits
- *  on the right as "you", everyone else on the left; with no `meKey` (or one that never speaks) the first speaker is "you",
- *  which is only a guess, so the page lets the reader say who they are. A chat with no labels at all is one message per line.
- *  Returns the messages, for every line of the chat the message it belongs to, and the distinct speakers in order of appearance. */
-export function parseChat(raw: string, meKey?: string | null): { msgs: Msg[]; lineMsg: number[]; speakers: { key: string; name: string }[] } {
+ *  that is labelled "Me" or "You" sits on the right as "me", everyone else on the left as "ai". With no such label there is no
+ *  reliable way to tell who is who, so the sides are the neutral "a" (first speaker) and "b". A chat with no labels at all is one
+ *  message per line, all on the "me" side. Returns the messages, for every line of the chat the message it belongs to, and the
+ *  distinct speakers in order of appearance. */
+export function parseChat(raw: string): { msgs: Msg[]; lineMsg: number[]; speakers: { key: string; name: string }[] } {
   const lines = normaliseChat(raw).split("\n");
   const labelled = lines.some((l) => LABEL.test(l));
   const msgs: Msg[] = [];
@@ -35,9 +49,15 @@ export function parseChat(raw: string, meKey?: string | null): { msgs: Msg[]; li
     lineMsg.push(Math.max(0, msgs.length - 1));
   }
   msgs.forEach((m) => { m.norm = words(m.text).join(" "); });
-  const me = meKey && speakers.some((x) => x.key === meKey) ? meKey : (speakers[0]?.key ?? null);
-  // an unlabelled chat (no names at all) is all one side; an orphan line before the first name sits on the left
-  msgs.forEach((m) => { const k = speakerKey(m.speaker); m.side = (me !== null ? k === me : !labelled) ? "me" : "ai"; });
+  const me = selfKey(speakers);
+  const first = speakers[0]?.key ?? null;
+  msgs.forEach((m) => {
+    const k = speakerKey(m.speaker);
+    if (!labelled) m.side = "me";  // an unlabelled chat is all one side
+    else if (speakers.length === 1) m.side = "me";  // one person talking: no one to tell apart
+    else if (me !== null) m.side = k === me ? "me" : "ai";
+    else m.side = k === first ? "a" : "b";  // an orphan line before the first name is "b"
+  });
   return { msgs, lineMsg, speakers };
 }
 
