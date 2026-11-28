@@ -138,6 +138,13 @@ function timerBar(): HTMLElement {
   return bar;
 }
 
+/** Freeze the time bar where it is (a pick or the end of the time), so it does not read as still counting down. */
+function freezeBar(stage: HTMLElement): void {
+  if (ticker) { clearInterval(ticker); ticker = null; }
+  const fill = stage.querySelector<HTMLElement>(".qtimer i");
+  if (fill) { fill.style.width = `${fill.getBoundingClientRect().width}px`; fill.style.animation = "none"; }
+}
+
 function chips(options: string[], onPick: (k: string, b: HTMLButtonElement) => void): HTMLElement {
   const row = el("div", { class: "answers", role: "group" });
   options.forEach((k) => {
@@ -170,6 +177,7 @@ function practice(data: QuizContent, stage: HTMLElement): void {
     });
     stage.replaceChildren(timerBar(), el("blockquote", { class: "card-text" }, card.text), row);
     clock = startQuestion((picked) => {
+      freezeBar(stage);
       lock(row);
       results.push({ card_id: card.id, guess: picked ? guess : null, fair_guess: null });
       if (picked && guess === card.tactic) sound.right(); else sound.wrong();
@@ -197,7 +205,13 @@ async function liveRound(stage: HTMLElement): Promise<void> {
   const s = await studySession();
   const r = await api.quizRound(s);
   if (!stage.isConnected) return;
-  const again = () => { if (!stage.isConnected) return; void liveRound(stage).catch((e) => { if (stage.isConnected) stage.replaceChildren(el("p", { class: "error" }, errorText(e))); }); };
+  const go = () => { if (!stage.isConnected) return; void liveRound(stage).catch((e) => { if (stage.isConnected) stage.replaceChildren(el("p", { class: "error" }, errorText(e))); }); };
+  let timedOut = false;
+  // After a timeout nothing new is written until the person asks: an idle or backgrounded tab must not spend rounds.
+  const again = () => {
+    if (!timedOut) return go();
+    if (stage.isConnected) stage.append(el("div", { class: "row" }, el("button", { class: "primary", type: "button", onclick: go }, "Continue")));
+  };
   const out = el("div", { class: "verdict" });
   const row = chips(r.options, (k, b) => {
     if (!clock?.pick()) return;
@@ -206,11 +220,11 @@ async function liveRound(stage: HTMLElement): Promise<void> {
       if (a.correct) sound.right(); else sound.wrong();
       row.querySelectorAll("button").forEach((x, n) => { if (r.options[n] === a.answer) x.classList.add("right"); else if (x === b) x.classList.add("wrong"); });
       out.append(el("p", {}, a.explanation));
-    }).catch((e) => out.append(el("p", { class: "error" }, errorText(e))));
+    }).catch((e) => { clock?.cancel(); out.append(el("p", { class: "error" }, errorText(e)), el("div", { class: "row" }, el("button", { class: "primary", type: "button", onclick: go }, "Continue"))); });
   });
   stage.replaceChildren(timerBar(), el("div", { class: "bubble ai" }, el("div", { class: "msg" }, ...richNodes(r.text))), row, out);
   // a pick leaves a little longer to read the one-line explanation than a card does
-  clock = startQuestion((picked) => { if (!picked) lock(row); }, again, { feedbackMs: 2500 });
+  clock = startQuestion((picked) => { freezeBar(stage); if (!picked) { timedOut = true; lock(row); } }, again, { feedbackMs: 2500 });
 }
 
 // ------------------------------------------------------------------ for you

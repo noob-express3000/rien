@@ -59,7 +59,7 @@ def main() -> int:
         page.get_by_role("button", name="Send").click()
         expect(page.locator(".bubble.ai:not(.typing)")).to_have_count(1, timeout=60000)
         page.screenshot(path=str(OUT / "2-chat.png"))
-        token = page.evaluate("sessionStorage.getItem('rien.session')")
+        token = page.evaluate("localStorage.getItem('rien.session')")
         page.locator(".mark").click()
         expect(page.locator(".drawer .item")).to_have_count(4)  # Chat, Reveal, Study, Analyse
         page.screenshot(path=str(OUT / "3-menu.png"))
