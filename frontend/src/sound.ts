@@ -141,6 +141,21 @@ function noise(c: AudioContext, seconds: number): AudioBufferSourceNode {
   return src;
 }
 
+/** A backgrounded tab (Android keeps the page and its audio running) goes silent; coming back resumes only what we suspended,
+ *  and not at all if the participant had muted meanwhile. Uses the same resume as unlock(). */
+let suspendedByHide = false;
+if (typeof document !== "undefined") {
+  document.addEventListener("visibilitychange", () => {
+    if (!ctx) return;
+    if (document.hidden) {
+      if (ctx.state === "running") { suspendedByHide = true; void ctx.suspend(); }
+    } else if (suspendedByHide) {
+      suspendedByHide = false;
+      if (!sound.muted()) sound.unlock();
+    }
+  });
+}
+
 export const sound = {
   muted(): boolean { return localStorage.getItem(KEY) === "1"; },
 
