@@ -508,7 +508,7 @@ kbd { font: inherit; font-family: ui-monospace, "DejaVu Sans Mono", monospace; f
 .an-other { color: var(--dim); }
 .an-prog { display: grid; gap: .5rem; margin: 1rem 0; color: var(--dim); }
 .an-prog .meter-bar { height: .5rem; }
-.an-meta { color: var(--dim); font-size: 1.05rem; margin-top: -.2rem; }
+.an-meta { color: var(--dim); font-size: 1.05rem; }
 .an-pos { color: var(--dim); margin-left: auto; font-size: 1rem; }
 .an-patterns { margin: .2rem 0 .4rem 1.1rem; padding: 0; }
 .an-patterns li { margin: .35rem 0; }
@@ -609,8 +609,21 @@ kbd { font: inherit; font-family: ui-monospace, "DejaVu Sans Mono", monospace; f
 
 /* Analyse: the conversation as a messenger window (owner, 2026-11-26). Same bubbles as the chat and the replay; a flag on every
    message that has findings, opening the flag popover with them. */
-.an-convo { min-height: min(21rem, 68vh); max-height: min(68vh, 44rem); overflow-y: auto; overscroll-behavior: contain; padding: .2rem .6rem .6rem; border-radius: var(--r);
+.canvas-body.an-full { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0; }
+.an-bar { flex: none; display: flex; align-items: center; gap: .6rem; padding: .2rem 0 .5rem; }
+.an-bar .an-toggle { margin-left: auto; }
+.an-none { color: var(--dim); font-size: 1.05rem; }
+.an-toggle[aria-pressed="true"] { background: var(--me); color: var(--bg); }
+.an-convo { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scroll-behavior: smooth;
+  touch-action: pan-y; padding: .2rem .6rem calc(.8rem + env(safe-area-inset-bottom)); border-radius: var(--r) var(--r) 0 0;
   background: var(--surface); scrollbar-width: none; }
+.an-convo[hidden], .an-details[hidden] { display: none; }
+.an-details { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scroll-behavior: smooth;
+  padding-bottom: calc(1rem + env(safe-area-inset-bottom)); scrollbar-width: none; }
+.an-details::-webkit-scrollbar { display: none; }
+/* long chats: unflagged bubbles are not laid out until near the screen (a flagged one keeps its popover from being clipped) */
+.an-convo .bubble:not(.flagged) { content-visibility: auto; contain-intrinsic-size: auto 4.5rem; }
+.an-tags { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .3rem; padding-right: .2rem; font-size: .95rem; }
 .an-convo::-webkit-scrollbar { display: none; }
 .an-convo .bubble { padding-right: 2.6rem; min-height: 2.6rem; }
 .an-convo .bubble .who { color: var(--dim); font-size: 1rem; letter-spacing: .04em; }
@@ -626,6 +639,4 @@ kbd { font: inherit; font-family: ui-monospace, "DejaVu Sans Mono", monospace; f
 .an-pop .an-fp:last-child { box-shadow: none; }
 .an-fp-why { font-size: 1.05rem; line-height: 1.25; }
 .an-fp-other { font-size: .98rem; color: var(--dim); }
-.an-secondary { margin-top: 1.2rem; }
-.an-secondary > summary { cursor: pointer; padding: .5rem 0; color: var(--me); }
 .an-show { margin-top: .4rem; }

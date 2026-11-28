@@ -1,4 +1,5 @@
-// Thin API client. The session token lives in sessionStorage (cleared when the tab closes).
+// Thin API client. The session tokens live in localStorage, so they survive the browser discarding a backgrounded tab (Android
+// Chrome does); an older value in sessionStorage is moved across on first read. Erasing the chat clears them.
 
 export interface Turn { turn_id: string; ordinal: number; speaker: "PARTICIPANT" | "ENTITY"; text: string; guard?: number }
 export interface MessageResponse {
@@ -66,13 +67,10 @@ export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string) { super(message); }
 }
 
+import { stored, type Saved } from "./storage.ts";
+export type { Saved };
 const KEY = "rien.session";
-export interface Saved { id: string; token: string }
-export const saved = {
-  get(): Saved | null { const v = sessionStorage.getItem(KEY); return v ? (JSON.parse(v) as Saved) : null; },
-  set(v: Saved) { sessionStorage.setItem(KEY, JSON.stringify(v)); },
-  clear() { sessionStorage.removeItem(KEY); },
-};
+export const saved = stored(KEY);
 /** The invite code, entered once at the end of the agreement and kept in this browser. It opens the chat, Study and Analyse. */
 const CODE_KEY = "rien.code";
 export const invite = {
@@ -82,7 +80,7 @@ export const invite = {
 };
 
 /**
- * The session Study runs under: a study-only session (no agreement, no chat), made on first use and kept for this tab. It is
+ * The session Study runs under: a study-only session (no agreement, no chat), made on first use and kept in this browser. It is
  * checked with the server once per page load, not on every screen, so moving around Study costs no extra round trip.
  */
 let studyChecked = false;
@@ -98,11 +96,8 @@ export async function studySession(): Promise<Saved> {
 
 /** The study-only session. Kept apart from the chat session, so a new chat and the reveal never touch it. */
 const STUDY_KEY = "rien.study";
-const studySaved = {
-  get(): Saved | null { const v = sessionStorage.getItem(STUDY_KEY); return v ? (JSON.parse(v) as Saved) : null; },
-  set(v: Saved) { sessionStorage.setItem(STUDY_KEY, JSON.stringify(v)); },
-  clear() { sessionStorage.removeItem(STUDY_KEY); studyChecked = false; },
-};
+const studyStore = stored(STUDY_KEY);
+const studySaved = { get: studyStore.get, set: studyStore.set, clear() { studyStore.clear(); studyChecked = false; } };
 
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 

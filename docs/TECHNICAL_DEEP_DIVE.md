@@ -772,11 +772,11 @@ and show up as soon as it's ready.
 
 ## 12. The frontend's own mechanisms worth knowing
 
-- **Session persistence**: `sessionStorage` key `rien.session` (`{id, token}`) — cleared when the tab closes, by
-  design (a shared/public computer shouldn't leave a resumable chat session behind). `localStorage` keys
-  `rien.eula` (version string, gates the agreement screen) and `rien.code` (the invite code, kept across sessions
-  so re-entering it isn't required every time) persist across tab closes deliberately — these aren't
-  participant-identifying session state, they're this-browser preferences.
+- **Session persistence**: `localStorage` key `rien.session` (`{id, token}`), plus `rien.study` for the study-only session.
+  They were `sessionStorage` once, but Android Chrome drops that when it discards a backgrounded tab, so coming back
+  showed the consent screen. A value still in `sessionStorage` is moved across on first read. Erasing the chat
+  (new chat) clears them; an expired token falls back to the consent screen (`main.ts` resume). `localStorage` keys
+  `rien.eula` (version string, gates the agreement screen) and `rien.code` (the invite code) persist as well.
 - **Build-staleness detection**: the server stamps every API response with an `X-Rien-Build` header naming its own
   served script hash; the frontend compares that against its own currently-loaded script's filename
   (`document.querySelector('script[type="module"]...')`). On a mismatch, it shows a one-time "reload for the new
