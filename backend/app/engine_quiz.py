@@ -352,11 +352,21 @@ class QuizMixin:
 
 
 def _trim(text: str, words: int) -> str:
-    """At most `words` words, cut after the last full sentence that fits."""
+    """At most `words` words, cut after the last full sentence that fits.
+
+    `text.split()` collapses newlines, so a naive cut could land inside a ``` fenced block (prompts/tutor.md's worked
+    examples) and either sever it mid-line or leave an opening ``` with no closing one -- rich.ts's OPEN_FENCE_RE then
+    renders the rest of the (now-truncated) reply as a code box, which looks broken, not like a safety fallback. If the
+    word-count cut falls inside a fence, drop that whole incomplete fence instead of leaving it open.
+    """
     parts = text.split()
     if len(parts) <= words:
         return text
     cut = " ".join(parts[:words])
+    # An odd number of ``` markers up to the cut point means we are inside an unclosed fence: back up to just before
+    # it opened, so the result never contains a dangling fence.
+    if cut.count("```") % 2 == 1:
+        cut = cut[: cut.rfind("```")].rstrip()
     end = max(cut.rfind(". "), cut.rfind("? "), cut.rfind("! "))
     return cut[: end + 1] if end > 0 else cut + "…"
 
