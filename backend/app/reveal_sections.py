@@ -352,7 +352,7 @@ def quiz_section(c: Ctx) -> dict[str, Any] | None:
             if not r.get("tactic_correct"):
                 missed[r["tactic"]] = missed.get(r["tactic"], 0) + 1
         text = f"Cards: you named the tactic right {t_ok} of {len(cards)} times"
-        if any(r.get("fair_guess") is not None for r in cards):  # older sessions asked fair or manipulation too
+        if any(r.get("fair_guess") is not None for r in cards):  # the quiz asks fair or manipulation too (a skipped card has no guess)
             text += f" and told fair persuasion from manipulation right {f_ok} of {len(cards)} times"
         claims.append(c.b.claim(text + ".", card_events, "quiz"))
     ev_ids = [a.event_id for a in answers] + [e.event_id for e in c.view.activity.get("QUIZ_CARDS", [])]

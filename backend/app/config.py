@@ -10,7 +10,7 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
-CONSENT_VERSION = "2026-11-25.1"  # "stop" is no longer a chat-ending phrase; Exit is the only way out (owner, 2026-11-25)
+CONSENT_VERSION = "2026-11-26.1"  # Study quiz is timed and asks fair or manipulation (owner, 2026-11-26); before that: "stop" is no longer a chat-ending phrase; Exit is the only way out (owner, 2026-11-25)
 
 
 class ConfigError(RuntimeError):

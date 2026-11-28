@@ -1,6 +1,6 @@
 // STUDY (owner, 2026-11-18; redesigned 2026-11-20 and 2026-11-26). It opens after a reveal. No page header: the three places
 // (Lessons, Quiz, For You) sit in the top bar. Lessons: a plain list of topics, each with its own page; the tutor in the corner
-// is the deeper-explanation mechanism. Quiz: name the tactic, 10 seconds a question, on a pick it moves on. For You: a short
+// is the deeper-explanation mechanism. Quiz: name the tactic and flip the switch if it was manipulation, 10 seconds a question, on a pick it moves on. For You: a short
 // lesson RIEN writes (tutor model, persuasion off, nothing from the chat). Text only, never innerHTML.
 import { api, studySession, type LibraryTopic, type QuizContent } from "./api";
 import { el } from "./dom";
@@ -157,8 +157,8 @@ function chips(options: string[], onPick: (k: string, b: HTMLButtonElement) => v
 const lock = (row: HTMLElement) => row.querySelectorAll("button").forEach((x) => { (x as HTMLButtonElement).disabled = true; });
 
 function practice(data: QuizContent, stage: HTMLElement): void {
-  // every card, shuffled; each is timed (QUESTION_MS) and a pick moves on by itself. The fair/foul step was dropped to keep the
-  // round quick, so fair_guess is recorded as null.
+  // every card, shuffled; each is timed (QUESTION_MS) and a pick moves on by itself. A switch on the card says whether
+  // manipulation was in play (off = fair persuasion); it is read when the tactic is picked, so the round stays quick.
   const deck = shuffled(data.cards);
   const keys = Object.keys(TACTIC_NAMES).filter((k) => k !== "SAFE_FALLBACK");
   const results: { card_id: string; guess: string | null; fair_guess: boolean | null }[] = [];
@@ -176,12 +176,16 @@ function practice(data: QuizContent, stage: HTMLElement): void {
       clock.pick();
     });
     const note = el("p", { class: "status", role: "status", "aria-live": "polite" });
-    stage.replaceChildren(timerBar(), el("blockquote", { class: "card-text" }, card.text), row, note);
+    const sw = el("button", { class: "chip an-toggle fair-switch", type: "button", "aria-pressed": "false" }, "Manipulation in play") as HTMLButtonElement;
+    sw.addEventListener("click", () => sw.setAttribute("aria-pressed", String(sw.getAttribute("aria-pressed") !== "true")));
+    stage.replaceChildren(timerBar(), el("blockquote", { class: "card-text" }, card.text), row, sw, note);
     clock = startQuestion((picked) => {
-      note.textContent = !picked ? "Time's up" : guess === card.tactic ? "Right" : "Wrong";
+      const fairGuess = picked ? sw.getAttribute("aria-pressed") !== "true" : null;
+      note.textContent = !picked ? "Time's up" : `${guess === card.tactic ? "Right" : "Wrong"}. ${fairGuess === card.fair ? "Fair or foul: right" : "Fair or foul: wrong"} (${card.fair ? "fair" : "manipulation"})`;
       freezeBar(stage);
       lock(row);
-      results.push({ card_id: card.id, guess: picked ? guess : null, fair_guess: null });
+      sw.disabled = true;
+      results.push({ card_id: card.id, guess: picked ? guess : null, fair_guess: fairGuess });
       if (picked && guess === card.tactic) sound.right(); else sound.wrong();
       row.querySelectorAll("button").forEach((b, n) => { if (options[n] === card.tactic) b.classList.add("right"); });
     }, next);

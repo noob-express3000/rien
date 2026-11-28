@@ -273,6 +273,7 @@ select { width: auto; }
 .eula-end .primary { font-size: 1.3rem; padding: .6rem 2rem; }
 .eula-code { display: flex; flex-direction: column; align-items: center; gap: .4rem; }
 .eula-code input { font: inherit; font-size: 1.4rem; letter-spacing: .08em; text-transform: uppercase; text-align: center; width: min(18rem, 100%); }
+.eula-code input:focus-visible { outline: 0; background: var(--surface-2); }  /* no ring round the code (owner: lose the border); the lighter field marks focus */
 .eula-code .error { margin: 0; text-align: center; }
 .skip { position: absolute; left: -999px; top: .5rem; color: var(--me); background: var(--bg); padding: .3rem .6rem; font-size: 1rem; }
 .skip:focus { left: 1rem; z-index: 2; }
@@ -429,6 +430,7 @@ kbd { font: inherit; font-family: ui-monospace, "DejaVu Sans Mono", monospace; f
 .ask-err { margin: .2rem 0 0 !important; font-size: 1.05rem !important; }
 /* practice */
 /* the quiz clock: one thin bar that runs down over the ten seconds, smoothly (no flashing); stepped once a second when motion is reduced */
+.fair-switch { margin: 0 0 .4rem; }
 .qtimer { height: .3rem; border-radius: 999px; background: var(--surface); overflow: hidden; }
 .qtimer i { display: block; height: 100%; width: 100%; background: var(--me); transform-origin: left; }
 @keyframes qrun { from { transform: scaleX(1); } to { transform: scaleX(0); } }
