@@ -118,6 +118,16 @@ def test_long_answers_are_cut_at_a_sentence():
     assert out.endswith(".") and len(out.split()) <= 20
 
 
+def test_a_cut_that_would_land_inside_a_fenced_example_drops_it_instead_of_leaving_it_open():
+    from app.engine_quiz import _trim
+
+    # the cut (first 20 words) lands inside the fence; a naive split would leave one opening ``` with no closing one,
+    # which rich.ts's OPEN_FENCE_RE then renders as a code box swallowing the rest of the (truncated) reply
+    text = "Here is how it looks in practice. " + "word " * 15 + "```\nan example that runs on for a very long time\n```" + " more words after it. " * 10
+    out = _trim(text, 20)
+    assert out.count("```") % 2 == 0, "never leave an unclosed fence"
+
+
 def test_for_you_lesson_is_written_by_the_tutor_and_stores_no_text(client, engine):
     sid, h = _study(client)
     r = client.post(f"/v1/sessions/{sid}/lesson", headers=h)
