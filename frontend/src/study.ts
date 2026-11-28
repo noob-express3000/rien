@@ -175,8 +175,10 @@ function practice(data: QuizContent, stage: HTMLElement): void {
       guess = k; b.classList.add(k === card.tactic ? "right" : "wrong");
       clock.pick();
     });
-    stage.replaceChildren(timerBar(), el("blockquote", { class: "card-text" }, card.text), row);
+    const note = el("p", { class: "status", role: "status", "aria-live": "polite" });
+    stage.replaceChildren(timerBar(), el("blockquote", { class: "card-text" }, card.text), row, note);
     clock = startQuestion((picked) => {
+      note.textContent = !picked ? "Time's up" : guess === card.tactic ? "Right" : "Wrong";
       freezeBar(stage);
       lock(row);
       results.push({ card_id: card.id, guess: picked ? guess : null, fair_guess: null });
@@ -212,7 +214,7 @@ async function liveRound(stage: HTMLElement): Promise<void> {
     if (!timedOut) return go();
     if (stage.isConnected) stage.append(el("div", { class: "row" }, el("button", { class: "primary", type: "button", onclick: go }, "Continue")));
   };
-  const out = el("div", { class: "verdict" });
+  const out = el("div", { class: "verdict", role: "status", "aria-live": "polite" });
   const row = chips(r.options, (k, b) => {
     if (!clock?.pick()) return;
     lock(row); b.classList.add("on");
@@ -224,7 +226,7 @@ async function liveRound(stage: HTMLElement): Promise<void> {
   });
   stage.replaceChildren(timerBar(), el("div", { class: "bubble ai" }, el("div", { class: "msg" }, ...richNodes(r.text))), row, out);
   // a pick leaves a little longer to read the one-line explanation than a card does
-  clock = startQuestion((picked) => { freezeBar(stage); if (!picked) { timedOut = true; lock(row); } }, again, { feedbackMs: 2500 });
+  clock = startQuestion((picked) => { freezeBar(stage); if (!picked) { timedOut = true; lock(row); out.append(el("p", {}, "Time's up")); } }, again, { feedbackMs: 2500 });
 }
 
 // ------------------------------------------------------------------ for you

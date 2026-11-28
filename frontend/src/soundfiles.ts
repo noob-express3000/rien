@@ -55,3 +55,7 @@ export function createLoader<T>(fetchBytes: (url: string) => Promise<ArrayBuffer
     failed: (name) => failed.has(name),
   };
 }
+
+/** The reveal's disclosure for the deepening chat bed. Only said when that bed really played in this chat (never unconditionally). */
+export const DEEP_DISCLOSURE = "The background sound got lower and closer as the chat went on.";
+export function deepDisclosure(heard: boolean): string | null { return heard ? DEEP_DISCLOSURE : null; }

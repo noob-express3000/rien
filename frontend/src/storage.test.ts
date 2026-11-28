@@ -37,3 +37,19 @@ test("clear removes it everywhere, and a damaged value reads as none", () => {
   local.setItem("rien.session", "{not json");
   assert.equal(saved.get(), null);
 });
+
+test("a token older than the 72-hour retention is dropped, a fresh one kept", () => {
+  const { TOKEN_TTL_MS } = { TOKEN_TTL_MS: 72 * 3600 * 1000 };
+  const now = Date.now();
+  local.setItem("rien.session", JSON.stringify({ id: "a", token: "t", at: now - TOKEN_TTL_MS + 60_000 }));
+  assert.deepEqual(saved.get(), { id: "a", token: "t" });
+  local.setItem("rien.session", JSON.stringify({ id: "a", token: "t", at: now - TOKEN_TTL_MS - 1000 }));
+  assert.equal(saved.get(), null);
+  assert.equal(local.getItem("rien.session"), null);
+});
+
+test("an older saved value without a time starts its 72 hours when first read", () => {
+  local.setItem("rien.session", JSON.stringify({ id: "a", token: "t" }));
+  assert.deepEqual(saved.get(), { id: "a", token: "t" });
+  assert.equal(typeof JSON.parse(local.getItem("rien.session")!).at, "number");
+});

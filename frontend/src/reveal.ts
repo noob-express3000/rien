@@ -7,6 +7,7 @@ import { at, errorText, setSession, shell, shellWith } from "./frame";
 import { icon } from "./icon";
 import { rewindPlayer } from "./rewind";
 import { sound } from "./sound";
+import { deepDisclosure } from "./soundfiles";
 
 const FEATURE_KEYS = new Set(["spot_score", "stance_graph", "rewind"]);
 
@@ -329,7 +330,9 @@ function pages(s: Saved, r: Reveal, refresh: () => void): Page[] {
   const v = (m: string) => Number(score?.claims.find((c) => c.detail.metric === m)?.detail.value ?? 0);
   const last = out[out.length - 1], lastBody = last.body;
   // the closing tools ride at the foot of the last page (there is no separate end page)
-  last.body = () => [...lastBody(), el("div", { class: "reveal-actions" },
+  last.body = () => [...lastBody(),
+    ...((n) => (n ? [el("p", { class: "k" }, n)] : []))(deepDisclosure(sound.deepHeard())),
+    el("div", { class: "reveal-actions" },
     el("button", { class: "ghost", type: "button", onclick: async () => {
       await downloadCard({ caught: v("caught"), used: v("used"), turns: r.session.turn_count, shift });
     } }, "Download my result card")), finePrint(r)];
