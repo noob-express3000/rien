@@ -1,10 +1,10 @@
 // The chat view: bubbles, the composer, the "caught you?" flag, and the held replies.
-import { api, type Reveal, type Saved, type Status, type Turn } from "./api";
+import { api, type Saved, type Status, type Turn } from "./api";
 import { clear, el } from "./dom";
 import { ENDED, at, confirmNewChat, errorText, setSession, shellWith, sleep } from "./frame";
 import { icon } from "./icon";
 import { richNodes } from "./rich";
-import { renderReveal, revealView } from "./reveal";
+import { cacheReveal } from "./reveal";
 import { sound } from "./sound";
 import { TACTIC_NAMES, tacticName } from "./tactics";
 
@@ -182,8 +182,6 @@ export function chatView(s: Saved, turns: Turn[], count: number, status: Status,
     }
   });
 
-  let cachedDebrief: Reveal | null = null;
-
   /** Freezes the chat in place: no more sending, but every message stays exactly where it was (owner, 2026-11-25:
    *  "exiting the current chat would just mean you cannot send any more messages... but it stays visible"). This is the one
    *  state for every way a chat ends, whether the server decided it (distress, a decision question, the turn cap) or Exit
@@ -199,20 +197,18 @@ export function chatView(s: Saved, turns: Turn[], count: number, status: Status,
     log.querySelectorAll<HTMLButtonElement>("button.spot").forEach((b) => { b.disabled = true; });
     exitBtn.remove();
     clear(banner);
-    banner.append(el("p", {}, msg), el("button", { class: "primary", onclick: () => {
-      at("reveal");
-      if (cachedDebrief) renderReveal(s, cachedDebrief, true); else void revealView(s);
-    } }, "Show me what happened"));
+    banner.classList.add("locked");
+    banner.append(el("p", {}, msg));
   };
 
   /** Ends the chat on the server and freezes it in place. It does not leave the screen or open anything: the reveal is one
-   *  tap away from the banner Exit leaves behind (owner, 2026-11-25: Exit should not feel like a door slamming). */
+   *  tap away in the menu (owner, 2026-11-25: Exit should not feel like a door slamming; 2026-11-27: no button on the banner, just the message). */
   async function doExit(): Promise<void> {
     exitBtn.disabled = true;
     sound.exit();  // answers the tap at once; sound.error() follows if the request fails
     try {
       const r = await api.exit(s);
-      cachedDebrief = r.debrief;
+      cacheReveal(s.id, r.debrief);  // the Reveal tab then opens at once, from what Exit returned
       lock("You exited. The chat has ended.", r.status);
     } catch (e) {
       sound.error();
@@ -231,7 +227,7 @@ export function chatView(s: Saved, turns: Turn[], count: number, status: Status,
   form.addEventListener("submit", async (ev) => {
     ev.preventDefault();
     const text = input.value.trim();
-    if (!text) return;
+    if (!text || locked) return;
     window.clearTimeout(nudgeTimer); nudgesThisSilence = 0;
     input.value = ""; grow(); send.disabled = true; input.disabled = true;
     bubble("me", text);

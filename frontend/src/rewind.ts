@@ -1,7 +1,6 @@
 // The Rewind: replays the conversation and types the AI's case notes after each reply.
 // Notes come from recorded events (see backend/app/reveal_extras.py), never from private reasoning.
 import type { Claim } from "./api";
-import { cornerTrigger } from "./corner";
 import { el } from "./dom";
 import { icon, type IconName } from "./icon";
 import { richNodes } from "./rich";
@@ -52,26 +51,33 @@ export function rewindPlayer(notes: Claim[]): HTMLElement {
 
   // round symbol buttons; each carries its name for screen readers (and tests)
   const sym = (ic: IconName, name: string, cls = "") => {
-    const b = el("button", { class: `iconbtn lg ${cls}`.trim(), type: "button", "aria-label": name }, icon(ic));
+    const b = el("button", { class: `iconbtn ${cls}`.trim(), type: "button", "aria-label": name }, icon(ic));
     return b;
   };
   const setSym = (b: HTMLButtonElement, ic: IconName, name: string) => { b.replaceChildren(icon(ic)); b.setAttribute("aria-label", name); };
   const play = sym("play", "Play", "primary");
   const step = sym("step", "Step");
   const skip = sym("skip", "Skip to end");
-  // play / step / skip live in the shared fixed-corner panel (corner.ts), so they stay reachable while the stage scrolls
-  // (owner, 2026-11-26). The trigger's own icon shows whether it is playing; closing the panel never stops playback.
-  const controls = el("div", { class: "row symrow" }, play, step, skip);
-  const corner = cornerTrigger({ label: "Replay controls", icon: "play", panel: controls });
-  const showState = () => corner.setIcon(playing ? "pause" : i >= steps.length ? "again" : "play");
+  // play / step / skip sit in a small bar at the top of the page, pinned (position: sticky) so they stay reachable while a long
+  // replay scrolls (owner, 2026-11-27: out of the corner popup, "small but functional"; before that 2026-11-26: reachable while scrolling).
+  const controls = el("div", { class: "rewind-bar row symrow", role: "group", "aria-label": "Replay controls" }, play, step, skip);
 
   const reveal = (s: Step) => { s.node.hidden = false; if (s.text !== undefined) s.node.textContent = s.text; };
   // The page follows the replay by itself, unless the reader scrolls away; pressing Play or Step follows again.
   let follow = true;
   const scroller = () => stage.closest<HTMLElement>(".page-body");
-  const scroll = (n: HTMLElement) => {
+  // `smooth` is for a whole new message arriving. While a line types, the text grows faster than a smooth scroll can finish
+  // (each call restarts the animation, so the view lags and then lurches), so following the growing line is instant.
+  const scroll = (n: HTMLElement, smooth = true) => {
     if (!follow) return;
-    n.scrollIntoView({ block: "end", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+    n.scrollIntoView({ block: "end", behavior: smooth && !prefersReducedMotion() ? "smooth" : "instant" });
+  };
+  // Leaving Reveal (or moving to another of its pages) detaches the stage; nothing may keep typing, ticking or scrolling then.
+  // Same convention as chat.ts and study.ts: check `isConnected`. Coming back builds a fresh player, paused at the start.
+  const gone = (): boolean => {
+    if (stage.isConnected) return false;
+    token++; playing = false;
+    return true;
   };
   const away = () => { if (playing) follow = false; };
   stage.addEventListener("wheel", away, { passive: true });
@@ -83,32 +89,33 @@ export function rewindPlayer(notes: Claim[]): HTMLElement {
   });
 
   async function runStep(my: number): Promise<boolean> {
-    if (i >= steps.length) return false;
+    if (i >= steps.length || gone()) return false;
     const s = steps[i++];
     s.node.hidden = false;
     scroll(s.node);
-    if (s.text === undefined) { await wait(s.words ? holdFor(s.words) : 500); return my === token; }
+    if (s.text === undefined) { await wait(s.words ? holdFor(s.words) : 500); return my === token && !gone(); }
     s.node.classList.add("caret");
+    let h = s.node.offsetHeight;
     for (let k = 1; k <= s.text.length; k++) {
-      if (my !== token) { s.node.textContent = s.text; s.node.classList.remove("caret"); return false; }
+      if (my !== token || gone()) { s.node.textContent = s.text; s.node.classList.remove("caret"); return false; }
       s.node.textContent = s.text.slice(0, k);
       if (k % 8 === 0) sound.tick();
-      if (k % 24 === 0) scroll(s.node);  // a long line wraps; keep its newest row in view
+      if (s.node.offsetHeight !== h) { h = s.node.offsetHeight; scroll(s.node, false); }  // the line wrapped: keep its newest row in view
       await wait(1000 / CHARS_PER_SECOND);
     }
     s.node.classList.remove("caret");
     await wait(600);
-    return my === token;
+    return my === token && !gone();
   }
 
   function done(): void {
-    playing = false; setSym(play, "again", "Replay"); step.disabled = true; skip.disabled = true; showState();
+    playing = false; setSym(play, "again", "Replay"); step.disabled = true; skip.disabled = true; 
   }
 
   async function loop(): Promise<void> {
     const my = ++token;
-    while (playing && my === token && (await runStep(my))) { /* keep going */ }
-    if (i >= steps.length) done();
+    while (playing && my === token && !gone() && (await runStep(my))) { /* keep going */ }
+    if (i >= steps.length && stage.isConnected) done();
   }
 
   play.addEventListener("click", () => {
@@ -119,11 +126,11 @@ export function rewindPlayer(notes: Claim[]): HTMLElement {
     playing = !playing;
     follow = true;
     setSym(play, playing ? "pause" : "play", playing ? "Pause" : "Play");
-    showState();
+    
     if (playing) void loop(); else token++;
   });
   step.addEventListener("click", async () => {
-    playing = false; setSym(play, "play", "Play"); showState();
+    playing = false; setSym(play, "play", "Play"); 
     follow = true;
     const my = ++token;
     await runStep(my);
@@ -136,11 +143,11 @@ export function rewindPlayer(notes: Claim[]): HTMLElement {
     done();
   });
 
-  const box = el("div", { class: "rewind" }, stage, corner.root);
+  const box = el("div", { class: "rewind" }, controls, stage);
   if (prefersReducedMotion()) { // show everything immediately, no typing
     steps.forEach(reveal);
     i = steps.length;
-    corner.root.hidden = true;
+    controls.hidden = true;
   }
   return box;
 }

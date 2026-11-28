@@ -15,6 +15,9 @@ const FEATURE_KEYS = new Set(["spot_score", "stance_graph", "rewind"]);
 // the menu draws from memory instead of asking the server again.
 let cached: { id: string; r: Reveal } | null = null;
 
+/** Lets the chat hand over the record Exit returned, so opening Reveal needs no second request. */
+export function cacheReveal(id: string, r: Reveal): void { cached = { id, r }; }
+
 export async function revealView(s: Saved): Promise<void> {
   at("reveal");
   if (cached?.id === s.id) { renderReveal(s, cached.r, false); return; }

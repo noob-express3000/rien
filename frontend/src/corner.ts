@@ -1,6 +1,6 @@
 // One fixed-corner trigger, shared by every place that needs a control within thumb reach while a long page scrolls
 // (owner, 2026-11-26: "something like flag... spawning from an icon located to the far left or far right near a bottom
-// corner... Otherwise navigation just sucks"). Used by Study ("Ask RIEN about this") and Replay (play / step / skip).
+// corner... Otherwise navigation just sucks"). Used by Study ("Ask RIEN about this").
 //
 // The trigger is position: fixed, so it stays put however far the page or stage scrolls. It sits at the bottom RIGHT by
 // default: that is where the thumb rests for most people, and it matches the flag icon at the bottom right of a chat bubble.
