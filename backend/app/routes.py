@@ -14,6 +14,7 @@ from .config import CONSENT_VERSION
 from .engine import Engine, EngineError
 from .models import (
     AccessIn,
+    AnalyseAskIn,
     AnalyseIn,
     ConsentIn,
     MessageIn,
@@ -190,6 +191,12 @@ def analyse(body: AnalyseIn, session: Session = Depends(auth_session), engine: E
 @router.get("/v1/sessions/{session_id}/analyse/{job_id}")
 def analysis_status(job_id: str, session: Session = Depends(auth_session), engine: Engine = Depends(get_engine)) -> dict[str, Any]:
     return engine.get_analysis(session.session_id, job_id)
+
+
+@router.post("/v1/sessions/{session_id}/analyse/{job_id}/ask")
+def analysis_ask(job_id: str, body: AnalyseAskIn, session: Session = Depends(auth_session),
+                 engine: Engine = Depends(get_engine)) -> dict[str, Any]:
+    return engine.analysis_ask(session.session_id, job_id, body.question, body.text, [f.model_dump() for f in body.findings])
 
 
 @router.post("/v1/sessions/{session_id}/tutor")

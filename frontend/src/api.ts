@@ -68,6 +68,7 @@ export class ApiError extends Error {
 }
 
 import { stored, type Saved } from "./storage.ts";
+import type { AskBody } from "./askpayload.ts";
 export type { Saved };
 const KEY = "rien.session";
 export const saved = stored(KEY);
@@ -194,6 +195,9 @@ export const api = {
   access: (code: string) => call<{ ok: boolean }>("POST", "/v1/access", { code }),
   analyse: (s: Saved, text: string) => call<AnalysisJob>("POST", `/v1/sessions/${s.id}/analyse`, { text }, s.token),
   analysis: (s: Saved, jobId: string) => call<AnalysisStatus>("GET", `/v1/sessions/${s.id}/analyse/${jobId}`, undefined, s.token),
+  /** "Ask RIEN about this": one question about the analysis on screen. Nothing is kept: the chat and findings go with each question. */
+  analyseAsk: (s: Saved, jobId: string, body: AskBody) =>
+    call<{ text: string }>("POST", `/v1/sessions/${s.id}/analyse/${jobId}/ask`, body, s.token),
   tutor: (s: Saved, text: string, history: TutorTurn[]) =>
     call<{ text: string; topics: string[] }>("POST", `/v1/sessions/${s.id}/tutor`, { text, history }, s.token),
   lesson: (s: Saved) => call<{ text: string; topic: string }>("POST", `/v1/sessions/${s.id}/lesson`, {}, s.token),

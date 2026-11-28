@@ -1,6 +1,7 @@
 """Analyse (owner, 2026-11-21): paste or upload a chat, Rien marks the techniques. Code decides what is shown, and nothing is stored."""
 
 import json
+from datetime import UTC, datetime
 
 from app import analyse as an
 from app.main import create_app
@@ -299,3 +300,129 @@ def test_locate_finds_a_quote_that_spans_a_line_break_and_gives_up_honestly():
     assert an.locate(part, "not in there at all") == -1
     out = an.merge_parts([(0, part, {"findings": [{"quote": "not in there at all", "label": "GUILT"}]})], part)
     assert "line" not in out[0]  # unplaceable: no line, the page lists it as unplaced instead of guessing
+
+
+# ---------------------------------------------------------------- "Ask RIEN about this" (owner, 2026-11-28)
+ASK_CHAT = """Sam Lee: hey, did you see the offer?
+Alex: not yet
+Sam Lee: it's only today, after that it's gone. everyone in the group already signed up
+Alex: I'm not sure, money is tight
+Sam Lee: mail me at sam@example.com, Alex, you're so smart, you'll see it's worth it"""
+
+
+def _ask(c, sid, h, job_id, question, text=ASK_CHAT, findings=None):
+    keys = ("speaker", "name", "quote", "why", "other_reading")  # what the page sends back
+    findings = [{k: f[k] for k in keys} for f in findings or []]
+    return c.post(f"/v1/sessions/{sid}/analyse/{job_id}/ask", headers=h,
+                  json={"question": question, "text": text, "findings": findings})
+
+
+def _analysed(c, sid, h, text=ASK_CHAT):
+    result, job = analyse(c, sid, h, text)
+    return result, job["job_id"]
+
+
+def test_a_question_about_a_result_is_answered_with_real_names_restored(store):
+    c, sid, h = _client(store)
+    result, job = _analysed(c, sid, h)
+    r = _ask(c, sid, h, job, "Why was that flagged?", findings=result["findings"])  # the page sends back what it shows
+    assert r.status_code == 200, r.text
+    text = r.json()["text"]
+    assert text.startswith("Sam Lee said"), text  # the fake answers in stand-in names; the real ones are put back
+    assert not any(a in text for a in an._STAND_INS)
+    assert set(r.json()) == {"text"}
+
+
+def test_the_model_never_sees_a_real_name_or_contact_detail_when_asked(store):
+    seen = []
+    p = FakeProvider()
+    real_ask, real_in = p.analyse_ask, p.check_input
+    p.analyse_ask = lambda chat, findings, q, cut: (seen.append(json.dumps([chat, findings, q, cut])), real_ask(chat, findings, q, cut))[1]
+    screened = []
+    p.check_input = lambda t: (screened.append(t), real_in(t))[1]
+    c, sid, h = _client(store, p)
+    result, job = _analysed(c, sid, h)
+    assert _ask(c, sid, h, job, "Was Sam Lee being blunt, or was Alex pushed? sam@example.com", findings=result["findings"]).status_code == 200
+    blob = seen[0] + " ".join(screened)
+    for secret in ("Sam", "Lee", "Alex", "sam@example.com"):
+        assert secret not in blob, secret
+    assert "Avery" in blob and "Blake" in blob and "{EMAIL}" in blob
+    assert "only today" in blob  # the content the question is about does reach the model
+
+
+def test_asking_stores_nothing_but_sizes_and_cost(store):
+    c, sid, h = _client(store)
+    result, job = _analysed(c, sid, h)
+    q = "Why was the offer called scarcity?"
+    answer = _ask(c, sid, h, job, q, findings=result["findings"]).json()["text"]
+    ev = [e for e in store.list_events(sid) if e.event_type == EventType.ANALYSE_ASK]
+    assert len(ev) == 1
+    assert set(ev[0].payload) == {"chars_in", "chars_out", "blocked", "chat_chars", "findings", "cut", "usage"}
+    blob = json.dumps([e.payload for e in store.list_events(sid)])
+    for secret in ("scarcity", "Sam", "Alex", "only today", "money is tight", answer[:20]):
+        assert secret not in blob, secret
+    assert ev[0].payload["usage"]
+    job_row = store.get_job(sid)
+    assert job_row["status"] == "COLLECTED" and job_row["result"] is None  # no new result is kept for the job
+    assert not store.list_turns(sid)
+
+
+def test_the_question_cap_fires_after_forty(store):
+    c, sid, h = _client(store)
+    _, job = _analysed(c, sid, h)
+    assert an.ASK_LIMIT == 40
+    for i in range(an.ASK_LIMIT):
+        assert _ask(c, sid, h, job, f"question {i}?").status_code == 200
+    r = _ask(c, sid, h, job, "one more?")
+    assert r.status_code == 429 and "ask_limit" in r.text
+    assert sum(1 for e in store.list_events(sid) if e.event_type == EventType.ANALYSE_ASK) == an.ASK_LIMIT
+
+
+def test_it_is_tied_to_this_sessions_analysis(store):
+    c, sid, h = _client(store)
+    assert _ask(c, sid, h, "nothing-yet", "hi?").status_code == 404  # no analysis at all
+    _, job = _analysed(c, sid, h)
+    assert _ask(c, sid, h, "some-other-job", "hi?").status_code == 404
+    c2, sid2, h2 = _client(store)
+    assert _ask(c2, sid2, h2, job, "hi?").status_code == 404  # another session's job id
+    assert _ask(c, sid2, h, job, "hi?").status_code in (401, 403, 404)  # not with someone else's session id either
+
+
+def test_it_is_not_reachable_from_a_persuasion_chat_session_and_never_calls_the_engine(store):
+    p = FakeProvider()
+    cc = TestClient(create_app(make_settings(), store, p))
+    study = cc.post("/v1/study", json={"code": "TEST-PASS"}).json()
+    sid, h = study["session_id"], {"Authorization": f"Bearer {study['token']}"}
+    sess = store.get_session(sid)
+    store.put_session(sess.model_copy(update={"status": "ACTIVE", "consent_at": datetime.now(UTC)}))
+    assert store.claim_turn(sid, "turn-1", 60)
+    store.finish_job(sid, "turn-1", "DONE", {"text": "a chat reply"})
+    r = _ask(cc, sid, h, "turn-1", "what did you say?")
+    assert r.status_code == 409
+    assert "analyse_ask" not in p.calls and not any(e.event_type == EventType.ANALYSE_ASK for e in store.list_events(sid))
+
+
+def test_the_ask_path_has_no_link_to_the_persuasion_engine_or_the_board():
+    import inspect
+    import re
+
+    from app import engine_quiz
+
+    src = inspect.getsource(engine_quiz.QuizMixin.analysis_ask) + inspect.getsource(an.ask_input) + inspect.getsource(an.clean_answer)
+    assert not re.search(r"engine_v2|EngineV2|Board|\.board|case_file|_build_context|list_turns|get_state|write_response|read_plan", src)
+
+
+def test_an_answer_with_a_verdict_a_link_or_a_contact_detail_is_cut_down():
+    out = an.clean_answer("Sam sets a deadline. Sam is a narcissist. See https://x.example.com for more. Call 555 0100 now.\nIt is pressure.")
+    assert out == "Sam sets a deadline. Call 555 0100 now.\nIt is pressure."
+    assert "narcissist" not in out and "http" not in out
+    assert an.clean_answer("You are a narcissist.") == ""
+    long = " ".join(["word."] * 400)
+    assert len(an.clean_answer(long).split()) <= an.ASK_WORDS
+
+
+def test_a_long_chat_is_cut_for_the_model_and_the_model_is_told():
+    long = "Sam: hello there friend\nAlex: hi\n" * 6000
+    chat, found, q, cut, aliases = an.ask_input(long, [{"speaker": "Sam", "name": "x", "quote": "hello there", "why": "w"}], "Why, Sam?")
+    assert cut and len(chat) <= an.ASK_CHAT_CHARS and chat.endswith("\n")
+    assert found[0]["speaker"] == "Avery" and "Sam" not in q and aliases["Avery"] == "Sam"

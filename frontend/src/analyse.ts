@@ -8,6 +8,7 @@ import { ApiError, api, studySession, type Analysis, type Finding } from "./api"
 import { el } from "./dom";
 import { at, errorText, shell, sleep } from "./frame";
 import { parseChat, placeFinding } from "./chatparse";
+import { analyseAskTrigger, forgetAsks } from "./analyseask";
 import { icon } from "./icon";
 import { sound } from "./sound";
 
@@ -17,6 +18,7 @@ const SHOW = 25;  // findings shown before "show all"
 let draft = "";  // what is in the box survives moving around the menu and Edit (kept in memory only, never stored)
 let lastResult: Analysis | null = null;
 let lastText = "";  // the chat lastResult was made from (the box may be edited since), so its messages and line numbers still match
+let lastJob = "";  // the job lastResult came from: "Ask RIEN about this" is tied to it
 let running: { jobId: string; parts: number } | null = null;  // an analysis still running when the reader left the page
 /** The server masks with {EMAIL}, {PHONE}, {NUMBER}; show them as plain words. */
 const shown = (t: string): string => t.replace(/\{(EMAIL|PHONE|NUMBER)\}/g, (_, k: string) => `[${k.toLowerCase()} hidden]`);
@@ -106,6 +108,7 @@ export async function analyseView(): Promise<void> {
         const st = await api.analysis(s, jobId);
         if (st.status === "DONE" && st.result) {
           lastResult = st.result;
+          lastJob = jobId;
           sound.reply();
           draw(st.result);
           return;
@@ -135,6 +138,7 @@ export async function analyseView(): Promise<void> {
     try {
       const s = await studySession();
       lastText = box.value;
+      forgetAsks();  // a new analysis ends the last one's questions
       const job = await api.analyse(s, lastText);
       await follow(job.job_id, job.parts);
     } catch (e) {
@@ -196,14 +200,14 @@ export async function analyseView(): Promise<void> {
     const showConvo = () => { det.hidden = true; convo.hidden = false; toggle.textContent = "Summary"; toggle.setAttribute("aria-pressed", "false"); };
     const showDetails = () => { closePop(); convo.hidden = true; det.hidden = false; det.scrollTop = 0; toggle.textContent = "Chat"; toggle.setAttribute("aria-pressed", "true"); };
     toggle.addEventListener("click", () => { if (det.hidden) showDetails(); else showConvo(); });
-    const edit = el("button", { type: "button", class: "chip an-edit", onclick: () => { closePop(); lastResult = null; showForm(); } }, "Edit");
+    const edit = el("button", { type: "button", class: "chip an-edit", onclick: () => { closePop(); lastResult = null; forgetAsks(); showForm(); } }, "Edit");
     const bar = el("div", { class: "an-bar" }, edit, r.findings.length ? null : el("span", { class: "an-none" }, "Nothing flagged"), toggle);
     const finish = () => {
       if (lost.length) sec.push(el("h3", { class: "an-h" }, `Not placed (${lost.length})`), ...lost.map(({ f }) => findingCard(f)));
       det.append(...sec.filter((x): x is Node => !!x));
       body.classList.add("an-full");
       out.replaceChildren();
-      body.replaceChildren(bar, convo, det);
+      body.replaceChildren(bar, convo, det, analyseAskTrigger({ jobId: lastJob, text: lastText, findings: r.findings }));
       convo.scrollTop = 0;
     };
     if (r.summary) sec.push(el("p", { class: "an-sum" }, shown(r.summary)));
