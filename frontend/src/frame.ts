@@ -123,10 +123,8 @@ async function goAnalyse(): Promise<void> { at("analyse"); await routes.analyse(
 
 /** Shown instead of a reveal when the chat is still live: Reveal cannot be built for a session that has not ended. */
 function revealWhileLive(): void {
-  shell(el("div", { class: "study-col" },
-    el("h2", { class: "view-h" }, "Reveal"),
-    el("p", { class: "lead" }, "Your chat is still going, so there is nothing to show yet: the reveal is built from a finished "
-      + "session. Keep chatting, or press Exit when you are ready to see it."),
+  shell(el("div", { class: "study-col empty-col" },
+    el("p", { class: "lead" }, "Exit the chat to see the reveal."),
     el("button", { class: "primary", type: "button", onclick: () => void goChat() }, "Back to chat")));
 }
 
@@ -135,7 +133,7 @@ function items(): Item[] {
   const any = !!(ui.s ?? saved.get());
   return [
     { key: "chat", label: "Chat", icon: "chat", locked: null, go: goChat },
-    { key: "reveal", label: "Reveal", icon: "intel", locked: any ? null : "Opens when a chat ends.", go: goReveal },
+    { key: "reveal", label: "Reveal", icon: "intel", locked: any ? null : "Start and exit a chat to see the reveal", go: goReveal },
     { key: "study", label: "Study", icon: "training", locked: null, go: goStudy },
     { key: "analyse", label: "Analyse", icon: "analyse", locked: null, go: goAnalyse },
   ];
