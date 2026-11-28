@@ -1,5 +1,7 @@
 # Plan: chat with RIEN about an Analyse result
 
+> **Status (2026-11-28): built on branch `analyse-ask-rien`, with the owner's defaults for the four open questions below. See DECISIONS.md, the last entry. One change from this plan: the server cannot re-read the pasted chat (it keeps none), so the page sends it with each question.**
+
 Owner's idea (2026-11-28): "imagine the user being able to chat with RIEN in realtime about its analysis." This is a
 real, new feature — not a bug fix — so it's scoped here before anything gets built. Nothing in this file is built
 yet; it's the design to review and approve or amend.

@@ -334,6 +334,51 @@ class QuizMixin:
             raise EngineError(410, "analysis_collected", "that result was already shown and is not kept; run it again")
         return {"status": "FAILED", "error": (job["result"] or {}).get("error", "the analysis failed; try again")}
 
+    def analysis_ask(self, session_id: str, job_id: str, question: str, text: str, findings: list[dict]) -> dict:
+        """Analyse's "Ask RIEN about this": one free question about the analysis the page is showing (owner, 2026-11-28). Not the
+        tutor: it sees THIS chat. So it inherits Analyse's guarantee: the server keeps neither the chat nor the result, so the page
+        sends both; they are masked and given the same stand-in names as the analysis, the model never sees a real name, and the
+        names are put back in the answer only. Each question stands alone. Nothing is stored but sizes and cost (for the cap).
+        Study sessions only, and only for the analysis this session ran: never a persuasion chat, never its board or turns."""
+        from . import analyse as an
+
+        session = self._play_session(session_id)
+        if session.status != SessionStatus.STUDY:  # a chat session's job slot also holds chat turn ids; Analyse never runs there
+            raise EngineError(409, "session_not_active", "this needs a study session")
+        job = self.store.get_job(session_id)
+        if job is None or job["id"] != job_id or job["status"] not in ("DONE", "COLLECTED"):
+            raise EngineError(404, "analysis_not_found", "no such analysis; run it again")
+        events = self.store.list_events(session_id)
+        if sum(1 for e in events if e.event_type == EventType.ANALYSE_ASK) >= an.ASK_LIMIT:
+            raise EngineError(429, "ask_limit", "that is enough questions for one session")
+        question = safety.strip_emoji(" ".join(question.split()))[: an.ASK_QUESTION_CHARS]
+        if not question:
+            raise EngineError(422, "empty", "ask something")
+        chat, found, q, cut, aliases = an.ask_input(text, findings, question)
+        self.require_budget(session)
+        self.charge(session.participant_code_hash, "tutor")  # a question is a tutor-sized call: it counts toward the same daily figure
+        usages = []
+        try:
+            blocked, u = self.provider.check_input(q)  # the question only, with the stand-in names: the chat may quote insults
+            if u:
+                usages.append(u)
+        except ProviderError as e:
+            raise EngineError(503, "ask_unavailable", "Rien cannot answer just now; try again") from e
+        out = an.ASK_REFUSED
+        if not blocked:
+            try:
+                raw, u = self.provider.analyse_ask(chat, found, q, cut)
+                usages.append(u)
+                out = an.clean_answer(raw) or an.ASK_REFUSED
+            except GuardrailBlocked:
+                out = an.ASK_REFUSED
+            except ProviderError as e:
+                raise EngineError(503, "ask_unavailable", "Rien cannot answer just now; try again") from e
+        self.events.append(session_id, EventType.ANALYSE_ASK, {"chars_in": len(question), "chars_out": len(out), "blocked": blocked,
+                                                               "chat_chars": len(chat), "findings": len(found), "cut": cut,
+                                                               "usage": self._usage_payload(usages)})
+        return {"text": an.restore_text(out, aliases)}
+
     def quiz_cards(self, session_id: str, results: list[dict]) -> dict:
         """Card results (fixed cards, answered in the browser) recorded so the reveal and the rating can use them."""
         self._play_session(session_id)

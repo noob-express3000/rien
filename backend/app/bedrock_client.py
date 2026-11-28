@@ -270,6 +270,18 @@ class BedrockProvider:
                                         self.prompts["analyse-chat"], user, "analyse_chat", 2200, 0.2, timeout=ANALYSE_TIMEOUT)
         return extract_json(text), usage
 
+    def analyse_ask(self, chat: str, findings: list[dict], question: str, chat_shortened: bool):
+        """Analyse, "Ask RIEN about this" (see prompts/analyse-qa.md). Only the pseudonymised chat, the findings and the question are
+        sent. Like the rest of Analyse it has no output guardrail (quoted insults would block it); code cleans the answer."""
+        user = json.dumps({"question": question, "chat": chat, "chat_shortened": chat_shortened, "findings": findings},
+                          ensure_ascii=False)
+        text, usage, _ = self._converse(self.s.analyse_model_id or self.s.analysis_model_id or self.s.entity_model_id,
+                                        self.prompts["analyse-qa"], user, "analyse_ask", 600, 0.3, timeout=ANALYSE_TIMEOUT)
+        text = text.strip()
+        if not text:
+            raise ProviderParseError("empty analyse answer")
+        return text, usage
+
     def review_chat(self, chat: str, labels: list[dict], first: list[dict]):
         """Analyse, second pass on one part (see prompts/analyse-review.md)."""
         user = json.dumps({"chat": chat, "labels": labels, "first_reading": first}, ensure_ascii=False)

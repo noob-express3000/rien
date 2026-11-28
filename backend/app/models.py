@@ -116,6 +116,7 @@ class EventType(StrEnum):
     BOARD = "BOARD"  # engine v2: the case board after this turn's change set (what Rien remembers of the conversation)
     PLAN = "PLAN"  # engine v2: the candidate replies considered, what it predicted for each, and the one chosen
     DRAFTS = "DRAFTS"  # engine v2: the two drafts written for the chosen plan, their checks, and which one was sent
+    ANALYSE_ASK = "ANALYSE_ASK"  # one question about an Analyse result: sizes and usage only, never the question, answer or chat
     ANALYSIS = "ANALYSIS"  # Analyse: one pasted chat analysed; sizes, labels found and cost only, never the text
     PREDICTION_CHECK = "PREDICTION_CHECK"  # engine v2: the last prediction against what the person actually did
 
@@ -498,6 +499,25 @@ class AnalyseIn(_Strict):
     """A chat to analyse (Analyse). The engine checks the length so it can say how much to trim."""
 
     text: str = Field(min_length=1, max_length=210_000)  # analyse.LONG_MAX_CHARS, with room for line endings
+
+
+class AskFindingIn(_Strict):
+    """One finding the page already shows, sent back so the model can be asked about it. Bounded; the server clips it again."""
+
+    speaker: str = Field(default="", max_length=60)
+    name: str = Field(default="", max_length=80)
+    quote: str = Field(default="", max_length=400)
+    why: str = Field(default="", max_length=400)
+    other_reading: str = Field(default="", max_length=300)
+
+
+class AnalyseAskIn(_Strict):
+    """A question about an analysis the page is showing. The server keeps neither the chat nor the result, so the page sends the
+    chat and the findings with each question. One question; no earlier exchanges."""
+
+    question: str = Field(min_length=1, max_length=600)
+    text: str = Field(min_length=1, max_length=210_000)
+    findings: list[AskFindingIn] = Field(default_factory=list, max_length=80)
 
 
 class TutorIn(_Strict):

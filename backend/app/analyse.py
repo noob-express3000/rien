@@ -97,6 +97,26 @@ def restore(result: dict[str, Any], aliases: dict[str, str]) -> dict[str, Any]:
     return {**result, "summary": put(result["summary"]), "findings": findings}
 
 
+def to_aliases(text: str, aliases: dict[str, str], exact: bool = False) -> str:
+    """The reverse of `restore` for one string: real names become their stand-ins (the same rules `pseudonymise` used). With
+    `exact`, a string that is just a speaker's name becomes that alias, even a short one such as "Me"."""
+    names = {name: alias for alias, name in aliases.items()}
+    if exact and text.strip() in names:
+        return names[text.strip()]
+    for name in sorted(names, key=len, reverse=True):
+        if len(name) >= 3 and name.lower() not in _NOT_NAMES:
+            text = re.sub(rf"(?<!\w){re.escape(name)}(?!\w)", names[name], text)
+    return text
+
+
+def restore_text(text: str, aliases: dict[str, str]) -> str:
+    """Put the real names back into one string that is shown (never stored)."""
+    if not aliases:
+        return text
+    pat = re.compile(r"\b(?:" + "|".join(re.escape(a) for a in sorted(aliases, key=len, reverse=True)) + r")\b")
+    return pat.sub(lambda m: aliases[m.group(0)], text)
+
+
 _UNSAFE = re.compile(r"https?://|\bwww\.|\b[\w-]+\.(?:com|net|org|io|ly|me|app|xyz|ru)\b|@[\w-]+\.|\{(?:EMAIL|PHONE|NUMBER)\}", re.I)
 
 
@@ -305,4 +325,55 @@ def restore_all(result: dict[str, Any], aliases: dict[str, str]) -> dict[str, An
 
     out["patterns"] = [put(p) for p in result.get("patterns", [])]
     out["by_speaker"] = [{**r, "speaker": put(r["speaker"])} for r in result.get("by_speaker", [])]
+    return out
+
+
+# ---------------------------------------------------------------- ask about a result (owner, 2026-11-28)
+# "Ask RIEN about this": free questions about the analysis just shown. The server keeps neither the chat nor the result, so the page
+# sends both with each question; they are masked and given the SAME stand-in names as the analysis, the model sees only those, and the
+# answer has the real names put back before it is returned. Each question stands alone. Nothing is stored.
+
+ASK_LIMIT = 40  # questions per session, the same figure as the Study tutor (engine_quiz.TUTOR_LIMIT)
+ASK_QUESTION_CHARS = 600
+ASK_CHAT_CHARS = 60_000  # what one question may carry of the chat; a longer one is cut here and the model is told
+ASK_WORDS = 220
+ASK_MAX_FINDINGS = MAX_TOTAL_FINDINGS
+ASK_REFUSED = "I can't answer that one. Ask me about a moment in this conversation, or how a technique in it works."
+
+
+def ask_input(chat: str, findings: list[dict], question: str) -> tuple[str, list[dict], str, bool, dict[str, str]]:
+    """What the model may see for one question: the masked, pseudonymised chat (cut if very long), the findings and the question,
+    in the same stand-in names the analysis used. Also returns alias -> real name, to put the names back in the answer."""
+    chat = mask(chat.replace("\r\n", "\n").strip())  # the same steps submit_analysis took, so the stand-ins match
+    alias_chat, aliases = pseudonymise(chat)
+    cut = len(alias_chat) > ASK_CHAT_CHARS
+    if cut:
+        alias_chat = alias_chat[:ASK_CHAT_CHARS]
+        alias_chat = alias_chat[: alias_chat.rfind("\n") + 1 or ASK_CHAT_CHARS]
+
+    def safe(t: Any, n: int) -> str:
+        return to_aliases(mask(_clip(t, n)), aliases)
+
+    found = [{"speaker": to_aliases(mask(_clip(f.get("speaker"), 40)), aliases, exact=True), "name": _clip(f.get("name"), 60),
+              "quote": safe(f.get("quote"), 300), "why": safe(f.get("why"), 280), "other_reading": safe(f.get("other_reading"), 220)}
+             for f in findings[:ASK_MAX_FINDINGS]]
+    return alias_chat, found, safe(question, ASK_QUESTION_CHARS), cut, aliases
+
+
+def clean_answer(text: str) -> str:
+    """The model's answer, as it may be shown: sentences that carry links, contact details, instructions aimed at the model or a
+    verdict about a person are dropped (there is no output guardrail on this call), then it is cut to ASK_WORDS."""
+    from .safety import strip_emoji
+
+    kept = []
+    for para in strip_emoji(text.replace("```", " ")).split("\n"):
+        sentences = [s for s in re.split(r"(?<=[.!?])\s+", para.strip()) if s and not _VERDICT.search(s) and not _unsafe(s)]
+        if sentences:
+            kept.append(" ".join(sentences))
+    out = "\n".join(kept)
+    words = out.split()
+    if len(words) > ASK_WORDS:
+        cut = " ".join(words[:ASK_WORDS])
+        end = max(cut.rfind(". "), cut.rfind("? "), cut.rfind("! "))
+        out = cut[: end + 1] if end > 0 else cut + "…"
     return out
