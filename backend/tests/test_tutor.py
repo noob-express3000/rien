@@ -145,3 +145,10 @@ def test_for_you_lesson_prefers_a_tactic_the_person_missed_and_varies(client):
 
 def test_for_you_lesson_needs_a_session(client):
     assert client.post("/v1/sessions/nope/lesson").status_code in (401, 403, 404)
+
+
+def test_the_tutor_prompt_tells_the_model_to_put_examples_in_closed_fenced_blocks():
+    prompt = (ROOT / "prompts" / "tutor.md").read_text()
+    assert "fenced" in prompt and "three backticks" in prompt
+    assert "worked example" in prompt and "verbatim example" in prompt
+    assert "Always close the fence" in prompt
