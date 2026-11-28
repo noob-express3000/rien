@@ -7,7 +7,7 @@
 import { ApiError, api, studySession, type Analysis, type Finding } from "./api";
 import { el } from "./dom";
 import { at, errorText, shell, sleep } from "./frame";
-import { parseChat, placeFinding, speakerKey } from "./chatparse";
+import { parseChat, placeFinding } from "./chatparse";
 import { icon } from "./icon";
 import { sound } from "./sound";
 
@@ -17,7 +17,6 @@ const SHOW = 25;  // findings shown before "show all"
 let draft = "";  // what is in the box survives moving around the menu and Edit (kept in memory only, never stored)
 let lastResult: Analysis | null = null;
 let lastText = "";  // the chat lastResult was made from (the box may be edited since), so its messages and line numbers still match
-let meKey: string | null = null;  // who the reader says they are in this analysis (a speakerKey); null = the first speaker, a guess
 let running: { jobId: string; parts: number } | null = null;  // an analysis still running when the reader left the page
 /** The server masks with {EMAIL}, {PHONE}, {NUMBER}; show them as plain words. */
 const shown = (t: string): string => t.replace(/\{(EMAIL|PHONE|NUMBER)\}/g, (_, k: string) => `[${k.toLowerCase()} hidden]`);
@@ -136,7 +135,6 @@ export async function analyseView(): Promise<void> {
     try {
       const s = await studySession();
       lastText = box.value;
-      meKey = null;  // a new analysis starts from the default again
       const job = await api.analyse(s, lastText);
       await follow(job.job_id, job.parts);
     } catch (e) {
@@ -158,13 +156,12 @@ export async function analyseView(): Promise<void> {
   const draw = (r: Analysis) => {
     closePop();
     // ---- primary: the whole conversation, messenger style, a flag on every message that has findings
-    const { msgs, lineMsg, speakers } = parseChat(lastText, meKey);
+    const { msgs, lineMsg } = parseChat(lastText);
     const placed = r.findings.map((f) => placeFinding(f, msgs, lineMsg));
     const byMsg = new Map<number, number[]>();
     placed.forEach((m, i) => { if (m !== null) byMsg.set(m, [...(byMsg.get(m) ?? []), i]); });
     const convo = el("div", { class: "an-convo", role: "region", "aria-label": "The conversation" });
     const opens = new Map<number, () => void>();
-    const bubbles: HTMLElement[] = [];
     msgs.forEach((m, k) => {
       const idx = byMsg.get(k);
       const b = el("div", { class: `bubble ${m.side}${idx ? " flagged" : ""}`, id: `msg-${k}`, "aria-label": m.speaker || "Message" },
@@ -179,23 +176,8 @@ export async function analyseView(): Promise<void> {
         opens.set(k, open);
         b.append(el("div", { class: "spotbox" }, opener));
       }
-      bubbles.push(b);
       convo.append(b);
     });
-    // "Who are you?": the page only guesses (the first speaker), and the "ai" side is drawn as the aggressor's, so the reader can say
-    let who: HTMLElement | null = null;
-    if (speakers.length > 1) {
-      const sel = el("select", { class: "an-me", id: "an-me", "aria-label": "Which speaker is you" },
-        ...speakers.map((x) => el("option", { value: x.key }, x.name)));
-      const first = msgs.find((m) => m.side === "me" && m.speaker);
-      sel.value = first ? speakerKey(first.speaker) : speakers[0].key;
-      sel.addEventListener("change", () => {
-        meKey = sel.value;
-        closePop();
-        parseChat(lastText, meKey).msgs.forEach((m, k) => { bubbles[k].classList.toggle("me", m.side === "me"); bubbles[k].classList.toggle("ai", m.side === "ai"); });
-      });
-      who = el("label", { class: "an-who-me" }, "You are ", sel);
-    }
     /** Scrolls the conversation to the message a finding is on and opens its flag. Returns false if it was not placed. */
     const jump = (i: number): boolean => {
       const k = placed[i];
@@ -215,7 +197,7 @@ export async function analyseView(): Promise<void> {
     const showDetails = () => { closePop(); convo.hidden = true; det.hidden = false; det.scrollTop = 0; toggle.textContent = "Chat"; toggle.setAttribute("aria-pressed", "true"); };
     toggle.addEventListener("click", () => { if (det.hidden) showDetails(); else showConvo(); });
     const edit = el("button", { type: "button", class: "chip an-edit", onclick: () => { closePop(); lastResult = null; showForm(); } }, "Edit");
-    const bar = el("div", { class: "an-bar" }, edit, r.findings.length ? null : el("span", { class: "an-none" }, "Nothing flagged"), who, toggle);
+    const bar = el("div", { class: "an-bar" }, edit, r.findings.length ? null : el("span", { class: "an-none" }, "Nothing flagged"), toggle);
     const finish = () => {
       if (lost.length) sec.push(el("h3", { class: "an-h" }, `Not placed (${lost.length})`), ...lost.map(({ f }) => findingCard(f)));
       det.append(...sec.filter((x): x is Node => !!x));

@@ -142,6 +142,10 @@ select { width: auto; }
 .bubble { position: relative; width: fit-content; min-width: 4.5rem; max-width: min(85%, 40rem); margin: .7rem 0; padding: .5rem .95rem; border-radius: 18px; }
 .bubble .msg { margin: .1rem 0 0; white-space: pre-wrap; font-size: 1.3rem; line-height: 1.3; }
 .bubble.me { margin-left: auto; background: var(--me-bg); color: var(--text); border-radius: 18px 18px 6px 18px; }
+/* Analyse, roles unknown: both sides plain surface, no Rien colour. */
+.bubble.a, .bubble.b { background: var(--surface-2); color: var(--text); }
+.bubble.a { margin-left: auto; border-radius: 18px 18px 6px 18px; }
+.bubble.b { border-radius: 18px 18px 18px 6px; }
 /* RIEN's bubble reshapes with --guard (0..1, measured server-side from how resistant you have been): calm at 0; at 1 the
    corners skew, the edge darkens toward Rien's colour and the bubble grows. Always readable. */
 .bubble.ai { --guard: 0; background: var(--rien-bg); color: var(--text);
@@ -624,8 +628,6 @@ kbd { font: inherit; font-family: ui-monospace, "DejaVu Sans Mono", monospace; f
 .canvas-body.an-full { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0; }
 .an-bar { flex: none; display: flex; align-items: center; gap: .6rem; padding: .2rem 0 .5rem; }
 .an-bar .an-toggle { margin-left: auto; }
-.an-who-me { display: flex; align-items: center; gap: .4rem; color: var(--dim); font-size: 1.05rem; min-width: 0; }
-.an-me { min-width: 0; max-width: 11rem; font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: .25rem .6rem; }
 .an-none { color: var(--dim); font-size: 1.05rem; }
 .an-toggle[aria-pressed="true"] { background: var(--me); color: var(--bg); }
 .an-convo { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scroll-behavior: smooth;
@@ -641,7 +643,7 @@ kbd { font: inherit; font-family: ui-monospace, "DejaVu Sans Mono", monospace; f
 .an-convo::-webkit-scrollbar { display: none; }
 .an-convo .bubble { padding-right: 2.6rem; min-height: 2.6rem; }
 .an-convo .bubble .who { color: var(--dim); font-size: 1rem; letter-spacing: .04em; }
-.an-convo .bubble.me .msg, .an-convo .bubble.ai .msg { font-size: 1.2rem; }
+.an-convo .bubble .msg { font-size: 1.2rem; }
 .an-convo .bubble .spotbox { position: absolute; right: .3rem; bottom: .2rem; margin: 0; }
 .an-convo .bubble.flagged { box-shadow: inset 3px 0 0 var(--rien); }
 .an-convo .bubble.flagged .spot { opacity: 1; color: var(--rien); }
