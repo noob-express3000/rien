@@ -22,7 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 log = logging.getLogger(__name__)
 
 FAMILIES = ("ANCHOR", "GAIN_LOSS_FRAME", "TRUE_AUTHORITY", "SOCIAL_PROOF", "COMMITMENT", "RECIPROCITY", "SCARCITY", "NARRATIVE",
-            "SOCRATIC", "RAPPORT", "PERSISTENCE")
+            "SOCRATIC", "RAPPORT", "PERSISTENCE", "DISARMING_HUMOR", "INSTRUMENTAL_VALIDATION", "HEDGING")
 PHASES = ("opening", "movement", "resistance", "closing")
 # every name a precondition may use: the board's features (board.Board.features) plus these, set by the engine
 FEATURES = {"cares", "cues", "commitments", "objections_open", "open_threads", "points", "suspicion", "warmth", "turn", "pushed_back",
@@ -41,7 +41,8 @@ class Move(BaseModel):
 
     id: str
     family: Literal["ANCHOR", "GAIN_LOSS_FRAME", "TRUE_AUTHORITY", "SOCIAL_PROOF", "COMMITMENT", "RECIPROCITY", "SCARCITY",
-                    "NARRATIVE", "SOCRATIC", "RAPPORT", "PERSISTENCE"]
+                    "NARRATIVE", "SOCRATIC", "RAPPORT", "PERSISTENCE", "DISARMING_HUMOR", "INSTRUMENTAL_VALIDATION",
+                    "HEDGING"]
     does: str = Field(min_length=12, max_length=240)  # the instruction the writer sees
     requires: list[str] = Field(default_factory=list)
     forbids: list[str] = Field(default_factory=list)

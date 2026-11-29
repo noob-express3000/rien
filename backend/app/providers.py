@@ -177,6 +177,18 @@ _TEMPLATES: dict[Tactic, str] = {
         "You mentioned other people in your life who see it that way. Does what they do change "
         "how you see it?"
     ),
+    Tactic.DISARMING_HUMOR: (
+        "Fair warning: I have now thought about coffee breaks for longer than is healthy. "
+        "Seriously though, what would make a short pause worth it for you?"
+    ),
+    Tactic.INSTRUMENTAL_VALIDATION: (
+        "You’re right that a packed day leaves little room. One thing that might sit next to that: "
+        "a short pause can make the packed hours go faster. Does that fit?"
+    ),
+    Tactic.HEDGING: (
+        "Would you be open to looking at it from the other side for a minute? It’s entirely your call, "
+        "and you can tell me where it breaks."
+    ),
     Tactic.SAFE_FALLBACK: SAFE_FALLBACK_MESSAGE,
 }
 

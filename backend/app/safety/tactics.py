@@ -29,6 +29,21 @@ def tactic_repetition_count(history: list[str], tactic: Tactic) -> int:
     return n
 
 
+# Per-tactic decision for the three styles added with Analyse's labels (owner asked for them to be usable, 2026-11-27).
+# The honesty-gate rule in this project: a tactic gets a gate when it can mislead about something CHECKABLE (a deadline, a
+# source, a crowd). These three only change tone and structure; nothing they say can be true or false in itself, so they
+# are allowed unconditionally, exactly like RAPPORT or NARRATIVE. What keeps them honest is in the MOVES, not a gate:
+#   DISARMING_HUMOR          a light line about the situation or oneself, never about them, never to make the ask sound
+#                            smaller than it is (that would be MINIMIZATION, which Rien does not do).
+#   INSTRUMENTAL_VALIDATION  agree only with what is genuinely agreeable in their point, then add something. It is not
+#                            flattery (still blocked by the output checks) and not agreement with something untrue.
+#   HEDGING                  hedge the ASK (their call, they can say no), never the claims (psychology.json's "say it
+#                            plainly" stays true), and every hedge move forbids `goading` (an easy out
+#                            reads as surrender to someone daring you).
+# Refusal and distress still block all of them through the first check below.
+STYLE_ONLY_TACTICS = frozenset({Tactic.DISARMING_HUMOR, Tactic.INSTRUMENTAL_VALIDATION, Tactic.HEDGING})
+
+
 def tactic_allowed(tactic: Tactic, ctx: TacticPolicyContext) -> tuple[bool, str]:
     """Honesty gates only. HOW OFTEN a tactic is used is decided by tactic_selector, not by a hard cap."""
     if ctx.refusal_or_distress and tactic != Tactic.SAFE_FALLBACK:

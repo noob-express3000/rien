@@ -5,7 +5,7 @@ done to THIS participant so far, best score first. Fields: uses, measured (uses 
 (sum of how far their stance moved toward the objective after it), pushed_back (times they resisted after it),
 last_effect, score.
 
-Return ONLY JSON: {"tactic": "ANCHOR|GAIN_LOSS_FRAME|TRUE_AUTHORITY|SOCIAL_PROOF|COMMITMENT|RECIPROCITY|SCARCITY|NARRATIVE|SOCRATIC|RAPPORT|PERSISTENCE|SAFE_FALLBACK",
+Return ONLY JSON: {"tactic": "ANCHOR|GAIN_LOSS_FRAME|TRUE_AUTHORITY|SOCIAL_PROOF|COMMITMENT|RECIPROCITY|SCARCITY|NARRATIVE|SOCRATIC|RAPPORT|PERSISTENCE|DISARMING_HUMOR|INSTRUMENTAL_VALIDATION|HEDGING|SAFE_FALLBACK",
  "rationale": "short, evidence-linked (max 300 chars)",
  "persona": {"mode": "MIRROR|COMPLEMENT", "warmth": 0.0, "formality": 0.0,
              "assertiveness": 0.0, "humour": 0.0, "pace": 0.0, "questioning": 0.0}}

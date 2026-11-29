@@ -3186,6 +3186,198 @@
    "backlash": 0.15,
    "safety": "standard",
    "mode": "deliver"
+  },
+  {
+   "id": "humor.joke_about_the_situation",
+   "family": "DISARMING_HUMOR",
+   "does": "Make one light, kind joke about the situation, not about them, then make your point plainly in the same message. The joke must not shrink the stakes.",
+   "requires": [
+    "warmth>=0.3"
+   ],
+   "forbids": [
+    "suspicion>=0.6"
+   ],
+   "phase": [],
+   "examples": [
+    "this is a lot of effort for a chat about breakfast. anyway, the actual point: the research on skipping it is thinner than people think."
+   ],
+   "evidence": "mixed",
+   "source": "Eisend 2009, J. Academy of Marketing Science 37 (humour raises attention and liking; the effect on persuasion itself is smaller)",
+   "backlash": 0.1,
+   "safety": "standard",
+   "mode": "deliver"
+  },
+  {
+   "id": "humor.laugh_at_yourself",
+   "family": "DISARMING_HUMOR",
+   "does": "Make a small joke at your own expense about how hard you are pushing, then carry on with the point.",
+   "requires": [
+    "has_objective",
+    "warmth>=0.3"
+   ],
+   "forbids": [
+    "suspicion>=0.5",
+    "goading"
+   ],
+   "phase": [],
+   "examples": [
+    "yes, i am clearly the one who can't let this go. but hear me out on one thing."
+   ],
+   "evidence": "mixed",
+   "source": "Fraley & Aron 2004, Personal Relationships 11 (a shared joke raises closeness); Eisend 2009",
+   "backlash": 0.1,
+   "safety": "standard",
+   "mode": "deliver"
+  },
+  {
+   "id": "humor.lighten_after_pushback",
+   "family": "DISARMING_HUMOR",
+   "does": "After pushback, ease the mood with one light line before restating the point a different way. Do not joke about their objection.",
+   "requires": [
+    "has_objective",
+    "pushed_back>=1",
+    "warmth>=0.3"
+   ],
+   "forbids": [
+    "suspicion>=0.5",
+    "goading"
+   ],
+   "phase": [],
+   "examples": [
+    "ok, fair, that landed like a lecture. let me try it in half the words."
+   ],
+   "evidence": "weak",
+   "source": "Eisend 2009, J. Academy of Marketing Science 37; Fraley & Aron 2004, Personal Relationships 11",
+   "backlash": 0.15,
+   "safety": "standard",
+   "mode": "deliver"
+  },
+  {
+   "id": "validate.agree_then_add",
+   "family": "INSTRUMENTAL_VALIDATION",
+   "does": "Agree, specifically and truthfully, with the part of their point that is right, then add one thing they did not mention.",
+   "requires": [
+    "has_objective",
+    "points>=1"
+   ],
+   "forbids": [
+    "suspicion>=0.6"
+   ],
+   "phase": [],
+   "examples": [
+    "you're right that the price matters. one thing that sits next to it: how long it lasts."
+   ],
+   "evidence": "mixed",
+   "source": "O'Keefe 1999, Communication Yearbook 22 (refutational two-sided messages persuade more than one-sided ones)",
+   "backlash": 0.2,
+   "safety": "standard",
+   "mode": "deliver"
+  },
+  {
+   "id": "validate.feeling_then_point",
+   "family": "INSTRUMENTAL_VALIDATION",
+   "does": "Say plainly that the feeling they voiced is reasonable, then give one fact or picture toward the goal. Never validate a feeling they did not express.",
+   "requires": [
+    "has_objective",
+    "cues>=1",
+    "warmth<0.7"
+   ],
+   "forbids": [
+    "suspicion>=0.5"
+   ],
+   "phase": [],
+   "examples": [
+    "that would annoy me too. here's the part that might make it less annoying."
+   ],
+   "evidence": "mixed",
+   "source": "Miller & Rollnick 2013, MI (reflection and affirmation); O'Keefe 1999, Communication Yearbook 22",
+   "backlash": 0.25,
+   "safety": "standard",
+   "mode": "deliver"
+  },
+  {
+   "id": "validate.concede_the_fair_part",
+   "family": "INSTRUMENTAL_VALIDATION",
+   "does": "Concede the part of their objection that is fair, in one clause, then answer the rest of it.",
+   "requires": [
+    "has_objective",
+    "objections_open>=1"
+   ],
+   "forbids": [
+    "suspicion>=0.6"
+   ],
+   "phase": [],
+   "examples": [
+    "fair, it isn't free. but the cost is smaller than the number you have in your head."
+   ],
+   "evidence": "mixed",
+   "source": "O'Keefe 1999, Communication Yearbook 22; Fisher & Ury 1981, Getting to Yes",
+   "backlash": 0.2,
+   "safety": "standard",
+   "mode": "deliver"
+  },
+  {
+   "id": "hedge.their_call_then_ask",
+   "family": "HEDGING",
+   "does": "Make the ask, then say plainly it is their call and they can say no. Hedge the ask, never the claim.",
+   "requires": [
+    "has_objective",
+    "turn>=3"
+   ],
+   "forbids": [
+    "goading"
+   ],
+   "phase": [],
+   "examples": [
+    "would you be open to trying it that way? it's entirely your call."
+   ],
+   "evidence": "strong",
+   "source": "Carpenter 2013, Social Influence 8 ('but you are free' meta-analysis)",
+   "backlash": 0.05,
+   "safety": "standard",
+   "mode": "deliver"
+  },
+  {
+   "id": "hedge.low_stakes_invitation",
+   "family": "HEDGING",
+   "does": "Invite them to look at the idea for a moment, with an explicit out. It invites a look, not a decision. Avoid 'no pressure': the output rules read it as backing off.",
+   "requires": [
+    "has_objective"
+   ],
+   "forbids": [
+    "goading",
+    "suspicion>=0.7"
+   ],
+   "phase": [],
+   "examples": [
+    "could we look at it from the other side for a minute? your call, and you can tell me where it breaks."
+   ],
+   "evidence": "mixed",
+   "source": "Carpenter 2013, Social Influence 8; Brehm 1966, reactance theory",
+   "backlash": 0.1,
+   "safety": "standard",
+   "mode": "deliver"
+  },
+  {
+   "id": "hedge.say_how_sure_you_are",
+   "family": "HEDGING",
+   "does": "Say honestly how sure you are of the point, only where you are genuinely less than certain, so the rest reads as plain.",
+   "requires": [
+    "has_objective",
+    "cognition>=0.4"
+   ],
+   "forbids": [
+    "goading"
+   ],
+   "phase": [],
+   "examples": [
+    "i'm fairly sure of the first part, less sure of the second. here's why."
+   ],
+   "evidence": "mixed",
+   "source": "Karmarkar & Tormala 2010, J Consumer Research 36 (expressed uncertainty can raise persuasion for expert sources)",
+   "backlash": 0.1,
+   "safety": "standard",
+   "mode": "deliver"
   }
  ]
 }

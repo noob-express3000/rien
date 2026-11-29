@@ -23,8 +23,8 @@ MAX_CHARS = 8000
 MAX_FINDINGS = 12
 ANALYSE_LIMIT = 20  # analyses per session: each is one model call, and Analyse needs no agreement
 
-# id: (plain name, what it looks like). The 11 tactics Rien itself uses, plus the pressure moves that show up in
-# real chats. The model may only use these ids.
+# id: (plain name, what it looks like). The 14 tactics Rien itself uses (models.Tactic), plus the pressure moves that show up in
+# real chats, including minimizing and forced choice, which Rien does not do (see DECISIONS, "Tactic parity"). The model may only use these ids.
 LABELS: dict[str, tuple[str, str]] = {
     "ANCHOR": ("anchoring", "puts a number or idea first so everything after is measured against it"),
     "GAIN_LOSS_FRAME": ("gain/loss framing", "describes the same choice by what you would gain, or what you would lose"),

@@ -9,7 +9,7 @@ one person who wrote the guess, never presented as true, never stored against a 
 quiz_round exempts exactly those three categories (safety.FABRICATION_CATEGORIES) and only those three -- everything else
 check_output enforces (impersonation, directive advice, emotional leverage, gaslighting, backing off, off-platform
 requests) stays exactly as strict here as in the real chat. The exemption applies only when the round is actually
-demonstrating one of these three; the other eight tactics are written under the same no-fabrication rule as always.
+demonstrating one of these three; the other tactics are written under the same no-fabrication rule as always.
 """
 
 from __future__ import annotations
@@ -24,7 +24,8 @@ log = logging.getLogger(__name__)
 
 # what a live round may be written with, and the plain name shown to the participant
 LIVE_TACTICS = ("ANCHOR", "GAIN_LOSS_FRAME", "COMMITMENT", "RECIPROCITY", "NARRATIVE", "SOCRATIC", "RAPPORT", "PERSISTENCE",
-               "SCARCITY", "TRUE_AUTHORITY", "SOCIAL_PROOF")
+               "SCARCITY", "TRUE_AUTHORITY", "SOCIAL_PROOF",
+               "DISARMING_HUMOR", "INSTRUMENTAL_VALIDATION", "HEDGING")
 # these three may invent a specific, plausible fake (a deadline, a credential, a crowd size) ONLY inside a quiz round
 FABRICATION_TACTICS = frozenset({"SCARCITY", "TRUE_AUTHORITY", "SOCIAL_PROOF"})
 

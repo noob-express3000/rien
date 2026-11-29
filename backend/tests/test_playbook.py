@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 ROOT = Path(__file__).resolve().parents[2]
 KB = ROOT / "knowledge"
 TACTICS = {"ANCHOR", "GAIN_LOSS_FRAME", "TRUE_AUTHORITY", "SOCIAL_PROOF", "COMMITMENT", "RECIPROCITY", "SCARCITY",
-           "NARRATIVE", "SOCRATIC", "RAPPORT", "PERSISTENCE", "CRAFT"}
+           "NARRATIVE", "SOCRATIC", "RAPPORT", "PERSISTENCE", "CRAFT", "DISARMING_HUMOR", "INSTRUMENTAL_VALIDATION", "HEDGING"}
 PHASES = {"opening", "movement", "resistance", "closing", "any"}
 
 

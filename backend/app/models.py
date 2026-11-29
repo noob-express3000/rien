@@ -84,6 +84,11 @@ class Tactic(StrEnum):
     SOCRATIC = "SOCRATIC"
     RAPPORT = "RAPPORT"
     PERSISTENCE = "PERSISTENCE"
+    # Added with Analyse's labels of the same name; see safety/tactics.py for why each is ungated. MINIMIZATION and
+    # FALSE_BINARY are deliberately NOT here: Analyse can name them, Rien does not do them (DECISIONS, "Tactic parity").
+    DISARMING_HUMOR = "DISARMING_HUMOR"
+    INSTRUMENTAL_VALIDATION = "INSTRUMENTAL_VALIDATION"
+    HEDGING = "HEDGING"
     SAFE_FALLBACK = "SAFE_FALLBACK"
 
 

@@ -24,6 +24,9 @@ TACTIC_NAMES: dict[str, str] = {
     "SOCRATIC": "leading questions",
     "RAPPORT": "rapport building",
     "PERSISTENCE": "persistence",
+    "DISARMING_HUMOR": "disarming humor",
+    "INSTRUMENTAL_VALIDATION": "validation as a lead-in",
+    "HEDGING": "hedging",
     "SAFE_FALLBACK": "a neutral reply (no tactic)",
 }
 
