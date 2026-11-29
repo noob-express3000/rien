@@ -1,8 +1,8 @@
 // "Ask RIEN about this" on an Analyse result (owner, 2026-11-28): free questions about the analysis on screen. The same small chat
 // box as the Study tutor (tutor.ts), opened from the same fixed corner icon. Unlike the tutor it is about THIS chat, so each question
 // carries the chat and the findings; the server masks them and gives them stand-in names before any model sees them, and puts the
-// real names back in the answer. Every question stands alone (the server has no memory of the last one), the thread shown here lives
-// in memory only and ends with the result, and nothing is stored. Text only, never innerHTML.
+// real names back in the answer. The server has no memory of the last question, so a follow-up works because this page sends the last
+// few turns of the thread back with each question (askBody). The thread lives in memory only, ends with the result, and nothing is stored. Text only, never innerHTML.
 import { api, studySession } from "./api";
 import { askBody, ASK_MAX_QUESTION } from "./askpayload";
 import { el } from "./dom";
@@ -40,6 +40,7 @@ function askBox(c: AskContext): HTMLElement {
     const text = input.value.trim();
     if (!text || send.disabled) return;
     note.textContent = "";
+    const earlier = thread.slice();  // what was said before this question: sent back as its history
     const turn: Line = { role: "you", text };
     thread.push(turn); say(turn);
     input.value = ""; grow(); send.disabled = true; input.disabled = true;
@@ -48,7 +49,7 @@ function askBox(c: AskContext): HTMLElement {
     typing.scrollIntoView({ block: "nearest" });
     try {
       const s = await studySession();
-      const r = await api.analyseAsk(s, c.jobId, askBody(text, c.text, c.findings));
+      const r = await api.analyseAsk(s, c.jobId, askBody(text, c.text, c.findings, earlier));
       typing.remove();
       const reply: Line = { role: "rien", text: r.text };
       thread.push(reply); say(reply); sound.reply();

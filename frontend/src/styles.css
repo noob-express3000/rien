@@ -637,8 +637,9 @@ kbd { font: inherit; font-family: ui-monospace, "DejaVu Sans Mono", monospace; f
 .an-details { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scroll-behavior: smooth;
   padding-bottom: calc(1rem + env(safe-area-inset-bottom)); scrollbar-width: none; }
 .an-details::-webkit-scrollbar { display: none; }
-/* long chats: unflagged bubbles are not laid out until near the screen (a flagged one keeps its popover from being clipped) */
-.an-convo .bubble:not(.flagged) { content-visibility: auto; contain-intrinsic-size: auto 4.5rem; }
+/* No content-visibility here (owner, 2026-11-29: scrolling Analyse's conversation was jittery). Skipping off-screen bubbles made the
+   scroll height change as each one was measured (about one change per bubble, 1,400+ in a 1,500-message chat), and a per-bubble height
+   guess is off by 5-40%. Laying everything out once costs ~130 ms (4x CPU throttle, 1,500 messages) and scrolling is then steady. */
 .an-tags { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .3rem; padding-right: .2rem; font-size: .95rem; }
 .an-convo::-webkit-scrollbar { display: none; }
 .an-convo .bubble { padding-right: 2.6rem; min-height: 2.6rem; }

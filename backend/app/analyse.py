@@ -331,12 +331,15 @@ def restore_all(result: dict[str, Any], aliases: dict[str, str]) -> dict[str, An
 # ---------------------------------------------------------------- ask about a result (owner, 2026-11-28)
 # "Ask RIEN about this": free questions about the analysis just shown. The server keeps neither the chat nor the result, so the page
 # sends both with each question; they are masked and given the SAME stand-in names as the analysis, the model sees only those, and the
-# answer has the real names put back before it is returned. Each question stands alone. Nothing is stored.
+# answer has the real names put back before it is returned. The page also sends back the last few exchanges of the thread (the server
+# keeps none), masked and given stand-in names again like everything else. Nothing is stored.
 
 ASK_LIMIT = 40  # questions per session, the same figure as the Study tutor (engine_quiz.TUTOR_LIMIT)
 ASK_QUESTION_CHARS = 600
 ASK_CHAT_CHARS = 60_000  # what one question may carry of the chat; a longer one is cut here and the model is told
 ASK_WORDS = 220
+ASK_HISTORY_TURNS = 8  # the last four question/answer pairs; older ones are dropped here whatever the page sends
+ASK_HISTORY_CHARS = 1500  # per turn: an answer is at most ASK_WORDS words, a question ASK_QUESTION_CHARS
 ASK_MAX_FINDINGS = MAX_TOTAL_FINDINGS
 ASK_REFUSED = "I can't answer that one. Ask me about a moment in this conversation, or how a technique in it works."
 
@@ -358,6 +361,24 @@ def ask_input(chat: str, findings: list[dict], question: str) -> tuple[str, list
               "quote": safe(f.get("quote"), 300), "why": safe(f.get("why"), 280), "other_reading": safe(f.get("other_reading"), 220)}
              for f in findings[:ASK_MAX_FINDINGS]]
     return alias_chat, found, safe(question, ASK_QUESTION_CHARS), cut, aliases
+
+
+def ask_history(history: list[dict], aliases: dict[str, str]) -> list[dict]:
+    """The earlier turns of this thread, as the model may see them. The page sends them back (the server keeps none), and the answers
+    among them had the real names put back before they were shown, so every turn is masked and given its stand-in names again here,
+    exactly like the new question. Only the last ASK_HISTORY_TURNS turns are used, and a turn that is not a question or an answer
+    is dropped. An answer goes through clean_answer again: the page could send back anything, and it is treated as data, not as the
+    model's own words."""
+    out = []
+    for t in history[-ASK_HISTORY_TURNS:]:
+        role = t.get("role")
+        if role not in ("you", "rien"):
+            continue
+        text = to_aliases(mask(_clip(t.get("text"), ASK_HISTORY_CHARS)), aliases)
+        text = " ".join(text.split()) if role == "you" else clean_answer(text)
+        if text:
+            out.append({"role": role, "text": text})
+    return out
 
 
 def clean_answer(text: str) -> str:

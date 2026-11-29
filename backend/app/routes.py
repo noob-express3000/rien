@@ -196,7 +196,8 @@ def analysis_status(job_id: str, session: Session = Depends(auth_session), engin
 @router.post("/v1/sessions/{session_id}/analyse/{job_id}/ask")
 def analysis_ask(job_id: str, body: AnalyseAskIn, session: Session = Depends(auth_session),
                  engine: Engine = Depends(get_engine)) -> dict[str, Any]:
-    return engine.analysis_ask(session.session_id, job_id, body.question, body.text, [f.model_dump() for f in body.findings])
+    return engine.analysis_ask(session.session_id, job_id, body.question, body.text, [f.model_dump() for f in body.findings],
+                               [t.model_dump() for t in body.history])
 
 
 @router.post("/v1/sessions/{session_id}/tutor")

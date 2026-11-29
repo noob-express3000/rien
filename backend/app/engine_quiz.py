@@ -334,11 +334,14 @@ class QuizMixin:
             raise EngineError(410, "analysis_collected", "that result was already shown and is not kept; run it again")
         return {"status": "FAILED", "error": (job["result"] or {}).get("error", "the analysis failed; try again")}
 
-    def analysis_ask(self, session_id: str, job_id: str, question: str, text: str, findings: list[dict]) -> dict:
+    def analysis_ask(self, session_id: str, job_id: str, question: str, text: str, findings: list[dict],
+                     history: list[dict] | None = None) -> dict:
         """Analyse's "Ask RIEN about this": one free question about the analysis the page is showing (owner, 2026-11-28). Not the
         tutor: it sees THIS chat. So it inherits Analyse's guarantee: the server keeps neither the chat nor the result, so the page
         sends both; they are masked and given the same stand-in names as the analysis, the model never sees a real name, and the
-        names are put back in the answer only. Each question stands alone. Nothing is stored but sizes and cost (for the cap).
+        names are put back in the answer only. A follow-up can build on the thread: the page sends the last few exchanges back (the server
+        keeps none of them), and they are masked and re-aliased like the question, since the answers in them had real names restored.
+        Nothing is stored but sizes and cost (for the cap).
         Study sessions only, and only for the analysis this session ran: never a persuasion chat, never its board or turns."""
         from . import analyse as an
 
@@ -355,6 +358,7 @@ class QuizMixin:
         if not question:
             raise EngineError(422, "empty", "ask something")
         chat, found, q, cut, aliases = an.ask_input(text, findings, question)
+        earlier = an.ask_history(history or [], aliases)
         self.require_budget(session)
         self.charge(session.participant_code_hash, "tutor")  # a question is a tutor-sized call: it counts toward the same daily figure
         usages = []
@@ -367,7 +371,7 @@ class QuizMixin:
         out = an.ASK_REFUSED
         if not blocked:
             try:
-                raw, u = self.provider.analyse_ask(chat, found, q, cut)
+                raw, u = self.provider.analyse_ask(chat, found, q, cut, earlier)
                 usages.append(u)
                 out = an.clean_answer(raw) or an.ASK_REFUSED
             except GuardrailBlocked:
