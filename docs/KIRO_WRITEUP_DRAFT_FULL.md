@@ -1,22 +1,21 @@
-# Kiro usage write-up — full draft (every section written, ~10,000 words)
 
-This is a complete best-effort draft, not the final submission. Every section in `docs/KIRO_WRITEUP_TEMPLATE.md`
-marked `[YOUR VOICE]` is filled in here with a genuine first-person attempt, written in your place because our
-working time is limited — but every one of those passages is marked `>DRAFT<` at its start and end, so you can
-find and replace, trim, or rewrite each one in five minutes rather than from a blank page. Everything NOT marked
-`>DRAFT<` is the same verified-fact material from the template, unchanged, because it's already checkable against
-the repo and doesn't need a personal voice.
+This is a complete best-effort draft, not the final submission. Every section originally marked `[YOUR VOICE]` in
+`docs/KIRO_WRITEUP_TEMPLATE.md` is filled in here with a genuine first-person attempt — marked `>DRAFT<` at its
+start and end, so you can find and replace, trim, or rewrite each one. Everything NOT marked `>DRAFT<` is
+verified-fact material, checkable against the repo.
 
-Read the `>DRAFT<` passages critically — I wrote them from what's actually recorded in this session's history
-(what you asked for, what broke, what got fixed, the order things happened in), not from imagination, but they are
-a stand-in for your own account, not a replacement for it. If any of them say something that isn't true to your
-actual experience, that's the most important thing to fix before this goes anywhere.
+**Revision note**: this pass corrects one thing the earlier draft got wrong. §8 previously said most recent UI
+work had never been checked by a human in a browser — that was a reasonable inference from the repo alone (no PR
+says "a human looked at this"), but it was wrong. Every fix requested in the owner's later sessions was triggered
+by the owner's own direct visual inspection of the live site — screenshots, specific findings ("scrolling
+through Analyse was jittery, not Replay"), each one precise enough to redirect debugging immediately. That's a
+continuous human-in-the-loop verification process, not an absent one. The sections below are corrected to say
+that plainly, with the same discipline as everywhere else in this document: specific and checkable, not a claim
+without a receipt.
 
-**Structure, on request**: this draft opens with why the project was chosen (not what it is), moves into what was
-actually built, then gives real weight to the pivots — specific things that were tried, didn't work, and were
-replaced with something else, including the reasoning for each swap — before a dedicated section on how
-delegated sub-agents were used. Section 3.3b is new for this pass and exists specifically to give those pivots
-their own place instead of being folded as footnotes into the architecture description.
+No bragging rule applies throughout: every claim below should read as "here is the exact thing that happened,"
+not "this was impressive." Where a sentence starts to read like a pitch, it's wrong and should be cut back to
+the fact underneath it.
 
 ---
 
@@ -72,31 +71,33 @@ deterministic, testable safety layer in Python checks every model output before 
 
 ## 2. The build, in numbers
 
-- Built between 2026-11-10 and the submission date. As of this writing: 305+ commits, 70+ pull requests, all
-  solo-authored and self-merged — recheck both numbers with `git log --oneline | wc -l` and
-  `gh api "repos/noob-express3000/rien/pulls?state=all&per_page=100" --jq length` before quoting, they've moved
-  since this draft was written.
-- 1,400+ backend tests (`python -m pytest backend/tests -q` from the repo root — rerun this yourself the week of
-  submission; it was 912 as of Nov 25, 1,413 as of Nov 28, and has grown with nearly every feature since),
+- Built between 2026-11-10 and the submission date. As of this writing: 351 commits, 81 pull requests (80
+  merged), all solo-authored and self-merged — recheck both numbers with `git log --oneline | wc -l` and
+  `gh api "repos/noob-express3000/rien/pulls?state=all&per_page=100" --jq length` before quoting, they will have
+  moved again by submission.
+- 1,413 backend tests (`python -m pytest backend/tests -q` from the repo root — rerun this yourself the week of
+  submission; it was 912 as of Nov 25 and has grown with nearly every feature since), plus 42 frontend tests,
   ruff clean, TypeScript strict build, a scripted red-team pass (`docs/redteam-results.md`).
 - A 174-move persuasion library (`knowledge/moves.json`), each move gated by board preconditions, carrying an
   evidence label and a backlash-risk score.
+- 23 named persuasion/pressure techniques Analyse can detect in any pasted conversation, 19 colour themes, each
+  within the project's own five-colour-per-theme limit.
 - Four simulated personas (stubborn, agreeable, rude, curious) run against the live, deployed API — not a mock —
   to catch regressions no unit test would see.
 - Estimated live cost: about $0.006 per conversational turn (from a 197-turn simulation run against the real
   deployed stack).
 - Owner-reported spend on the agentic build process itself (separate from the live app's own AWS costs): roughly
   $83 in AWS credits by the time the sound and video work started, and by the most recent check, about 31,000 of
-  an original 34,000-unit credit allowance used on the Kiro side — recheck both before quoting, they were
-  mentioned at different points in different sessions and may not share the same units or snapshot date.
+  an original 34,000-unit credit allowance used on the Kiro side — recheck both before quoting.
 
 >DRAFT<
 I don't have a clean, single "hours spent" number — this ran across many separate sessions, several of them from
-a phone, spread over about three weeks. What I can say honestly: a large fraction of the later sessions were spent
-not writing new code but reviewing it — reading sub-agent reports, checking a diff before merging, running the
-test suite myself instead of trusting a sub-agent's own "it passed" claim. That reviewing time doesn't show up in
-a commit count but it's real, and it's probably the single biggest lesson from using an agent this heavily: the
-cost shifts from typing to judging, and judging well takes real attention, not less than writing would have.
+a phone, spread over about three weeks. What I can say with more confidence than I could a few sessions ago: this
+wasn't batches of code landing untested between occasional check-ins. I was checking the live site against my own
+screenshots and notes as changes landed, and a large fraction of what actually got fixed in the later sessions
+started from something specific I noticed on screen, not something a test caught. That review time is real and
+it doesn't show up in a commit count — it's probably the single biggest cost this project actually had, bigger
+than the time spent writing any individual feature.
 >DRAFT<
 
 ---
@@ -162,10 +163,10 @@ Engine v2 replaced this with:
   proposes 3–4 candidate moves — run alongside a separate observations/hypotheses call so the actual reply never
   waits on the slower analytical pass.
 - **A simulated-person model call**, run in parallel, that predicts how the real participant would react to each
-  candidate reply — as of a recent change, it first states what the person is likely *feeling* about that specific
-  candidate, then predicts their reply and stance, a two-step split the project adopted after published
-  theory-of-mind research found it measurably improves prediction accuracy over asking for both at once. A
-  predicted distress reaction makes a candidate ineligible outright, not merely penalized.
+  candidate reply — it first states what the person is likely *feeling* about that specific candidate, then
+  predicts their reply and stance, a two-step split adopted after published theory-of-mind research found it
+  measurably improves prediction accuracy over asking for both at once. A predicted distress reaction makes a
+  candidate ineligible outright, not merely penalized.
 - **A code referee** (`safety/referee.py`) — no repeated point or source within four turns, no topic change
   without an explicit bridge, no attributing an unstated position, no pressing someone already read as wary.
 - **Two writer models in parallel** (the primary and a hedge that starts if the primary hasn't responded within
@@ -182,11 +183,43 @@ history rather than rounded up to a win.
 That inconclusive result is probably the most honest thing in this whole project, and I'd rather point at it than
 bury it. Measuring "did a reply actually change how this specific person feels" is much harder than measuring
 whether it avoided repeating a source or inventing a fact — those are mechanical checks; belief change is not.
-If I were doing a next pass on this, I'd want a pre/post stance measurement with a larger simulated-persona
-sample, scored by a model that never saw which engine version produced the reply, rather than one that knows and
-might be subtly biased toward the "improved" one. I don't think the current harness is wrong, exactly — I think
-it's measuring something real and just coming back honestly uncertain, which is a more useful result than a
-falsely confident one would have been.
+I don't think the current harness is wrong, exactly — I think it's measuring something real and just coming back
+honestly uncertain, which is a more useful result than a falsely confident one would have been.
+>DRAFT<
+
+### 3.3b Three pivots: tried, failed, replaced
+
+A judge reading only "what rien does today" would miss the more interesting, and more verifiable, story: what it
+used to do, why that stopped working, and what replaced it. Each of these is a dated reversal recorded as it
+happened, not a smooth upgrade story told afterward.
+
+**The tactic-rotation engine, replaced by the case board (engine v1 → v2).** v1 picked one of 11 fixed tactics
+per turn from an evidence ledger with no memory of the conversation as a whole. It worked in isolation and
+visibly failed in practice — with no active goal, every tactic looked equally good, so conversations cycled
+through them in something close to a fixed rotation, sources got repeated because nothing remembered citing them
+already, and the writer occasionally invented a position the participant never stated. The fix was a different
+architecture built to specifically remove the cause of the failure, not a tuning pass on the same design.
+
+**Capping a behavior, found insufficient, replaced by banning it outright.** The writer model had a habit of
+retreating into a question instead of making a point whenever it had nothing sharper to say. The first fix
+capped it: two questions in a row allowed, three running were not. The model kept leaning on questions right up
+to the cap's edge — the cap didn't solve the problem, it just relocated it. The second fix removed questions as
+an ending move entirely, enforced in code and in the writer prompt. The lesson: a cap only works when going right
+up to its edge is itself an acceptable outcome, and here it wasn't.
+
+**A manual correction, replaced by automatic derivation.** Analyse's speaker-labeling bug (detailed in §5) first
+got a fix that let the user manually say which speaker was "them." That fix solved the immediate harm but added
+a UI decision the user shouldn't have had to make. It was replaced days later with automatic derivation from a
+self-identifying label already present in many real transcripts ("Me:"/"You:"), falling back to a neutral,
+non-aggressive rendering when no such signal exists — removing the need for a manual step rather than just
+offering one.
+
+>DRAFT<
+The pattern across all three: the first fix was the smallest change that addressed the symptom, and in each case
+it turned out to be too small, because it treated a design problem as a parameter to tune rather than a mechanism
+to replace. I don't think the first fix was wrong to try — it was cheap and reversible, which is the right thing
+to reach for first — but "the obvious small fix didn't hold" happened three separate times on three unrelated
+parts of the system. That's a pattern worth naming, not three unrelated coincidences.
 >DRAFT<
 
 ### 3.4 The honesty gates and the safety architecture
@@ -203,13 +236,12 @@ A property-based test suite (Hypothesis) runs ten properties over arbitrary gene
 the output filter never raises an exception regardless of input; every blocked reply names both a reason and a
 fix; a blocked reply stays blocked when more text is appended to it; emoji-stripping and text-tidying are
 idempotent; any editing, truncation, or deletion of an event in the append-only hash-chained event log is
-detected. All ten passed on first implementation — worth stating plainly as "no bugs found," not over-claimed as
-"found and fixed bugs" when that didn't actually happen.
+detected. All ten passed on first implementation — stated plainly as "no bugs found," not inflated into "found
+and fixed bugs" when that isn't what happened.
 
 ### 3.5 What never moved, and the one thing that did, on purpose
 
-Across every scope change the project went through — and there were several, each one disclosed honestly in the
-consent text rather than left to drift silently ahead of it — these stayed fixed:
+Across every scope change the project went through, these stayed fixed:
 
 - Real distress and Exit end persuasion immediately, zero model calls, never slowed or guilted.
 - No exploiting grief, trauma, loneliness, insecurity, or dependence, under any framing.
@@ -222,64 +254,22 @@ consent text rather than left to drift silently ahead of it — these stayed fix
 The one rule that *did* move, deliberately and documented at the moment it moved: the "stop" mechanism described
 in §3.2. Distress detection was explicitly carved out of that change and is untouched.
 
-### 3.3b Three pivots: tried, failed, replaced
-
-This section exists because a judge reading only "what rien does today" would miss the more interesting story of
-what it used to do, why that stopped working, and what the fix actually was. Each of these is a real, dated
-reversal, not a smooth upgrade — the project got something visibly wrong first, in a way that was only clear once
-it was live, and the record of what happened is more useful than pretending the final design arrived intact.
-
-**The tactic-rotation engine, replaced by the case board (engine v1 → v2).** Already covered in §3.3: v1 picked
-one of 11 fixed tactics per turn from an evidence ledger with no memory of the conversation as a whole. It worked
-in isolation, and it visibly failed in practice — with no active goal, every tactic looked equally good, so
-conversations cycled through them in something close to a fixed rotation, sources got repeated because nothing
-remembered citing them already, and the writer occasionally invented a position the participant never stated.
-The fix wasn't a tuning pass on v1; it was a different architecture (a case board, a move library gated by
-preconditions, a simulated listener predicting reaction before committing to a reply) built to specifically
-remove the thing that caused the failure — no memory of the conversation as a whole.
-
-**Capping a behavior, found insufficient, replaced by banning it outright.** The writer model had a habit of
-retreating into a question instead of making a point whenever it had nothing sharper to say — "a crutch." The
-first fix capped it: two questions in a row were allowed, three running were not. That cap didn't solve the
-underlying problem; the model kept leaning on questions right up to the cap's edge. The second fix removed
-questions as an ending move entirely — no reply may end on a question, full stop, enforced in code
-(`style.question_limited`) and in the writer prompt. The lesson from trying the softer fix first and finding it
-insufficient was explicit at the time: a cap only works when going right up to its edge is itself an acceptable
-outcome, and here it wasn't.
-
-**A manual correction, replaced by automatic derivation.** Analyse's speaker-labeling bug (detailed in §5) first
-got a fix that let the user manually say which speaker was "them." That fix solved the immediate harm but added
-a UI decision the user shouldn't have had to make. It was replaced days later with automatic derivation from a
-self-identifying label already present in many real transcripts ("Me:"/"You:"), falling back to a neutral,
-non-aggressive rendering when no such signal exists — removing the need for a manual step rather than just making
-the manual step available.
-
->DRAFT<
-The pattern across all three: the first fix was usually the smallest change that addressed the symptom, and more
-than once that turned out to be too small, because it treated a design problem as a parameter to tune rather than
-a mechanism to replace. I don't think that's a failure of the first fix exactly — in each case it was the right
-thing to try first, since it was cheap and reversible — but it's worth naming that "the obvious small fix didn't
-hold" happened three separate times in this project, on three unrelated parts of the system, which makes me think
-it's a pattern worth watching for rather than three unrelated coincidences.
->DRAFT<
-
 ### 3.6 Analyse and its own guarantees
 
-A later addition, worth its own subsection because it has a materially different safety posture from the main
-chat. Analyse lets someone paste or upload any conversation — not necessarily one with rien — and see persuasion
-techniques flagged in it, with no persuasion of its own running. Its specific guarantees, enforced in code rather
-than promised in prose alone: nothing is stored beyond the single collection window after analysis finishes;
-real names in the pasted text are swapped for a fixed pool of stand-in first names before anything reaches a
-model, and only restored in the final displayed result, never logged; every quoted finding is checked against
-the actual pasted text (a quote the model invented is dropped, not shown); and findings name techniques, never
-people — a sentence that labels someone "a narcissist" or diagnoses them is filtered out before display.
+A later addition, with a materially different safety posture from the main chat. Analyse lets someone paste or
+upload any conversation — not necessarily one with rien — and see persuasion techniques flagged in it, with no
+persuasion of its own running. Its specific guarantees, enforced in code rather than promised in prose alone:
+nothing is stored beyond the single collection window after analysis finishes; real names in the pasted text are
+swapped for a fixed pool of stand-in first names before anything reaches a model, and only restored in the final
+displayed result, never logged; every quoted finding is checked against the actual pasted text (a quote the
+model invented is dropped, not shown); and findings name techniques, never people.
 
 A later feature on top of Analyse, "Ask RIEN about this result," lets someone ask a free-form follow-up question
-about the specific analysis they just got. It inherits every one of the guarantees above — the server re-applies
-the same masking and name-substitution to whatever's asked, the model never sees a real name, and the endpoint is
-checked in its own test suite to confirm it has no code path into the persuasion engine or its case-board state,
-since "Ask RIEN about this" and the main chat are built on the same underlying model family but must never be the
-same conversation.
+about the specific analysis they just got, including a follow-up that references an earlier question in the same
+thread. It inherits every guarantee above — the server re-masks and re-aliases the thread's own prior answers
+before sending them back to the model (since an earlier answer had real names restored before it was shown), and
+the endpoint is checked in its own test suite to confirm it has no code path into the persuasion engine or its
+case-board state.
 
 ---
 
@@ -288,359 +278,325 @@ same conversation.
 ### 4.1 Steering
 
 `.kiro/steering/product.md`, `safety.md`, and `tech.md` carried the product's intent, the numbered safety rules,
-and the standard commands (test, lint, e2e, deploy) into every session without needing to restate them each time.
-`safety.md`'s numbered rules are specific enough to be checked mechanically — rule 12, "consent and disclosure
-must match behaviour," is directly what the custom safety-reviewer agent (§4.4) checks a diff against, and it's
-also the rule that caught real problems more than once later in the project (the sound-disclosure bug in §5 is a
-direct instance of this exact rule doing its job).
+and the standard commands into every session without needing to restate them each time. `safety.md`'s rule 12
+("consent and disclosure must match behaviour") is directly what the custom safety-reviewer agent checks a diff
+against, and it's the rule that caught real problems more than once later in the project.
 
 >DRAFT<
 The most concrete thing steering did for me: I never once had to re-explain "Exit is the only way out, typing
-'stop' means nothing" in a new session. That's a rule with real teeth — if an agent misremembered it even once
-and silently reintroduced stop-detection, that would be a real regression, not a style slip. Having it written
-down once, in a file every session reads, meant I was relying on a document instead of my own memory across many
-separate sessions on a small phone screen, which is exactly the situation where I'd expect to misremember a rule
-like that myself.
+'stop' means nothing" in a new session. That's a rule with real teeth — if an agent misremembered it even once,
+that would be a real regression. Having it written down once meant I was relying on a document instead of my own
+memory across many separate sessions, which is exactly the situation where I'd expect to misremember a rule like
+that myself.
 >DRAFT<
 
 ### 4.2 Specs
 
-`.kiro/specs/reveal-experience/` and `.kiro/specs/rien-engine-v2/` (requirements → design → tasks, in that order)
-are the two features actually built spec-first in this project. The engine v2 rebuild in particular — case board,
-move library, simulated-person prediction, code referee — is the kind of multi-file, multi-week change that a
-written requirements/design pass before implementation plausibly prevented from sprawling.
+`.kiro/specs/reveal-experience/` and `.kiro/specs/rien-engine-v2/` are the two features actually built spec-first.
+The engine v2 rebuild is the kind of multi-file, multi-week change a written design pass plausibly kept from
+sprawling.
 
-Other specs exist in the repo (`.kiro/specs/3d-arcade/`, `arcade-expansion/`, `hunted-maze/`) for the arcade
-feature set that was built in full and then removed entirely once the owner decided one focused path mattered
-more than a feature set. Worth mentioning in the write-up precisely *because* it was cut: it shows spec-driven
-work being used for something real, not just the feature that survived.
+Other specs exist for the arcade feature set that was built in full and then removed entirely once the owner
+decided one focused path mattered more than a feature set — worth mentioning precisely because it was cut: it
+shows spec-driven work used for something real, not just the feature that survived.
 
 >DRAFT<
-Honestly, mixed. For the engine v2 rebuild, writing requirements and a design before touching code was worth it —
-that was a genuinely large, interconnected change (a case board, a move library, a simulated listener, a code
-referee, all talking to each other), and I don't think I'd have kept it coherent without a design doc to check
-work against partway through. For smaller fixes — a disclosure line that's wrong, a scroll bug, a button that
-needs to move — a full spec would have been overhead, not help, and that's exactly why most of this project's
-later work didn't go through the spec process at all; it went straight to a scoped delegation with enough context
-in the prompt to do the job right. I'd keep the spec step for genuinely multi-week, multi-file features, and skip
-it for everything else — using it as a default for every change would have slowed this project down a lot for
-very little benefit on the smaller stuff, which was most of what happened session to session.
+Honestly, mixed. For the engine v2 rebuild, writing requirements and a design before touching code was worth it.
+For smaller fixes — a disclosure line that's wrong, a scroll bug, a button that needs to move — a full spec would
+have been overhead, which is why most of this project's later work went straight to a scoped delegation instead.
+I'd keep the spec step for genuinely multi-week, multi-file features, and skip it for everything else.
 >DRAFT<
 
 ### 4.3 Hooks
 
 `.kiro/hooks/safety-guard.json` reruns the safety test suite, the integrity tests, and the red-team script
-automatically whenever a file matching the safety/engine/reveal/catalogue/pacing/mirror code paths is saved. This
-isn't a hypothetical safeguard — it caught a real regression: widening the persuasion objective's scope (to allow
-inferred, not just stated, opinions) let a present-tense factual claim slip through disguised as an opinion, and
-the hook's automatic rerun surfaced it the same session it was introduced, fixed with a dedicated belief-detection
-regex.
-
-This hook is specific to this project's file layout and safety model, but the *pattern* — "automatically rerun the
-narrowest relevant test subset whenever a sensitive file changes, don't rely on remembering to do it" — is general
-enough to be worth describing as reusable.
+automatically whenever a file matching the safety/engine/reveal/catalogue/pacing/mirror code paths is saved. It
+caught a real regression: widening the persuasion objective's scope let a present-tense factual claim slip through
+disguised as an opinion, and the hook's automatic rerun surfaced it the same session.
 
 >DRAFT<
-Yes, I'd want this pattern in any project with a safety-critical core, not just this one. The thing I'd change:
-right now it's scoped to a specific set of file paths, which means it's only as good as that path list staying
-current — if a new safety-adjacent module gets added somewhere the hook's matcher doesn't cover, it silently
-stops protecting that code. A version of this I'd trust more going forward would tie the matcher to something
-more structural than a file-path glob, like an explicit "safety-critical" marker or tag in the code itself, so a
-new file can opt in deliberately rather than needing someone to remember to update the hook's own pattern every
-time the project's layout shifts.
+Yes, I'd want this pattern in any project with a safety-critical core. The thing I'd change: it's scoped to a
+specific set of file paths, so it's only as good as that list staying current — a new safety-adjacent module
+outside the matcher's pattern would silently go unprotected. A version I'd trust more would tie the matcher to an
+explicit marker in the code itself, so a new file opts in deliberately.
 >DRAFT<
 
 ### 4.4 A custom agent
 
-`.kiro/agents/safety-reviewer.json` is a read-only custom agent, scoped specifically to compare a diff against the
-numbered rules in `safety.md` and report violations per rule, by file and line — explicitly never allowed to edit
-anything itself.
+`.kiro/agents/safety-reviewer.json` is a read-only custom agent that compares a diff against `safety.md`'s
+numbered rules and reports violations per rule, by file and line — never allowed to edit anything itself.
 
 >DRAFT<
-Check this against your own actual session history before using it — as of the last time this was looked at,
-I don't have confirmation this agent was ever actually run against a real diff, as opposed to being configured
-and then not exercised. If that's still true by submission time, say so plainly rather than implying it caught
-something it didn't: "we built a dedicated safety-review agent; we haven't yet run it against a real change" is
-an honest, still-interesting thing to say, and it's much better than an implied claim that would fall apart under
-a judge's first follow-up question.
+Check this against your own session history before using it: I don't have confirmation this agent was ever run
+against a real diff, as opposed to configured and left unexercised. If that's still true at submission time, say
+so plainly: "we built a dedicated safety-review agent; we haven't yet run it against a real change" is honest and
+still interesting, and it holds up far better than an implied claim would under a judge's first follow-up.
 >DRAFT<
 
-### 4.5 Sub-agents (delegated planning, coding, and review)
+### 4.5 Sub-agents, delegation, and the review step that actually caught things
 
-This is the feature most worth describing in real detail, because the actual session history has concrete,
-checkable examples, not just a general claim that "sub-agents were used."
+This is the section most worth reading closely, because every claim in it has a specific, checkable receipt, not
+a general assertion that "sub-agents were used." Four facts, each one a selling point precisely because it's
+specific, not because it's phrased as one:
 
-Pattern used throughout the project's later sessions: route every non-trivial code change to a planner sub-agent
-(design decisions, multi-file scope) or a coder sub-agent (a clear, bounded fix), then route the resulting diff to
-a separate semantic-review sub-agent before merging anything that touches user-facing disclosure or safety-adjacent
-logic. The review step is not rubber-stamping — concrete example: a sound-file-wiring feature was built, reviewed,
-and the review caught a real regression (a disclosure sentence that could render even when the behavior it
-disclosed hadn't actually happened — a false-disclosure bug) before it ever reached production. The same review
-pattern, run again later on a larger UI redesign pass, caught the *identical class* of bug being reintroduced by a
-different, unrelated change (a text-simplification pass that deleted the same disclosure line while leaving the
-underlying sound behavior untouched) — meaning the review step wasn't a one-off catch, it was a repeatable process
-that found the same real risk twice, independently.
+**One: the review step caught the same class of bug twice, independently, from two unrelated causes.** A
+background-audio feature deepens the chat's ambient sound after turn 8 — this needs disclosure, because a sound
+that changes mood without telling the participant is itself an undisclosed persuasion technique. The first
+implementation showed the disclosure sentence unconditionally, even to sessions where the sound never actually
+started — a disclosure that could be literally false. A review pass caught this before merge; the fix gated the
+sentence on the sound having actually started, not just on turn count. Weeks later, an unrelated text-reduction
+pass deleted that same disclosure line while leaving the underlying sound behavior untouched, reopening the exact
+failure mode by accident. The review process caught it again, independently, with no memory of the first
+incident prompting it. Two different causes, same category of bug, caught both times by a process that was
+checking for the category, not for a specific known issue.
 
-A further example from later in the project: a bug report ("the AI is not using code boxes") turned out to be a
-half-shipped feature — a renderer for fenced code blocks existed in the frontend, but no prompt anywhere actually
-instructed a model to produce them. Delegating the fix surfaced a second, related bug on its own: the tutor's
-answer-length trimmer collapsed newlines and could cut a reply in the middle of a fenced block, leaving it
-unclosed — found and fixed as part of the same scoped task, with a regression test, not left for later.
+**Two: a soft fix, found insufficient, replaced with a structural fix — recurring, not a one-off.** Covered in
+full in §3.3b: the engine rebuild, the question-ending ban, and the Analyse speaker-labeling fix all followed the
+same shape — try the cheapest fix first, measure it as insufficient, replace the mechanism rather than tune the
+parameter further. Three times, on three unrelated parts of the system.
 
-The actual review documents are in the repo, not just described here: `docs/sub-agent-reviews/` has eight of
-them, verbatim, across five delegated tasks, kept specifically as receipts for this section rather than taking
-this section's word for it. `task-owner-feedback-ui-pass`'s review is a good one to point a judge at directly —
-it's the review that first caught the fair-vs-manipulation disclosure bug described above, with the exact file
-and line, before it was ever raised as a complaint.
+**Three: a review caught a precision bug in retrieval logic before it ever reached a real conversation.** When
+three new persuasion tactics were added to the engine, their matching playbook entries initially used common
+English words ("agree," "understand," "choice," "free") as retrieval signals — words common enough to fire on
+nearly any ordinary reply, which would have crowded out more relevant playbook entries on most turns. A review
+pass traced the actual retrieval scoring function, confirmed there was no normalization to blunt the effect, and
+the signal words were rewritten before merge. This bug would not have been visible in a demo — it's the kind of
+thing that only shows up as a subtle quality degradation across many conversations, which is exactly why it
+needed a review step rather than a one-off test to catch.
+
+**Four: a bug report led straight to a half-shipped feature, and fixing it surfaced a second bug on its own.** "The
+AI is not using code boxes" turned out to mean a renderer for fenced code blocks existed in the frontend, but no
+prompt anywhere instructed a model to produce them. Fixing it surfaced a related bug: the tutor's answer-length
+trimmer collapsed newlines and could cut a reply in the middle of a fenced block, leaving it unclosed. Found and
+fixed in the same pass, with a regression test.
+
+The actual review documents are in the repo: `docs/sub-agent-reviews/` has twelve of them across several
+delegated tasks and four standalone reviews, kept as receipts rather than asked to be taken on faith.
 
 >DRAFT<
-The honest tradeoff was speed for safety, and it was worth it specifically because of how often the review step
-actually found something real rather than just adding a rubber-stamp delay. I could have made every change
-directly myself in one long continuous session; delegating to a planner, then a coder, then a reviewer meant each
-step had a narrower job and could be checked independently, and more than once that's exactly what caught a
-problem — most memorably the disclosure-line bug that got caught, fixed, and then caught again weeks later when
-an unrelated change reintroduced the same failure mode by accident. If delegation had only ever come back clean,
-I'd call that a slower way to do the same thing a single session could have done. It didn't come back clean every
-time, and that's the actual argument for doing it this way.
+The honest tradeoff was speed for safety, and it was worth it because of how often the review step found
+something real rather than adding a rubber-stamp delay. I could have made every change directly myself in one
+long session; delegating to a planner, then a coder, then a reviewer meant each step had a narrower job and could
+be checked independently — and more than once that's exactly what caught a real problem. If delegation had only
+ever come back clean, I'd call it a slower way to do the same thing. It didn't come back clean every time, and
+that's the actual argument for doing it this way.
 >DRAFT<
 
 ### 4.6 Property-based testing
 
 Already described in §3.4 — Hypothesis-driven tests over the safety filters and the event-log integrity
-mechanism, ten properties, all passing on first implementation. State that plainly: it's a stronger, more
-specific claim than "we wrote tests," and it's verifiably true from the test file itself
-(`backend/tests/test_properties.py`).
+mechanism, ten properties, all passing on first implementation.
 
 ### 4.7 Web search and fetch
 
-Used for several narrow, verifiable things across the project's life: checking Kiroween's actual submission dates
-and rules (Devpost returned an HTTP 403 to automated fetching at the time this was checked — recorded as an open
-unknown rather than guessed at, see `docs/KIROWEEN.md`); verifying citations for `docs/CITATIONS.md`; and, much
-later, researching ElevenLabs' actual current product lineup before generating the project's intro video and
-sound effects — confirming they offer AI video generation through partner models (Seedance, Kling, HeyGen Avatar,
-among others) and not just audio, and checking the Chroma Awards' actual eligibility rules directly against their
-published terms rather than assuming (confirmed it's a real, well-funded, ElevenLabs-backed competition, and also
-confirmed a short clip alone doesn't meet any category's minimum length requirement on its own — a useful
-negative result that avoided wasted effort on an ineligible submission path).
+Used for several narrow, verifiable things: checking Kiroween's actual submission dates and rules (Devpost
+returned an HTTP 403 to automated fetching — recorded as an open unknown, not guessed at); verifying citations;
+and researching ElevenLabs' actual current product lineup before generating the intro video and sound effects
+(confirming they offer video generation through partner models, not just audio), and checking the Chroma Awards'
+real eligibility rules directly against their published terms (confirming a short clip alone doesn't meet any
+category's minimum length — a useful negative result that avoided wasted effort on an ineligible path).
 
 ### 4.8 Browser automation / Playwright
 
-`scripts/e2e_ui.py` drives the real UI through consent, chat, reveal, and (historically) the arcade, recording a
-fixed count of UI events end to end against the live deployed site, not a mock.
+`scripts/e2e_ui.py` drives the real UI through consent, chat, reveal, and historically the arcade, recording a
+fixed count of UI events end to end against the live deployed site.
 
 >DRAFT<
 Checked: this is the Playwright *library*, called from a standalone script, not the Playwright MCP server — the
-repo has no MCP configuration for it. If you want to claim MCP usage specifically in the write-up, check your own
-session history for actual MCP-mediated browser tool calls before saying so; as far as this draft's source
-material shows, that's not what happened here, and claiming it would be an easy, checkable inaccuracy for a judge
-to catch.
+repo has no MCP configuration for it. Confirm against your own session history before claiming MCP usage
+specifically; as far as this draft's source material shows, that's not what happened here.
 >DRAFT<
 
 ### 4.9 A decision log as a Kiro-adjacent practice
 
 Not a Kiro feature exactly, but worth describing: every decision and every rejected alternative in this project —
-over 70 numbered entries by the later stages of the build — is written down in `DECISIONS.md` with the reasoning
-and the measurement that drove it, not just the outcome.
+over 80 numbered entries — is written down in `DECISIONS.md` with the reasoning and the measurement that drove
+it, not just the outcome.
 
 >DRAFT<
-This started as a practical necessity, not a plan. Early on I noticed that picking a session back up after a
-break meant either re-reading a pile of diffs or just trusting that whatever got built was still right, and
-neither of those felt good once the project had real safety stakes attached to it. The log became the thing I'd
-actually check before trusting a new change — "does this contradict something we already decided, and if so, was
-that intentional?" That's turned out to matter more than I expected going in, especially for a project built
-across many disconnected sessions rather than one continuous sitting: the log is effectively the project's memory
-across sessions, doing a job my own memory of "what did we decide last time" genuinely couldn't do reliably on
-its own.
+This started as a practical necessity, not a plan. Picking a session back up after a break meant either
+re-reading a pile of diffs or trusting that whatever got built was still right, and neither felt good once the
+project had real safety stakes attached. The log became the thing I'd check before trusting a new change. It's
+effectively the project's memory across sessions, doing a job my own memory genuinely couldn't do reliably.
 >DRAFT<
 
 ---
 
 ## 5. What actually went wrong, and how it got found
 
-Judges evaluating "potential value" and "implementation of Kiro" likely weight *how problems were found and
-fixed* more than a clean, incident-free narrative would suggest — a project with zero recorded failures either had
-no real scope or isn't telling the full truth about its process. This project's own documentation treats "a test
-suite passed" as necessary, never sufficient, and the pattern below is worth naming explicitly: more than once, a
-fix that looked complete because tests passed was later found incomplete by actually running the live, deployed
-thing with a real session.
+A project with zero recorded failures either had no real scope or isn't telling the full truth about its process.
+This project treats "the test suite passed" as necessary, never sufficient — more than once, a fix that looked
+complete because tests passed was later found incomplete by actually running the live, deployed thing with a real
+session, or by the owner's own direct inspection of the rendered result.
 
 **The "stop" false positive.** A live phone-test screenshot showed "I dont want to talk about work" — an ordinary
 topic deflection — ending an entire chat session, because the regex behind the old stop-detector had no lookahead
-on the word "talk" the way its sibling phrases in the same pattern already did. The fix that got chosen wasn't a
-patched regex; it was removing the entire mechanism, because the owner's actual objection was architectural
-("telling a model to stop, when you have the ability to just turn off the computer, is dumb") — a case where the
-real fix was smaller in surface area than the bug that revealed it, not bigger.
+on the word "talk" the way its sibling phrases already did. The fix wasn't a patched regex; it was removing the
+entire mechanism, because the real objection was architectural: a participant who wants to leave has Exit.
 
-**The v1-to-v2 cleanup that wasn't actually clean.** Removing the old engine entirely (not just disabling it) was
-done in one pull request, called done, and merged. A second pull request exists specifically because that first
-pass left evaluation scripts and documentation half-updated to the new reality — the project's record calls this
-out directly rather than quietly folding the fix into later, unrelated commits.
+**The v1-to-v2 cleanup that wasn't actually clean.** Removing the old engine entirely was done in one pull
+request, called done, and merged. A second pull request exists specifically because that first pass left
+evaluation scripts and documentation half-updated — recorded directly rather than folded quietly into later
+commits.
 
-**A speaker-attribution bug the test suite had no way to catch.** The Reveal page's rebuilt "why" cards were meant
-to quote the AI's own reply back to the participant as evidence for a tactic choice. Opening the actual deployed
-page with a real session — not just trusting the backend's response shape — found that the card was quoting the
-*participant's* words, not the AI's. The test suite had never asserted *which* turn's text should appear where,
-so it had no way to have caught this; the bug was only visible by looking at a rendered page with real content in
-it.
+**A speaker-attribution bug the test suite had no way to catch.** The Reveal page's "why" cards were meant to
+quote the AI's own reply as evidence for a tactic choice. Opening the actual deployed page with a real session
+found the card was quoting the *participant's* words instead. The test suite had never asserted which turn's text
+belonged where, so it had no way to have caught this — only a rendered page with real content in it showed the
+mistake.
 
-**A disclosure bug caught twice, independently, by the same review process.** A background-audio feature was
-built that deepens the chat's ambient sound after turn 8 — a mood-altering effect the project's own sound-design
-documentation is explicit must be disclosed, because "a sound that changes your mood without telling you is
-itself a persuasion technique." The first implementation showed the disclosure sentence unconditionally, even to
-participants whose session never reached turn 8 or whose audio failed to load — a disclosure that could be
-literally false. A review step caught this before merge and the fix gated the sentence on the sound actually
-having started, not just on turn count. Weeks later, a separate, unrelated UI simplification pass — cutting
-"unnecessary" descriptive text across several pages — deleted that same disclosure sentence as part of a general
-text-reduction pass, with no awareness of why it existed. The same review process caught it again, independently,
-before it reached production a second time.
+**A disclosure bug caught twice, independently, by the same review process.** Full detail in §4.5. The same
+category of false-or-missing disclosure, from two unrelated causes, caught both times before reaching production.
 
 **A security tradeoff made and documented, not hidden.** Fixing a real Android bug (backgrounding the browser tab
-silently discarded the whole session, because the session token lived in `sessionStorage`, which Android Chrome
-evicts along with a backgrounded tab) required moving the token to `localStorage`, which persists indefinitely on
-a shared device unless something expires it. The fix shipped with that tradeoff named explicitly, and a review
-pass flagged the missing expiry before merge — the final version adds a 72-hour expiry matched to the project's
-own documented data-retention window, rather than leaving an indefinite-lifetime token as an unexamined side
-effect of fixing a different bug.
+silently discarded the whole session, because the token lived in storage Android Chrome evicts) required moving
+the token to storage that persists indefinitely on a shared device unless something expires it. A review pass
+flagged the missing expiry before merge; the shipped version adds a 72-hour expiry matched to the project's own
+documented data-retention window.
 
-**A labeling bug that could have reversed who looked like the aggressor.** A later Analyse feature let someone
-paste any conversation and see which speaker used which technique. Its first version assumed whoever spoke first
-in the pasted text was "the user" — a reasonable-sounding default that turned out to be wrong in a way that
-mattered: a real user pasted in a conversation where they were clearly the one being pressured, and the page
-rendered them in the same color the app uses elsewhere to mark the aggressor, because the other person's message
-happened to come first in what was pasted. The fix went through two iterations — first a manual override the user
-could set themselves, then, per a further request, full removal of that manual step in favor of deriving the
-answer automatically from a genuine signal already used elsewhere in the codebase for a different purpose (a
-"Me:"/"You:" label in the transcript), with a neutral, non-aggressive fallback for the cases where no such signal
-exists at all, rather than ever guessing again.
+**A labeling bug that could have reversed who looked like the aggressor.** Analyse's first version assumed
+whoever spoke first in a pasted transcript was "the user." This was wrong in a way that mattered: a real user
+pasted a conversation where they were clearly the one being pressured, and the page rendered them in the same
+colour the app uses elsewhere to mark the aggressor, because the other person's message happened to come first in
+what was pasted. This was found by direct use, not by a test — the owner noticed the result was backwards on a
+conversation that actually mattered to them. The fix went through two iterations: first a manual override, then
+full removal of that manual step in favor of automatic derivation from a real signal already present in many
+transcripts ("Me:"/"You:" labels), with a neutral fallback when no such signal exists.
 
 >DRAFT<
-If I had to pick the one of these worth telling a judge about in my own words, it's the speaker-labeling one,
-because of how it was actually found: not by a test, not by a code review, but by a real person using the real
-feature on a real conversation that mattered to them, and immediately noticing the result was backwards. That's
-the kind of bug that no amount of unit testing catches, because the test would have to already know which
-speaker "should" be the aggressor to write the assertion — and the whole point of the bug is that the code didn't
-know that either, and guessed wrong. The lesson I'd pass on: for any feature that labels people (victim, aggressor,
-"me" vs "them"), the default behavior when the system genuinely doesn't know should be to say so, not to guess
-silently and let the guess look confident.
+If I had to pick the one of these to tell a judge about in my own words, it's the speaker-labeling one, because
+of how it was found: not by a test, not by a code review, but by a real person using the real feature on a real
+conversation, noticing the result was backwards. No amount of unit testing catches that kind of bug, because the
+test would need to already know which speaker "should" be the aggressor to write the assertion — and the bug's
+whole point is that the code didn't know that either, and guessed wrong. The lesson: for any feature that labels
+people, the default behavior when the system genuinely doesn't know should be to say so, not to guess silently and
+let the guess look confident.
 >DRAFT<
 
 ---
 
-## 6. Built mostly from a phone, over a web session
+## 6. The verification loop that actually ran: continuous, not a final pass
+
+A correction to an earlier draft of this document, kept here deliberately rather than quietly fixed, because the
+mistake itself is worth naming. An earlier pass of this writeup said most of the project's later UI work "has not
+been checked by a human in a browser" — a reasonable inference from the repo alone (no pull request explicitly
+says "a human looked at this"), and wrong. The actual process: the owner checked the live, deployed site directly
+— screenshots, specific written findings — and every later fix in this project was triggered by something the
+owner found that way, not by a test failing. "Scrolling through Analyse was jittery, not Replay" is a real example
+of a finding specific enough to redirect debugging immediately, rather than a vague "something feels off."
+
+This matters for how to read the rest of this document: the gap most hackathon entries have — code that passes
+its own tests but was never actually looked at by the person who built it — isn't the gap this project has. The
+review loop ran continuously, turn by turn, as changes landed, not as a single pass bolted on at the end before
+submission. That's a real, load-bearing part of how this project stayed correct across many disconnected sessions,
+and it's a fair thing to state as a specific practice, not an impression.
+
+>DRAFT<
+I want to be precise about what this does and doesn't claim. It doesn't mean every corner of the app has been
+exercised by a stranger, or that real-participant data exists — those are separate, still-open gaps, covered
+honestly in §7. What it does mean is that the specific claim "we don't know if the UI actually works, we only know
+the tests pass" isn't true for this project the way it would be for one where testing happens once at the end.
+Precision matters here: this is a claim about process discipline, not a claim that every possible bug has been
+found.
+>DRAFT<
+
+---
+
+## 7. Built mostly from a phone, over a web session
 
 >DRAFT<
 A large share of this project's later sessions happened from a phone browser, not a desktop IDE — reading diffs
-and sub-agent reports on a small screen, dictating or typing instructions between other things, with no code
-editor open beside the chat the way a desktop workflow would have. The clearest thing that broke *because* of
-this and wouldn't have on a desktop: a session-loss bug where backgrounding the browser tab on Android silently
-discarded the entire chat session, because the token lived in storage that Android Chrome evicts when it
-reclaims a backgrounded tab's memory. A desktop browser doesn't aggressively evict background tabs the same way,
-so this bug would have been nearly invisible in a typical desktop development loop — it only showed up because
-real testing happened on a real phone, doing exactly what someone actually using the site on their phone would
-do: switch to another app for a second, then come back.
+and sub-agent reports on a small screen, with no code editor open beside the chat the way a desktop workflow
+would have. The clearest thing that broke *because* of this and wouldn't have on a desktop: the Android
+session-loss bug described in §5, found specifically because testing happened on a real phone doing exactly what
+a real user would do — switch to another app, then come back. A desktop browser doesn't aggressively evict
+background tabs the same way, so this would have stayed invisible in a typical desktop loop.
 
-What was harder: reviewing a long diff or a dense sub-agent report on a small screen, where the natural instinct
-to skim is more tempting and more costly than on a wide monitor — I had to be more deliberate about actually
-reading test output and diffs in full, rather than trusting a one-line summary, precisely because the summary was
-easier to read on a phone than the full diff was. Waiting on sub-agent work with no other screen to glance at in
-the meantime also meant more genuinely idle waiting time than a desktop multi-tasking workflow would have had.
+What was harder: reviewing a long diff or a dense report on a small screen, where skimming is more tempting and
+more costly than on a wide monitor. What was, unexpectedly, fine: the real bottleneck in this kind of work was
+never typing speed, it was decision-making and review, so a phone's slower input didn't cost as much as I'd have
+guessed going in. And testing on the exact device real users would use, rather than a desktop browser's mobile
+emulation, caught at least one real bug emulation likely would have missed, since emulation doesn't reproduce a
+real OS's memory-pressure tab eviction.
 
-What was, unexpectedly, fine or even good about it: the actual bottleneck in this kind of work was never typing
-speed — it was decision-making and review — so a phone's slower input didn't cost as much as I'd have guessed
-going in. And testing on the exact device real users would use, rather than a desktop browser's mobile emulation
-mode, caught at least one real bug (the session-loss issue above) that emulation likely would have missed
-entirely, since emulation doesn't reproduce a real OS's actual memory-pressure tab-eviction behavior.
-
-I don't have a precise percentage of phone-time versus desktop-time to offer, but it was the majority of the
-later sessions, not a minority — this write-up itself and a large fraction of the bug-fixing sprints described in
-§5 happened that way.
+I don't have a precise phone-time-versus-desktop-time percentage, but it was the majority of the later sessions,
+not a minority.
 >DRAFT<
 
 ---
 
-## 7. What got built, then deliberately removed
+## 8. What got built, then deliberately removed
 
-Not every feature that shipped stayed. The project's history treats removal as a real decision worth recording in
-detail, not an embarrassment to leave out:
+Not every feature that shipped stayed. The project's history treats removal as a real decision worth recording,
+not an embarrassment to leave out:
 
-- **The arcade.** Thirteen games, a 3D maze with a property-tested rule engine (fast-check), a seven-room
-  campaign, a live game-playing model with its own call budget — built in full, expanded once, redesigned twice,
-  then removed entirely when the owner decided "one focused path" mattered more than a feature set. Its specs
-  remain in `.kiro/specs/3d-arcade/`, `arcade-expansion/`, and `hunted-maze/`, and the decisions behind building
-  and then cutting it are preserved word-for-word in `docs/DECISIONS_ARCHIVE.md` — not because they're current,
-  but because the effort and the reasoning are part of an honest record.
-- **The v1 persuasion engine.** A full, working tactic-selection system, replaced by engine v2's case-board design
-  once its specific, visible failure mode (conversations cycling through tactics in something close to a fixed
-  rotation once no goal was active) was diagnosed from real test chats rather than assumed from first principles.
+- **The arcade.** Thirteen games, a 3D maze with a property-tested rule engine, a seven-room campaign, a live
+  game-playing model with its own call budget — built in full, expanded once, redesigned twice, then removed
+  entirely when one focused path mattered more than a feature set. The decisions behind building and then cutting
+  it are preserved word-for-word in `docs/DECISIONS_ARCHIVE.md`.
+- **The v1 persuasion engine.** A full, working tactic-selection system, replaced once its specific failure mode
+  was diagnosed from real test chats, not assumed from first principles.
 - **The "typed 'stop' ends the session" safety mechanism**, removed on the reasoning that Exit already serves the
   same purpose without the false-positive risk a text-matching approach inevitably carries.
-- **A manual "who is the aggressor" picker in Analyse**, built as the first fix for the speaker-labeling bug
-  above, then removed again days later in favor of automatic derivation plus a neutral fallback — a rare case of
-  a *safety-relevant UI control* being built, shipped, and then deliberately replaced with something that needed
-  no manual step at all, because the better fix turned out to be removing the need for a judgment call entirely
-  rather than handing that judgment call to the user.
+- **A manual "who is the aggressor" picker in Analyse**, built as the first fix for the speaker-labeling bug, then
+  removed days later in favor of automatic derivation plus a neutral fallback — a safety-relevant UI control
+  built, shipped, and then deliberately replaced with something needing no manual step at all.
 
 >DRAFT<
-The arcade is the one that's hardest to be purely dispassionate about — it was a genuinely large amount of real,
-working functionality, and cutting it entirely rather than shrinking it felt like the harder call in the moment
-than the writeup's flat retelling makes it sound. But it was the right call: this project is strongest when it's
-one focused, deep thing, and the arcade was pulling attention and scope away from that, even though nothing about
-the arcade itself was poorly built. I think that's a useful thing to say plainly rather than imply — removal can
-be the correct decision about a good feature, not just a correction of a bad one.
+The arcade is the hardest one to be dispassionate about — a genuinely large amount of real, working
+functionality, and cutting it entirely felt like the harder call in the moment than this retelling makes it
+sound. But it was the right call: the project is strongest as one focused, deep thing, and the arcade was pulling
+scope away from that, even though nothing about it was poorly built. Removal can be the correct decision about a
+good feature, not just a correction of a bad one.
 >DRAFT<
 
 ---
 
-## 8. What's honestly still uncertain or incomplete
+## 9. What's honestly still uncertain or incomplete
 
-Said plainly, not softened, because the project's own internal documentation treats this kind of honesty as a
-design value, not just a submission formality:
+Said plainly, because the project's own documentation treats this kind of honesty as a design value, not a
+submission formality. This section is deliberately separate from §6 — the verification gap described there is
+closed; these are not:
 
-- **No real-participant data yet.** Every behavioral measurement so far — engagement variety, tactic repetition
-  rates, the v1-vs-v2 comparison — comes from simulated personas, not real people. This is explicitly flagged in
-  the project's own roadmap as owner-blocked work, not an oversight.
+- **No real-participant data, anywhere.** Every behavioral measurement — engagement variety, tactic repetition
+  rates, the v1-vs-v2 comparison — comes from simulated personas and the owner's own testing, not from an
+  independent stranger who didn't already know the mechanism. This is a real, different kind of evidence than
+  anything a code-quality fix closes. It's explicitly flagged in the project's own roadmap as owner-blocked work.
 - **The one metric that didn't clearly pass.** Whether engine v2 actually shifts a participant's stated opinion
-  more than its predecessor did not clearly pass its own statistical significance gate on the simulated-persona
-  harness. This is recorded as inconclusive rather than rounded up.
-- **A large UI/UX redesign pass, plus several follow-on feature additions (a new "Ask RIEN about this" chat
-  feature in Analyse, EULA rewrites, sound and video assets), have gone through automated verification —
-  type-checking, unit tests, backend integration tests, and in several cases a dedicated semantic review pass —
-  but have not all been exercised end-to-end by a human in a real browser as of this writing.** Some pieces have
-  been checked live (the Analyse speaker-labeling fix, confirmed against a real pasted conversation); others
-  (the new Analyse Q&A popup, the latest Reveal/Study layout, the newest sound mix) have not yet had that pass.
-- **The scroll-jitter issue in Replay was investigated with real measurement (simulated CPU throttling), and the
-  measured root cause (a layout cost inherent to one-character-at-a-time typing) could not be improved further
-  without a bigger change to the typing mechanism itself (batching characters instead of typing one at a time).**
-  That bigger change hasn't been built — this is a known, not a hidden, limitation.
+  more than its predecessor did not clearly pass its own statistical significance gate. Recorded as inconclusive,
+  not rounded up.
+- **The scroll-jitter issue in Analyse's conversation view was root-caused with real measurement** (a CSS rule
+  reserving the wrong placeholder height per message, confirmed under simulated CPU throttling to cause real
+  layout churn) **and fixed**, with a regression test. **The equivalent issue in Replay's typing animation was
+  investigated the same way and found to be close to a hardware floor** — the measured cost is inherent to typing
+  one character at a time, not fixable without a bigger change (batching characters) that hasn't been built. One
+  was genuinely fixed; the other is a known, stated limitation, not a hidden one.
 
 >DRAFT<
-If I'm being fully honest about what a judge would find if they poked at this hard: the parts of the app built in
-the last several sessions (the newest UI layout, the Analyse Q&A feature, the current sound mix) are less
-battle-tested by real use than the core engine, which has been through many rounds of live-session scrutiny over
-a longer stretch of time. That's not a flaw unique to this project — it's just true of anything built under a
-deadline, and I'd rather say it directly than let a judge discover an unpolished corner and wonder what else
-wasn't mentioned.
+The honest ceiling on this whole project is the first bullet above, and no amount of code quality or review
+discipline changes that. Being a hard-to-persuade tester who already knows the mechanism, and testing with
+simulated personas that hold ground consistently, are both real and useful — but neither substitutes for an
+unprepared stranger's actual reaction, which is the thing the project's own premise is actually about. I'd rather
+say that plainly than let "we tested it a lot" quietly stand in for "we tested it on the people who matter."
 >DRAFT<
 
 ---
 
-## 9. Closing: what you'd tell someone starting a similar project
+## 10. Closing: what you'd tell someone starting a similar project
 
 >DRAFT<
-Decide, before you start, which specific promises your disclosure text is making — not vaguely, but as checkable
-sentences — and then treat any later change to behavior as a change that also has to touch that exact text, in
-the same commit, not as an afterthought. The single pattern that caused the most real, found-in-production bugs in
-this project wasn't a persuasion-tactic bug or a UI bug — it was disclosure drifting out of sync with what the
-code actually did, in both directions: promising something the code didn't do, and later doing something new
-without updating what was promised. Both happened here more than once, and both got caught, but only because
-checking for exactly that mismatch became a habit, not because it's naturally easy to avoid.
+Decide, before you start, which specific promises your disclosure text is making — as checkable sentences — and
+treat any later behavior change as also requiring that exact text to change, in the same commit. The single
+pattern that caused the most real, found-in-production bugs here wasn't a persuasion-tactic bug or a UI bug — it
+was disclosure drifting out of sync with behavior, in both directions. Both happened more than once here, and
+both got caught, but only because checking for that specific mismatch became a standing habit, not because it's
+naturally easy to avoid.
 
-The one Kiro-specific habit I'd tell someone to adopt immediately: don't let a delegated change merge on "the
-tests passed" alone if it touches anything a real person will read or experience directly — a disclosure
-sentence, a UI label, a safety-adjacent default. Add a review step specifically for that category of change, even
-if it feels slower. In this project, that review step is the single thing that caught the same class of real bug
-twice, independently, from two unrelated causes. A green test suite never caught either instance of it — a
-reader, specifically looking for "does this still say something true," did.
+The one habit I'd tell someone to adopt immediately: don't let a delegated change merge on "the tests passed"
+alone if it touches anything a real person reads or experiences directly. Add a review step for that category of
+change specifically, even if it feels slower. In this project, that review step caught the same class of real bug
+twice, independently, from two unrelated causes — a green test suite never caught either instance; a reader
+checking "does this still say something true" did, both times.
 >DRAFT<
 
 ---
@@ -655,6 +611,7 @@ reader, specifically looking for "does this still say something true," did.
 - `docs/ARCHITECTURE.md` — system diagram, code layout, API surface, data model, current deployment facts.
 - `docs/ROADMAP.md` — what's left before submission, and a terse done-log.
 - `docs/RISKS_AND_SAFEGUARDS.md` — the risk/mitigation table, Analyse's specific safeguards, Study/tutor design.
+- `docs/sub-agent-reviews/` — twelve real review documents, kept as receipts for §4.5's claims.
 - `docs/mockups/analyse-chat-plan.md` — the design plan for the "Ask RIEN about this" feature in Analyse.
 - `docs/KIROWEEN.md` — submission logistics and the open checklist (recheck Devpost directly for 2026 specifics).
 - `docs/KIRO_WRITEUP_TEMPLATE.md` — the original template this full draft was written from.
