@@ -12,6 +12,28 @@ Read the `>DRAFT<` passages critically — I wrote them from what's actually rec
 a stand-in for your own account, not a replacement for it. If any of them say something that isn't true to your
 actual experience, that's the most important thing to fix before this goes anywhere.
 
+**Structure, on request**: this draft opens with why the project was chosen (not what it is), moves into what was
+actually built, then gives real weight to the pivots — specific things that were tried, didn't work, and were
+replaced with something else, including the reasoning for each swap — before a dedicated section on how
+delegated sub-agents were used. Section 3.3b is new for this pass and exists specifically to give those pivots
+their own place instead of being folded as footnotes into the architecture description.
+
+---
+
+## 0. Why this project
+
+>DRAFT<
+I wanted to find out whether a disclosed, fully-consented AI could still feel genuinely unsettling in the moment,
+not just theoretically concerning on paper. It's easy to write a safety-conscious demo that's also toothless —
+where the disclosure does so much work up front that nothing the AI actually says lands. I wanted the opposite:
+tell the person everything in advance, in language specific enough to hold up, and then build something that
+still gets under their skin anyway, because the mechanism is real even though they were warned about it. If
+"I knew exactly what it was going to try, and it still worked a little" is a thing a tester says, that's the
+actual target. That's also why so much of this build is about closing the gap between what's disclosed and what
+the code actually does — a persuasive AI that oversells its own honesty in the fine print isn't the experiment I
+wanted to run.
+>DRAFT<
+
 ---
 
 ## 1. What rien is
@@ -45,18 +67,6 @@ third mode, Analyse, lets someone paste any chat from anywhere and see the same 
 One governing rule shaped every other decision in the project, from the first commit to the last: **the model may
 suggest; code decides.** No tactic, no objective, no reply ever ships because a language model said so — a
 deterministic, testable safety layer in Python checks every model output before anything reaches the participant.
-
->DRAFT<
-I wanted to find out whether a disclosed, fully-consented AI could still feel genuinely unsettling in the moment,
-not just theoretically concerning on paper. It's easy to write a safety-conscious demo that's also toothless —
-where the disclosure does so much work up front that nothing the AI actually says lands. I wanted the opposite:
-tell the person everything in advance, in language specific enough to hold up, and then build something that
-still gets under their skin anyway, because the mechanism is real even though they were warned about it. If
-"I knew exactly what it was going to try, and it still worked a little" is a thing a tester says, that's the
-actual target. That's also why so much of this build is about closing the gap between what's disclosed and what
-the code actually does — a persuasive AI that oversells its own honesty in the fine print isn't the experiment I
-wanted to run.
->DRAFT<
 
 ---
 
@@ -212,6 +222,47 @@ consent text rather than left to drift silently ahead of it — these stayed fix
 The one rule that *did* move, deliberately and documented at the moment it moved: the "stop" mechanism described
 in §3.2. Distress detection was explicitly carved out of that change and is untouched.
 
+### 3.3b Three pivots: tried, failed, replaced
+
+This section exists because a judge reading only "what rien does today" would miss the more interesting story of
+what it used to do, why that stopped working, and what the fix actually was. Each of these is a real, dated
+reversal, not a smooth upgrade — the project got something visibly wrong first, in a way that was only clear once
+it was live, and the record of what happened is more useful than pretending the final design arrived intact.
+
+**The tactic-rotation engine, replaced by the case board (engine v1 → v2).** Already covered in §3.3: v1 picked
+one of 11 fixed tactics per turn from an evidence ledger with no memory of the conversation as a whole. It worked
+in isolation, and it visibly failed in practice — with no active goal, every tactic looked equally good, so
+conversations cycled through them in something close to a fixed rotation, sources got repeated because nothing
+remembered citing them already, and the writer occasionally invented a position the participant never stated.
+The fix wasn't a tuning pass on v1; it was a different architecture (a case board, a move library gated by
+preconditions, a simulated listener predicting reaction before committing to a reply) built to specifically
+remove the thing that caused the failure — no memory of the conversation as a whole.
+
+**Capping a behavior, found insufficient, replaced by banning it outright.** The writer model had a habit of
+retreating into a question instead of making a point whenever it had nothing sharper to say — "a crutch." The
+first fix capped it: two questions in a row were allowed, three running were not. That cap didn't solve the
+underlying problem; the model kept leaning on questions right up to the cap's edge. The second fix removed
+questions as an ending move entirely — no reply may end on a question, full stop, enforced in code
+(`style.question_limited`) and in the writer prompt. The lesson from trying the softer fix first and finding it
+insufficient was explicit at the time: a cap only works when going right up to its edge is itself an acceptable
+outcome, and here it wasn't.
+
+**A manual correction, replaced by automatic derivation.** Analyse's speaker-labeling bug (detailed in §5) first
+got a fix that let the user manually say which speaker was "them." That fix solved the immediate harm but added
+a UI decision the user shouldn't have had to make. It was replaced days later with automatic derivation from a
+self-identifying label already present in many real transcripts ("Me:"/"You:"), falling back to a neutral,
+non-aggressive rendering when no such signal exists — removing the need for a manual step rather than just making
+the manual step available.
+
+>DRAFT<
+The pattern across all three: the first fix was usually the smallest change that addressed the symptom, and more
+than once that turned out to be too small, because it treated a design problem as a parameter to tune rather than
+a mechanism to replace. I don't think that's a failure of the first fix exactly — in each case it was the right
+thing to try first, since it was cheap and reversible — but it's worth naming that "the obvious small fix didn't
+hold" happened three separate times in this project, on three unrelated parts of the system, which makes me think
+it's a pattern worth watching for rather than three unrelated coincidences.
+>DRAFT<
+
 ### 3.6 Analyse and its own guarantees
 
 A later addition, worth its own subsection because it has a materially different safety posture from the main
@@ -335,6 +386,12 @@ half-shipped feature — a renderer for fenced code blocks existed in the fronte
 instructed a model to produce them. Delegating the fix surfaced a second, related bug on its own: the tutor's
 answer-length trimmer collapsed newlines and could cut a reply in the middle of a fenced block, leaving it
 unclosed — found and fixed as part of the same scoped task, with a regression test, not left for later.
+
+The actual review documents are in the repo, not just described here: `docs/sub-agent-reviews/` has eight of
+them, verbatim, across five delegated tasks, kept specifically as receipts for this section rather than taking
+this section's word for it. `task-owner-feedback-ui-pass`'s review is a good one to point a judge at directly —
+it's the review that first caught the fair-vs-manipulation disclosure bug described above, with the exact file
+and line, before it was ever raised as a complaint.
 
 >DRAFT<
 The honest tradeoff was speed for safety, and it was worth it specifically because of how often the review step
