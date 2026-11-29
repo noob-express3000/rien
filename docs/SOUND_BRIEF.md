@@ -38,6 +38,7 @@ The site already has simple synthesised stand-ins in `frontend/src/sound.ts`. Ea
 | B3 | The chat, later turns (optional) | `bed-chat-deep.ogg` | 60–90 s | yes | The same pad as B2, a little lower and closer, with a faint second tone. Crossfaded in as the chat goes on. |
 | B4 | The reveal | `bed-reveal.ogg` | 45–60 s | yes | A cold evidence room. Air handling, fluorescent buzz, distant relay clicks. No pad, no warmth. |
 | B5 | Study and the tutor | `bed-study.ogg` | 60–90 s | yes | A late-night study room. Soft room tone, very quiet warm keys or a muted Rhodes chord every 10–15 s. Calm and neutral. |
+| B6 | Analyse | `bed-analyse.ogg` | 60–90 s | yes | A quiet room where someone is reading something closely by lamplight. The hum of an old reading lamp, the faint tick of a clock, the occasional soft rustle of paper. Patient and focused, not cold, not warm — attention, not judgment. |
 
 If you add B3, the reveal must say so (one line on the "How it worked" page, e.g. "The background sound got lower and closer as the chat went on."). A sound that changes your mood without telling you is itself a persuasion technique, and this site discloses every technique it uses.
 
@@ -77,6 +78,13 @@ and warm. No drums, no vocals, nothing melodic beyond the single chords.
 ```
 
 If you add B3, the reveal must say so (see the note below the table).
+
+**B6 — `bed-analyse.ogg`, 75 s**
+```
+A quiet room at night with one reading lamp on. The low electrical hum of an old lamp, the faint, slow tick of a
+clock somewhere in the room, an occasional soft rustle of paper being turned. No music, no drums, no vocals.
+Patient and still, like someone reading closely and taking their time.
+```
 
 ## Effects (one-shots)
 
