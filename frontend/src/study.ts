@@ -178,7 +178,8 @@ function practice(data: QuizContent, stage: HTMLElement): void {
     const note = el("p", { class: "status", role: "status", "aria-live": "polite" });
     const sw = el("button", { class: "chip an-toggle fair-switch", type: "button", "aria-pressed": "false" }, "Manipulation in play") as HTMLButtonElement;
     sw.addEventListener("click", () => sw.setAttribute("aria-pressed", String(sw.getAttribute("aria-pressed") !== "true")));
-    stage.replaceChildren(timerBar(), el("blockquote", { class: "card-text" }, card.text), row, sw, note);
+    // the timer, the chips, the fair/foul switch and the verdict are one pinned group at the bottom of the scroll area, so a long card never pushes them off-screen
+    stage.replaceChildren(el("blockquote", { class: "card-text" }, card.text), el("div", { class: "quiz-controls" }, timerBar(), row, sw, note));
     clock = startQuestion((picked) => {
       const fairGuess = picked ? sw.getAttribute("aria-pressed") !== "true" : null;
       note.textContent = !picked ? "Time's up" : `${guess === card.tactic ? "Right" : "Wrong"}. ${fairGuess === card.fair ? "Fair or foul: right" : "Fair or foul: wrong"} (${card.fair ? "fair" : "manipulation"})`;
