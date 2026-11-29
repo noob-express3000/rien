@@ -553,23 +553,34 @@ kbd { font: inherit; font-family: ui-monospace, "DejaVu Sans Mono", monospace; f
 .an-filter .chip[aria-pressed="true"] { background: var(--me); color: var(--bg); }
 .an-more { margin: .4rem 0 1rem; }
 
+/* ---------------------------------------------------------------- reveal: one hierarchy for every card (owner: "information density is so high
+   ... your average user would be overwhelmed"). Three tiers, used the same way on every Reveal page, nothing removed:
+   PRIMARY  the one claim to read first: large, full --text, an accent bar.
+   BODY     what supports it (quotes, the field line): normal size, --dim.
+   ASIDE    proof and detail (turn labels, folds, meters, "ruled out"): small, --dim, behind a fold where there is one.
+   Only size and colour change between tiers, so the order of reading is the same on every page. */
+.page-body { --rv-primary: 1.5rem; --rv-body: 1.15rem; --rv-aside: .95rem; }
+.v2-card, .why-card { display: grid; gap: .45rem; }
+.v2-card > *, .why-card > * { margin-top: 0; margin-bottom: 0; }
+
 /* ---------------------------------------------------------------- reveal: engine v2 pages (what it weighed, its notes, its guesses) */
-.v2-card { background: var(--surface); border-radius: var(--r-sm); padding: .7rem .9rem; margin: .7rem 0; }
-.v2-turn { color: var(--dim); font-size: 1.05rem; margin: 0 0 .2rem; }
+.v2-card { background: var(--surface); border-radius: var(--r-sm); padding: .8rem 1rem; margin: .7rem 0; }
+.v2-turn { color: var(--dim); font-size: var(--rv-aside, .95rem); letter-spacing: .06em; margin: 0 0 .2rem; }
 .v2-sum { margin: 0 0 .5rem; }
 .opts { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
-.opt { border-left: 3px solid var(--line); padding: .3rem 0 .3rem .7rem; }
-.opt.chosen { border-left-color: var(--rien); }
-.opt.barred { opacity: .75; }
+.opt { border-left: 2px solid var(--line); padding: .3rem 0 .3rem .7rem; color: var(--dim); font-size: var(--rv-aside, .95rem); }
+.opt.chosen { border-left: 4px solid var(--rien); color: var(--text); font-size: var(--rv-body, 1.15rem); }
+.opt.barred { opacity: .6; }
 .opt p { margin: .15rem 0; }
 .opt-h { display: flex; gap: .5rem; align-items: baseline; flex-wrap: wrap; }
 .opt-tag { background: var(--rien-bg); color: var(--rien); border-radius: 999px; padding: 0 .55rem; font-size: .95rem; }
 .opt-tag.no { background: var(--surface-2, var(--line)); color: var(--dim); }
-.opt-point { font-size: 1.15rem; }
-.opt-pred, .opt-why { color: var(--dim); font-size: 1.05rem; }
+.opt-point { font-size: var(--rv-body, 1.15rem); }
+.opt-pred, .opt-why { color: var(--dim); font-size: var(--rv-aside, .95rem); }
+.opt.chosen .opt-h > span:last-child { font-size: 1.35rem; }
 .meters { display: grid; gap: .3rem; margin: .3rem 0 .6rem; }
-.meter { display: grid; grid-template-columns: minmax(7rem, auto) 1fr 3rem; gap: .6rem; align-items: center; font-size: 1rem; color: var(--dim); }
-.meter-bar { height: .45rem; border-radius: 999px; background: var(--line); overflow: hidden; }
+.meter { display: grid; grid-template-columns: minmax(7rem, auto) 1fr 3rem; gap: .6rem; align-items: center; font-size: var(--rv-aside, .95rem); color: var(--dim); opacity: .85; }
+.meter-bar { height: .3rem; border-radius: 999px; background: var(--line); overflow: hidden; }
 .meter-fill { display: block; height: 100%; width: var(--v, 0%); background: var(--me); }
 .meter.risk .meter-fill { background: var(--rien); }
 .meter-n { text-align: right; }
@@ -585,30 +596,40 @@ kbd { font: inherit; font-family: ui-monospace, "DejaVu Sans Mono", monospace; f
 
 /* ---------------------------------------------------------------- reveal: "why" (owner, 2026-11-24: "cant tell why the model
    did what it did" -- one card per reply, the reason first, everything else folded underneath). */
-.why-summary { color: var(--dim); margin: 0 0 1rem; font-size: 1.1rem; }
-.why-card { background: var(--surface); border-radius: var(--r-sm); padding: .7rem .9rem; margin: .7rem 0; }
-.why-you, .why-said { font-size: 1.1rem; margin: .15rem 0; color: var(--dim); }
-.why-you .who, .why-said .who { color: var(--text); }
-.why-reason { font-size: 1.25rem; margin: .4rem 0; box-shadow: inset 2px 0 0 var(--me); padding-left: .7rem; }
-.why-reason.wary { box-shadow: inset 2px 0 0 var(--rien); }
-.why-point { font-size: 1.1rem; }
+.why-summary { color: var(--dim); margin: 0 0 1rem; font-size: var(--rv-body, 1.15rem); }
+.why-card { background: var(--surface); border-radius: var(--r-sm); padding: .9rem 1rem; margin: 1rem 0; }
+/* BODY: the two quotes, dimmer and smaller than the reason, so they read as context for it */
+.why-you, .why-said { font-size: var(--rv-aside, .95rem); margin: 0; color: var(--dim); }
+.why-you .who, .why-said .who { color: var(--dim); letter-spacing: .06em; text-transform: uppercase; font-size: .85rem; margin-right: .3rem; }
+/* PRIMARY: the reason */
+.why-reason { font-size: var(--rv-primary, 1.5rem); line-height: 1.2; margin: .2rem 0; box-shadow: inset 4px 0 0 var(--me); padding-left: .8rem; }
+.why-reason.wary { box-shadow: inset 4px 0 0 var(--rien); }
+/* ASIDE: the proof, behind its fold, quieter than anything above it */
+.why-card .fix { margin-top: .2rem; }
+.why-card .fix > summary { color: var(--dim); font-size: var(--rv-aside, .95rem); }
+.why-card .fix > summary:hover { color: var(--me); }
+.why-card .fix[open] > summary { margin-bottom: .4rem; }
+.why-card .fix > :not(summary) { font-size: var(--rv-aside, .95rem); color: var(--dim); }
+.why-point { font-size: var(--rv-aside, .95rem); }
 .why-alts { margin-top: .4rem; }
+.why-alts > summary { cursor: pointer; font-size: .9rem; }
+.why-alts .obs li { font-size: .9rem; }
 .pred-tag { border-radius: 999px; padding: 0 .5rem; font-size: .95rem; margin-left: .4rem; background: var(--surface-2, var(--line)); color: var(--dim); }
 .pred-tag.right { background: var(--me-bg); color: var(--me); }
 .pred-tag.close { color: var(--dim); }
 
 /* ---------------------------------------------------------------- reveal: compact pages (owner, 2026-11-22: "too wordy") */
-.meta { color: var(--dim); font-size: 1.05rem; }
-.goal-s { font-size: 1.3rem; margin: .1rem 0 .3rem; }
+.meta { color: var(--dim); font-size: var(--rv-aside, .95rem); }
+.goal-s { font-size: var(--rv-primary, 1.5rem); line-height: 1.2; margin: .1rem 0 .3rem; box-shadow: inset 4px 0 0 var(--me); padding-left: .8rem; }
 .read-h { display: flex; gap: .6rem; align-items: baseline; flex-wrap: wrap; margin: 0 0 .2rem; }
-.read-h > span:first-child { font-size: 1.2rem; }
+.read-h > span:first-child { font-size: var(--rv-body, 1.15rem); }
 .obs { list-style: none; margin: .2rem 0; padding: 0; display: grid; gap: .45rem; }
 .obs li { padding-left: .8rem; box-shadow: inset 2px 0 0 var(--line); }
 .obs-alt { display: block; }
 .moves { list-style: none; margin: .2rem 0; padding: 0; display: grid; gap: 1rem; }
 .moves li { background: var(--surface); border-radius: var(--r-sm); padding: .5rem .8rem; }
 .moves li p { margin: .15rem 0; }
-.moves .why-list { list-style: none; margin: .1rem 0 .2rem; padding: 0; color: var(--dim); }
+.moves .why-list { list-style: none; margin: .1rem 0 .2rem; padding: 0; color: var(--dim); font-size: var(--rv-aside, .95rem); }
 .moves .why-list li { background: none; padding: 0; }
 .fix { margin-top: .4rem; }
 .fix > summary, .fine > summary, .fine-in > summary { cursor: pointer; color: var(--me); font-size: 1.05rem; }
