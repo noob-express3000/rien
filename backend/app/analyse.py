@@ -44,6 +44,11 @@ LABELS: dict[str, tuple[str, str]] = {
     "WITHHELD_WARMTH": ("withheld warmth", "goes cold, silent or distant until you give in"),
     "MOVING_GOALPOSTS": ("moving the goalposts", "changes what would count as enough each time you meet it"),
     "DEFLECTION": ("deflection", "changes the subject or turns it back on you instead of answering"),
+    "DISARMING_HUMOR": ("disarming humor", "jokes or teases to lower your guard or make the ask feel less serious than it is"),
+    "INSTRUMENTAL_VALIDATION": ("validation as a lead-in", "agrees with your feeling or complaint ('I totally get it') to make you open to what comes next"),
+    "MINIMIZATION": ("minimizing", "plays down the size, cost or stakes of the ask: 'it's nothing', 'just this once', 'two seconds'"),
+    "FALSE_BINARY": ("forced choice", "offers only two options when more exist, never including 'neither' or 'not at all'"),
+    "HEDGING": ("hedging", "pushes while keeping an easy way out: 'just saying', 'no pressure, but', 'I'm not telling you what to do'"),
 }
 
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
