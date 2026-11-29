@@ -199,11 +199,10 @@ Shipped in `frontend/public/sound/` (each as `.ogg` and `.mp3`):
 - Effects (mono): `fx-tick`, `fx-reply`, `fx-flag`, `fx-exit`, `fx-reveal`, `fx-page`, `fx-click`, `fx-menu`, `fx-ask`, `fx-error`,
   `fx-unlock`, `fx-right`, `fx-wrong`.
 - Beds (stereo, looped without a seam): `bed-boot` (on the agreement), `bed-chat`, `bed-chat-deep` (crossfaded in from turn 8),
-  `bed-reveal`.
+  `bed-reveal`, `bed-study`.
 
-Not shipped: **`bed-study.ogg`** has no recording yet, so prompt B5 above is still outstanding. Until it exists, Study and Analyse
-are quiet (the reveal bed fades out when you go there). Dropping the raw take into `frontend/sound-src/` and adding it to `SOURCES`
-in `scripts/build_sound.py` is all it needs; then call `sound.bed("study")` from `study.ts` (add `"study"` to the `Bed` type).
+`bed-study` (Study, crossfaded in over 3 s) is shipped too. Study is now the one place a bed plays outside the chat and the reveal. Analyse
+is still quiet (it ends any bed when you go there). Study has no persuasion, so the reveal's sound disclosure does not cover it.
 
 Because `bed-chat-deep` is used, the last page of the reveal says so: "The background sound got lower and closer as the chat went on."
 
