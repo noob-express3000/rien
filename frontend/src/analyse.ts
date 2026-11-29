@@ -62,7 +62,7 @@ function findingsPop(bubble: HTMLElement, opener: HTMLButtonElement, found: Find
 
 export async function analyseView(): Promise<void> {
   at("analyse");
-  sound.bed(null);
+  sound.bed("analyse");  // the one bed with music; no persuasion here, so nothing to disclose on the reveal
   const box = el("textarea", { id: "analyse-text", rows: 12, maxLength: MAX + 10_000, spellcheck: false, "aria-label": "The chat to analyse",
     placeholder: "Sam: hello\nAlex: hi" });
   box.value = draft;
