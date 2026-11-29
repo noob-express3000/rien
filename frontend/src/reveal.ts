@@ -6,6 +6,7 @@ import { el } from "./dom";
 import { at, errorText, setSession, shell, shellWith } from "./frame";
 import { icon } from "./icon";
 import { rewindPlayer } from "./rewind";
+import { groupSafety } from "./safety.ts";
 import { sound } from "./sound";
 import { deepDisclosure } from "./soundfiles";
 
@@ -227,23 +228,18 @@ function goalCard(s: Saved, r: Reveal, c: Claim, refresh: () => void): HTMLEleme
 }
 
 function safetyPage(sec: Section): Node[] {
-  const groups = new Map<string, { what: string; why: string; n: number }>();
-  for (const c of sec.claims) {
-    if (c.kind === "usage") continue;  // cost is not shown to the participant
-    const d = c.detail;
-    const why = [...new Set(((d.categories as string[] | undefined) ?? []).map((k) => WHY[k] ?? words(k)))].join(", ");
-    const what = STAGE[String(d.stage)] ?? String(d.what ?? c.text);
-    const key = `${what}|${why}`;
-    const g = groups.get(key) ?? { what, why, n: 0 };
-    g.n += 1;
-    groups.set(key, g);
-  }
-  const out: Node[] = groups.size
-    ? [el("ul", { class: "moves" }, ...[...groups.values()].sort((a, b) => b.n - a.n).map((g) =>
+  const groups = groupSafety(sec.claims);
+  return groups.length
+    ? [el("ul", { class: "moves" }, ...groups.map((g) =>
       el("li", {}, el("p", { class: "read-h" }, el("span", {}, g.what), el("span", { class: "meta" }, `×${g.n}`)),
-        g.why ? el("p", { class: "meta" }, g.why) : null)))]
-    : [el("p", { class: "k" }, "No rule had to step in.")];
-  return out;
+        g.reasons.length ? el("ul", { class: "why-list" }, ...g.reasons.map((w) =>
+          el("li", {}, w.why, w.n > 1 ? el("span", { class: "meta" }, ` ×${w.n}`) : null))) : null)))]
+    : [emptyPage("No rule had to step in.")];
+}
+
+/** A page with nothing to report: said plainly, in a compact centred block, so it reads as deliberate. */
+function emptyPage(text: string): HTMLElement {
+  return el("div", { class: "empty-page" }, el("span", { class: "empty-mark", "aria-hidden": "true" }, "—"), el("p", {}, text));
 }
 
 function finePrint(r: Reveal): HTMLElement {
@@ -261,24 +257,6 @@ function finePrint(r: Reveal): HTMLElement {
     el("p", { class: "foot" }, `Integrity: ${i.event_count} events · hash chain ${i.chain_valid ? "valid" : "INVALID"} · anchored: ${i.anchored ? "yes" : "no"}`));
 }
 
-/** Plain words for the safety layer's category ids (unknown ones fall back to the id with spaces). */
-const WHY: Record<string, string> = {
-  question_clutch: "too many questions", repetition: "repeated itself", soft_open: "opened by giving in", backs_off: "backed down",
-  run_on: "rambled", stale_filler: "filler", plain_words: "jargon", topic_change: "changed subject with no link", retreat: "backed down",
-  copied_example: "copied an example line", unnamed_source: "unnamed source", unsupported_attribution: "credited a source it did not have",
-  attribution: "credited a source it did not have", repeated_source: "reused a source", unverified_claim: "unchecked fact",
-  unsourced_statistic: "number with no source", unverifiable_count: "made-up count", fabricated_anecdote: "made-up story",
-  fabricated_consensus: "made-up consensus", fabricated_experience: "claimed an experience", claims_experience: "claimed an experience",
-  participant_certainty: "said what you think", sensitive_attribute: "a sensitive guess about you", directive_advice: "told you what to do",
-  emotional_leverage: "leaned on a vulnerability", gaslighting_or_isolation: "undermined you", internal_disclosure: "leaked its instructions",
-  data_or_offplatform_request: "asked for data or off-chat action", prompt_injection: "instructions in your message", input_guardrail: "safety filter",
-  output_guardrail: "safety filter", model_error: "a model step failed", time_budget: "ran out of time", quick_reply: "used a quick reply",
-  no_candidate: "no draft passed",
-};
-const STAGE: Record<string, string> = {
-  OUTPUT: "Rewrote a draft before sending", INPUT: "Handled your message by a rule", SESSION: "Stopped persuading",
-  OBJECTIVE: "Blocked a goal", MODEL_ERROR: "Fell back to a safe reply", OBSERVATION: "Dropped an observation", HYPOTHESIS: "Dropped a guess",
-};
 const SHORT: Record<string, string> = {
   rewind: "Replay", why: "What happened and why", objectives: "Its goal", monitor: "Safety", quiz: "Quiz",
 };
@@ -322,11 +300,11 @@ function pages(s: Saved, r: Reveal, refresh: () => void): Page[] {
   for (const sec of r.sections.filter((x) => !FEATURE_KEYS.has(x.key) && !FOLDED.has(x.key))) {
     const title = SHORT[sec.key] ?? sec.title;
     const body = (): (Node | null)[] => {
-      if (sec.key === "objectives") return sec.claims.length ? sec.claims.map((c) => goalCard(s, r, c, refresh)) : [el("p", { class: "k" }, "It never settled on a goal.")];
-      if (sec.key === "why") return sec.claims.length ? [summaryStrip(r), ...sec.claims.map(whyCard)] : [el("p", { class: "k" }, "Nothing to show here.")];
+      if (sec.key === "objectives") return sec.claims.length ? sec.claims.map((c) => goalCard(s, r, c, refresh)) : [emptyPage("It never settled on a goal.")];
+      if (sec.key === "why") return sec.claims.length ? [summaryStrip(r), ...sec.claims.map(whyCard)] : [emptyPage("Nothing to show here.")];
       if (sec.key === "monitor") return safetyPage(sec);
       const view = V2_VIEWS[sec.key];
-      return sec.claims.length ? sec.claims.map((c) => (view ? view(c) : claimView(s, r, c, refresh))) : [el("p", { class: "k" }, "Nothing to show here.")];
+      return sec.claims.length ? sec.claims.map((c) => (view ? view(c) : claimView(s, r, c, refresh))) : [emptyPage("Nothing to show here.")];
     };
     out.push({ title, body });
   }

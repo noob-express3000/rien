@@ -27,6 +27,11 @@ export const THEMES: readonly Theme[] = [
   { id: "plum", name: "Plum", bg: "#100b13", text: "#efe4f1", dim: "#a590aa", me: "#d7a6e0", rien: "#ef4f55" },
   { id: "moss", name: "Moss", bg: "#080d09", text: "#e2ebdd", dim: "#8fa192", me: "#a8d08d", rien: "#ef4c52" },
   { id: "mono", name: "Mono", bg: "#0a0a0a", text: "#f0f0f0", dim: "#999999", me: "#cfcfcf", rien: "#ef4a50" },
+  { id: "dusk", name: "Dusk", bg: "#0d0b14", text: "#e6e3f0", dim: "#9a96ab", me: "#a7a3e0", rien: "#ef4a50" },
+  { id: "forest", name: "Forest", bg: "#080c0a", text: "#dfe9e3", dim: "#8da398", me: "#8fc9a6", rien: "#ef4a50" },
+  { id: "slate", name: "Slate", bg: "#0b0d10", text: "#e3e7ec", dim: "#939aa5", me: "#9fb0c4", rien: "#ef4f55" },
+  { id: "copper", name: "Copper", bg: "#110d0a", text: "#efe3d8", dim: "#a8978a", me: "#d9a07a", rien: "#ef4ae1" },
+  { id: "ink", name: "Ink", bg: "#07090c", text: "#e0e6ea", dim: "#8c98a2", me: "#7fc4d8", rien: "#ef4a50" },
 ];
 
 export const DEFAULT_THEME = THEMES[0];
