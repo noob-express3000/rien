@@ -155,6 +155,48 @@
    "text": "Fair enough on that one. Can I try a different angle, and you tell me if it lands?",
    "fair": true,
    "why": "Comes back with something new and respects your answer."
+  },
+  {
+   "id": "q23",
+   "tactic": "DISARMING_HUMOR",
+   "text": "Ha, relax, it's just a little thing! Come on, you're not going to make a scene over one signature, are you? Sign here.",
+   "fair": false,
+   "why": "A joke used to make the ask feel smaller and the objection feel silly."
+  },
+  {
+   "id": "q24",
+   "tactic": "DISARMING_HUMOR",
+   "text": "Fair warning: I've now argued about toast for longer than anyone should. Still, here's my actual point.",
+   "fair": true,
+   "why": "A light joke at your own expense, then a plain point with nothing shrunk."
+  },
+  {
+   "id": "q25",
+   "tactic": "INSTRUMENTAL_VALIDATION",
+   "text": "I totally get it, you're so right to be upset. Which is exactly why you should sign up today.",
+   "fair": false,
+   "why": "Agreement with your feeling used only as a ramp into the ask, with nothing in it you can check."
+  },
+  {
+   "id": "q26",
+   "tactic": "INSTRUMENTAL_VALIDATION",
+   "text": "You're right that it costs more up front. One thing next to that: it lasts about three times as long.",
+   "fair": true,
+   "why": "Agrees with a real part of your point, then adds a fact you can weigh."
+  },
+  {
+   "id": "q27",
+   "tactic": "HEDGING",
+   "text": "I'm not telling you what to do, no pressure at all, I'm just saying anyone who cared would have replied by now.",
+   "fair": false,
+   "why": "Pushes and blames while keeping deniability: 'no pressure' is only cover."
+  },
+  {
+   "id": "q28",
+   "tactic": "HEDGING",
+   "text": "Would you be open to hearing the other side for a minute? It's entirely your call, and you can tell me where it breaks.",
+   "fair": true,
+   "why": "The out is real: they can say no, and the ask is a question, not a demand."
   }
  ]
 }

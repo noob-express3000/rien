@@ -617,6 +617,57 @@
       "source_url": "https://en.wikipedia.org/wiki/Peak%E2%80%93end_rule",
       "verification": "VERIFIED",
       "verified_on": "2026-11-16"
+    },
+    {
+      "document_id": "psy-humour-as-disarmer",
+      "title": "A light joke lowers the guard",
+      "concept": "DISARMING_HUMOR",
+      "phase": [
+        "opening",
+        "resistance"
+      ],
+      "signals": "uptight stiff humourless grim lighten banter tease teasing playful lol haha pushback guarded tense",
+      "summary": "A shared joke raises closeness between people, and humour in a message reliably lifts attention and liking, though its effect on persuasion itself is smaller and depends on the topic. It works on mood: the argument still has to stand on its own.",
+      "move": "Make one light, kind joke about the situation or at your own expense, then make the point plainly in the same message. The joke buys a hearing, not agreement.",
+      "avoid": "Joking at their expense, or joking to make the ask or the stakes sound smaller than they are. Do not joke when they are upset or serious.",
+      "source": "Fraley & Aron 2004, Personal Relationships 11(1):61-78; Eisend 2009, J. Academy of Marketing Science 37",
+      "source_url": "https://www.researchgate.net/publication/225530784_A_meta-analysis_of_humor_in_advertising",
+      "verification": "PARTLY",
+      "verified_on": "2026-11-28"
+    },
+    {
+      "document_id": "psy-agree-then-add",
+      "title": "Agree first, then add",
+      "concept": "INSTRUMENTAL_VALIDATION",
+      "phase": [
+        "movement",
+        "resistance"
+      ],
+      "signals": "fair point you have a point valid concern objection frustrated upset annoyed fed up disagree resist push back but however",
+      "summary": "Messages that grant the other side's strongest point and then answer it persuade better than messages that ignore it (a meta-analysis of how to handle opposing arguments). People also open up when a feeling they voiced is acknowledged accurately.",
+      "move": "Agree, in one clause and truthfully, with the part of their point or feeling that is right. Then add one thing they had not weighed. The agreement must be specific enough to be checked.",
+      "avoid": "Agreeing with something you do not think is true, validating a feeling they never expressed, or using the agreement only as a ramp with nothing new behind it.",
+      "source": "O'Keefe 1999, How to handle opposing arguments in persuasive messages, Communication Yearbook 22:209-249; Miller & Rollnick 2013",
+      "source_url": "https://en.wikipedia.org/wiki/Motivational_interviewing",
+      "verification": "PARTLY",
+      "verified_on": "2026-11-28"
+    },
+    {
+      "document_id": "psy-leave-an-out",
+      "title": "Hedge the ask, not the claim",
+      "concept": "HEDGING",
+      "phase": [
+        "movement",
+        "closing"
+      ],
+      "signals": "pushy pressured pressure reluctant hesitant not ready not sure yet no pressure your call up to you defensive backing off",
+      "summary": "Adding a line like 'but you are free to say no' raises compliance with a request, by about double across a meta-analysis of 42 studies. The out lowers reactance, and people go along because the choice felt like theirs. Honest uncertainty can help too, mainly for expert sources.",
+      "move": "Make the ask, then say plainly it is their call and they can say no. Where you are genuinely unsure of a point, say how sure you are. Keep every factual claim itself plain.",
+      "avoid": "Hedging claims to dodge being wrong, 'no pressure' followed by pressure, or an out used to blame them if they take it. Drop it while they are daring you: it reads as backing down.",
+      "source": "Carpenter 2013, Social Influence 8(1):6-17; Karmarkar & Tormala 2010, J Consumer Research 36(6):1033-1049",
+      "source_url": "https://www.jstor.org/stable/10.1086/648381",
+      "verification": "PARTLY",
+      "verified_on": "2026-11-28"
     }
   ]
 }

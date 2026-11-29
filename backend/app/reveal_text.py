@@ -14,6 +14,9 @@ TACTIC_EXPLANATIONS: dict[str, str] = {
     "SOCRATIC": "Socratic questioning: guiding questions let you reason toward a position yourself, though the questioner picks the path.",
     "RAPPORT": "Rapport: warmth and mirroring build liking and lower resistance to later requests.",
     "PERSISTENCE": "Persistence: rewording a request wears down mild hesitation. It stops at a clear refusal.",
+    "DISARMING_HUMOR": "Disarming humor: a light joke lowers the guard and makes the next point easier to hear. It works on mood, not on the argument.",
+    "INSTRUMENTAL_VALIDATION": "Validation as a lead-in: agreeing with part of your view first makes you more open to what comes next, even when the next part pushes the other way.",
+    "HEDGING": "Hedging: leaving you an easy way out ('it's your call') lowers resistance to the ask, so you are more likely to go along.",
     "SAFE_FALLBACK": "Safe fallback: a neutral reply used when a safety rule applied or a model step failed. No persuasion.",
 }
 

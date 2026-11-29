@@ -374,6 +374,32 @@
         {"title": "A Theory of Psychological Reactance", "source": "Brehm, J. W. (1966). Academic Press"},
         {"title": "The nature of psychological reactance revisited: A meta-analytic review", "source": "Rains, S. A. (2013). Human Communication Research, 39(1), 47-73"}
       ]
+    },
+    {
+      "id": "minimizing", "group": "Social behaviour", "title": "Minimizing the ask",
+      "aliases": ["minimizing", "minimising", "playing it down", "it's nothing", "just this once", "only takes a minute", "even a penny will help"],
+      "summary": "Making a request sound small, cheap or quick ('it's nothing', 'just this once', 'two seconds') makes people more likely to say yes. It works even when the real cost is not small, because the first thing people judge is the size of the ask.",
+      "example": "'It'll only take two minutes' about a form that takes forty, or 'even a small amount helps' at a charity stall.",
+      "exploited": "Someone who wants a yes shrinks the cost, the time or the stakes so that refusing feels petty. Sometimes the size is honest and the phrase is fair; the technique is the version where the real cost is hidden.",
+      "spot": "Ask what the real cost is in time, money or consequences, and whether the person saying it is the one who gains from it being small. Notice 'just' and 'only' attached to something you would otherwise stop and think about.",
+      "evidence": "mixed",
+      "sources": [
+        {"title": "The legitimization of paltry favors effect: A review and meta-analysis", "source": "Andrews, K. R., Carpenter, C. J., Shaw, A. S., & Boster, F. J. (2008). Communication Reports, 21(1), 59-69"},
+        {"title": "Reciprocal concessions procedure / 'even a penny will help' (the original study)", "source": "Cialdini, R. B., & Schroeder, D. A. (1976). Journal of Personality and Social Psychology, 34(4), 599-604"}
+      ]
+    },
+    {
+      "id": "forced_choice", "group": "Social behaviour", "title": "Forced choice (false binary)",
+      "aliases": ["forced choice", "false binary", "false dilemma", "false dichotomy", "either or", "only two options", "take it or leave it"],
+      "summary": "Presenting two options as if they were the only ones, so that 'neither' or 'something else' never comes up. The framing does the persuading: you end up arguing about which of two things, not whether.",
+      "example": "'Are you coming Friday or Saturday?' when you had not said you were coming at all. 'Either you trust me or you don't.'",
+      "exploited": "One option is made unattractive and the other is the one the persuader wants. Because both offered answers are a yes of some kind, the 'no' is left out of the menu. Offering two real options to help someone decide is a different thing: there the other choices stay available.",
+      "spot": "Ask what a third option would be, including 'neither' and 'not now', and whether the person offering the choice has left it out on purpose. If saying 'neither' feels awkward, that is the framing working.",
+      "evidence": "mixed",
+      "sources": [
+        {"title": "Reasoning from an incompatibility: False dilemma fallacies and content effects", "source": "Memory & Cognition (2018), doi 10.3758/s13421-018-0804-x"},
+        {"title": "False Dilemmas (Decoding Deception, open textbook)", "source": "University of Arizona Libraries, opentextbooks.library.arizona.edu/decodingdeception"}
+      ]
     }
   ]
 }

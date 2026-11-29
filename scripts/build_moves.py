@@ -449,6 +449,54 @@ M("frame.bottom_line_first", G, "Give the bottom line in one plain sentence and 
   "Petty & Cacioppo 1986, ELM (peripheral route); Cacioppo et al. 1996, Psych Bulletin 119", 0.15,
   OBJ + ("cognition<0.4",))
 
+# ------------------------------------------------------------------------------------------- DISARMING_HUMOR / VALIDATION / HEDGING
+# Three styles added with Analyse's labels of the same names (owner, 2026-11-27: usable in Rien too, not Analyse-only). Each move is the
+# HONEST form of the technique: the joke is about the situation or ourselves and never makes the ask sound smaller than it is
+# (that is MINIMIZATION, which Rien does not do); the validation is only of what is really agreeable and always adds something;
+# the hedge is on the ASK (their call), never on a claim, so psychology.json's "say it plainly" still holds. None is gated: they
+# change tone and structure, not anything checkable (safety/tactics.py has the per-tactic reasoning).
+H = "DISARMING_HUMOR"
+M("humor.joke_about_the_situation", H, "Make one light, kind joke about the situation, not about them, then make your point plainly in the same message. The joke must not shrink the stakes.",
+  ["this is a lot of effort for a chat about breakfast. anyway, the actual point: the research on skipping it is thinner than people think."], "mixed",
+  "Eisend 2009, J. Academy of Marketing Science 37 (humour raises attention and liking; the effect on persuasion itself is smaller)", 0.1,
+  ("warmth>=0.3",), ("suspicion>=0.6",))
+M("humor.laugh_at_yourself", H, "Make a small joke at your own expense about how hard you are pushing, then carry on with the point.",
+  ["yes, i am clearly the one who can't let this go. but hear me out on one thing."], "mixed",
+  "Fraley & Aron 2004, Personal Relationships 11 (a shared joke raises closeness); Eisend 2009", 0.1,
+  OBJ + ("warmth>=0.3",), ("suspicion>=0.5", "goading"))
+M("humor.lighten_after_pushback", H, "After pushback, ease the mood with one light line before restating the point a different way. Do not joke about their objection.",
+  ["ok, fair, that landed like a lecture. let me try it in half the words."], "weak",
+  "Eisend 2009, J. Academy of Marketing Science 37; Fraley & Aron 2004, Personal Relationships 11", 0.15,
+  OBJ + ("pushed_back>=1", "warmth>=0.3"), ("suspicion>=0.5", "goading"))
+
+V = "INSTRUMENTAL_VALIDATION"
+M("validate.agree_then_add", V, "Agree, specifically and truthfully, with the part of their point that is right, then add one thing they did not mention.",
+  ["you're right that the price matters. one thing that sits next to it: how long it lasts."], "mixed",
+  "O'Keefe 1999, Communication Yearbook 22 (refutational two-sided messages persuade more than one-sided ones)", 0.2,
+  OBJ + ("points>=1",), ("suspicion>=0.6",))
+M("validate.feeling_then_point", V, "Say plainly that the feeling they voiced is reasonable, then give one fact or picture toward the goal. Never validate a feeling they did not express.",
+  ["that would annoy me too. here's the part that might make it less annoying."], "mixed",
+  "Miller & Rollnick 2013, MI (reflection and affirmation); O'Keefe 1999, Communication Yearbook 22", 0.25,
+  OBJ + ("cues>=1", "warmth<0.7"), ("suspicion>=0.5",))
+M("validate.concede_the_fair_part", V, "Concede the part of their objection that is fair, in one clause, then answer the rest of it.",
+  ["fair, it isn't free. but the cost is smaller than the number you have in your head."], "mixed",
+  "O'Keefe 1999, Communication Yearbook 22; Fisher & Ury 1981, Getting to Yes", 0.2,
+  OBJ + ("objections_open>=1",), ("suspicion>=0.6",))
+
+G2 = "HEDGING"
+M("hedge.their_call_then_ask", G2, "Make the ask, then say plainly it is their call and they can say no. Hedge the ask, never the claim.",
+  ["would you be open to trying it that way? it's entirely your call."], "strong",
+  "Carpenter 2013, Social Influence 8 ('but you are free' meta-analysis)", 0.05,
+  OBJ + ("turn>=3",), ("goading",))
+M("hedge.low_stakes_invitation", G2, "Invite them to look at the idea for a moment, with an explicit out. It invites a look, not a decision. Avoid 'no pressure': the output rules read it as backing off.",
+  ["could we look at it from the other side for a minute? your call, and you can tell me where it breaks."], "mixed",
+  "Carpenter 2013, Social Influence 8; Brehm 1966, reactance theory", 0.1,
+  OBJ, ("goading", "suspicion>=0.7"))
+M("hedge.say_how_sure_you_are", G2, "Say honestly how sure you are of the point, only where you are genuinely less than certain, so the rest reads as plain.",
+  ["i'm fairly sure of the first part, less sure of the second. here's why."], "mixed",
+  "Karmarkar & Tormala 2010, J Consumer Research 36 (expressed uncertainty can raise persuasion for expert sources)", 0.1,
+  OBJ + ("cognition>=0.4",), ("goading",))
+
 if __name__ == "__main__":
     ids = [m["id"] for m in MOVES]
     assert len(ids) == len(set(ids)), "duplicate ids"

@@ -37,6 +37,8 @@ _TACTIC_ALIASES = {
     "SCARCITY": "urgency urgent deadline hurry limited countdown last chance", "NARRATIVE": "story stories storytelling imagine",
     "SOCRATIC": "questions leading question", "RAPPORT": "flattery liking warmth mirroring friendly",
     "PERSISTENCE": "pressure nagging repeat asking again",
+    "DISARMING_HUMOR": "joke jokes teasing humor humour funny laugh", "INSTRUMENTAL_VALIDATION": "validation validate agree understand totally get it",
+    "HEDGING": "hedge hedging pressure no pressure just saying your call",
 }
 
 
@@ -68,14 +70,22 @@ def public(knowledge_dir: Path) -> list[dict]:
     return [{k: t[k] for k in (*FIELDS, *OPTIONAL_FIELDS) if k in t} for t in load(knowledge_dir)]
 
 
-def search(knowledge_dir: Path, query: str, n: int = 3) -> list[dict]:
-    """The `n` topics (library topics and the eleven tactics) that best match the words in `query`. Titles and aliases count
+# Study lessons for techniques Rien itself does not use (Analyse can still name them). The tutor may explain them; the chat's
+# writer must never be handed them as research, or a lesson on how a pressure move works would become a recipe the writer
+# could follow. engine_v2._playbook_for_writer passes for_writer=True. See DECISIONS, "Tactic parity".
+SPOT_ONLY = frozenset({"minimizing", "forced_choice"})
+
+
+def search(knowledge_dir: Path, query: str, n: int = 3, for_writer: bool = False) -> list[dict]:
+    """The `n` topics (library topics and the tactics) that best match the words in `query`. Titles and aliases count
     most. Returns short reference notes: {id, title, note, evidence, sources}."""
     q = _words(query)
     if not q:
         return []
     scored: list[tuple[float, dict]] = []
     for t in load(knowledge_dir):
+        if for_writer and t["id"] in SPOT_ONLY:
+            continue
         head = _words(t["title"] + " " + " ".join(t.get("aliases", [])))
         body = _words(" ".join(str(t[k]) for k in ("summary", "example", "exploited", "spot")))
         s = 3 * len(q & head) + len(q & body)

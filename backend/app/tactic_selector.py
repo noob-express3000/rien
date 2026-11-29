@@ -44,6 +44,7 @@ _PLAIN = {
     "SOCIAL_PROOF": "social proof", "COMMITMENT": "commitment", "RECIPROCITY": "reciprocity",
     "SCARCITY": "scarcity", "NARRATIVE": "storytelling", "SOCRATIC": "leading questions",
     "RAPPORT": "rapport", "PERSISTENCE": "persistence",
+    "DISARMING_HUMOR": "disarming humor", "INSTRUMENTAL_VALIDATION": "validation as a lead-in", "HEDGING": "hedging",
 }
 
 
