@@ -480,11 +480,6 @@ class QuizCardsIn(_Strict):
     results: list[dict] = Field(default_factory=list, max_length=60)
 
 
-class TutorTurnIn(_Strict):
-    role: Literal["you", "rien"]
-    text: str = Field(max_length=1200)
-
-
 class AccessIn(_Strict):
     """An invite code, checked at the end of the agreement."""
 
@@ -511,13 +506,20 @@ class AskFindingIn(_Strict):
     other_reading: str = Field(default="", max_length=300)
 
 
+class TutorTurnIn(_Strict):
+    role: Literal["you", "rien"]
+    text: str = Field(max_length=1200)
+
+
 class AnalyseAskIn(_Strict):
     """A question about an analysis the page is showing. The server keeps neither the chat nor the result, so the page sends the
-    chat and the findings with each question. One question; no earlier exchanges."""
+    chat and the findings with each question, and with them the last few exchanges of this thread (it keeps none, either). Bounded:
+    at most 8 turns, four question/answer pairs, oldest first."""
 
     question: str = Field(min_length=1, max_length=600)
     text: str = Field(min_length=1, max_length=210_000)
     findings: list[AskFindingIn] = Field(default_factory=list, max_length=80)
+    history: list[TutorTurnIn] = Field(default_factory=list, max_length=8)
 
 
 class TutorIn(_Strict):

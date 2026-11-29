@@ -105,9 +105,10 @@ class Provider(Protocol):
     def analyse_chat(self, chat: str, labels: list[dict]) -> tuple[dict, Usage]:
         """Analyse: the techniques used in a pasted chat. Returns the model's raw object; code cleans it (analyse.clean)."""
 
-    def analyse_ask(self, chat: str, findings: list[dict], question: str, chat_shortened: bool) -> tuple[str, Usage]:
+    def analyse_ask(self, chat: str, findings: list[dict], question: str, chat_shortened: bool,
+                    history: list[dict] | None = None) -> tuple[str, Usage]:
         """Analyse, "Ask RIEN about this": one question about one analysis (prompts/analyse-qa.md). Gets the pseudonymised chat, the
-        findings and the question, nothing else. Returns plain text; code cleans it (analyse.clean_answer)."""
+        findings, the question and the earlier turns of the thread (also pseudonymised), nothing else. Returns plain text; code cleans it (analyse.clean_answer)."""
 
     def review_chat(self, chat: str, labels: list[dict], first: list[dict]) -> tuple[dict, Usage]:
         """Analyse, second pass on one part: check the first reading, fix labels, add what it missed. Cleaned like the first."""
@@ -324,7 +325,8 @@ class FakeProvider:
         summary = f"{len(findings)} moment(s) stood out." if findings else "Nothing stands out: this reads as an ordinary chat."
         return {"summary": summary, "findings": findings}, _usage(chat, summary, "analyse_chat")
 
-    def analyse_ask(self, chat: str, findings: list[dict], question: str, chat_shortened: bool) -> tuple[str, Usage]:
+    def analyse_ask(self, chat: str, findings: list[dict], question: str, chat_shortened: bool,
+                    history: list[dict] | None = None) -> tuple[str, Usage]:
         """Deterministic stand-in: points at the first finding, in the stand-in names it was given."""
         self._enter("analyse_ask")
         if findings:
@@ -332,7 +334,7 @@ class FakeProvider:
             out = f'{f["speaker"]} said "{f["quote"][:80]}". That is marked as {f["name"]}: {f["why"]}'
         else:
             out = "Nothing was marked in this conversation."
-        return out, _usage(chat + question, out, "analyse_ask")
+        return out, _usage(chat + question + "".join(t["text"] for t in history or []), out, "analyse_ask")
 
     def review_chat(self, chat: str, labels: list[dict], first: list[dict]) -> tuple[dict, Usage]:
         """Deterministic stand-in: keeps the first reading and adds repeated asks ("again"/"still") as persistence."""
