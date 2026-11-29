@@ -20,6 +20,15 @@ for the full before/after story of any specific finding.
   unattended-live-round cost risk, both fixed in the same branch's next commit.
 
 Not included: the raw `task.json`/`context.json`/`features/*.json` working files for each task (scratch
-coordination state, no narrative value) and the `wire-sound-files` task's review, which was written as a
-standalone document rather than inside this `.agents/` structure — see `DECISIONS.md` for that one's findings
-(the sound-disclosure-line bug, caught twice independently).
+coordination state, no narrative value).
+
+- `standalone/` — reviews written as their own document rather than inside the `.agents/` task structure above,
+  run directly by the orchestrator rather than as part of a delegated task:
+  - `2026-11-26-224308-pr-wire-sound-files.md` — the sound-disclosure-line bug (a line claiming the background
+    sound deepened, shown even when it hadn't), caught here before merge.
+  - `2026-11-28-122712-pr-owner-feedback-ui-pass.md` — the large menu/Reveal/Study/Analyse redesign pass review.
+  - `2026-11-28-135916-pr-feat-tactic-parity-5-labels.md` — review of bringing 3 of 5 new Analyse-only technique
+    labels into Rien's own engine as real moves; caught the new playbook entries' overly common signal words
+    before merge.
+  - `2026-11-28-151550-pr-fix-reveal-replay-chat-lock-analyse-colour.md` — review of the Reveal replay/exit-banner/
+    Analyse-colour fix pass (approved as-is).
