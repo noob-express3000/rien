@@ -2,7 +2,7 @@
 // then each part of the record. Move with the arrows (buttons, arrow keys, or a swipe). Corrections rebuild the record without losing your place. Text only, never innerHTML.
 import { api, type Claim, type Reveal, type Saved, type Section } from "./api";
 import { downloadCard } from "./card";
-import { el } from "./dom";
+import { clear, el } from "./dom";
 import { at, errorText, setSession, shell, shellWith } from "./frame";
 import { icon } from "./icon";
 import { rewindPlayer } from "./rewind";
@@ -344,6 +344,7 @@ export function renderReveal(s: Saved, r: Reveal, first: boolean): void {
   const next = el("button", { class: "iconbtn nav-next", type: "button", "aria-label": "Next section" }, icon("right"));
   const dots = el("div", { class: "dots", role: "tablist", "aria-label": "Sections" });
   const count = el("span", { class: "page-n", "aria-live": "polite" });
+  const headRight = el("div", { class: "bar-r-row" });
   const show = (n: number, focus = true) => {
     const before = pageIndex;
     pageIndex = Math.max(0, Math.min(list.length - 1, n));
@@ -352,7 +353,13 @@ export function renderReveal(s: Saved, r: Reveal, first: boolean): void {
     }
     const p = list[pageIndex];
     title.textContent = p.title;
-    page.replaceChildren(el("div", { class: "page-in" }, ...p.body().filter((x): x is Node => !!x)));
+    clear(headRight);
+    const built = p.body().filter((x): x is Node => !!x);
+    // Replay's play/step/skip buttons live in the bar, level with the menu button (owner, 2026-11-29: "controls should not be
+    // stealing screen height"), not inline in the scrolling page -- a page carries them tagged so the header can lift them out.
+    const controls = (built[0] as HTMLElement | undefined)?.querySelector?.(".rewind-bar");
+    if (controls) headRight.append(controls);
+    page.replaceChildren(el("div", { class: "page-in" }, ...built));
     page.scrollTop = 0;
     body.scrollTop = 0;
     prev.disabled = pageIndex === 0;
@@ -365,7 +372,7 @@ export function renderReveal(s: Saved, r: Reveal, first: boolean): void {
   prev.addEventListener("click", () => show(pageIndex - 1));
   next.addEventListener("click", () => show(pageIndex + 1));
   const nav = el("nav", { class: "page-nav", "aria-label": "Move through the reveal" }, prev, el("div", { class: "page-mid" }, dots, count), next);
-  const body = shellWith({ left: title }, page, note, nav);
+  const body = shellWith({ left: title, right: headRight }, page, note, nav);
   body.classList.add("reveal-body");
   if (first) body.classList.add("reveal-in");
   // arrow keys, unless the reader is typing a correction or using a control that owns the arrows
