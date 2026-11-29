@@ -32,6 +32,8 @@ const firstSentence = (s: string) => (s.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? s).tr
 type Place = "lessons" | "quiz" | "foryou";
 let place: Place = "lessons";
 let openLesson: string | null = null;
+/** Topic groups the reader has folded. In memory only: it survives opening a lesson and coming back, not a reload. All groups start open. */
+const foldedGroups = new Set<string>();
 
 /** The running question clock and bar ticker: stopped whenever the stage is rebuilt, so nothing fires once Study is left. */
 let clock: QuestionClock | null = null;
@@ -84,7 +86,9 @@ function lessons(data: QuizContent): HTMLElement[] {
   const all = topics(data);
   const groups = [...new Set(all.map((t) => t.group))];
   return [
-    ...groups.map((g) => el("section", { class: "lessons" }, el("h3", { class: "grp" }, g),
+    ...groups.map((g) => el("details", { class: "lessons", open: !foldedGroups.has(g),
+      ontoggle: (e: Event) => { if ((e.currentTarget as HTMLDetailsElement).open) foldedGroups.delete(g); else foldedGroups.add(g); } },
+      el("summary", { class: "grp" }, g),
       ...all.filter((t) => t.group === g).map((t) => el("button", { type: "button", class: "lesson-row", onclick: () => { openLesson = t.id; void studyView("lessons"); } },
         el("span", { class: "lr-text" }, el("span", { class: "lr-title" }, t.title), el("span", { class: "lr-sum" }, firstSentence(t.summary))),
         t.evidence !== "strong" ? el("span", { class: `doubt doubt-${t.evidence}` }, t.evidence === "weak" ? "Disputed" : "Mixed") : null,
