@@ -41,7 +41,7 @@ def test_every_tactic_is_wired_through_the_app():
     assert set(moves_lib.FAMILIES) == REAL
     assert set(tactic_selector._PLAIN) == REAL
     assert set(quiz.LIVE_TACTICS) == REAL
-    assert REAL <= set(LABELS)  # Analyse can name everything Rien can do
+    assert set(LABELS) >= REAL  # Analyse can name everything Rien can do
     ts = (ROOT / "frontend" / "src" / "tactics.ts").read_text()
     front = {line.split(":")[0].strip() for line in ts.split("TACTIC_NAMES")[1].split("};")[0].splitlines() if line.strip().endswith('",')}
     assert front == REAL  # the quiz options, flag picker and fine print list exactly what Rien may use

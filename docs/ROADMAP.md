@@ -69,7 +69,7 @@ writes (`POST /v1/sessions/{id}/lesson`, tutor model, persuasion off, reads only
   bubbles fit their text, stale-tab reload notice.
 
 - Analyse (2026-11-21): a fourth menu place; paste or `.txt`, one pass, techniques not verdicts, nothing stored, no support
-  resources yet (owner choice). Theme picker with six colours (since then thirteen full palettes, see DECISIONS.md). Real-model output checked once live.
+  resources yet (owner choice). Theme picker with six colours (since then nineteen full palettes, see DECISIONS.md). Real-model output checked once live.
 
 - Final batch (2026-11-19): arcade removed; one path, Chat then The reveal then Study, with locks and end-chat prompts; five
   colours and a CRT menu; immersive agreement (no borders, controls appear at the end); flag popover; the reveal one section

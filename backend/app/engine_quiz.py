@@ -170,8 +170,8 @@ class QuizMixin:
         try:
             out, u = self.provider.tutor(ask, [], notes)
             out = _trim(safety.strip_emoji(out.strip()), TUTOR_WORDS) or TUTOR_REFUSED
-        except GuardrailBlocked:
-            raise EngineError(503, "lesson_unavailable", "no lesson is available just now; try again")
+        except GuardrailBlocked as e:
+            raise EngineError(503, "lesson_unavailable", "no lesson is available just now; try again") from e
         except ProviderError as e:
             raise EngineError(503, "tutor_unavailable", "the tutor is not available just now; try again") from e
         self.events.append(session_id, EventType.TUTOR, {"chars_in": len(ask), "chars_out": len(out), "blocked": False,

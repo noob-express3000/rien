@@ -76,10 +76,10 @@ deterministic, testable safety layer in Python checks every model output before 
   solo-authored and self-merged — recheck both numbers with `git log --oneline | wc -l` and
   `gh api "repos/noob-express3000/rien/pulls?state=all&per_page=100" --jq length` before quoting, they've moved
   since this draft was written.
-- 1,300+ backend tests (`python -m pytest backend/tests -q` from the repo root — rerun this yourself the week of
-  submission; it was 912 as of Nov 25, 1,307 a few sessions later, and has grown with nearly every feature since),
+- 1,400+ backend tests (`python -m pytest backend/tests -q` from the repo root — rerun this yourself the week of
+  submission; it was 912 as of Nov 25, 1,413 as of Nov 28, and has grown with nearly every feature since),
   ruff clean, TypeScript strict build, a scripted red-team pass (`docs/redteam-results.md`).
-- A 163-move persuasion library (`knowledge/moves.json`), each move gated by board preconditions, carrying an
+- A 174-move persuasion library (`knowledge/moves.json`), each move gated by board preconditions, carrying an
   evidence label and a backlash-risk score.
 - Four simulated personas (stubborn, agreeable, rude, curious) run against the live, deployed API — not a mock —
   to catch regressions no unit test would see.
@@ -155,7 +155,7 @@ Engine v2 replaced this with:
   committed to, has objected to, and how wary they currently seem. Every entry is tied to the turn that produced
   it; sensitive entries (anything naming a protected trait) are stripped before storage, never just before
   display.
-- **A 163-move library**, each move gated by board preconditions (a small expression language — `requires`/
+- **A 174-move library**, each move gated by board preconditions (a small expression language — `requires`/
   `forbids` clauses evaluated against a numeric feature dict computed from the board), carrying an evidence label
   and a backlash-risk score.
 - **One combined reading call** per turn that updates the board, reads the participant's current stance, and
