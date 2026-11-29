@@ -48,6 +48,7 @@ SOURCES: dict[str, tuple[str, float | None]] = {
     "bed-chat": ("Dark_ambient_synth_p_", None),
     "bed-chat-deep": ("Same_warm_low_synth__", None),
     "bed-reveal": ("Cold,_empty_evidence_", None),
+    "bed-study": ("Quiet_late-night_stu_", None),
 }
 FADE_OUT = 0.03
 FX_PEAK_DB, FX_LUFS_MAX = -6.0, -18.0

@@ -19,7 +19,7 @@ const FILES = ["fx-tick", "fx-reply", "fx-flag", "fx-click", "fx-page", "fx-menu
 const GAP: Record<string, number> = { "fx-tick": 0.3, "fx-click": 0.1 };
 const lastPlayed: Record<string, number> = {};
 
-export type Bed = "boot" | "chat" | "deep" | "reveal";
+export type Bed = "boot" | "chat" | "deep" | "reveal" | "study";
 let bedNow: { name: Bed; gain: GainNode; src: AudioBufferSourceNode } | null = null;
 let bedWant: Bed | null = null;
 let preloaded = false;

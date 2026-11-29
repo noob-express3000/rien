@@ -49,7 +49,7 @@ const DOUBT: Record<string, string> = { mixed: "Evidence is mixed", weak: "Dispu
 export async function studyView(p: Place = place): Promise<void> {
   at("study");
   stopClock();
-  sound.bed(null);  // there is no recording for the study room yet (bed-study); Study is quiet until there is
+  sound.bed("study");  // plain, neutral room tone; no persuasion here, so nothing to disclose on the reveal
   if (p !== place) openLesson = null;
   place = p;
   const stage = el("div", { class: "study-stage" }, el("p", { class: "status" }, "Loading…"));
