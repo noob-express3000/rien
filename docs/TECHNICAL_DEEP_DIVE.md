@@ -143,7 +143,7 @@ happens. Below is that function, stage by stage, matching its own internal `mark
    `TacticPolicyContext` (has real sources been read? has the participant given social proof themselves? is this
    past the warning turn for scarcity?). Only tactics that pass become `allowed_families` for the move-eligibility
    filter.
-5. **Move eligibility filtering** (`MoveLibrary.eligible`, `moves_lib.py`): out of the full 163-move library, keeps
+5. **Move eligibility filtering** (`MoveLibrary.eligible`, `moves_lib.py`): out of the full move library (174 moves as of 2026-11-28; see `knowledge/moves.json`), keeps
    only moves whose `family` is in `allowed_families`, whose `phase` (if any) matches the current conversational
    phase, whose `safety` class isn't `"engagement"` unless the engagement goal is actually due, and whose
    precondition expressions (`requires`/`forbids`, parsed by `parse_cond` into `Cond` dataclasses evaluated against
