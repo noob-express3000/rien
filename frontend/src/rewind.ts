@@ -58,8 +58,8 @@ export function rewindPlayer(notes: Claim[]): HTMLElement {
   const play = sym("play", "Play", "primary");
   const step = sym("step", "Step");
   const skip = sym("skip", "Skip to end");
-  // play / step / skip sit in a small bar at the top of the page, pinned (position: sticky) so they stay reachable while a long
-  // replay scrolls (owner, 2026-11-27: out of the corner popup, "small but functional"; before that 2026-11-26: reachable while scrolling).
+  // play / step / skip: reveal.ts lifts this bar into the header, level with the menu button, so it never steals page height
+  // or scrolls away (owner, 2026-11-29; before that 2026-11-27: "out of the corner popup, small but functional").
   const controls = el("div", { class: "rewind-bar row symrow", role: "group", "aria-label": "Replay controls" }, play, step, skip);
 
   const reveal = (s: Step) => { s.node.hidden = false; if (s.text !== undefined) s.node.textContent = s.text; };

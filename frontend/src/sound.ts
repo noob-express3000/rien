@@ -10,7 +10,11 @@ let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 let drone: { stop: () => void } | null = null;
 
-const BED_LEVEL = 0.6;  // the beds are mastered at -24 LUFS and sit under the effects
+// The ambient beds (boot/chat/deep/reveal/study) sit well under the effects; bed-analyse is real instrumental music, the one
+// deliberate exception to "no melody you'd hum" (docs/SOUND_BRIEF.md), so it stays louder (owner, 2026-11-29: the ambient
+// "static" beds played too loud, but "unless it's the song in analyse").
+const BED_LEVEL = 0.4;
+const BED_LEVEL_MUSIC = 0.6;
 const FILES = ["fx-tick", "fx-reply", "fx-flag", "fx-click", "fx-page", "fx-menu", "fx-ask", "fx-error", "fx-exit", "fx-unlock",
   "fx-reveal", "fx-right", "fx-wrong", "bed-chat"];
 /** The shortest gap between two plays of one effect (default 0.25 s). Nothing that comes with a visual repeats more than 3 times a
@@ -62,8 +66,9 @@ function startBed(name: Bed, buf: AudioBuffer, secs: number): void {
   const old = bedNow;
   const gain = c.createGain();
   const t = c.currentTime;
+  const level = name === "analyse" ? BED_LEVEL_MUSIC : BED_LEVEL;
   gain.gain.setValueAtTime(0, t);
-  gain.gain.linearRampToValueAtTime(BED_LEVEL, t + secs);
+  gain.gain.linearRampToValueAtTime(level, t + secs);
   const src = c.createBufferSource();
   src.buffer = buf; src.loop = true;
   src.connect(gain).connect(master);
