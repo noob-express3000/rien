@@ -49,6 +49,7 @@ SOURCES: dict[str, tuple[str, float | None]] = {
     "bed-chat-deep": ("Same_warm_low_synth__", None),
     "bed-reveal": ("Cold,_empty_evidence_", None),
     "bed-study": ("Quiet_late-night_stu_", None),
+    "bed-analyse": ("Reading_Between_Ticks_", None),  # real music with a beat (Eleven Music), unlike the other beds
 }
 FADE_OUT = 0.03
 FX_PEAK_DB, FX_LUFS_MAX = -6.0, -18.0

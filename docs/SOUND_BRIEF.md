@@ -211,10 +211,13 @@ Shipped in `frontend/public/sound/` (each as `.ogg` and `.mp3`):
 - Effects (mono): `fx-tick`, `fx-reply`, `fx-flag`, `fx-exit`, `fx-reveal`, `fx-page`, `fx-click`, `fx-menu`, `fx-ask`, `fx-error`,
   `fx-unlock`, `fx-right`, `fx-wrong`.
 - Beds (stereo, looped without a seam): `bed-boot` (on the agreement), `bed-chat`, `bed-chat-deep` (crossfaded in from turn 8),
-  `bed-reveal`, `bed-study`.
+  `bed-reveal`, `bed-study`, `bed-analyse`.
 
-`bed-study` (Study, crossfaded in over 3 s) is shipped too. Study is now the one place a bed plays outside the chat and the reveal. Analyse
-is still quiet (it ends any bed when you go there). Study has no persuasion, so the reveal's sound disclosure does not cover it.
+`bed-study` (Study, crossfaded in over 3 s) is shipped too. Study has no persuasion, so the reveal's sound disclosure does not cover it.
+
+`bed-analyse` (Analyse, crossfaded in over 3 s) is shipped as well. It is the one bed made with Eleven Music: real instrumental music with a faint
+beat, the deliberate exception to "no melody you would hum". The take is about 3 minutes long (the brief asked for 75 s), so its files are
+2.3 MB (Ogg) and 2.9 MB (MP3). Analyse has no persuasion, so the reveal's sound disclosure does not cover it.
 
 Because `bed-chat-deep` is used, the last page of the reveal says so: "The background sound got lower and closer as the chat went on."
 
