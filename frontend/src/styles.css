@@ -406,11 +406,14 @@ kbd { font: inherit; font-family: ui-monospace, "DejaVu Sans Mono", monospace; f
 .study-col { padding-top: 1rem; }
 .study-stage { display: grid; gap: 1.4rem; }
 .study-stage p { font-size: 1.3rem; line-height: 1.5; margin: .2rem 0 .8rem; }
-.grp { font-size: 1.15rem; color: var(--dim); font-weight: normal; margin: 1.8rem 0 .3rem; letter-spacing: .02em; }
+.grp { font-size: 1.15rem; color: var(--dim); font-weight: normal; margin: 1.2rem 0 .5rem; letter-spacing: .02em; cursor: pointer; }
+.grp:hover { color: var(--text); }
 .lessons { display: block; }
-.lesson-row { display: flex; align-items: center; gap: .9rem; width: 100%; text-align: left; background: transparent; border-radius: 0;
-  padding: .85rem .2rem; min-height: 0; box-shadow: inset 0 -1px 0 var(--line); }
-.lesson-row:hover:not(:disabled), .lesson-row:focus-visible { background: var(--surface); }
+.lessons > .lesson-row { margin: 0 0 .5rem; }
+/* each lesson is a card at rest (same surface/radius as .moves li and .chip.answer), one step lighter on hover */
+.lesson-row { display: flex; align-items: center; gap: .9rem; width: 100%; text-align: left; background: var(--surface); border-radius: var(--r-sm);
+  padding: .75rem .9rem; min-height: 0; }
+.lesson-row:hover:not(:disabled), .lesson-row:focus-visible { background: var(--surface-2); }
 .lr-text { flex: 1; display: grid; gap: .15rem; min-width: 0; }
 .lr-title { font-size: 1.5rem; color: var(--text); line-height: 1.15; }
 .lr-sum { font-size: 1.1rem; color: var(--dim); line-height: 1.3; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2;
