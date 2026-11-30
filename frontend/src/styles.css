@@ -290,6 +290,9 @@ select { width: auto; }
 
 /* ------------------------------------------------------------------ overlays: boot, intro, keys, questions, the safety net */
 .overlay { position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; padding: 1rem; background: rgba(0, 0, 0, .82); }
+/* the "Ask RIEN" / tutor popup: scoped to .screen like the menu's .drawer, so it sits inside the CRT bezel on desktop
+   instead of pressed against the real browser edge (same reasoning as .drawer, see the menu section below). */
+.overlay.in-screen { position: absolute; border-radius: inherit; }
 .boot-overlay { background: #000; cursor: pointer; }
 /* the whole boot screen is one invisible button: no background, border, hover or focus ring, just the target */
 .boot-hit, .boot-hit:hover:not(:disabled), .boot-hit:focus, .boot-hit:focus-visible { position: absolute; inset: 0; z-index: 1;

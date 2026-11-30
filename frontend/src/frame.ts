@@ -76,10 +76,13 @@ export function openPopup(label: string, content: Node): void {
   };
   const onKey = (ev: KeyboardEvent) => { if (ev.key === "Escape") { ev.stopPropagation(); close(); } };
   const closeB = el("button", { type: "button", class: "iconbtn close", "aria-label": "Close", onclick: close }, icon("close"));
-  const overlay = el("div", { class: "overlay popup-overlay", role: "dialog", "aria-modal": "true", "aria-label": label,
+  // Inside the glass, not over the whole page (owner, 2026-11-30: "isnt really a popup... too close to the border on
+  // desktop") -- same convention as the menu's .drawer: scoped to .screen, bounded by the CRT bezel, instead of a
+  // position:fixed overlay that ignores it and sits flush against the real browser edge.
+  const overlay = el("div", { class: "overlay popup-overlay in-screen", role: "dialog", "aria-modal": "true", "aria-label": label,
     onclick: (ev: Event) => { if (ev.target === ev.currentTarget) close(); } },
     el("div", { class: "popup-box" }, el("div", { class: "popup-head" }, closeB), content));
-  document.body.append(overlay);
+  (document.querySelector(".screen") ?? document.body).append(overlay);
   document.addEventListener("keydown", onKey, true);
   overlay.querySelector<HTMLElement>("textarea, input, button:not(.close)")?.focus({ preventScroll: true });
 }
