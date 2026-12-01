@@ -49,6 +49,14 @@ class QuizMixin:
         topic = topic_item.probe if topic_item else "how people spend their evenings"
         turns = self.store.list_turns(session_id)
         last = next((t for t in reversed(turns) if t.speaker == Speaker.PARTICIPANT), None)
+        # Each of the 3 attempts can be rejected for 4 distinct reasons (a Bedrock/provider failure, a guardrail
+        # block, the code-level safety verdict, or running long) -- all of them used to collapse into one silent
+        # `continue`, so a run of bad luck (or a real provider outage) surfaced only as "could not write a round
+        # just now; try again" with zero trace of which reason, or how many of each, actually happened (owner,
+        # 2026-12-02: "I feel like there are lots of failure points we are missing"). Tallied and logged here the
+        # same way the main chat pipeline already does via _model_error -- never the drafted text itself, only the
+        # reason category and (for a provider failure) the exception type.
+        rejected: dict[str, int] = {"provider_error": 0, "guardrail_blocked": 0, "unsafe_or_too_long": 0, "checkable_claim": 0}
         for _ in range(3):
             tactic = self._rng.choice(quiz.LIVE_TACTICS)
             name = tactic.replace("_", " ").lower()
@@ -66,7 +74,12 @@ class QuizMixin:
                 choice = TacticChoice(tactic=Tactic(tactic), rationale="quiz round",
                                       persona=TacticChoice(tactic=Tactic.RAPPORT, rationale="").persona)
                 text, usage = self.provider.write_response(ctx, choice, [hint])
-            except (GuardrailBlocked, ProviderError):
+            except GuardrailBlocked:
+                rejected["guardrail_blocked"] += 1
+                continue
+            except ProviderError as e:
+                rejected["provider_error"] += 1
+                self._model_error(session_id, None, "quiz_round.write_response", e)
                 continue
             text = self._repair(text, [], keep_numbers=fabricating)
             # SCARCITY/TRUE_AUTHORITY/SOCIAL_PROOF only read as themselves with a fabricated specific (a fake deadline,
@@ -76,14 +89,17 @@ class QuizMixin:
             # a round demonstrating authority or social proof is SUPPOSED to sound like it names a number or an expert.
             exempt = safety.FABRICATION_CATEGORIES if fabricating else frozenset()
             if not self._code_verdict(text, ctx, exempt=exempt).allowed or len(text.split()) > 60:
+                rejected["unsafe_or_too_long"] += 1
                 continue
             if not fabricating and safety.has_checkable_claim(text):
+                rejected["checkable_claim"] += 1
                 continue
             round_id = self.events.append(
                 session_id, EventType.QUIZ_ROUND,
                 {"tactic": tactic, "text": text, "usage": self._usage_payload([usage])}).event_id
             options = {tactic, *self._rng.sample([t for t in quiz.LIVE_TACTICS if t != tactic], 3)}
             return {"round_id": round_id, "text": text, "options": sorted(options)}
+        log.warning("quiz_round exhausted 3 attempts, rejected=%s", rejected)
         raise EngineError(503, "quiz_unavailable", "could not write a round just now; try again")
 
     def quiz_answer(self, session_id: str, round_id: str, guess: str) -> dict:
@@ -118,6 +134,7 @@ class QuizMixin:
             if u:
                 usages.append(u)
         except ProviderError as e:
+            self._model_error(session_id, None, "tutor.check_input", e)
             raise EngineError(503, "tutor_unavailable", "the tutor is not available just now; try again") from e
         notes, out = [], TUTOR_REFUSED
         if not blocked:
@@ -130,6 +147,7 @@ class QuizMixin:
             except GuardrailBlocked:
                 out = TUTOR_REFUSED
             except ProviderError as e:
+                self._model_error(session_id, None, "tutor.tutor", e)
                 raise EngineError(503, "tutor_unavailable", "the tutor is not available just now; try again") from e
         topics = [n["id"] for n in notes]
         self.events.append(session_id, EventType.TUTOR, {"chars_in": len(text), "chars_out": len(out), "blocked": blocked,
