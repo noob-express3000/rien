@@ -328,6 +328,16 @@ class BedrockProvider:
         except ValidationError as e:
             raise ProviderParseError("simulate: output failed schema validation") from e
 
+    def quiz_batch(self, count: int, tactics: list[dict], topics: list[str]):
+        """The daily quiz batch (quiz.py): one call writes `count` rounds at once. prompts/quiz-batch.md's {count}
+        placeholder is filled here, same convention as {{DISCLOSURE}} in the EULA template, not left to the model's own
+        counting. Code cleans the result (quiz.clean_batch); a malformed or missing field there is dropped, not raised."""
+        prompt = self.prompts["quiz-batch"].replace("{count}", str(count))
+        user = json.dumps({"tactics": tactics, "topics": topics}, ensure_ascii=False)
+        text, usage, _ = self._converse(self.s.analyse_model_id or self.s.analysis_model_id or self.s.entity_model_id,
+                                        prompt, user, "quiz_batch", 4000, 0.6, timeout=ANALYSE_TIMEOUT)
+        return extract_json(text), usage
+
     def quick_reply(self, ctx: Context):
         """The fallback when the normal reply could not be written: one plain line answering the last message, no persuasion
         (owner, 2026-11-20: "Okay. What makes you say that?" twice). Small model, short, with the output guardrail."""

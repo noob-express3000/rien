@@ -126,6 +126,10 @@ class Provider(Protocol):
     def simulate(self, board: dict, recent: list[dict], goal: dict | None, candidate: dict) -> tuple[Prediction, Usage]:
         """Engine v2: how a simulated version of the person would answer one candidate."""
 
+    def quiz_batch(self, count: int, tactics: list[dict], topics: list[str]) -> tuple[dict, Usage]:
+        """The daily quiz batch (quiz.py): one call writes `count` practice rounds at once, spread across `tactics`.
+        Returns the model's raw object; code cleans it the same way as a live round (quiz.clean_batch)."""
+
 
 _EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")  # the fake masks e-mail addresses, like guardrail v8
 
@@ -321,6 +325,22 @@ class FakeProvider:
         h = sum(ord(c) for c in candidate.get("move_id", "")) % 5
         stance = ["NEUTRAL", "LEANING_AGREE", "NEUTRAL", "LEANING_DISAGREE", "UNCLEAR"][h]
         return Prediction(reply="hm ok", stance_after=stance, backlash=0.1 * (h + 1), engaged=0.5), _usage("sim", "sim", "simulate")
+
+    def quiz_batch(self, count: int, tactics: list[dict], topics: list[str]) -> tuple[dict, Usage]:
+        """Deterministic stand-in: cycles through the given tactics, alternating fair/foul, one short templated line
+        each, spread over the topics. Plain words, no digits: has_checkable_claim's pre-filter flags any digit as a
+        checkable claim, which a templated test line has no real reason to contain."""
+        self._enter("quiz_batch")
+        rounds = []
+        for i in range(count):
+            t = tactics[i % len(tactics)] if tactics else {"id": "RAPPORT"}
+            topic = topics[i % len(topics)] if topics else "the weekend"
+            fair = i % 2 == 0
+            rounds.append({"tactic": t["id"], "fair": fair,
+                           "text": f"About {topic}, a practice line uses {t['id'].lower()} to make its point.",
+                           "why": "fake provider: an ordinary, honest use of the technique" if fair
+                                  else "fake provider: the same technique used to manipulate, for coverage"})
+        return {"rounds": rounds}, _usage(json.dumps(tactics), json.dumps(rounds)[:2000], "quiz_batch")
 
     def analyse_chat(self, chat: str, labels: list[dict]) -> tuple[dict, Usage]:
         """Deterministic stand-in: a few tell-tale phrases, each quoted from the line it is on."""

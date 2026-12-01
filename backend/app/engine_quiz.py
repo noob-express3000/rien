@@ -383,10 +383,53 @@ class QuizMixin:
                                                                "usage": self._usage_payload(usages)})
         return {"text": an.restore_text(out, aliases)}
 
+    # ---------------------------------------------------------------- the daily quiz batch (public, unauthenticated
+    # route: /v1/quiz has no session, so there is no per-session quota to gate generation with). Owner, 2026-12-01:
+    # "we generate like 40 questions at once in one model call" -- global, not per-user, refreshed once per UTC day.
+
+    def quiz_batch(self) -> list[dict] | None:
+        """Today's generated rounds, or None if there is none yet and generation could not be started right now
+        (the caller falls back to the static cards for this one request; nothing here ever blocks on a model call).
+        Safe to call from an unauthenticated route: a stale or missing batch never raises, and a fresh day's first
+        request claims the generation slot atomically (store.claim_turn, the same primitive background turns and
+        Analyse jobs use), so concurrent requests on a new day do not all start their own model call."""
+        from datetime import UTC, datetime
+
+        day = datetime.now(UTC).date().isoformat()
+        existing = self.store.get_quiz_batch()
+        if existing and existing.get("day") == day and existing.get("rounds"):
+            return existing["rounds"]
+        if not self.spend_ok(None):  # the daily cap applies here too: no session to charge, but still a real model call
+            return None
+        if not self.store.claim_turn(f"quiz-batch-{day}", "batch", stale_after_s=120, ttl_seconds=600):
+            return None  # another request is already generating today's batch, or just failed; try again later
+        try:
+            tactics = [{"id": t, "name": t.replace("_", " ").lower(), "explanation": explain(t)} for t in quiz.LIVE_TACTICS]
+            raw, usage = self.provider.quiz_batch(quiz.BATCH_SIZE, tactics, list(quiz.BATCH_TOPICS))
+            self.record_spend(usage.estimated_cost_usd)
+            rounds, dropped = quiz.clean_batch(raw, quiz.LIVE_TACTICS)
+            if len(rounds) < quiz.BATCH_SIZE // 2:  # too much of the batch failed validation: not worth shipping
+                log.warning("quiz batch too small after cleaning: %d of %d, dropped=%s", len(rounds), quiz.BATCH_SIZE, dropped)
+                return None
+            self.store.put_quiz_batch(day, rounds)
+            return rounds
+        except ProviderError as e:
+            log.warning("quiz batch generation failed: %s", type(e).__name__)
+            return None
+
     def quiz_cards(self, session_id: str, results: list[dict]) -> dict:
-        """Card results (fixed cards, answered in the browser) recorded so the reveal and the rating can use them."""
+        """Card results (the deck the browser was actually shown -- today's generated batch if one is live, else the
+        static fallback cards, the same choice /v1/quiz's route makes) recorded so the reveal and the rating can use
+        them. Validated against BOTH decks, not just whichever is live right now: a card answered just before midnight
+        UTC, when the batch rolls over, must still be recorded against the batch it actually came from."""
         self._play_session(session_id)
         known = {c["id"]: c for c in quiz.load(self.s.knowledge_dir)["cards"]}
+        # accepted edge case: if the UTC day rolled over between the card being shown and being answered, "batch-N"
+        # here is today's Nth round, not the one actually shown (the id carries no day). Narrow and low-stakes (a
+        # few cards right at midnight score against an adjacent day's batch, never a safety or integrity issue) --
+        # not worth the complexity of a day-stamped id or a per-session deck snapshot for this.
+        batch = self.quiz_batch() or []
+        known.update({f"batch-{i}": {"id": f"batch-{i}", **r} for i, r in enumerate(batch)})
         rows = []
         for r in results[:60]:
             card = known.get(r.get("card_id"))

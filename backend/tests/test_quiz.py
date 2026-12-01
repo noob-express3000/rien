@@ -41,6 +41,56 @@ def test_the_quiz_endpoint_is_public(client):
     assert r.status_code == 200 and len(r.json()["cards"]) >= 20
 
 
+# ------------------------------------------------------------------ the daily batch (owner, 2026-12-01: one shared,
+# generated set of rounds, not per-user, refreshed once per UTC day -- replacing the fixed deck for /v1/quiz)
+
+
+def test_the_first_request_of_a_new_day_generates_and_caches_a_global_batch(store):
+    p = FakeProvider()
+    client = TestClient(create_app_for_tests(store, p))
+    r1 = client.get("/v1/quiz").json()
+    assert len(r1["cards"]) == quiz.BATCH_SIZE and all(c["id"].startswith("batch-") for c in r1["cards"])
+    assert p.calls.count("quiz_batch") == 1
+    r2 = client.get("/v1/quiz").json()
+    assert r2["cards"] == r1["cards"] and p.calls.count("quiz_batch") == 1  # cached: no second model call
+
+
+def test_the_batch_has_both_fair_and_manipulative_rounds_and_a_why_for_each(store):
+    client = TestClient(create_app_for_tests(store, FakeProvider()))
+    cards = client.get("/v1/quiz").json()["cards"]
+    assert {c["fair"] for c in cards} == {True, False}
+    assert all(c["why"] for c in cards)
+
+
+def test_a_stale_or_missing_batch_falls_back_to_the_static_cards_for_one_request(store):
+    """No session to charge and the daily cap is already at its limit: generation must not be attempted, and the
+    route must still answer with the static deck rather than fail."""
+    client = TestClient(create_app_for_tests(store, FakeProvider(), daily_cap_usd=0.01))
+    store.add_spend("1970-01-01", 0)  # does not affect spend.today(); the cap check below uses clock.now()
+    from app import spend
+    store.add_spend(spend.today(), spend.micros(1.0))  # well over the 0.01 cap
+    r = client.get("/v1/quiz").json()
+    assert all(not c["id"].startswith("batch-") for c in r["cards"]) and len(r["cards"]) >= 20
+
+
+def test_a_batch_generation_failure_falls_back_without_raising(store):
+    p = FakeProvider(fail_steps={"quiz_batch"})
+    client = TestClient(create_app_for_tests(store, p))
+    r = client.get("/v1/quiz")
+    assert r.status_code == 200 and all(not c["id"].startswith("batch-") for c in r.json()["cards"])
+
+
+def test_quiz_cards_validates_against_the_live_batch_when_one_is_shown(store):
+    s = _session(store)
+    batch = s.c.get("/v1/quiz").json()["cards"]  # triggers generation against this store's FakeProvider
+    first = batch[0]
+    res = s.post("/quiz/cards", {"results": [{"card_id": first["id"], "guess": first["tactic"], "fair_guess": first["fair"]}]})
+    assert res.json() == {"recorded": 1}
+    s.exit()
+    sec = next(x for x in s.get("/reveal").json()["sections"] if x["key"] == "quiz")
+    assert "Cards: you named the tactic right 1 of 1" in " ".join(c["text"] for c in sec["claims"])
+
+
 def test_a_live_round_is_written_answered_once_and_recorded(store):
     s = _session(store)
     s.say("hello there")
