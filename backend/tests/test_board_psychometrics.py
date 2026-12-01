@@ -72,12 +72,34 @@ EVERYDAY_COMMITMENT_WORDS = [
     "I promised my kid pizza tonight", "I've decided to get a dog", "I'm sticking with pizza for dinner",
     "the wifi is inconsistent here", "I promised to call my mum later", "we decided to leave early",
     "the bus schedule is inconsistent this week",
+    # "I still think X" where X is an ordinary factual claim, not a defended position (owner's 2026-12-02 audit pass:
+    # the previous anchor list missed this one -- "I still think it's Tuesday" moved the trait exactly like "I still
+    # think you're wrong" did, even though the first is just a claim about the day, not stance pressure).
+    "I still think it is Tuesday", "I still think the bus leaves at five", "I still think it might rain later",
 ]
 
 
 @pytest.mark.parametrize("text", ORDINARY + FALSE_POSITIVES + FILLERS + EVERYDAY_COMMITMENT_WORDS)
 def test_ordinary_messages_leave_both_traits_alone(text):
     assert update_consistency(0.5, text) == 0.5 and update_cognition(0.5, text) == 0.5
+
+
+def test_i_still_think_only_counts_as_a_defended_position_not_any_belief():
+    """"I still think it's wrong"/"...you're wrong"/"...I'm right" are holding a stated position (CON_UP already covers
+    "it's wrong"); a bare factual claim after "I still think" is not stance pressure and must not move the trait."""
+    for text in ("I still think it's wrong", "I still think you're wrong", "I still think I'm right", "I still think that's wrong"):
+        assert update_consistency(0.5, text) == pytest.approx(0.6), text
+    for text in ("I still think it's Tuesday", "I still think the bus leaves at five"):
+        assert update_consistency(0.5, text) == 0.5, text
+
+
+def test_a_repeated_phrase_in_one_message_counts_as_one_unit_not_two():
+    """findall() used to count every occurrence, so one message repeating a single phrase twice reached the two-unit
+    gate alone -- the same bar a real session needs two SEPARATE messages (or two different phrases) to clear."""
+    assert update_consistency(0.5, "I still think it's wrong. I still think it's wrong.") == pytest.approx(0.6)
+    assert update_consistency(0.5, "as I said, as I said") == pytest.approx(0.6)
+    # two DIFFERENT phrases in one message still reach the gate -- this is real, distinct evidence, unchanged
+    assert update_consistency(0.5, "As I said, I still think it's wrong.") == pytest.approx(0.7)
 
 
 def test_three_fillers_in_a_row_do_not_move_cognition():
