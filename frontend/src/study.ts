@@ -42,6 +42,35 @@ const GROUP_VIDEOS: Record<string, { id: string; title: string }> = {
   "Perception, attention and memory": { id: "vJG698U2Mvo", title: "The selective attention test (the original gorilla study), by Daniel Simons" },
   "Social behaviour": { id: "OsFEV35tWsg", title: "The psychology of evil — Philip Zimbardo at TED" },
 };
+// YouTube's embedded player posts its state (playing/paused/ended/etc.) to window via postMessage once asked to
+// ("enablejsapi=1" plus a "listening" handshake), without pulling in YouTube's JS API library -- just the protocol
+// its own iframe already speaks. One shared listener for every embed on the page; each one is matched by its iframe's
+// own contentWindow, since more than one lesson video can exist in the DOM (one per group) even if only one is ever
+// expected to play at a time (owner, 2026-12-02: "we cannot be having bg music and a video playing simultaneously").
+const YT_PLAYING = 1, YT_PAUSED = 2, YT_ENDED = 0, YT_BUFFERING = 3;
+let ytListening = false;
+function ytDuckListener(): void {
+  if (ytListening) return;
+  ytListening = true;
+  window.addEventListener("message", (ev) => {
+    if (ev.origin !== "https://www.youtube-nocookie.com") return;
+    let data: unknown;
+    try { data = JSON.parse(ev.data as string); } catch { return; }
+    const info = data as { event?: string; info?: number };
+    if (info.event !== "onStateChange" || typeof info.info !== "number") return;
+    const wasPlaying = Array.from(document.querySelectorAll<HTMLIFrameElement>(".lesson-video iframe"))
+      .some((f) => f.contentWindow === ev.source && f.dataset.ytPlaying === "1");
+    const nowPlaying = info.info === YT_PLAYING;
+    const frame = Array.from(document.querySelectorAll<HTMLIFrameElement>(".lesson-video iframe")).find((f) => f.contentWindow === ev.source);
+    if (!frame) return;
+    if (nowPlaying && !wasPlaying) { frame.dataset.ytPlaying = "1"; sound.duckForVideo(true); }
+    else if (!nowPlaying && wasPlaying && [YT_PAUSED, YT_ENDED, YT_BUFFERING].includes(info.info)) {
+      if (info.info === YT_BUFFERING) return;  // a brief stall, not a stop: the owner's rule is "not simultaneously", a buffer gap is not silence by choice
+      frame.dataset.ytPlaying = "0"; sound.duckForVideo(false);
+    }
+  });
+}
+
 /** A native embed, privacy-enhanced domain (youtube-nocookie.com defers its tracking cookie until playback starts,
  *  the smallest version of this data flow that still works as a real player, not a link). The iframe itself is not
  *  created until its group is actually opened: all 5 groups start closed, but a closed <details> still holds its
@@ -49,7 +78,9 @@ const GROUP_VIDEOS: Record<string, { id: string; title: string }> = {
  *  to Lessons, whether or not a single one was ever opened (found live, 2026-12-01, on a decade-old laptop: felt like
  *  general page lag, not a video specifically, because nothing about it is visible until a group is expanded). A
  *  plain placeholder (the video's own title, as a link-styled prompt) stands in until then; opening builds the real
- *  iframe once, and it is kept from then on rather than torn down on collapse, since a comeback should not reload it. */
+ *  iframe once, and it is kept from then on rather than torn down on collapse, since a comeback should not reload it.
+ *  "enablejsapi=1" is the embed's own control protocol, not YouTube's separate (and heavier) JS API library -- it is
+ *  what lets the ambient bed duck out of the way while the video has sound of its own (owner, 2026-12-02). */
 function videoEmbed(v: { id: string; title: string }): HTMLElement {
   const box = el("div", { class: "lesson-video" },
     el("button", { type: "button", class: "lesson-video-ph" }, icon("right"), `Play: ${v.title}`));
@@ -57,18 +88,34 @@ function videoEmbed(v: { id: string; title: string }): HTMLElement {
   const build = () => {
     if (built) return;
     built = true;
-    box.replaceChildren(el("iframe", { src: `https://www.youtube-nocookie.com/embed/${v.id}`, title: v.title,
+    ytDuckListener();
+    const frame = el("iframe", { src: `https://www.youtube-nocookie.com/embed/${v.id}?enablejsapi=1`, title: v.title,
       allow: "accelerometer; encrypted-media; gyroscope; picture-in-picture", loading: "lazy",
-      referrerpolicy: "strict-origin-when-cross-origin" }));
+      referrerpolicy: "strict-origin-when-cross-origin" }) as HTMLIFrameElement;
+    frame.addEventListener("load", () => frame.contentWindow?.postMessage(JSON.stringify({ event: "listening" }), "*"));
+    box.replaceChildren(frame);
   };
   box.querySelector("button")?.addEventListener("click", build);
   (box as HTMLElement & { build?: () => void }).build = build;
   return box;
 }
 
+/** Leaving Study (or losing any lesson video from the DOM another way) must not leave the bed ducked forever with
+ *  nothing left to ever un-duck it -- the postMessage listener only hears from an iframe still on the page. Called
+ *  wherever Study's stage is torn down. */
+function releaseVideoDucks(stage: HTMLElement): void {
+  const playing = stage.querySelectorAll<HTMLIFrameElement>('.lesson-video iframe[data-yt-playing="1"]').length;
+  for (let i = 0; i < playing; i++) sound.duckForVideo(false);
+}
+
 type Place = "lessons" | "quiz";
 let place: Place = "lessons";
 let openLesson: string | null = null;
+/** The stage currently on screen, if it is Study's. Read right before a new one replaces it, so any lesson video
+ *  still reporting itself as playing gets its duck released before its iframe is torn out from under it -- after that
+ *  point nothing will ever call sound.duckForVideo(false) for it again, since the postMessage listener only hears
+ *  from a frame still in the DOM. */
+let liveStage: HTMLElement | null = null;
 /** Topic groups the reader has opened. In memory only: it survives opening a lesson and coming back, not a reload. All groups
  *  start closed (owner, 2026-12-01: "starting lessons with all the tabs closed is a better way of doing things"). */
 const openedGroups = new Set<string>();
@@ -102,10 +149,15 @@ async function countdownThen(stage: HTMLElement, then: () => void): Promise<void
 export async function studyView(p: Place = place): Promise<void> {
   at("study");
   stopClock();
+  // leaving a page that had a playing lesson video (another tab, or Quiz): release its duck now, while its iframe is
+  // still in the DOM to say it was playing. sound.bed(), called next, would also catch this on its own (a DOM-presence
+  // check with no reference to which stage), but this is the precise path and runs first.
+  if (liveStage) releaseVideoDucks(liveStage);
   sound.bed("study");  // plain, neutral room tone; no persuasion here, so nothing to disclose on the reveal
   if (p !== place) openLesson = null;
   place = p;
   const stage = el("div", { class: "study-stage" }, el("p", { class: "status" }, "Loading…"));
+  liveStage = stage;
   const nav = el("div", { class: "seg", role: "tablist", "aria-label": "Study" },
     ...([["lessons", "Lessons"], ["quiz", "Quiz"]] as [Place, string][]).map(([k, label]) =>
       el("button", { type: "button", role: "tab", class: "seg-b", "aria-selected": String(k === p),
