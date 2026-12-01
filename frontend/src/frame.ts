@@ -173,9 +173,10 @@ const motionButton = () => toggle("mute", "Motion",
 
 // A colour theme is a full five-colour palette (themes.ts): the room, text, dim text, YOUR colour and RIEN's, and every tint in
 // styles.css follows. Rien's colour is computed per theme, so it may leave red (owner, 2026-11-18: "you are neutral, friendly and
-// unassuming; Rien is always dark and aggressive"; this session: "We cannot guarantee red will always stand out"). The agreement
-// and the intro are exempt and always render in the default look (styles.css). Remembered in this browser. Every theme's pairs
-// are contrast-tested (backend/tests/test_theme.py).
+// unassuming; Rien is always dark and aggressive"; this session: "We cannot guarantee red will always stand out"). Every screen
+// follows the picked theme, including the agreement and the intro (owner, 2026-12-01: "making the themes universal is better" --
+// those two used to be exempt and always render in the default look; styles.css no longer shadows the tokens on them). Remembered
+// in this browser. Every theme's pairs are contrast-tested (backend/tests/test_theme.py).
 const THEME_KEY = "rien.theme";
 const currentTheme = (): Theme => {
   const id = localStorage.getItem(THEME_KEY);
