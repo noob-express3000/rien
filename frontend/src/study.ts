@@ -31,6 +31,26 @@ const withoutTitle = (s: string, title: string) => {
 };
 const firstSentence = (s: string) => (s.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? s).trim();
 
+/** One real video per lesson group (owner, 2026-12-01: "one or two videos per section that can be played natively"),
+ *  a native YouTube embed, not a link. Each entry checked directly against YouTube's own oEmbed endpoint before being
+ *  added here: a real, current, embeddable video on the channel named, not a guess. Disclosed in the EULA (THE VIDEOS,
+ *  consent 2026-12-01.1) and allowed through by exactly one CSP frame-src rule, youtube-nocookie.com only. */
+const GROUP_VIDEOS: Record<string, { id: string; title: string }> = {
+  "Persuasion tactics": { id: "cFdCzN7RYbw", title: "Science Of Persuasion (Cialdini's six principles)" },
+  "Cognitive biases": { id: "d2r7Bk1NlgU", title: "Introduction to Cognitive Bias — Crash Course Scientific Thinking" },
+  "Ego defences and the self": { id: "mUELAiHbCxc", title: "Rorschach and Freudians — Crash Course Psychology" },
+  "Perception, attention and memory": { id: "vJG698U2Mvo", title: "The selective attention test (the original gorilla study), by Daniel Simons" },
+  "Social behaviour": { id: "OsFEV35tWsg", title: "The psychology of evil — Philip Zimbardo at TED" },
+};
+/** A native embed, privacy-enhanced domain (youtube-nocookie.com defers its tracking cookie until playback starts,
+ *  the smallest version of this data flow that still works as a real player, not a link). */
+function videoEmbed(v: { id: string; title: string }): HTMLElement {
+  return el("div", { class: "lesson-video" },
+    el("iframe", { src: `https://www.youtube-nocookie.com/embed/${v.id}`, title: v.title,
+      allow: "accelerometer; encrypted-media; gyroscope; picture-in-picture", loading: "lazy",
+      referrerpolicy: "strict-origin-when-cross-origin" }));
+}
+
 type Place = "lessons" | "quiz";
 let place: Place = "lessons";
 let openLesson: string | null = null;
@@ -106,6 +126,7 @@ function lessons(data: QuizContent): HTMLElement[] {
     ...groups.map((g) => el("details", { class: "lessons", open: openedGroups.has(g),
       ontoggle: (e: Event) => { if ((e.currentTarget as HTMLDetailsElement).open) openedGroups.add(g); else openedGroups.delete(g); } },
       el("summary", { class: "grp" }, g),
+      GROUP_VIDEOS[g] ? videoEmbed(GROUP_VIDEOS[g]) : null,
       ...all.filter((t) => t.group === g).map((t) => el("button", { type: "button", class: "lesson-row", onclick: () => { openLesson = t.id; void studyView("lessons"); } },
         el("span", { class: "lr-text" }, el("span", { class: "lr-title" }, t.title), el("span", { class: "lr-sum" }, firstSentence(t.summary))),
         t.evidence !== "strong" ? el("span", { class: `doubt doubt-${t.evidence}` }, t.evidence === "weak" ? "Disputed" : "Mixed") : null,
