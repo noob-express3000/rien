@@ -8,6 +8,12 @@ import { sound } from "./sound";
 
 interface Line { text: string; event_ids: string[] }
 interface Step { node: HTMLElement; text?: string; words?: number }
+/** The shape of a rewind claim's `detail` (backend/app/reveal_extras.py's rewind-note builder). Still a real cast,
+ *  not just a narrowing: every field here is required, and the server guarantees them, but `Claim["detail"]`'s
+ *  index signature can only promise `unknown`, so TypeScript cannot verify them present without `unknown` first. */
+interface NoteDetail {
+  ordinal: number; note_kind?: "reply" | "nudge" | "opener"; ai_text: string; participant_text: string | null; lines: Line[];
+}
 
 // Played at reading speed (owner, 2026-11-20: "do it at reading speed"). About 240 words a minute: a message is shown
 // whole and held for as long as it takes to read; a case-note line types at the same pace, about 24 characters a second.
@@ -24,7 +30,7 @@ export function rewindPlayer(notes: Claim[]): HTMLElement {
   const stage = el("div", { class: "stage", "aria-live": "polite" });
   const steps: Step[] = [];
   for (const n of notes) {
-    const d = n.detail as unknown as { ordinal: number; note_kind?: "reply" | "nudge" | "opener"; ai_text: string; participant_text: string | null; lines: Line[] };
+    const d = n.detail as unknown as NoteDetail;
     if (d.participant_text) {
       const b = el("div", { class: "bubble me", hidden: true }, el("span", { class: "who" }, "You"), el("p", {}, d.participant_text));
       stage.append(b); steps.push({ node: b, words: wordCount(d.participant_text) });
