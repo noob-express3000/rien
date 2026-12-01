@@ -30,6 +30,10 @@ def test_the_public_quiz_has_fair_and_foul_cards_for_every_tactic_and_sources():
     assert set(by_tactic) == set(data["tactics"])
     assert all(sorted(v) == [False, True] for v in by_tactic.values())
     assert all(t["explanation"] for t in data["tactics"].values()) and data["tactics"]["RAPPORT"]["sources"]
+    # "in everyday life": frontend-facing content (owner, 2026-12-01), one real sentence per tactic. SAFE_FALLBACK is
+    # never in data["tactics"] at all (load() skips it: it names an absence of persuasion, not a technique to learn).
+    assert "SAFE_FALLBACK" not in data["tactics"]
+    assert all(t["example"] for t in data["tactics"].values())
 
 
 def test_the_quiz_endpoint_is_public(client):

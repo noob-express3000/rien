@@ -18,7 +18,7 @@ import json
 import logging
 from pathlib import Path
 
-from .reveal_text import TACTIC_EXPLANATIONS
+from .reveal_text import TACTIC_EXAMPLES, TACTIC_EXPLANATIONS
 
 log = logging.getLogger(__name__)
 
@@ -66,6 +66,7 @@ def load(knowledge_dir: Path) -> dict:
         best = matches[0] if matches else None
         tactics[t] = {
             "explanation": explanation,
+            "example": TACTIC_EXAMPLES.get(t, ""),
             "move": best.get("move", "") if best else "",
             "avoid": best.get("avoid", "") if best else "",
             "sources": [{"title": d["title"], "source": d.get("source", ""), "summary": d.get("summary", "")}
