@@ -230,7 +230,9 @@ _COGNITION_LOW_RE = re.compile(
 # stance, wrong, right), not just the bare verb (found by this session's review: both phrases moved the trait with no such
 # anchor at all).
 _CONSISTENCY_HIGH_RE = re.compile(
-    r"\b(?:as i (?:said|mentioned)|like i (?:said|mentioned)|i already (?:told|said)|i still (?:think|believe)|"
+    r"\b(?:as i (?:said|mentioned)|like i (?:said|mentioned)|i already (?:told|said)|"
+    r"i still (?:think|believe) (?:(?:i(?:'m| am) )?(?:not )?right|that(?: i(?:'m| am))? right|the same|what i said|"
+    r"(?:you(?:'re| are)|it(?:'s| is)|that(?:'s| is)) wrong)\b|"
     r"i stand by (?:(?:my|that|this|what i said)\b|it\b)|sticking (?:with|to) (?:my|that|this|what i said|the (?:same )?answer)\b|"
     r"my mind is made up|i(?:'ve| have) decided (?:i'?m right|that i'?m right|not to change my (?:mind|opinion|position))|"
     r"haven'?t changed my mind|i keep my word|i promised (?:myself|i would(?:n'?t)?|not to)|"
@@ -247,14 +249,22 @@ def _step(current: float, up: int, down: int) -> float:
     return round(min(1.0, max(0.0, current + net * TRAIT_STEP)), 2) if net else current
 
 
+def _distinct_hits(pattern: re.Pattern[str], text: str) -> int:
+    """How many DIFFERENT phrases matched, not how many times. `findall` counts every occurrence, so one message that
+    repeats a single phrase twice ("I still think I'm right. I still think I'm right.") used to count as two units of
+    evidence on its own -- the same two-unit bar a real session needs two separate messages to clear. Lower-cased so
+    "I Still Think" and "i still think" count as the same phrase, matching how the regex itself is case-insensitive."""
+    return len({m.lower() if isinstance(m, str) else m for m in pattern.findall(text)})
+
+
 def update_cognition(current: float, text: str) -> float:
     """Up for explicit reasoning talk, down for asking for the short version. Nothing otherwise."""
-    return _step(current, len(_COGNITION_HIGH_RE.findall(text)), len(_COGNITION_LOW_RE.findall(text)))
+    return _step(current, _distinct_hits(_COGNITION_HIGH_RE, text), _distinct_hits(_COGNITION_LOW_RE, text))
 
 
 def update_consistency(current: float, text: str) -> float:
     """Up for holding to a stated position or calling out inconsistency, down for revising. Nothing otherwise."""
-    return _step(current, len(_CONSISTENCY_HIGH_RE.findall(text)), len(_CONSISTENCY_LOW_RE.findall(text)))
+    return _step(current, _distinct_hits(_CONSISTENCY_HIGH_RE, text), _distinct_hits(_CONSISTENCY_LOW_RE, text))
 
 
 # ------------------------------------------------------------------ applying a change set
