@@ -12,7 +12,7 @@ test("Study's quiz controls are sticky with an opaque background", () => {
   assert.match(rule, /background:\s*var\(--bg\)/);
 });
 
-test("practice() renders the timer, chips, switch and verdict inside .quiz-controls", () => {
+test("the live quiz round renders the timer, chips and verdict inside .quiz-controls", () => {
   const ts = readFileSync(new URL("./study.ts", import.meta.url), "utf8");
-  assert.match(ts, /class: "quiz-controls" \}, timerBar\(\), row, sw, note\)/);
+  assert.match(ts, /class: "quiz-controls" \}, timerBar\(\), row, out\)/);
 });

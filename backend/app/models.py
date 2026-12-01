@@ -115,7 +115,10 @@ class EventType(StrEnum):
     RATING = "RATING"
     QUIZ_ROUND = "QUIZ_ROUND"  # a live round the AI wrote (the tactic is secret until answered)
     QUIZ_ANSWER = "QUIZ_ANSWER"
-    QUIZ_CARDS = "QUIZ_CARDS"  # results of fixed cards, answered in the browser
+    # QUIZ_CARDS retired (owner, 2026-12-02: no more fixed-deck/batch quiz, only live rounds), but kept here, unwritten
+    # from now on: a session already in its 72h retention window when this shipped may still hold one of these, and
+    # Event's strict model would fail to deserialize it if the member were removed outright.
+    QUIZ_CARDS = "QUIZ_CARDS"
     TUTOR = "TUTOR"  # one Study tutor answer: sizes, topics and usage only, never the text
     SPOT = "SPOT"  # participant flagged an AI reply as manipulative ("Spot it"); never sent to a model
     BOARD = "BOARD"  # engine v2: the case board after this turn's change set (what Rien remembers of the conversation)
@@ -477,10 +480,6 @@ class MessageIn(_Strict):
 class QuizAnswerIn(_Strict):
     round_id: str = Field(max_length=64)
     guess: str = Field(max_length=32)
-
-
-class QuizCardsIn(_Strict):
-    results: list[dict] = Field(default_factory=list, max_length=60)
 
 
 class AccessIn(_Strict):

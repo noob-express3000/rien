@@ -179,16 +179,6 @@ class DynamoS3Store:
     def put_learning(self, counts: dict) -> None:
         self.sessions.put_item(Item={"pk": "LEARNING", "sk": "COUNTS", "data": json.dumps(counts)})
 
-    # ---------------------------------------------------------------- the daily quiz batch (one shared set of generated
-    # rounds; refreshed per UTC day; no ttl -- a stale day is just overwritten the next time someone asks)
-
-    def get_quiz_batch(self) -> dict | None:
-        r = self.sessions.get_item(Key={"pk": "QUIZ_BATCH", "sk": "TODAY"}, ConsistentRead=True)
-        return json.loads(r["Item"]["data"]) if "Item" in r else None
-
-    def put_quiz_batch(self, day: str, rounds: list[dict]) -> None:
-        self.sessions.put_item(Item={"pk": "QUIZ_BATCH", "sk": "TODAY", "data": json.dumps({"day": day, "rounds": rounds})})
-
     # ---------------------------------------------------------------- background turns (one job slot per session)
 
     def claim_turn(self, session_id: str, turn_id: str, stale_after_s: float, ttl_seconds: int | None = None) -> bool:

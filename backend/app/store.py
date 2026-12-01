@@ -51,9 +51,6 @@ class Store(Protocol):
     # learning across chats: anonymous counts only (backend/app/learning.py)
     def get_learning(self) -> dict: ...
     def put_learning(self, counts: dict) -> None: ...
-    # the daily quiz batch (backend/app/quiz.py): one shared set of generated rounds for everyone, refreshed per UTC day
-    def get_quiz_batch(self) -> dict | None: ...
-    def put_quiz_batch(self, day: str, rounds: list[dict]) -> None: ...
     # anchors
     def put_anchor(self, anchor: Anchor) -> None: ...
     def get_anchor(self, session_id: str) -> Anchor | None: ...
@@ -80,7 +77,6 @@ class InMemoryStore:
         self._reports: dict[str, str] = {}
         self._jobs: dict[str, dict] = {}
         self._learning: dict = {}
-        self._quiz_batch: dict | None = None
 
     def add_invite(self, code_hash: str, uses: int = 1) -> None:
         with self._lock:
@@ -202,14 +198,6 @@ class InMemoryStore:
     def put_learning(self, counts: dict) -> None:
         with self._lock:
             self._learning = {k: dict(v) for k, v in counts.items()}
-
-    def get_quiz_batch(self) -> dict | None:
-        with self._lock:
-            return dict(self._quiz_batch) if self._quiz_batch else None
-
-    def put_quiz_batch(self, day: str, rounds: list[dict]) -> None:
-        with self._lock:
-            self._quiz_batch = {"day": day, "rounds": [dict(r) for r in rounds]}
 
     def claim_turn(self, session_id: str, turn_id: str, stale_after_s: float, ttl_seconds: int | None = None) -> bool:
         """Take the session's job slot unless a turn is still running (a PENDING job older than `stale_after_s` is dead)."""

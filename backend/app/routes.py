@@ -19,7 +19,6 @@ from .models import (
     ConsentIn,
     MessageIn,
     QuizAnswerIn,
-    QuizCardsIn,
     RatingIn,
     Session,
     Speaker,
@@ -159,18 +158,10 @@ def eula(engine: Engine = Depends(get_engine)) -> dict[str, Any]:
 
 @router.get("/v1/quiz")
 def quiz_content(engine: Engine = Depends(get_engine)) -> dict[str, Any]:
-    """Study material (public, static, no participant data), plus today's quiz batch: a global, generated set of
-    practice rounds, shared by everyone and refreshed once per UTC day, replacing the older fixed card deck (owner,
-    2026-12-01: "we generate like 40 questions at once in one model call"). If no batch exists yet and this request
-    could not start one (the daily spend cap, a provider failure, or another request already generating it), the
-    static cards are served instead for this one request -- this route is public and unauthenticated, so it must
-    never block on, or be forced to retry, a model call."""
-    data = quiz.load(engine.s.knowledge_dir)
-    batch = engine.quiz_batch()
-    if batch:
-        data = {**data, "cards": [{"id": f"batch-{i}", "tactic": r["tactic"], "text": r["text"], "fair": r["fair"],
-                                    "why": r["why"]} for i, r in enumerate(batch)]}
-    return data
+    """Study material (public, static, no participant data): the tactic lessons and the library. Quiz itself is
+    always a live round now (owner, 2026-12-02: "lets just have rien write a quiz question as the default" -- the
+    fixed card deck, and the daily generated batch that briefly replaced it, are both gone)."""
+    return quiz.load(engine.s.knowledge_dir)
 
 
 @router.post("/v1/sessions/{session_id}/quiz/round")
@@ -183,13 +174,6 @@ def quiz_answer(
     body: QuizAnswerIn, session: Session = Depends(auth_session), engine: Engine = Depends(get_engine)
 ) -> dict[str, Any]:
     return engine.quiz_answer(session.session_id, body.round_id, body.guess)
-
-
-@router.post("/v1/sessions/{session_id}/quiz/cards")
-def quiz_cards(
-    body: QuizCardsIn, session: Session = Depends(auth_session), engine: Engine = Depends(get_engine)
-) -> dict[str, Any]:
-    return engine.quiz_cards(session.session_id, body.results)
 
 
 @router.post("/v1/sessions/{session_id}/analyse")
