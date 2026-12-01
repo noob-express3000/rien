@@ -31,23 +31,20 @@ def _reset_clock():
     clock.set_now(None)
 
 
+def fresh_store() -> InMemoryStore:
+    """A store seeded with the standard test codes. A plain function, not a fixture, for tests that need more than
+    one independent store (store fixture wraps this for the common one-store case)."""
+    st = InMemoryStore()
+    for i in range(1, 6):
+        st.add_invite(hash_code(f"CODE-{i}", PEPPER))
+    st.add_pass(hash_code("TEST-PASS", PEPPER), "pass")  # a tester code: reusable, with daily quotas
+    st.add_pass(hash_code("TEST-MASTER", PEPPER), "master")
+    return st
+
+
 @pytest.fixture
 def store() -> InMemoryStore:
-    st = InMemoryStore()
-    for i in range(1, 6):
-        st.add_invite(hash_code(f"CODE-{i}", PEPPER))
-    st.add_pass(hash_code("TEST-PASS", PEPPER), "pass")  # a tester code: reusable, with daily quotas
-    st.add_pass(hash_code("TEST-MASTER", PEPPER), "master")
-    return st
-
-
-def fresh_store() -> InMemoryStore:
-    st = InMemoryStore()
-    for i in range(1, 6):
-        st.add_invite(hash_code(f"CODE-{i}", PEPPER))
-    st.add_pass(hash_code("TEST-PASS", PEPPER), "pass")  # a tester code: reusable, with daily quotas
-    st.add_pass(hash_code("TEST-MASTER", PEPPER), "master")
-    return st
+    return fresh_store()
 
 
 @pytest.fixture

@@ -26,7 +26,6 @@ class _Strict(BaseModel):
 # capped at TEXT_MAX (160) characters, so the per-turn token cost of the increase is modest, not multiplicative.
 CAPS = {"cares_about": 12, "cues": 10, "commitments": 12, "objections": 12, "points": 16, "open_threads": 8}
 TEXT_MAX = 160
-LISTS = ("cares_about", "cues", "commitments", "open_threads")
 
 
 class Entry(_Strict):

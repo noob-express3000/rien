@@ -1,8 +1,9 @@
 
-This is a complete best-effort draft, not the final submission. Every section originally marked `[YOUR VOICE]` in
-`docs/KIRO_WRITEUP_TEMPLATE.md` is filled in here with a genuine first-person attempt — marked `>DRAFT<` at its
+This is a complete best-effort draft, not the final submission. Every section that started as a `[YOUR VOICE]` blank
+in this draft's original template is filled in here with a genuine first-person attempt — marked `>DRAFT<` at its
 start and end, so you can find and replace, trim, or rewrite each one. Everything NOT marked `>DRAFT<` is
-verified-fact material, checkable against the repo.
+verified-fact material, checkable against the repo. (The original fill-in-the-blank template and the earlier,
+shorter facts-only checklist this was built from are retired now that this file supersedes both.)
 
 **Revision note**: this pass corrects one thing the earlier draft got wrong. §8 previously said most recent UI
 work had never been checked by a human in a browser — that was a reasonable inference from the repo alone (no PR
@@ -71,7 +72,7 @@ deterministic, testable safety layer in Python checks every model output before 
 
 ## 2. The build, in numbers
 
-- Built between 2026-11-10 and the submission date. As of this writing: 351 commits, 81 pull requests (80
+- Built between 2026-11-10 and the submission date. As of this writing: 366 commits, 85 pull requests (84
   merged), all solo-authored and self-merged — recheck both numbers with `git log --oneline | wc -l` and
   `gh api "repos/noob-express3000/rien/pulls?state=all&per_page=100" --jq length` before quoting, they will have
   moved again by submission.
@@ -614,6 +615,6 @@ checking "does this still say something true" did, both times.
 - `docs/sub-agent-reviews/` — twelve real review documents, kept as receipts for §4.5's claims.
 - `docs/mockups/analyse-chat-plan.md` — the design plan for the "Ask RIEN about this" feature in Analyse.
 - `docs/KIROWEEN.md` — submission logistics and the open checklist (recheck Devpost directly for 2026 specifics).
-- `docs/KIRO_WRITEUP_TEMPLATE.md` — the original template this full draft was written from.
+- `docs/KIRO_WRITEUP_DEVPOST_DRAFT.md` — the short, dense companion version of this same material, for Devpost.
 - `git log --format='%ad|%h|%s' --date=short` and `gh api repos/noob-express3000/rien/pulls?state=all` — raw
   commit/PR history, if you want to re-verify or dig into any specific change mentioned above.

@@ -12,8 +12,8 @@ import { analyseAskTrigger, forgetAsks } from "./analyseask";
 import { icon } from "./icon";
 import { sound } from "./sound";
 
-const MAX = 200_000;
-const PART = 8000;
+const MAX = 200_000;  // backend/app/analyse.py's LONG_MAX_CHARS; keep the two in sync
+const PART = 8000;  // backend/app/analyse.py's PART_CHARS; keep the two in sync
 const SHOW = 25;  // findings shown before "show all"
 let draft = "";  // what is in the box survives moving around the menu and Edit (kept in memory only, never stored)
 let lastResult: Analysis | null = null;
