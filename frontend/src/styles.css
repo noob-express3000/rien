@@ -355,7 +355,7 @@ kbd { font: inherit; font-family: ui-monospace, "DejaVu Sans Mono", monospace; f
 .claim p { margin: .2rem 0; } .claim ul { margin: .2rem 0 .4rem 1.1rem; padding: 0; }
 .rate { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .6rem; align-items: center; }
 .rate input { flex: 1; min-width: 10rem; }
-.reveal-actions { display: flex; flex-direction: column; gap: .8rem; margin-top: 1.2rem; max-width: 26rem; }
+.reveal-actions { display: flex; flex-direction: column; gap: .8rem; margin: 1.2rem auto 0; max-width: 26rem; }
 .reveal-actions button { width: 100%; min-height: 3.2rem; justify-content: center; }
 /* the rewind: play/step/skip sit in the header, level with the menu button (owner, 2026-11-29: "controls should not be
    stealing screen height"), not inline in the scrolling page -- reveal.ts lifts .rewind-bar out of the page body on show(). */
@@ -626,6 +626,7 @@ kbd { font: inherit; font-family: ui-monospace, "DejaVu Sans Mono", monospace; f
 .fix { margin-top: .4rem; }
 .fix > summary, .fine > summary { cursor: pointer; color: var(--me); font-size: 1.05rem; }
 .fine { margin-top: 1.4rem; color: var(--dim); }
+.fine > summary { text-align: center; }
 .fine p, .fine li { font-size: var(--rv-aside, 1.1rem); }
 .fine .k { color: var(--dim); font-weight: normal; margin: .8rem 0 .2rem; }
 
