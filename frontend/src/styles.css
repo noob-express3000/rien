@@ -624,10 +624,10 @@ kbd { font: inherit; font-family: ui-monospace, "DejaVu Sans Mono", monospace; f
 .moves .why-list { list-style: none; margin: .1rem 0 .2rem; padding: 0; color: var(--dim); font-size: var(--rv-aside, .95rem); }
 .moves .why-list li { background: none; padding: 0; }
 .fix { margin-top: .4rem; }
-.fix > summary, .fine > summary, .fine-in > summary { cursor: pointer; color: var(--me); font-size: 1.05rem; }
+.fix > summary, .fine > summary { cursor: pointer; color: var(--me); font-size: 1.05rem; }
 .fine { margin-top: 1.4rem; color: var(--dim); }
 .fine p, .fine li { font-size: var(--rv-aside, 1.1rem); }
-.fine-in { margin: .6rem 0; }
+.fine .k { color: var(--dim); font-weight: normal; margin: .8rem 0 .2rem; }
 
 /* the shared corner trigger (corner.ts): pinned near a bottom corner of .canvas, not the real viewport (found live,
    2026-12-01: "it is not anchored correctly" -- a position:fixed trigger landed outside .screen's bezel-inset box on

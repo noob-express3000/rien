@@ -6,7 +6,7 @@ import { chatSnapshot, chatView } from "./chat";
 import { consentView } from "./consent";
 import { ensureEula } from "./eula";
 import { el } from "./dom";
-import { ENDED, at, routes } from "./frame";
+import { at, routes } from "./frame";
 import { installKeyScroll } from "./keyscroll";
 import { revealView } from "./reveal";
 import { studyView } from "./study";
@@ -18,12 +18,18 @@ routes.study = studyView;
 routes.analyse = analyseView;
 routes.resume = resume;
 
-/** Put the right view on the canvas for this browser's session: the chat (live or ended, if this tab has it open), the
- *  reveal, or the invite screen. Chat.ts's own snapshot wins whenever one exists -- live or already ended -- so coming back
- *  from Reveal, Study or Analyse always finds the chat exactly where it was, frozen transcript included (owner, 2026-11-25:
- *  no more "start a new chat?" just for looking at an ended one). Only a view that never opened the chat this tab (a fresh
- *  page load, or another tab) falls through to a server read, which still sends an ended session to Reveal, since there is
- *  no chat DOM to resume here. */
+/** Put the right view on the canvas for this browser's session: the chat (live or ended, if this tab has it open), or the
+ *  invite screen. Chat.ts's own snapshot wins whenever one exists -- live or already ended -- so coming back from Reveal,
+ *  Study or Analyse always finds the chat exactly where it was, frozen transcript included (owner, 2026-11-25: no more
+ *  "start a new chat?" just for looking at an ended one). A view that never opened the chat this tab (a fresh page load, or
+ *  another tab) falls through to a server read -- this used to send an ended session straight to Reveal instead, discarding
+ *  the `turns` the same response already carried, which made the frozen transcript permanently unreachable after a single
+ *  reload (owner, 2026-12-02: "chat is not accessible after a single reload from within the reveal... fix this system
+ *  wide"): goChat() has no path except resume() for an ended chat, and goReveal()/goStudy()/goAnalyse() never restore a
+ *  snapshot either, so every one of them hit the same wall once a reload happened anywhere. Always landing on Chat first
+ *  (never Reveal) fixes all of those at once, since Chat always has a live, working "Reveal" item in the menu once it has
+ *  built the frozen transcript and told the frame the session is ended (chatView's own lock() does that), but nothing can
+ *  ever route the other way once Reveal has already discarded the turns it was sent. */
 async function resume(): Promise<void> {
   const s = saved.get();
   if (!s) { await ensureEula(); return consentView(); }
@@ -31,7 +37,6 @@ async function resume(): Promise<void> {
   if (known) { at("chat"); chatView(s, known.turns, known.count, known.status, known.spotted); return; }
   try {
     const cur = await api.session(s);
-    if (ENDED.includes(cur.status)) { at("reveal"); return revealView(s); }
     at("chat");
     chatView(s, cur.turns, cur.turn_count, cur.status, cur.spotted_turn_ids ?? []);
   } catch (e) {
