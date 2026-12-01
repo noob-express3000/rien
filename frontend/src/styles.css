@@ -386,6 +386,11 @@ kbd { font: inherit; font-family: ui-monospace, "DejaVu Sans Mono", monospace; f
    ratio (no JS resize listener), same radius/surface language as the lesson rows below it */
 .lesson-video { aspect-ratio: 16 / 9; margin: .6rem 0 1rem; border-radius: var(--r-sm); overflow: hidden; background: var(--surface); }
 .lesson-video iframe { width: 100%; height: 100%; border: 0; display: block; }
+/* stands in for the iframe until the group is opened (owner, 2026-12-01: a decade-old laptop felt the weight of 5 YouTube
+   players loading at once on every visit to Lessons, before a single one was ever watched) */
+.lesson-video-ph { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; gap: .5rem;
+  background: var(--surface); color: var(--dim); font: inherit; font-size: 1.05rem; text-align: center; padding: 0 1rem; }
+.lesson-video-ph:hover { color: var(--text); background: var(--surface-2); }
 .lessons > .lesson-row { margin: 0 0 .5rem; }
 /* each lesson is a card at rest (same surface/radius as .moves li and .chip.answer), one step lighter on hover */
 .lesson-row { display: flex; align-items: center; gap: .9rem; width: 100%; text-align: left; background: var(--surface); border-radius: var(--r-sm);

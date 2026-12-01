@@ -43,12 +43,27 @@ const GROUP_VIDEOS: Record<string, { id: string; title: string }> = {
   "Social behaviour": { id: "OsFEV35tWsg", title: "The psychology of evil — Philip Zimbardo at TED" },
 };
 /** A native embed, privacy-enhanced domain (youtube-nocookie.com defers its tracking cookie until playback starts,
- *  the smallest version of this data flow that still works as a real player, not a link). */
+ *  the smallest version of this data flow that still works as a real player, not a link). The iframe itself is not
+ *  created until its group is actually opened: all 5 groups start closed, but a closed <details> still holds its
+ *  children in the DOM, so building all 5 players up front loaded 5 copies of YouTube's player bundle on every visit
+ *  to Lessons, whether or not a single one was ever opened (found live, 2026-12-01, on a decade-old laptop: felt like
+ *  general page lag, not a video specifically, because nothing about it is visible until a group is expanded). A
+ *  plain placeholder (the video's own title, as a link-styled prompt) stands in until then; opening builds the real
+ *  iframe once, and it is kept from then on rather than torn down on collapse, since a comeback should not reload it. */
 function videoEmbed(v: { id: string; title: string }): HTMLElement {
-  return el("div", { class: "lesson-video" },
-    el("iframe", { src: `https://www.youtube-nocookie.com/embed/${v.id}`, title: v.title,
+  const box = el("div", { class: "lesson-video" },
+    el("button", { type: "button", class: "lesson-video-ph" }, icon("right"), `Play: ${v.title}`));
+  let built = false;
+  const build = () => {
+    if (built) return;
+    built = true;
+    box.replaceChildren(el("iframe", { src: `https://www.youtube-nocookie.com/embed/${v.id}`, title: v.title,
       allow: "accelerometer; encrypted-media; gyroscope; picture-in-picture", loading: "lazy",
       referrerpolicy: "strict-origin-when-cross-origin" }));
+  };
+  box.querySelector("button")?.addEventListener("click", build);
+  (box as HTMLElement & { build?: () => void }).build = build;
+  return box;
 }
 
 type Place = "lessons" | "quiz";
@@ -125,14 +140,21 @@ function lessons(data: QuizContent): HTMLElement[] {
   const all = topics(data);
   const groups = [...new Set(all.map((t) => t.group))];
   return [
-    ...groups.map((g) => el("details", { class: "lessons", open: openedGroups.has(g),
-      ontoggle: (e: Event) => { if ((e.currentTarget as HTMLDetailsElement).open) openedGroups.add(g); else openedGroups.delete(g); } },
-      el("summary", { class: "grp" }, g),
-      GROUP_VIDEOS[g] ? videoEmbed(GROUP_VIDEOS[g]) : null,
-      ...all.filter((t) => t.group === g).map((t) => el("button", { type: "button", class: "lesson-row", onclick: () => { openLesson = t.id; void studyView("lessons"); } },
-        el("span", { class: "lr-text" }, el("span", { class: "lr-title" }, t.title), el("span", { class: "lr-sum" }, firstSentence(t.summary))),
-        t.evidence !== "strong" ? el("span", { class: `doubt doubt-${t.evidence}` }, t.evidence === "weak" ? "Disputed" : "Mixed") : null,
-        icon("right"))))),
+    ...groups.map((g) => {
+      const video = GROUP_VIDEOS[g] ? videoEmbed(GROUP_VIDEOS[g]) : null;
+      if (openedGroups.has(g)) (video as HTMLElement & { build?: () => void } | null)?.build?.();  // reopening from memory: no toggle event fires, so build now
+      return el("details", { class: "lessons", open: openedGroups.has(g),
+        ontoggle: (e: Event) => {
+          const open = (e.currentTarget as HTMLDetailsElement).open;
+          if (open) { openedGroups.add(g); (video as HTMLElement & { build?: () => void } | null)?.build?.(); } else openedGroups.delete(g);
+        } },
+        el("summary", { class: "grp" }, g),
+        video,
+        ...all.filter((t) => t.group === g).map((t) => el("button", { type: "button", class: "lesson-row", onclick: () => { openLesson = t.id; void studyView("lessons"); } },
+          el("span", { class: "lr-text" }, el("span", { class: "lr-title" }, t.title), el("span", { class: "lr-sum" }, firstSentence(t.summary))),
+          t.evidence !== "strong" ? el("span", { class: `doubt doubt-${t.evidence}` }, t.evidence === "weak" ? "Disputed" : "Mixed") : null,
+          icon("right"))));
+    }),
     askButton("general", "Ask RIEN"),
   ];
 }
