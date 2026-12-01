@@ -6,10 +6,10 @@ const ts = readFileSync(new URL("./study.ts", import.meta.url), "utf8");
 const css = readFileSync(new URL("./styles.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 const rule = (sel: RegExp) => css.split("}").find((r) => sel.test(r));
 
-test("Lessons groups are <details> that start open unless folded this visit", () => {
-  assert.match(ts, /el\("details", \{ class: "lessons", open: !foldedGroups\.has\(g\)/);
+test("Lessons groups are <details> that start closed unless opened this visit (owner, 2026-12-01)", () => {
+  assert.match(ts, /el\("details", \{ class: "lessons", open: openedGroups\.has\(g\)/);
   assert.match(ts, /el\("summary", \{ class: "grp" \}, g\)/);
-  assert.match(ts, /const foldedGroups = new Set<string>\(\)/);
+  assert.match(ts, /const openedGroups = new Set<string>\(\)/);
 });
 
 test("a lesson row is a card at rest, lighter on hover", () => {

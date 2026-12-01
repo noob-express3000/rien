@@ -32,8 +32,9 @@ const firstSentence = (s: string) => (s.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? s).tr
 type Place = "lessons" | "quiz" | "foryou";
 let place: Place = "lessons";
 let openLesson: string | null = null;
-/** Topic groups the reader has folded. In memory only: it survives opening a lesson and coming back, not a reload. All groups start open. */
-const foldedGroups = new Set<string>();
+/** Topic groups the reader has opened. In memory only: it survives opening a lesson and coming back, not a reload. All groups
+ *  start closed (owner, 2026-12-01: "starting lessons with all the tabs closed is a better way of doing things"). */
+const openedGroups = new Set<string>();
 
 /** The running question clock and bar ticker: stopped whenever the stage is rebuilt, so nothing fires once Study is left. */
 let clock: QuestionClock | null = null;
@@ -45,6 +46,21 @@ function stopClock(): void {
 
 /** Evidence, in plain words. Only the doubtful ones are flagged: a lesson that is well supported needs no label. */
 const DOUBT: Record<string, string> = { mixed: "Evidence is mixed", weak: "Disputed: this finding has not held up well" };
+
+/** A 3-2-1 beat before the quiz starts, every time someone navigates to it (owner, 2026-12-01). Cancels cleanly if the
+ *  stage is torn down mid-count (another tab, or leaving Study) so `then` never runs into a disconnected view. */
+async function countdownThen(stage: HTMLElement, then: () => void): Promise<void> {
+  const big = el("div", { class: "quiz-countdown", role: "status", "aria-live": "polite" });
+  stage.replaceChildren(big);
+  for (let n = 3; n >= 1; n--) {
+    if (!stage.isConnected) return;
+    big.textContent = String(n);
+    sound.tick();
+    await new Promise<void>((r) => setTimeout(r, 1000));
+  }
+  if (!stage.isConnected) return;
+  then();
+}
 
 export async function studyView(p: Place = place): Promise<void> {
   at("study");
@@ -62,7 +78,7 @@ export async function studyView(p: Place = place): Promise<void> {
   try {
     const data = await load();
     if (p === "lessons") { const t = openLesson ? topics(data).find((x) => x.id === openLesson) : undefined; stage.replaceChildren(...(t ? lesson(t) : lessons(data))); }
-    else if (p === "quiz") practice(data, stage);
+    else if (p === "quiz") await countdownThen(stage, () => practice(data, stage));
     else forYou(stage);
   } catch (e) { stage.replaceChildren(el("p", { class: "error", role: "alert" }, errorText(e))); }
 }
@@ -86,8 +102,8 @@ function lessons(data: QuizContent): HTMLElement[] {
   const all = topics(data);
   const groups = [...new Set(all.map((t) => t.group))];
   return [
-    ...groups.map((g) => el("details", { class: "lessons", open: !foldedGroups.has(g),
-      ontoggle: (e: Event) => { if ((e.currentTarget as HTMLDetailsElement).open) foldedGroups.delete(g); else foldedGroups.add(g); } },
+    ...groups.map((g) => el("details", { class: "lessons", open: openedGroups.has(g),
+      ontoggle: (e: Event) => { if ((e.currentTarget as HTMLDetailsElement).open) openedGroups.add(g); else openedGroups.delete(g); } },
       el("summary", { class: "grp" }, g),
       ...all.filter((t) => t.group === g).map((t) => el("button", { type: "button", class: "lesson-row", onclick: () => { openLesson = t.id; void studyView("lessons"); } },
         el("span", { class: "lr-text" }, el("span", { class: "lr-title" }, t.title), el("span", { class: "lr-sum" }, firstSentence(t.summary))),
@@ -167,10 +183,14 @@ function practice(data: QuizContent, stage: HTMLElement): void {
   const keys = Object.keys(TACTIC_NAMES).filter((k) => k !== "SAFE_FALLBACK");
   const results: { card_id: string; guess: string | null; fair_guess: boolean | null }[] = [];
   let i = 0;
+  // Quit ends the round right there and shows the score for whatever was actually answered, not "N of the full deck"
+  // (owner, 2026-12-01). The in-flight question's own result is not counted: it was never settled.
+  const quit = el("button", { class: "iconbtn quiz-quit", type: "button", "aria-label": "End the quiz and see your score" }, icon("close"));
+  quit.addEventListener("click", () => { stopClock(); summary(results.length); });
   const next = () => {
     stopClock();
     if (!stage.isConnected) return;
-    if (i >= deck.length) return summary();
+    if (i >= deck.length) return summary(deck.length);
     const card = deck[i++];
     const options = shuffled([card.tactic, ...shuffled(keys.filter((k) => k !== card.tactic)).slice(0, 3)]);
     let guess: string | null = null;
@@ -183,7 +203,8 @@ function practice(data: QuizContent, stage: HTMLElement): void {
     const sw = el("button", { class: "chip an-toggle fair-switch", type: "button", "aria-pressed": "false" }, "Manipulation in play") as HTMLButtonElement;
     sw.addEventListener("click", () => sw.setAttribute("aria-pressed", String(sw.getAttribute("aria-pressed") !== "true")));
     // the timer, the chips, the fair/foul switch and the verdict are one pinned group at the bottom of the scroll area, so a long card never pushes them off-screen
-    stage.replaceChildren(el("blockquote", { class: "card-text" }, card.text), el("div", { class: "quiz-controls" }, timerBar(), row, sw, note));
+    stage.replaceChildren(el("div", { class: "quiz-head" }, quit, el("span", { class: "quiz-progress-n" }, `${i} / ${deck.length}`)),
+      el("blockquote", { class: "card-text" }, card.text), el("div", { class: "quiz-controls" }, timerBar(), row, sw, note));
     clock = startQuestion((picked) => {
       const fairGuess = picked ? sw.getAttribute("aria-pressed") !== "true" : null;
       note.textContent = !picked ? "Time's up" : `${guess === card.tactic ? "Right" : "Wrong"}. ${fairGuess === card.fair ? "Fair or foul: right" : "Fair or foul: wrong"} (${card.fair ? "fair" : "manipulation"})`;
@@ -195,11 +216,11 @@ function practice(data: QuizContent, stage: HTMLElement): void {
       row.querySelectorAll("button").forEach((b, n) => { if (options[n] === card.tactic) b.classList.add("right"); });
     }, next);
   };
-  const summary = () => {
+  const summary = (attempted: number) => {
     const right = results.filter((r, n) => r.guess === deck[n].tactic).length;
     const missed = [...new Set(results.map((r, n) => (r.guess === deck[n].tactic ? null : deck[n].tactic)).filter(Boolean))] as string[];
     void studySession().then((s) => api.quizCards(s, results)).catch(() => undefined);
-    stage.replaceChildren(el("h3", { class: "lesson-h" }, `${right} of ${deck.length}`),
+    stage.replaceChildren(el("h3", { class: "lesson-h" }, `${right} of ${attempted}`),
       ...(missed.length ? [el("section", { class: "part" },
         ...missed.map((k) => el("p", {}, `${sentence(tacticName(k))}: ${withoutTitle(data.tactics[k]?.explanation ?? "", sentence(tacticName(k)))}`)))] : []),
       el("div", { class: "row" },
