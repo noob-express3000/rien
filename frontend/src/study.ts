@@ -42,12 +42,17 @@ const GROUP_VIDEOS: Record<string, { id: string; title: string }> = {
   "Perception, attention and memory": { id: "vJG698U2Mvo", title: "The selective attention test (the original gorilla study), by Daniel Simons" },
   "Social behaviour": { id: "OsFEV35tWsg", title: "The psychology of evil — Philip Zimbardo at TED" },
 };
-// YouTube's embedded player posts its state (playing/paused/ended/etc.) to window via postMessage once asked to
-// ("enablejsapi=1" plus a "listening" handshake), without pulling in YouTube's JS API library -- just the protocol
-// its own iframe already speaks. One shared listener for every embed on the page; each one is matched by its iframe's
-// own contentWindow, since more than one lesson video can exist in the DOM (one per group) even if only one is ever
-// expected to play at a time (owner, 2026-12-02: "we cannot be having bg music and a video playing simultaneously").
-const YT_PLAYING = 1, YT_PAUSED = 2, YT_ENDED = 0, YT_BUFFERING = 3;
+// YouTube's embedded player posts its state over postMessage once it has been asked to ("enablejsapi=1" in the embed
+// URL, plus a "listening" handshake naming an id) -- the embed's own wire protocol, not YouTube's separate (and far
+// heavier) iframe_api.js library, which this app does not load and whose origin (youtube.com, not youtube-nocookie.com)
+// the CSP's script-src does not allow. Checked against the live embed (2026-12-02), not assumed from documentation
+// written for the full library: the raw protocol's event name is "infoDelivery", carrying "info.playerState" (the
+// same numeric codes iframe_api.js exposes as YT.PlayerState), not "onStateChange" with a bare "info" number -- that
+// shape belongs to the wrapped library's own callback, and listening for it here caught nothing, live, silently.
+// One shared listener for every embed on the page; each is matched by its iframe's own contentWindow, since more than
+// one lesson video can exist in the DOM (one per group) even if only one is ever expected to play at a time (owner,
+// 2026-12-02: "we cannot be having bg music and a video playing simultaneously").
+const YT_PLAYING = 1;
 let ytListening = false;
 function ytDuckListener(): void {
   if (ytListening) return;
@@ -56,18 +61,15 @@ function ytDuckListener(): void {
     if (ev.origin !== "https://www.youtube-nocookie.com") return;
     let data: unknown;
     try { data = JSON.parse(ev.data as string); } catch { return; }
-    const info = data as { event?: string; info?: number };
-    if (info.event !== "onStateChange" || typeof info.info !== "number") return;
-    const wasPlaying = Array.from(document.querySelectorAll<HTMLIFrameElement>(".lesson-video iframe"))
-      .some((f) => f.contentWindow === ev.source && f.dataset.ytPlaying === "1");
-    const nowPlaying = info.info === YT_PLAYING;
+    const msg = data as { event?: string; info?: { playerState?: number } };
+    if (msg.event !== "infoDelivery" || typeof msg.info?.playerState !== "number") return;
     const frame = Array.from(document.querySelectorAll<HTMLIFrameElement>(".lesson-video iframe")).find((f) => f.contentWindow === ev.source);
     if (!frame) return;
-    if (nowPlaying && !wasPlaying) { frame.dataset.ytPlaying = "1"; sound.duckForVideo(true); }
-    else if (!nowPlaying && wasPlaying && [YT_PAUSED, YT_ENDED, YT_BUFFERING].includes(info.info)) {
-      if (info.info === YT_BUFFERING) return;  // a brief stall, not a stop: the owner's rule is "not simultaneously", a buffer gap is not silence by choice
-      frame.dataset.ytPlaying = "0"; sound.duckForVideo(false);
-    }
+    const was = frame.dataset.ytPlaying === "1";
+    const now = msg.info.playerState === YT_PLAYING;
+    if (now === was) return;  // buffering, a quality change, a volume ping, etc. -- only a real play<->not-play edge acts
+    frame.dataset.ytPlaying = now ? "1" : "0";
+    sound.duckForVideo(now);
   });
 }
 
@@ -89,10 +91,12 @@ function videoEmbed(v: { id: string; title: string }): HTMLElement {
     if (built) return;
     built = true;
     ytDuckListener();
-    const frame = el("iframe", { src: `https://www.youtube-nocookie.com/embed/${v.id}?enablejsapi=1`, title: v.title,
+    const frame = el("iframe", { id: `lesson-video-${v.id}`, src: `https://www.youtube-nocookie.com/embed/${v.id}?enablejsapi=1`, title: v.title,
       allow: "accelerometer; encrypted-media; gyroscope; picture-in-picture", loading: "lazy",
       referrerpolicy: "strict-origin-when-cross-origin" }) as HTMLIFrameElement;
-    frame.addEventListener("load", () => frame.contentWindow?.postMessage(JSON.stringify({ event: "listening" }), "*"));
+    // "id" is required in the handshake itself (checked live: the player silently drops a "listening" message
+    // without one) -- the embed's own iframe id works, same convention youtube's own helper library uses.
+    frame.addEventListener("load", () => frame.contentWindow?.postMessage(JSON.stringify({ event: "listening", id: frame.id }), "*"));
     box.replaceChildren(frame);
   };
   box.querySelector("button")?.addEventListener("click", build);
