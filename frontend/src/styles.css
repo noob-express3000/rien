@@ -443,13 +443,15 @@ kbd { font: inherit; font-family: ui-monospace, "DejaVu Sans Mono", monospace; f
 .progress { height: .3rem; border-radius: 999px; background: var(--surface); overflow: hidden; margin: .2rem 0 .5rem; }
 .progress i { display: block; height: 100%; background: var(--me); transition: width .25s ease; }
 .ask-q { color: var(--dim); font-size: 1.15rem !important; margin: 1rem 0 .3rem !important; }
-.card-text { font-size: 1.5rem; line-height: 1.4; margin: .2rem 0 .6rem; padding: .4rem 1rem; }
 .answers { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin: .5rem 0 .6rem; }
 .answers .ask-q { grid-column: 1 / -1; margin: .6rem 0 0 !important; }
 /* the quiz's interactive group stays pinned to the bottom of the scrolling area (thumb reach; top would still start below the fold on a long card),
    opaque like .rewind-bar so the card text slides under it; two columns even on a phone to keep the group short */
 .quiz-controls { position: sticky; bottom: 0; z-index: 5; padding: .5rem 0 .3rem; background: var(--bg); box-shadow: 0 -1px 0 var(--line); }
 .quiz-controls .answers { grid-template-columns: 1fr 1fr; }
+/* the live quiz round's question is a standalone prompt, not one side of a conversation like a real chat bubble, so
+   it centres in the study stage instead of sitting flush left like .bubble.ai normally does (owner, 2026-12-02) */
+.quiz-bubble { margin: 0 auto; }
 .chip.answer { border-radius: var(--r-sm); min-height: 3.4rem; padding: .5rem .7rem; font-size: 1.25rem; text-align: center; background: var(--surface); }
 .chip.answer.on { background: var(--me); color: var(--bg); }
 .verdict { margin-top: .8rem; display: grid; gap: .3rem; justify-items: start; }
