@@ -327,4 +327,9 @@ def test_every_response_carries_the_security_headers_and_the_page_may_load_only_
     rules = dict(part.strip().split(" ", 1) for part in APP_CSP.split(";"))
     assert rules["default-src"] == "'none'" and rules["frame-ancestors"] == "'none'" and rules["object-src"] == "'none'"
     assert rules["script-src"] == "'self'" and rules["style-src"] == "'self'", "nothing inline, no eval, no other origin"
-    assert not any("unsafe" in v or "*" in v or "http" in v for v in rules.values())
+    # frame-src is the one deliberate exception (2026-12-01, a real embedded YouTube video on some Study lessons, disclosed in
+    # the EULA): https only, youtube-nocookie.com only, never a wildcard or an unsafe-* keyword, and no OTHER rule may carry
+    # any external origin at all.
+    assert rules["frame-src"] == "https://www.youtube-nocookie.com"
+    other_rules = {k: v for k, v in rules.items() if k != "frame-src"}
+    assert not any("unsafe" in v or "*" in v or "http" in v for v in other_rules.values())

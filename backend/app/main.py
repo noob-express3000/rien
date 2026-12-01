@@ -27,11 +27,16 @@ from .store import InMemoryStore, Store, hash_code
 log = logging.getLogger("rien")
 
 # Security headers on every response (2026-11-18). The page loads only its own script, stylesheet, fonts, sound files and the
-# optional intro video; nothing inline, no eval, no other origin. `data:` is the empty favicon and `blob:` the share-card download. No frames,
-# either way. HSTS is honoured over HTTPS only (the deployed site); local http is unaffected.
+# optional intro video; nothing inline, no eval, no other origin. `data:` is the empty favicon and `blob:` the share-card download.
+# HSTS is honoured over HTTPS only (the deployed site); local http is unaffected.
+# frame-src (2026-12-01): a few Study lessons now embed a real YouTube video (owner: "YouTube can't possibly be collecting that
+# much data... we just do it"), disclosed in THE VIDEOS (consent 2026-12-01.1). youtube-nocookie.com only, not youtube.com: it
+# defers setting a tracking cookie until the video is actually played, the smallest version of this data flow that still works
+# as a native, playable-in-page embed. frame-ancestors stays 'none': this app is never embedded BY another page, only embeds
+# one video player itself.
 APP_CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; "
-           "connect-src 'self'; media-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; "
-           "frame-ancestors 'none'; object-src 'none'")
+           "connect-src 'self'; media-src 'self'; manifest-src 'self'; frame-src https://www.youtube-nocookie.com; "
+           "base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'")
 API_CSP = "default-src 'none'; frame-ancestors 'none'"
 SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
