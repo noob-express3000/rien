@@ -48,7 +48,7 @@ export interface LibraryTopic {
 }
 export interface QuizContent {
   cards: { id: string; tactic: string; text: string; fair: boolean; why: string }[];
-  tactics: Record<string, { explanation: string; move: string; avoid: string; signals: string;
+  tactics: Record<string, { explanation: string; example: string; move: string; avoid: string; signals: string;
     sources: { title: string; source: string; summary: string }[] }>;
   library?: LibraryTopic[];
 }

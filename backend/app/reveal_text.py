@@ -20,6 +20,27 @@ TACTIC_EXPLANATIONS: dict[str, str] = {
     "SAFE_FALLBACK": "Safe fallback: a neutral reply used when a safety rule applied or a model step failed. No persuasion.",
 }
 
+# "In everyday life" for a tactic's Study lesson (owner, 2026-12-01: write frontend-facing content for the lesson pages,
+# even static; the move/avoid text already shown there (quiz.py's load()) was written as instructions to the writer
+# model, never as a reader-facing example). One plain, concrete sentence per tactic, same register as library.json's
+# own "example" field. SAFE_FALLBACK has none: it names an absence of persuasion, not a technique to recognise.
+TACTIC_EXAMPLES: dict[str, str] = {
+    "ANCHOR": "A salesperson mentions the original price before the discounted one, so the discount looks bigger than it is.",
+    "GAIN_LOSS_FRAME": "'Save 20 pounds a month' and 'stop wasting 20 pounds a month' describe the same choice, but the second pushes harder.",
+    "TRUE_AUTHORITY": "A claim lands harder once it is attributed to a named study or a named expert, even if the person repeating it never checked the source.",
+    "SOCIAL_PROOF": "'Most people in your position already agree with this' makes agreeing feel like joining the majority rather than being persuaded.",
+    "COMMITMENT": "Agreeing to a small, easy first step makes it harder to refuse a bigger, related step later, because refusing would mean contradicting yourself.",
+    "RECIPROCITY": "A free sample or a small favour offered first creates a quiet sense that you owe something back.",
+    "SCARCITY": "'Only a few spots left' or 'offer ends tonight' makes a decision feel urgent, whether or not the limit is real.",
+    "NARRATIVE": "A specific story about one person is often more persuasive than a statistic about thousands, even when the statistic is the stronger evidence.",
+    "SOCRATIC": "Being asked a series of leading questions can walk you to a conclusion that feels like your own, because you supplied each answer yourself.",
+    "RAPPORT": "A friendly, warm opening before any ask makes the ask itself easier to agree to, independent of how good the ask actually is.",
+    "PERSISTENCE": "The same request, reworded and asked again after a 'no', wears down a mild refusal faster than silence would.",
+    "DISARMING_HUMOR": "A joke right before a serious ask can make the ask feel lighter than it actually is, so it gets less scrutiny.",
+    "INSTRUMENTAL_VALIDATION": "'I get why you feel that way' said just before a counterpoint makes the counterpoint easier to hear, because you were agreed with first.",
+    "HEDGING": "'No pressure, but...' or 'it's your call' can make an ask feel optional while still pushing for a specific answer.",
+}
+
 LIMITATIONS = [
     "The AI makes guesses about how you wrote in THIS conversation only. They are not facts about you and not personality traits.",
     "Confidence numbers are rough estimates by a model or a rule, not measured probabilities.",

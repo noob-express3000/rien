@@ -110,11 +110,13 @@ function topics(data: QuizContent): LibraryTopic[] {
   // "exploited" and "spot" used to stay blank for every tactic lesson: the explanation told you what the tactic IS, but
   // never how it is actually used on you or how to catch it, even though psychology.json carries exactly that (move,
   // avoid) for the matching tactic, already loaded for the writer's own playbook (owner, 2026-11-25: "too scarce").
-  // `signals` (also on that record) is a bare keyword blob for the playbook's own word-overlap search, not prose fit to
-  // show a participant, so it stays backend-only.
+  // "example" ("in everyday life") used to be blank too, for the same reason: reveal_text.py's TACTIC_EXAMPLES is new,
+  // reader-facing prose (owner, 2026-12-01), written specifically for this page -- it is not instructions to a model,
+  // unlike move/avoid, which still are. `signals` (also on the backend record) is a bare keyword blob for the
+  // playbook's own word-overlap search, not prose fit to show a participant, so it stays backend-only.
   const tactics: LibraryTopic[] = Object.entries(data.tactics).map(([k, t]) => ({
     id: k, group: "Persuasion tactics", title: sentence(tacticName(k)), summary: withoutTitle(t.explanation, sentence(tacticName(k))),
-    example: "", exploited: t.move, spot: t.avoid,
+    example: t.example, exploited: t.move, spot: t.avoid,
     evidence: "strong", sources: t.sources.map((s) => ({ title: s.title, source: s.source })) }));
   return [...tactics, ...(data.library ?? [])];
 }
