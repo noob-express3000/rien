@@ -1,7 +1,9 @@
-// STUDY (owner, 2026-11-18; redesigned 2026-11-20 and 2026-11-26). It opens after a reveal. No page header: the three places
-// (Lessons, Quiz, For You) sit in the top bar. Lessons: a plain list of topics, each with its own page; the tutor in the corner
-// is the deeper-explanation mechanism. Quiz: name the tactic and flip the switch if it was manipulation, 10 seconds a question, on a pick it moves on. For You: a short
-// lesson RIEN writes (tutor model, persuasion off, nothing from the chat). Text only, never innerHTML.
+// STUDY (owner, 2026-11-18; redesigned 2026-11-20, 2026-11-26 and 2026-12-01). It opens after a reveal. No page header: the
+// two places (Lessons, Quiz) sit in the top bar. Lessons: a plain list of topics, each with its own page; the tutor in the
+// corner is the deeper-explanation mechanism. Quiz: name the tactic and flip the switch if it was manipulation, 10 seconds a
+// question, on a pick it moves on. "For You" (a short lesson RIEN wrote live, tutor model, persuasion off) is gone: the
+// owner's call was that a lesson page is a better place for that kind of short, specific tip than a separate tab that wrote
+// a fresh one each time -- see knowledge/library.json for where that content now lives. Text only, never innerHTML.
 import { api, studySession, type LibraryTopic, type QuizContent } from "./api";
 import { el } from "./dom";
 import { cornerTrigger } from "./corner";
@@ -29,7 +31,7 @@ const withoutTitle = (s: string, title: string) => {
 };
 const firstSentence = (s: string) => (s.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? s).trim();
 
-type Place = "lessons" | "quiz" | "foryou";
+type Place = "lessons" | "quiz";
 let place: Place = "lessons";
 let openLesson: string | null = null;
 /** Topic groups the reader has opened. In memory only: it survives opening a lesson and coming back, not a reload. All groups
@@ -70,7 +72,7 @@ export async function studyView(p: Place = place): Promise<void> {
   place = p;
   const stage = el("div", { class: "study-stage" }, el("p", { class: "status" }, "Loading…"));
   const nav = el("div", { class: "seg", role: "tablist", "aria-label": "Study" },
-    ...([["lessons", "Lessons"], ["quiz", "Quiz"], ["foryou", "For You"]] as [Place, string][]).map(([k, label]) =>
+    ...([["lessons", "Lessons"], ["quiz", "Quiz"]] as [Place, string][]).map(([k, label]) =>
       el("button", { type: "button", role: "tab", class: "seg-b", "aria-selected": String(k === p),
         onclick: () => { openLesson = null; void studyView(k); } }, label)));
   const body = shellWith({ left: nav }, el("div", { class: "study-col" }, stage));
@@ -78,8 +80,7 @@ export async function studyView(p: Place = place): Promise<void> {
   try {
     const data = await load();
     if (p === "lessons") { const t = openLesson ? topics(data).find((x) => x.id === openLesson) : undefined; stage.replaceChildren(...(t ? lesson(t) : lessons(data))); }
-    else if (p === "quiz") await countdownThen(stage, () => practice(data, stage));
-    else forYou(stage);
+    else await countdownThen(stage, () => practice(data, stage));
   } catch (e) { stage.replaceChildren(el("p", { class: "error", role: "alert" }, errorText(e))); }
 }
 
@@ -259,19 +260,3 @@ async function liveRound(stage: HTMLElement): Promise<void> {
   clock = startQuestion((picked) => { freezeBar(stage); if (!picked) { timedOut = true; lock(row); out.append(el("p", {}, "Time's up")); } }, again, { feedbackMs: 2500 });
 }
 
-// ------------------------------------------------------------------ for you
-
-/** RIEN writes a short lesson for this person. The server picks it (a tactic missed in the quiz, else any topic); nothing is
- *  sent from here and nothing from any chat is read. */
-function forYou(stage: HTMLElement): void {
-  const write = async () => {
-    stage.replaceChildren(el("p", { class: "status" }, "…"));
-    try {
-      const r = await api.lesson(await studySession());
-      stage.replaceChildren(el("div", { class: "bubble ai" }, el("div", { class: "msg" }, ...richNodes(r.text))), el("div", { class: "row" }, again));
-    } catch (e) { stage.replaceChildren(el("p", { class: "error", role: "alert" }, errorText(e)), el("div", { class: "row" }, again)); }
-  };
-  const again: HTMLElement = el("button", { class: "primary", type: "button", onclick: () => void write() }, "Another");
-  const first = el("button", { class: "primary", type: "button", onclick: () => void write() }, "Write one for me");
-  stage.replaceChildren(el("div", { class: "row" }, first));
-}
