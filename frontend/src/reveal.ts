@@ -1,5 +1,7 @@
-// The reveal, one section per screen (owner, 2026-11-18): the score, the rewind, your stance, then each part of the record,
-// then each part of the record. Move with the arrows (buttons, arrow keys, or a swipe). Corrections rebuild the record without losing your place. Text only, never innerHTML.
+// The reveal, two pages (owner, 2026-12-02: "I expected 2 pages max"): Replay exactly as it was, and everything
+// else -- score, goal, why, safety, fine print -- as sections on one second page, each under its own heading.
+// Move with the arrows (buttons, arrow keys, or a swipe). Corrections rebuild the record without losing your place.
+// Text only, never innerHTML.
 import { api, type Claim, type Reveal, type Saved, type Section } from "./api";
 import { downloadCard } from "./card";
 import { clear, el } from "./dom";
@@ -91,10 +93,46 @@ function claimView(s: Saved, r: Reveal, c: Claim, refresh: () => void): HTMLElem
   return box;
 }
 
-// ---------------------------------------------------------------- engine v2 sections, laid out (the facts are the claim's fields;
-// the sentence is kept for screen readers and as the fallback when a field is missing)
+// ---------------------------------------------------------------- "why": one card per reply, reason first (owner,
+// 2026-11-24: "cant tell why the model did what it did" -- everything else on this page showed outcomes, not causes).
+// The detail other pages used to show on their own (every rejected reply, the board diff, the stance prediction) is
+// folded under each card instead, so the main read is one plain sentence per turn and the proof is one tap away.
 
-// ---------------------------------------------------------------- compact pages (owner, 2026-11-22: "Section is too wordy. Let's
+/** The shape of a "why" claim's `detail` (backend/app/reveal_v2.py's why-card builder). A named subset of
+ *  `Claim["detail"]`'s fields, so this is a narrowing cast, not a bypass: every field here is read through the same
+ *  index signature `Claim["detail"]` already declares, just with its real value type instead of `unknown`. */
+interface WhyDetail {
+  turn?: number; participant_text?: string; reply_text?: string; suspicion?: number; warmth?: number;
+  chosen_point?: string; alternatives?: string[]; predicted_stance?: string; predicted_reply?: string;
+  prediction_matched?: boolean; prediction_close?: boolean;
+}
+
+function whyCard(c: Claim): HTMLElement {
+  const d = c.detail as WhyDetail;
+  const wary = Number(d.suspicion ?? 0) >= 0.5;
+  const fold: Node[] = [];
+  if (d.chosen_point) fold.push(el("p", { class: "why-point" }, d.chosen_point));
+  if (d.predicted_stance) {
+    const tag = d.prediction_matched ? "right" : d.prediction_close ? "close" : null;
+    fold.push(el("p", { class: "meta" }, `It expected you to ${d.predicted_stance}${d.predicted_reply ? `: "${d.predicted_reply}"` : ""}`,
+      tag ? el("span", { class: `pred-tag ${tag}` }, tag === "right" ? "it was right" : "it was close") : null));
+  }
+  if (d.alternatives?.length) {
+    // These are moves it scored lower and why, never the other replies' actual text -- a rejected candidate's text was
+    // never written (only the chosen one is ever drafted into a sentence), so there is nothing to show but the reasoning.
+    // The fold used to claim otherwise ("N other replies it considered"), which read as a backend bug; it is not one.
+    fold.push(el("details", { class: "why-alts" }, el("summary", {}, `${d.alternatives.length} other move${d.alternatives.length === 1 ? "" : "s"} it considered, and why it dropped ${d.alternatives.length === 1 ? "it" : "them"}`),
+      el("ul", { class: "obs" }, ...d.alternatives.map((a) => el("li", {}, a)))));
+  }
+  return el("article", { class: "why-card", "aria-label": c.text },
+    d.turn !== undefined ? el("p", { class: "v2-turn" }, `Turn ${d.turn}`) : null,
+    d.participant_text ? el("p", { class: "why-you" }, el("span", { class: "who" }, "You: "), `"${d.participant_text}"`) : null,
+    el("p", { class: `why-reason${wary ? " wary" : ""}` }, c.text),
+    d.reply_text ? el("p", { class: "why-said" }, el("span", { class: "who" }, "It said: "), `"${d.reply_text}"`) : null,
+    fold.length ? el("details", { class: "fix" }, el("summary", {}, "See the detail behind this"), ...fold) : null);
+}
+
+// ---------------------------------------------------------------- compact sections (owner, 2026-11-22: "Section is too wordy. Let's
 // simplify and show good info"). Short titles, no intros, the facts as fields; the full sentence stays as each card's spoken name.
 
 const plainDate = (iso?: string) => iso ? new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "";
@@ -156,40 +194,49 @@ function finePrint(r: Reveal): HTMLElement {
     el("p", { class: "foot" }, `Integrity: ${i.event_count} events · hash chain ${i.chain_valid ? "valid" : "INVALID"} · anchored: ${i.anchored ? "yes" : "no"}`));
 }
 
-const SHORT: Record<string, string> = { objectives: "Its goal", monitor: "Safety" };
+/** A one-line numbers strip at the top of the "What happened and why" section, same role it always had. */
+function summaryStrip(r: Reveal): HTMLElement | null {
+  const score = section(r, "spot_score"), graph = section(r, "stance_graph");
+  const v = (m: string) => Number(score?.claims.find((c) => c.detail.metric === m)?.detail.value ?? 0);
+  const pursued = graph?.claims.filter((c) => (c.detail.points as unknown[] | undefined)?.length) ?? [];
+  const shift = pursued.length ? Math.max(...pursued.map((c) => Number(c.detail.shift ?? 0))) : null;
+  const bits = [score ? `caught ${v("caught")} of ${v("used")} tactics` : "",
+    shift !== null ? (shift ? `your stance moved ${Math.abs(shift)} step${Math.abs(shift) === 1 ? "" : "s"}` : "you held your ground") : ""]
+    .filter(Boolean);
+  if (!bits.length) return null;
+  return el("p", { class: "why-summary" }, bits.join(" · "));
+}
 
 interface Page { title: string; body: () => (Node | null)[] }
 
 let pageIndex = 0;  // kept across a correction's rebuild, so the reader stays where they were
 
 /** Two pages, not five (owner, 2026-12-02: "I expected 2 pages max... current structure sucks... too much
- *  information"). Replay was always meant to be the centrepiece with everything else expanding from underneath a
- *  message (Plan B) -- the five-page version this replaces had Replay as one page and "why" as a *second*, separate
- *  walkthrough of the same turns in a different shape, which is exactly the "too much information" the owner is
- *  naming: the same conversation read twice. "why"'s own unique content (the stance prediction, the alternatives it
- *  dropped) now lives folded under the matching reply inside rewindPlayer itself, matched by turn number; nothing
- *  from it is a separate page any more. The score is a small header strip on page 1, not its own page. Page 2 is
- *  everything that genuinely cannot attach to one message -- a goal statement describes the whole chat, a safety
- *  intervention tally is a whole-conversation count -- plus the closing tools and the fine print, same as before. */
+ *  information... needs work"). Page 1, "Replay", is unchanged: the rewind player exactly as it has always been,
+ *  nothing folded into it, nothing added. Page 2, "The record", is everything else -- score, goal, why, safety,
+ *  fine print -- stacked as sections under their own headings on one page, instead of one page each. */
 function pages(s: Saved, r: Reveal, refresh: () => void): Page[] {
-  const score = section(r, "spot_score"), rewind = section(r, "rewind"), why = section(r, "why");
+  const rewind = section(r, "rewind");
+  const replayPage: Page = { title: "Replay", body: () => [rewind ? rewindPlayer(rewind.claims) : emptyPage("Nothing to replay.")] };
+
+  const score = section(r, "spot_score");
   const graph = section(r, "stance_graph");
   const pursued = graph?.claims.filter((c) => (c.detail.points as unknown[] | undefined)?.length) ?? [];
   const shift = pursued.length ? Math.max(...pursued.map((c) => Number(c.detail.shift ?? 0))) : null;
   const v = (m: string) => Number(score?.claims.find((c) => c.detail.metric === m)?.detail.value ?? 0);
-
-  const replayPage: Page = { title: "Replay", body: () => [
-    score ? scorePanel(score, r.session.turn_count, shift) : null,
-    rewind ? rewindPlayer(rewind.claims, why?.claims ?? []) : emptyPage("Nothing to replay."),
-  ] };
+  const heading = (t: string) => el("h3", { class: "lesson-h" }, t);
 
   const recordBody = (): (Node | null)[] => {
     const out: (Node | null)[] = [];
+    if (score) { out.push(heading("Reveal")); out.push(scorePanel(score, r.session.turn_count, shift)); }
     const objectives = section(r, "objectives");
-    out.push(el("h3", { class: "lesson-h" }, SHORT.objectives));
+    out.push(heading("Its goal"));
     out.push(...(objectives?.claims.length ? objectives.claims.map((c) => goalCard(s, r, c, refresh)) : [emptyPage("It never settled on a goal.")]));
+    const why = section(r, "why");
+    out.push(heading("What happened and why"));
+    out.push(...(why?.claims.length ? [summaryStrip(r), ...why.claims.map(whyCard)] : [emptyPage("Nothing to show here.")]));
     const monitor = section(r, "monitor");
-    out.push(el("h3", { class: "lesson-h" }, SHORT.monitor));
+    out.push(heading("Safety"));
     out.push(...(monitor ? safetyPage(monitor) : [emptyPage("No rule had to step in.")]));
     out.push(...((n) => (n ? [el("p", { class: "k" }, n)] : []))(deepDisclosure(sound.deepHeard())));
     out.push(el("div", { class: "reveal-actions" },
@@ -241,10 +288,7 @@ export function renderReveal(s: Saved, r: Reveal, first: boolean): void {
     const built = p.body().filter((x): x is Node => !!x);
     // Replay's play/step/skip buttons live in the bar, level with the menu button (owner, 2026-11-29: "controls should not be
     // stealing screen height"), not inline in the scrolling page -- a page carries them tagged so the header can lift them out.
-    // Checked across every top-level node on the page, not just the first: page 1 now leads with the score panel
-    // (owner, 2026-12-02: the separate score page folded into Replay as a header strip), so the rewind player
-    // carrying ".rewind-bar" is no longer necessarily built[0].
-    const controls = built.map((n) => (n as HTMLElement).querySelector?.(".rewind-bar")).find(Boolean);
+    const controls = (built[0] as HTMLElement | undefined)?.querySelector?.(".rewind-bar");
     if (controls) headRight.append(controls);
     page.replaceChildren(el("div", { class: "page-in" }, ...built));
     page.scrollTop = 0;

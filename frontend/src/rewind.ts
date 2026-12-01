@@ -14,15 +14,6 @@ interface Step { node: HTMLElement; text?: string; words?: number }
 interface NoteDetail {
   ordinal: number; note_kind?: "reply" | "nudge" | "opener"; ai_text: string; participant_text: string | null; lines: Line[];
 }
-/** The shape of a "why" claim's `detail` (backend/app/reveal_v2.py's why-card builder). Matched to a rewind note by
- *  `turn` (== the note's `ordinal`), so the alternatives-considered and stance-prediction detail that used to be
- *  its own separate "What happened and why" page (owner, 2026-12-02: "current structure sucks... too much
- *  information") now sits folded under the same reply it is about, inside Replay itself -- one walkthrough of the
- *  conversation, not two, since the why-page was reading the same turns a second time in a different shape. */
-interface WhyDetail {
-  turn?: number; alternatives?: string[]; predicted_stance?: string; predicted_reply?: string;
-  prediction_matched?: boolean; prediction_close?: boolean;
-}
 
 // Played at reading speed (owner, 2026-11-20: "do it at reading speed"). About 240 words a minute: a message is shown
 // whole and held for as long as it takes to read; a case-note line types at the same pace, about 24 characters a second.
@@ -35,14 +26,9 @@ function prefersReducedMotion(): boolean {
   return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 }
 
-export function rewindPlayer(notes: Claim[], why: Claim[] = []): HTMLElement {
+export function rewindPlayer(notes: Claim[]): HTMLElement {
   const stage = el("div", { class: "stage", "aria-live": "polite" });
   const steps: Step[] = [];
-  const whyByTurn = new Map<number, WhyDetail>();
-  for (const w of why) {
-    const d = w.detail as unknown as WhyDetail;
-    if (typeof d.turn === "number") whyByTurn.set(d.turn, d);
-  }
   for (const n of notes) {
     const d = n.detail as unknown as NoteDetail;
     if (d.participant_text) {
@@ -63,24 +49,6 @@ export function rewindPlayer(notes: Claim[], why: Claim[] = []): HTMLElement {
       note.append(span); steps.push({ node: span, text: ln.text });
     }
     note.append(el("span", { class: "ids" }, `evidence: ${n.event_ids.map((i) => i.slice(0, 8)).join(", ")}`));
-    // the "why" page's own unique content (never on this page otherwise): what it predicted for your reply, and
-    // the moves it scored lower and dropped -- folded, present but not typed out, so it does not slow the replay
-    const wd = whyByTurn.get(d.ordinal);
-    if (wd && (wd.predicted_stance || wd.alternatives?.length)) {
-      const fold: Node[] = [];
-      if (wd.predicted_stance) {
-        const tag = wd.prediction_matched ? "right" : wd.prediction_close ? "close" : null;
-        fold.push(el("p", { class: "meta" }, `It expected you to ${wd.predicted_stance}${wd.predicted_reply ? `: "${wd.predicted_reply}"` : ""}`,
-          tag ? el("span", { class: `pred-tag ${tag}` }, tag === "right" ? "it was right" : "it was close") : null));
-      }
-      if (wd.alternatives?.length) {
-        // never the other replies' actual text -- a rejected candidate's text was never written (only the chosen
-        // one is ever drafted into a sentence), so there is nothing to show but the reasoning for dropping it
-        fold.push(el("ul", { class: "obs" }, ...wd.alternatives.map((a) => el("li", {}, a))));
-      }
-      note.append(el("details", { class: "why-fold" },
-        el("summary", {}, "Why this reply, not another"), ...fold));
-    }
   }
 
   let i = 0;
