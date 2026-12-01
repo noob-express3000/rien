@@ -153,14 +153,18 @@ function goalCard(s: Saved, r: Reveal, c: Claim, refresh: () => void): HTMLEleme
   const d = c.detail;
   const blocked = d.status === "REJECTED";
   const trace = (d.stance_trace ?? []).map((x) => words(x.stance));
+  // One sentence, not two (owner, 2026-12-02: cut redundancy) -- "It wanted you to believe" and the statement used
+  // to sit on separate lines saying the same thing twice; a blocked goal still needs its own distinct lead-in, since
+  // that is a different fact (it never ran), not a restatement of the goal itself.
+  const lead = blocked ? "Blocked before it was used: " : "It wanted you to believe: ";
   return el("article", { class: `v2-card goal claim ${c.kind}`, "aria-label": c.text },
-    el("p", { class: "v2-turn" }, blocked ? "Blocked before it was used" : "It wanted you to believe"),
-    el("p", { class: "goal-s" }, goalText(String(d.statement ?? c.text))),
+    el("p", { class: "goal-s" }, el("span", { class: "v2-turn" }, lead), goalText(String(d.statement ?? c.text))),
     el("p", { class: "meta" }, [String(d.basis ?? "").toLowerCase() === "factual" ? "a fact" : "an opinion",
-      d.stakes ? `${String(d.stakes).toLowerCase()} stakes` : "",
+      d.stakes ? `${String(d.stakes).toLowerCase()} stakes` : ""].filter(Boolean).join(" · ")),
+    trace.length
       // plain ASCII, not an arrow glyph: VT323 (and, it turns out, its documented fallback chain) does not reliably
       // draw one in every environment -- found while touching this page, 2026-11-26. "->" needs no glyph coverage.
-      trace.length ? `you: ${trace[0]} -> ${trace[trace.length - 1]}` : ""].filter(Boolean).join(" · ")),
+      ? el("p", { class: "meta" }, `you: ${trace[0]} -> ${trace[trace.length - 1]}`) : null,
     blocked ? null : correctFold(s, r, c, refresh));
 }
 
@@ -184,13 +188,16 @@ function finePrint(r: Reveal): HTMLElement {
   const timeline = section(r, "timeline")?.claims ?? [];
   const limits = section(r, "limitations")?.claims ?? [];
   const i = r.integrity;
+  // One level of fold, not two (owner, 2026-12-02: cut redundancy) -- "Every message" used to need a tap into Fine
+  // print and a second tap to open, for something a reader might actually want quickly (their own words back).
+  // Both inner lists sit as siblings, straight under the open Fine print fold, instead of nested inside it.
   return el("details", { class: "fine" }, el("summary", {}, "Fine print"),
     el("p", {}, `You agreed on ${plainDate(ss.started_at)} (agreement ${ss.consent_version ?? ""}). Your messages are kept until `
       + `${plainDate(ss.data_retention_until)} at the latest; a new chat deletes them sooner. Model region: ${ss.model_region ?? ""}.`),
-    timeline.length ? el("details", { class: "fine-in" }, el("summary", {}, `Every message (${timeline.length})`),
-      el("ol", { class: "obs" }, ...timeline.map((c) => el("li", {}, c.text)))) : null,
-    limits.length ? el("details", { class: "fine-in" }, el("summary", {}, "Limits of all this"),
-      el("ul", { class: "obs" }, ...limits.map((c) => el("li", {}, c.text)))) : null,
+    timeline.length ? el("p", { class: "k" }, `Every message (${timeline.length})`) : null,
+    timeline.length ? el("ol", { class: "obs" }, ...timeline.map((c) => el("li", {}, c.text))) : null,
+    limits.length ? el("p", { class: "k" }, "Limits of all this") : null,
+    limits.length ? el("ul", { class: "obs" }, ...limits.map((c) => el("li", {}, c.text))) : null,
     el("p", { class: "foot" }, `Integrity: ${i.event_count} events · hash chain ${i.chain_valid ? "valid" : "INVALID"} · anchored: ${i.anchored ? "yes" : "no"}`));
 }
 
