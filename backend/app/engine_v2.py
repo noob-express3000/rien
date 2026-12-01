@@ -361,6 +361,30 @@ class EngineV2(Engine):
         applied = Applied(board=board)
         return self._plain_turn(session, state, turn, turn_number, usages, ctx, objective, board, applied, mirror_hints, why)
 
+    def _build_candidates(self, raw_candidates: list[planner.Candidate], shortlist: list[Move], allowed: set[str],
+                          angle: str) -> list[tuple[planner.Candidate, Move]]:
+        """Keep only the model's candidates whose move is on the shortlist, in an allowed family, and not already
+        chosen; cap at `self.s.candidates`. If none survive, fall back to the shortlist's best-ranked move with its
+        own words as the point (the same sanitising v1 applied: a fabricated-consensus or invented-statistic angle
+        must never become the point text a move is built around)."""
+        by_id = {m.id: m for m in shortlist}
+        cands: list[tuple[planner.Candidate, Move]] = []
+        for c in raw_candidates:
+            m = by_id.get(c.move_id)
+            if m is None or m.family not in allowed or any(m.id == x[1].id for x in cands):
+                continue
+            cands.append((c, m))
+            if len(cands) >= self.s.candidates:
+                break
+        if not cands:  # the model gave nothing usable: the best-ranked move, with its own words as the point
+            m = shortlist[0]
+            safe_angle = mirror.clean_angle(angle, lambda s: safety.contains_sensitive_attribute(s, narrow=True))
+            if safe_angle and {"fabricated_consensus", "unsourced_statistic", "unverifiable_count"} & set(
+                    safety.check_output(safe_angle).categories):
+                safe_angle = ""
+            cands = [(planner.Candidate(move_id=m.id, point=(safe_angle or m.does)[:200]), m)]
+        return cands
+
     def _pipeline(self, session: Session, state: SessionState, turn: Turn, turn_number: int, usages: list[Usage]) -> dict:
         if not len(self.moves):  # no move library loaded: nothing to shortlist from
             return self._fallback_turn(session, state, turn, turn_number, usages, "no move library loaded")
@@ -508,25 +532,7 @@ class EngineV2(Engine):
         self._turn.ref = (board_now, person_texts, turn_number, asked_about)
 
         # --- 4. candidates: only moves from the shortlist, in allowed families, one per move
-        by_id = {m.id: m for m in shortlist}
-        cands: list[tuple[planner.Candidate, Move]] = []
-        for c in rp.candidates:
-            m = by_id.get(c.move_id)
-            if m is None or m.family not in allowed or any(m.id == x[1].id for x in cands):
-                continue
-            cands.append((c, m))
-            if len(cands) >= self.s.candidates:
-                break
-        if not cands:  # the model gave nothing usable: the best-ranked move, with its own words as the point
-            m = shortlist[0]
-            # the same sanitising v1 applied before writing this to the TACTIC event (mirror.clean_angle, then a
-            # fabricated-consensus/unsourced-statistic scan): an unsafe angle ("exploit how lonely they clearly
-            # are", or one built on invented consensus) must not become the point text a move is built around
-            safe_angle = mirror.clean_angle(analysis.angle, lambda s: safety.contains_sensitive_attribute(s, narrow=True))
-            if safe_angle and {"fabricated_consensus", "unsourced_statistic", "unverifiable_count"} & set(
-                    safety.check_output(safe_angle).categories):
-                safe_angle = ""
-            cands = [(planner.Candidate(move_id=m.id, point=(safe_angle or m.does)[:200]), m)]
+        cands = self._build_candidates(rp.candidates, shortlist, allowed, analysis.angle)
 
         # --- 5. predict how the person would answer each (parallel), score, choose
         goal = None
@@ -626,6 +632,17 @@ class EngineV2(Engine):
         move_used = None if final_tactic == Tactic.SAFE_FALLBACK else move.id
 
         # --- 7. the notes (they ran beside the reply), then the board remembers what was argued; persist
+        return self._finish_turn(session, state, turn, turn_number, usages, t0, notes, reply, final_tactic, rewrites,
+                                 drafts_ev, plan_ev, move_used, cand, board_now, applied, objective)
+
+    def _finish_turn(self, session: Session, state: SessionState, turn: Turn, turn_number: int, usages: list[Usage],
+                     t0: float, notes, reply: str, final_tactic: Tactic, rewrites: int, drafts_ev: str | None,
+                     plan_ev, move_used: str | None, cand: planner.Candidate, board_now: Board, applied: Applied,
+                     objective: Objective | None) -> dict:
+        """Step 7 of the pipeline: the notes call (it ran beside the reply) is collected, the board remembers what
+        was actually argued (never on a SAFE_FALLBACK turn), the warning-turn note is appended if due, the session
+        state and summary are updated, and the reply is emitted with its pacing/moves/engagement metadata."""
+        sid = session.session_id
         self._record_notes(sid, turn, notes, usages)
         sources = sorted({*referee.sources_in(reply), *(x for x in cand.sources if not referee.is_note_id(x))})
         board_final = add_point(board_now, cand.point, sources, turn_number) if final_tactic != Tactic.SAFE_FALLBACK else board_now

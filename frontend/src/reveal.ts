@@ -163,6 +163,9 @@ const V2_VIEWS: Record<string, (c: Claim) => HTMLElement> = { considered: consid
 // The detail other pages used to show on their own (every rejected reply, the board diff, the stance prediction) is
 // folded under each card instead, so the main read is one plain sentence per turn and the proof is one tap away.
 
+/** The shape of a "why" claim's `detail` (backend/app/reveal_v2.py's why-card builder). A named subset of
+ *  `Claim["detail"]`'s fields, so this is a narrowing cast, not a bypass: every field here is read through the same
+ *  index signature `Claim["detail"]` already declares, just with its real value type instead of `unknown`. */
 interface WhyDetail {
   turn?: number; participant_text?: string; reply_text?: string; suspicion?: number; warmth?: number;
   chosen_point?: string; alternatives?: string[]; predicted_stance?: string; predicted_reply?: string;
@@ -170,7 +173,7 @@ interface WhyDetail {
 }
 
 function whyCard(c: Claim): HTMLElement {
-  const d = c.detail as unknown as WhyDetail;
+  const d = c.detail as WhyDetail;
   const wary = Number(d.suspicion ?? 0) >= 0.5;
   const fold: Node[] = [];
   if (d.chosen_point) fold.push(el("p", { class: "why-point" }, d.chosen_point));
