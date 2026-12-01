@@ -33,6 +33,7 @@ let bedWant: Bed | null = null;
 let preloaded = false;
 let deepWanted = false;   // the chat has reached the turn where the bed should deepen
 let deepHeard = false;    // the deep bed really started (audibly) in this chat
+let videoDuckCount = 0;   // >0 while a lesson video is playing: the bed stays silent under it (see duckForVideo)
 
 function canOgg(): boolean {
   try { return new Audio().canPlayType('audio/ogg; codecs="opus"') !== ""; } catch { return false; }
@@ -71,7 +72,9 @@ function startBed(name: Bed, buf: AudioBuffer, secs: number): void {
   const old = bedNow;
   const gain = c.createGain();
   const t = c.currentTime;
-  const level = name === "analyse" ? BED_LEVEL_MUSIC : BED_LEVEL;
+  // if a video is already playing (a bed starting under an open lesson, e.g. "Ask RIEN" from inside Study), come up
+  // silent and stay there -- duckForVideo has nothing to ramp down from otherwise, since this bed did not exist yet
+  const level = videoDuckCount > 0 ? 0 : (name === "analyse" ? BED_LEVEL_MUSIC : BED_LEVEL);
   gain.gain.setValueAtTime(0, t);
   gain.gain.linearRampToValueAtTime(level, t + secs);
   const src = c.createBufferSource();
@@ -197,8 +200,22 @@ export const sound = {
   },
 
   /** Crossfades to a bed (or to none), over `secs`. A bed that is not loaded yet starts when it is; if it never loads, the chat gets
-   *  its synthesised drone and the others stay silent. */
+   *  its synthesised drone and the others stay silent. Every view calls this on entry (frame.ts's goChat/goReveal/goStudy/
+   *  goAnalyse each set their own bed), so it doubles as the one place that is guaranteed to run on every navigation --
+   *  a safety net for duckForVideo: if a lesson video was mid-play and its iframe got torn out of the DOM some other way
+   *  than Study's own teardown (a rare path, but nothing guarantees there is only one), the postMessage listener can
+   *  never hear from it again to release the duck itself, so this checks the DOM directly and clears any duck left
+   *  with nothing still claiming it (owner, 2026-12-02: ducking that never came back would be worse than not ducking). */
   bed(name: Bed | null, secs = 3): void {
+    if (videoDuckCount > 0 && !document.querySelector('.lesson-video iframe[data-yt-playing="1"]')) {
+      videoDuckCount = 0;
+      if (bedNow && ctx) {
+        const t = ctx.currentTime, base = bedNow.name === "analyse" ? BED_LEVEL_MUSIC : BED_LEVEL;
+        bedNow.gain.gain.cancelScheduledValues(t);
+        bedNow.gain.gain.setValueAtTime(bedNow.gain.gain.value, t);
+        bedNow.gain.gain.linearRampToValueAtTime(base, t + 0.4);
+      }
+    }
     bedWant = name;
     if (!name) { if (bedNow) endBed(bedNow, secs); bedNow = null; return; }
     if (bedNow?.name === name || !audio()) return;
@@ -222,6 +239,23 @@ export const sound = {
 
   /** A new chat begins: nothing has been heard yet. */
   resetDeep(): void { deepHeard = false; deepWanted = false; },
+
+  /** Lets something with its own soundtrack (a lesson's embedded video) have the room: fades the ambient bed out while
+   *  `playing` is true, restores it when not. Only the bed, never the UI effects (a click or a tick is still a direct
+   *  reaction to a tap, not something competing with the video for attention). A ref count, not a flag -- two embeds
+   *  are never expected at once, but nothing here assumes only one is ever asked for, so a second video starting while
+   *  the first still holds the duck cannot cause the first's `false` call to bring the bed back under it (owner,
+   *  2026-12-02: "we cannot be having bg music and a video playing simultaneously"). Ducks whatever bed is actually
+   *  playing when asked; does not start or stop one on its own. */
+  duckForVideo(playing: boolean): void {
+    videoDuckCount = Math.max(0, videoDuckCount + (playing ? 1 : -1));
+    if (!bedNow || !ctx) return;
+    const t = ctx.currentTime;
+    const base = bedNow.name === "analyse" ? BED_LEVEL_MUSIC : BED_LEVEL;
+    bedNow.gain.gain.cancelScheduledValues(t);
+    bedNow.gain.gain.setValueAtTime(bedNow.gain.gain.value, t);
+    bedNow.gain.gain.linearRampToValueAtTime(videoDuckCount > 0 ? 0 : base, t + 0.4);
+  },
 
   /** A single descending sting when the reveal opens. */
   sting(): void {
