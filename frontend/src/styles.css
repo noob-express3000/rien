@@ -435,7 +435,6 @@ kbd { font: inherit; font-family: ui-monospace, "DejaVu Sans Mono", monospace; f
 .quiz-head { display: flex; align-items: center; justify-content: space-between; margin: 0 0 .6rem; }
 .quiz-progress-n { color: var(--dim); font-size: 1.05rem; letter-spacing: .06em; }
 /* the quiz clock: one thin bar that runs down over the ten seconds, smoothly (no flashing); stepped once a second when motion is reduced */
-.fair-switch { margin: 0 0 .4rem; }
 .qtimer { height: .3rem; border-radius: 999px; background: var(--surface); overflow: hidden; }
 .qtimer i { display: block; height: 100%; width: 100%; background: var(--me); transform-origin: left; }
 @keyframes qrun { from { transform: scaleX(1); } to { transform: scaleX(0); } }

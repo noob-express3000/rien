@@ -140,15 +140,21 @@ def test_for_you_lesson_is_written_by_the_tutor_and_stores_no_text(client, engin
     assert not engine.store.list_turns(sid), "no chat turn is read or written"
 
 
-def test_for_you_lesson_prefers_a_tactic_the_person_missed_and_varies(client):
+def test_for_you_lesson_prefers_a_tactic_the_person_missed_and_varies(client, engine):
+    import random
+
     sid, h = _study(client)
-    cards = client.get("/v1/quiz").json()["cards"]
-    card = cards[0]
-    wrong = next(k for k in client.get("/v1/quiz").json()["tactics"] if k != card["tactic"])
-    client.post(f"/v1/sessions/{sid}/quiz/cards", headers=h,
-                json={"results": [{"card_id": card["id"], "guess": wrong, "fair_guess": None}]})
+    engine._rng = random.Random(7)  # deterministic tactic choice for the live round, like test_quiz.py's _session()
+    rnd = client.post(f"/v1/sessions/{sid}/quiz/round", headers=h).json()
+    wrong = next(o for o in rnd["options"])  # any option is wrong until proven right; the real tactic stays secret
+    ans = client.post(f"/v1/sessions/{sid}/quiz/answer", headers=h, json={"round_id": rnd["round_id"], "guess": wrong}).json()
+    if ans["correct"]:  # guessed right by chance: answer a fresh round with a guaranteed-wrong option instead
+        rnd = client.post(f"/v1/sessions/{sid}/quiz/round", headers=h).json()
+        wrong = next(o for o in rnd["options"] if o != ans["answer"])
+        ans = client.post(f"/v1/sessions/{sid}/quiz/answer", headers=h, json={"round_id": rnd["round_id"], "guess": wrong}).json()
+    assert not ans["correct"]
     first = client.post(f"/v1/sessions/{sid}/lesson", headers=h).json()
-    assert first["topic"] == card["tactic"]
+    assert first["topic"] == ans["answer"]
     second = client.post(f"/v1/sessions/{sid}/lesson", headers=h).json()
     assert second["topic"] != first["topic"]
 

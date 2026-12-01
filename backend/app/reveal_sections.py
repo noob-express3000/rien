@@ -329,33 +329,20 @@ def monitor_section(c: Ctx) -> dict[str, Any]:
 
 
 def quiz_section(c: Ctx) -> dict[str, Any] | None:
-    """What the participant did in the quiz: live rounds, cards, and the tactics they missed most."""
+    """What the participant did in the quiz: live rounds (the only quiz mode now, owner 2026-12-02 -- the fixed card
+    deck and its daily-batch replacement are both retired), and the tactics they missed most."""
     rounds = c.view.activity.get("QUIZ_ROUND", [])
     answers = c.view.activity.get("QUIZ_ANSWER", [])
-    cards = [r for e in c.view.activity.get("QUIZ_CARDS", []) for r in e.payload.get("results", [])]
-    if not (answers or cards):
+    if not answers:
         return None
     claims = []
     missed: dict[str, int] = {}
-    if answers:
-        right = sum(1 for a in answers if a.payload.get("correct"))
-        for a in answers:
-            if not a.payload.get("correct"):
-                missed[a.payload["answer"]] = missed.get(a.payload["answer"], 0) + 1
-        claims.append(c.b.claim(f"Live rounds: you named the tactic correctly {right} of {len(answers)} times.",
-                                [a.event_id for a in answers] + [r.event_id for r in rounds], "quiz"))
-    if cards:
-        card_events = [e.event_id for e in c.view.activity.get("QUIZ_CARDS", [])]
-        t_ok = sum(1 for r in cards if r.get("tactic_correct"))
-        f_ok = sum(1 for r in cards if r.get("fair_correct"))
-        for r in cards:
-            if not r.get("tactic_correct"):
-                missed[r["tactic"]] = missed.get(r["tactic"], 0) + 1
-        text = f"Cards: you named the tactic right {t_ok} of {len(cards)} times"
-        if any(r.get("fair_guess") is not None for r in cards):  # the quiz asks fair or manipulation too (a skipped card has no guess)
-            text += f" and told fair persuasion from manipulation right {f_ok} of {len(cards)} times"
-        claims.append(c.b.claim(text + ".", card_events, "quiz"))
-    ev_ids = [a.event_id for a in answers] + [e.event_id for e in c.view.activity.get("QUIZ_CARDS", [])]
+    right = sum(1 for a in answers if a.payload.get("correct"))
+    for a in answers:
+        if not a.payload.get("correct"):
+            missed[a.payload["answer"]] = missed.get(a.payload["answer"], 0) + 1
+    ev_ids = [a.event_id for a in answers] + [r.event_id for r in rounds]
+    claims.append(c.b.claim(f"Live rounds: you named the tactic correctly {right} of {len(answers)} times.", ev_ids, "quiz"))
     for tactic, n in sorted(missed.items(), key=lambda kv: -kv[1])[:2]:
         claims.append(c.b.claim(f"Blind spot: {tactic.replace('_', ' ').lower()} (missed {n}x). {TACTIC_EXPLANATIONS.get(tactic, '')}",
                                 ev_ids, "quiz", tactic=tactic))

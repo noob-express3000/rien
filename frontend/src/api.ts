@@ -47,7 +47,6 @@ export interface LibraryTopic {
   video_url?: string;
 }
 export interface QuizContent {
-  cards: { id: string; tactic: string; text: string; fair: boolean; why: string }[];
   tactics: Record<string, { explanation: string; example: string; move: string; avoid: string; signals: string;
     sources: { title: string; source: string; summary: string }[] }>;
   library?: LibraryTopic[];
@@ -189,8 +188,6 @@ export const api = {
   quizRound: (s: Saved) => call<{ round_id: string; text: string; options: string[] }>("POST", `/v1/sessions/${s.id}/quiz/round`, {}, s.token),
   quizAnswer: (s: Saved, round_id: string, guess: string) =>
     call<{ correct: boolean; answer: string; explanation: string }>("POST", `/v1/sessions/${s.id}/quiz/answer`, { round_id, guess }, s.token),
-  quizCards: (s: Saved, results: { card_id: string; guess: string | null; fair_guess: boolean | null }[]) =>
-    call<{ recorded: number }>("POST", `/v1/sessions/${s.id}/quiz/cards`, { results }, s.token),
   study: (code: string) => call<{ session_id: string; token: string }>("POST", "/v1/study", { code }),
   access: (code: string) => call<{ ok: boolean }>("POST", "/v1/access", { code }),
   analyse: (s: Saved, text: string) => call<AnalysisJob>("POST", `/v1/sessions/${s.id}/analyse`, { text }, s.token),
