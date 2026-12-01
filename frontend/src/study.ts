@@ -91,8 +91,11 @@ function videoEmbed(v: { id: string; title: string }): HTMLElement {
     if (built) return;
     built = true;
     ytDuckListener();
+    // "autoplay" in the permission list does not make the video autoplay (that needs its own "autoplay=1" query
+    // param, never set here) -- it is what a Chromium-family browser requires granted before it reliably honours
+    // playVideo at all inside an embed, including a real click on the player's own button (checked live, 2026-12-02).
     const frame = el("iframe", { id: `lesson-video-${v.id}`, src: `https://www.youtube-nocookie.com/embed/${v.id}?enablejsapi=1`, title: v.title,
-      allow: "accelerometer; encrypted-media; gyroscope; picture-in-picture", loading: "lazy",
+      allow: "accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture", loading: "lazy",
       referrerpolicy: "strict-origin-when-cross-origin" }) as HTMLIFrameElement;
     // "id" is required in the handshake itself (checked live: the player silently drops a "listening" message
     // without one) -- the embed's own iframe id works, same convention youtube's own helper library uses.
