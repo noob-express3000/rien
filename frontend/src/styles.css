@@ -418,7 +418,13 @@ kbd { font: inherit; font-family: ui-monospace, "DejaVu Sans Mono", monospace; f
 .ask-form textarea { font-size: 1.25rem; min-height: 2.9rem; }
 .ask-form .send { width: 2.9rem; height: 2.9rem; min-height: 2.9rem; }
 .ask-err { margin: .2rem 0 0 !important; font-size: 1.05rem !important; }
+/* the 3-2-1 beat before the quiz starts, on every navigation into it (owner, 2026-12-01) */
+.quiz-countdown { display: grid; place-items: center; min-height: 12rem; font-size: 5rem; color: var(--me); text-shadow: 0 0 18px color-mix(in srgb, var(--me) 40%, transparent); }
 /* practice */
+/* the quiz's own head: quit (ends the round and shows the score so far) on the left, progress on the right -- level with
+   the Study tabs, never inside the scrolling card area (owner, 2026-12-01) */
+.quiz-head { display: flex; align-items: center; justify-content: space-between; margin: 0 0 .6rem; }
+.quiz-progress-n { color: var(--dim); font-size: 1.05rem; letter-spacing: .06em; }
 /* the quiz clock: one thin bar that runs down over the ten seconds, smoothly (no flashing); stepped once a second when motion is reduced */
 .fair-switch { margin: 0 0 .4rem; }
 .qtimer { height: .3rem; border-radius: 999px; background: var(--surface); overflow: hidden; }
@@ -615,10 +621,15 @@ kbd { font: inherit; font-family: ui-monospace, "DejaVu Sans Mono", monospace; f
 .fine p, .fine li { font-size: var(--rv-aside, 1.1rem); }
 .fine-in { margin: .6rem 0; }
 
-/* the shared fixed-corner trigger (corner.ts): pinned to the viewport near a bottom corner, so it stays reachable however far
-   the page scrolls. Right by default (thumb, and it matches the chat flag); a use can ask for left. --corner-bottom clears the
-   reveal's page arrows. Its panel is the flag popover, opening upward from the trigger. */
-.corner { position: fixed; z-index: 40; bottom: calc(var(--corner-bottom, 5.4rem) + env(safe-area-inset-bottom)); }
+/* the shared corner trigger (corner.ts): pinned near a bottom corner of .canvas, not the real viewport (found live,
+   2026-12-01: "it is not anchored correctly" -- a position:fixed trigger landed outside .screen's bezel-inset box on
+   desktop, past its right edge, the same class of bug the menu drawer and the Ask RIEN popup were already fixed for).
+   .canvas (the header bar plus .canvas-body together) is position:relative and does not itself scroll, so
+   position:absolute here is scoped to it: correctly bezel-inset, and still reachable however far .canvas-body's own
+   content scrolls, even though the trigger is a DOM descendant of that scrolling area. Right by default (thumb, and it
+   matches the chat flag); a use can ask for left. --corner-bottom clears the reveal's page arrows. Its panel is the flag
+   popover, opening upward from the trigger. */
+.corner { position: absolute; z-index: 40; bottom: calc(var(--corner-bottom, 5.4rem) + env(safe-area-inset-bottom)); }
 .corner[hidden] { display: none; }
 .corner-right { right: max(.8rem, env(safe-area-inset-right)); }
 .corner-left { left: max(.8rem, env(safe-area-inset-left)); }

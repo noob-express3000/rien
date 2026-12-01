@@ -21,6 +21,10 @@ const FILES = ["fx-tick", "fx-reply", "fx-flag", "fx-click", "fx-page", "fx-menu
  *  second, so the ticks are held to 0.3 s. fx-click is the one exception: it is direct feedback on a tap, not tied to a visual that
  *  repeats by itself, and holding a fast clicker to 3 a second would feel dead. */
 const GAP: Record<string, number> = { "fx-tick": 0.3, "fx-click": 0.1 };
+/** Per-effect level, multiplying the shared master gain (default 1). Owner, 2026-12-01: "the sound played when messages
+ *  appear is awesome but is too low" -- raised a step without touching VOLUME (that would make every other effect louder
+ *  too, which was not the complaint). */
+const LEVEL: Record<string, number> = { "fx-reply": 1.35 };
 const lastPlayed: Record<string, number> = {};
 
 export type Bed = "boot" | "chat" | "deep" | "reveal" | "study" | "analyse";
@@ -55,7 +59,8 @@ function playFile(name: string): boolean {
   lastPlayed[name] = now;
   const src = c.createBufferSource();
   src.buffer = buf;
-  src.connect(master);
+  const level = LEVEL[name] ?? 1;
+  if (level === 1) { src.connect(master); } else { const g = c.createGain(); g.gain.value = level; src.connect(g).connect(master); }
   src.start();
   return true;
 }
@@ -255,7 +260,10 @@ export const sound = {
     o.start(t); o.stop(t + 0.045);
   },
 
-  /** RIEN replied: a low two-note terminal chime, slightly detuned. */
+  /** RIEN replied: a low two-note terminal chime, slightly detuned. Owner, 2026-12-01: "the sound played when messages
+   *  appear is awesome but is too low" -- the synth's own peak gain is raised a step (0.45 -> 0.62); fx-reply's recorded
+   *  file is unaffected (its own level lives in the asset, see docs/SOUND_BRIEF.md), this only reaches the fallback
+   *  synth when the file has not loaded or failed. */
   reply(): void {
     if (playFile("fx-reply")) return;
     const c = audio();
@@ -267,7 +275,7 @@ export const sound = {
       o.frequency.value = f; o2.frequency.value = f * 1.006;
       const g = c.createGain();
       g.gain.setValueAtTime(0.0001, t + dt);
-      g.gain.exponentialRampToValueAtTime(0.45, t + dt + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.62, t + dt + 0.015);
       g.gain.exponentialRampToValueAtTime(0.0001, t + dt + 0.32);
       o.connect(g); o2.connect(g); g.connect(master!);
       o.start(t + dt); o2.start(t + dt); o.stop(t + dt + 0.34); o2.stop(t + dt + 0.34);

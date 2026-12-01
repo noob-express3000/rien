@@ -231,6 +231,7 @@ export function chatView(s: Saved, turns: Turn[], count: number, status: Status,
     window.clearTimeout(nudgeTimer); nudgesThisSilence = 0;
     input.value = ""; grow(); send.disabled = true; input.disabled = true;
     bubble("me", text);
+    sound.reply();  // the same chime on your own sent message, not just the reply (owner, 2026-12-01)
     const typing = el("div", { class: "bubble ai typing", "aria-label": "Rien is typing" }, el("p", { class: "caret" }, ""));
     typing.style.setProperty("--guard", String(guard));
     log.append(typing); log.scrollTop = log.scrollHeight;
