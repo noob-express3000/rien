@@ -330,7 +330,7 @@ async function liveRound(stage: HTMLElement): Promise<void> {
   stage.replaceChildren(el("div", { class: "quiz-head" }, quit, el("span", { class: "quiz-progress-n" }, `${liveScore.right} / ${liveScore.attempted}`)),
     el("div", { class: "bubble ai" }, el("div", { class: "msg" }, ...richNodes(r.text))),
     el("div", { class: "quiz-controls" }, timerBar(), row, out));
-  // a pick leaves a little longer to read the one-line explanation than a card does
-  clock = startQuestion((picked) => { freezeBar(stage); if (!picked) { timedOut = true; lock(row); out.append(el("p", {}, "Time's up")); } }, again, { feedbackMs: 2500 });
+  // the right answer stays up at least 5s before the next round (owner, 2026-12-02: 2.5s wasn't long enough to read it)
+  clock = startQuestion((picked) => { freezeBar(stage); if (!picked) { timedOut = true; lock(row); out.append(el("p", {}, "Time's up")); } }, again, { feedbackMs: 5000 });
 }
 
