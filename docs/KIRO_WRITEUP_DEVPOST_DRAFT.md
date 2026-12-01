@@ -26,7 +26,7 @@ same techniques flagged in it).
 
 ## Numbers
 
-366 commits, 85 PRs (84 merged), solo-built and self-merged, 2026-11-10 to submission. 1,413 backend tests + 42
+395 commits, 98 PRs (97 merged), solo-built and self-merged, 2026-11-10 to submission. 1,410 backend tests + 42
 frontend tests, ruff clean, TypeScript strict, a scripted red-team pass. A 174-move persuasion library gated by
 board preconditions. 23 detectable techniques in Analyse. 18 colour themes. Four simulated personas run against
 the live deployed API, not a mock.

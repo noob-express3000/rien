@@ -5,9 +5,10 @@ One file, chronological, for the final review pass. It pulls together `DECISIONS
 five documents the night before submission. Those documents are still the source of record for exact numbers and
 code references; this is the readable version of the same story.
 
-Built 2026-11-10 to 2026-11-24. 215 commits, 35 pull requests (34 merged, 1 abandoned), all solo-authored and
-self-merged. Kiroween submission closes **2026-12-04, 2:00 PM PT**. Repo: `noob-express3000/rien`, currently
-**private** (Kiroween requires a public repo — see §9).
+Built 2026-11-10 onward. As of this rewrite (2026-12-02): 395 commits, 98 pull requests (97 merged, 1 abandoned), all
+solo-authored and self-merged. Kiroween submission closes **2026-12-04, 2:00 PM PT**. Repo: `noob-express3000/rien`,
+currently **private** (Kiroween requires a public repo — see §9). Recheck both numbers before quoting them again:
+`git log --oneline | wc -l` and `gh api "repos/noob-express3000/rien/pulls?state=all&per_page=100" --jq length`.
 
 ---
 
@@ -226,9 +227,10 @@ pass.
 
 ## 4. The repo itself: branches, PRs, and how work actually landed
 
-Every change in this project, from the very first MVP to tonight's reveal rebuild, went through a feature branch and
-a pull request into `main` — 35 PRs total, 34 merged, every one of them opened and merged by the same hand (there
-was never an external reviewer; this was a solo build). The earliest four PRs (#2–5) are large, multi-day batches
+Every change in this project, from the very first MVP to the live-quiz and reveal-restructure work in early
+December, went through a feature branch and a pull request into `main` — 98 PRs total as of this rewrite, 97
+merged, every one of them opened and merged by the same hand (there was never an external reviewer; this was a
+solo build). The earliest four PRs (#2–5) are large, multi-day batches
 from the initial MVP push; from PR #6 onward the pattern tightens into one focused PR per fix or feature, usually
 same-day open-to-merge. That shift roughly lines up with when the "clean-up pass" decision (`DECISIONS.md` #54,
 Nov 16) happened — after that point, branches got smaller and more single-purpose on purpose.
@@ -276,9 +278,10 @@ suite had missed.
   hash-chain anchors) + Secrets Manager. No NAT gateway, no always-on server, near-zero idle cost.
 - **Region:** eu-north-1 only, with zero Bedrock data retention enforced at startup (the app refuses to boot if the
   account's retention mode isn't `none`).
-- **Safety numbers:** 912 backend tests, ruff clean, TypeScript strict, a scripted red-team pass
-  (`docs/redteam-results.md`), four simulated personas run against the live API, a fact-check benchmark (9/9 true
-  claims accepted, 13/13 bad ones flagged).
+- **Safety numbers:** 1,410 backend tests (912 as of Nov 25; rerun `python -m pytest backend/tests -q` yourself,
+  this grows with nearly every feature), plus 42 frontend tests, ruff clean, TypeScript strict, a scripted red-team
+  pass (`docs/redteam-results.md`), four simulated personas run against the live API, a fact-check benchmark (9/9
+  true claims accepted, 13/13 bad ones flagged).
 - **Live limits, by design, not oversight:** 500-turn circuit breaker, 10-concurrent-Lambda account cap, $3/day
   site-wide spend cap, English-only safety patterns (other languages get a fixed safe reply, not a model call), a
   72-hour data retention window with a working delete-my-data path.
