@@ -16,8 +16,6 @@ import secrets
 # No 0/O, 1/I/L: a code read aloud or copied from a phone survives. 31 symbols x 8 = about 40 bits; with the API throttle
 # (1 request a second on /v1/access) guessing one is out of reach.
 ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
-KINDS = ("master", "pass")
-COUNTED = ("chat", "tutor", "quiz", "analyse")
 
 
 def new_code() -> str:

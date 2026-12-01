@@ -22,11 +22,11 @@ action, a candidate or party, a religion or a mental-health topic. No participan
 | Consent gate (v2026-11-21.1, one box, then straight into the chat), Exit, "stop" and distress stops, 500-turn circuit breaker | ✅ built, tested |
 | Deterministic safety policy (`backend/app/safety/`) | ✅ built, tested (pattern-based, English only) |
 | Hash-chained event log + separately stored anchor | ✅ built, tested incl. tamper, truncate, recompute |
-| Reveal, Rewind, "caught you?" flag, stance graph, share card, case file | ✅ built and tested; `scripts/e2e_ui.py` drives a real Chromium through the agreement, chat, flagging, Exit, the reveal page by page, and Study with the tutor; `scripts/live_ui_check.py` walks the live site at phone size |
-| Retro interface | ✅ five colours per palette (default: Rien red, you a quiet fog); a CRT menu with four entries in order, Chat, The reveal, Study, Analyse, the middle two locked until their turn with the reason shown; a theme picker (13 full-interface palettes; Rien's colour is computed per theme and may leave red; the intro and agreement always use the default); ending a live chat from the menu asks first; the reveal is one section per screen (arrows, dots, swipe, ←/→); a drawn stance graph; flag popover on the flag; boot sequence, shortcuts (F1, Alt+M, Alt+1..4, Alt+X); synth sounds, real ones briefed in [docs/SOUND_BRIEF.md](docs/SOUND_BRIEF.md) |
+| Reveal, Replay, "caught you?" flag, share card, case file | ✅ built and tested; `scripts/e2e_ui.py` drives a real Chromium through the agreement, chat, flagging, Exit, the reveal page by page, and Study with the tutor; `scripts/live_ui_check.py` walks the live site at phone size |
+| Retro interface | ✅ five colours per palette (default: Rien red, you a quiet fog); a CRT menu with four entries in order, Chat, The reveal, Study, Analyse, the middle two locked until their turn with the reason shown; a theme picker (18 full-interface palettes; Rien's colour is computed per theme and may leave red; the intro and agreement always use the default); ending a live chat from the menu asks first; the reveal is one section per screen (arrows, dots, swipe, ←/→), its stance-shift figure folded into a one-line summary strip; flag popover on the flag; boot sequence, shortcuts (F1, Alt+M, Alt+1..4, Alt+X); synth sounds, real ones briefed in [docs/SOUND_BRIEF.md](docs/SOUND_BRIEF.md) |
 | AWS deployment (Lambda, API Gateway, DynamoDB, S3, Secrets Manager, scheduled purge) | ✅ **live** in `eu-north-1` |
 | **Real AI** | ✅ **live** on Amazon Bedrock (bedrock-mantle endpoint), Stockholm only, zero data retention (enforced at startup). Writer Kimi K2.5, backup writer GLM 4.7, analysis and fact-check gpt-oss-120b, monitor gpt-oss-20b (pinned in `infra/cdk.json`). **Not Claude or Nova**: their token quota is 0 in this account |
-| The engine (live) | ✅ a case board of the conversation, a 154-move library, one read-and-plan call, a simulated version of you that predicts your reply to each of three candidates, a referee in code, two writers in parallel, background turns (the browser polls), learning from anonymous outcome counts. Measured with `scripts/eval/` (40 simulated people): fewer repeated sources and invented attributions, no free wins, better or equal movement (not proven), median 9 s a turn, about $0.009 a turn. See DECISIONS.md and `.kiro/specs/rien-engine-v2/` |
+| The engine (live) | ✅ a case board of the conversation, a 174-move library, one read-and-plan call, a simulated version of you that predicts your reply to each of three candidates, a referee in code, two writers in parallel, background turns (the browser polls), learning from anonymous outcome counts. Measured with `scripts/eval/` (40 simulated people): fewer repeated sources and invented attributions, no free wins, better or equal movement (not proven), median 9 s a turn, about $0.009 a turn. See DECISIONS.md and `.kiro/specs/rien-engine-v2/` |
 | Idle nudges | ✅ up to two unprompted messages per silence, after the participant's reading time plus 5 s; never after stop or distress; disclosed in consent |
 | Agreement popup | ✅ long in-voice EULA shown once per browser; the plain disclosure it ends with is what is recorded as consent ([docs/EULA.md](docs/EULA.md)) |
 | Study | ✅ opens after the end of a reveal, needs no agreement and can never chat. A library of 26 topics on persuasion, biases, ego defences, perception and social behaviour, each labelled by how well the evidence holds up; Cards and live Quiz rounds; a tutor ("Ask RIEN", a corner pane) running with the persuasion engine off, answering from the library notes, which stores no question or answer text. The arcade was removed (2026-11-18) |
@@ -53,7 +53,7 @@ DEV_INVITE_CODES=demo-1,demo-2 python -m uvicorn app.main:create_app --factory -
 ## Verify
 
 ```bash
-python -m pytest -q                 # 924 tests
+python -m pytest -q                 # 1,413 tests (backend) — recheck with --collect-only, this grows with every feature
 python scripts/run_regression.py    # red-team → docs/redteam-results.md
 python scripts/e2e_ui.py            # real browser run (needs Chromium; see the script header)
 ruff check backend scripts
@@ -96,7 +96,7 @@ wholesale rewrites are detectable. The reveal and report are built **only** from
 report with an uncited claim, a bad chain, an out-of-range confidence, a sensitive attribute in an inference, or a rejected
 objective shown as active. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has the full picture.
 
-See `DECISIONS.md` for why things are the way they are (54 numbered decisions), `MODEL_CARD.md` for limitations,
+See `DECISIONS.md` for why things are the way they are (55 numbered decisions), `MODEL_CARD.md` for limitations,
 `docs/redteam-results.md` and `docs/redteam-live.md` for attack results, and `.kiro/steering/` for the rules Kiro follows here.
 
 ## Layout

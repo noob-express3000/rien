@@ -384,23 +384,6 @@ kbd { font: inherit; font-family: ui-monospace, "DejaVu Sans Mono", monospace; f
 .note .line { display: block; }
 .note .line.flag { color: var(--rien); }
 .symrow { gap: .8rem; }
-/* the stance graph (graph.ts): an axis, a line per objective, tactic marks and your flags */
-.graphwrap { margin: .6rem 0 1.4rem; }
-.graph { width: 100%; height: auto; display: block; overflow: visible; }
-.graph .g-grid { stroke: var(--line); stroke-width: 1; }
-.graph .g-zero { stroke: var(--dim); stroke-width: 1; }
-.graph .g-label { fill: var(--dim); font: 15px var(--font); }
-.graph .g-line { fill: none; stroke: var(--me); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
-.graph .g-dot { fill: var(--me); }
-.graph .g-gap { fill: none; stroke: var(--dim); stroke-width: 2; stroke-dasharray: 2 6; }
-.graph .g-tactic { stroke: var(--rien); stroke-width: 2; }
-.graph .g-tactic-t { fill: var(--rien); font: 13px var(--font); }
-.graph .g-flag { fill: var(--me); }
-.legend { display: flex; flex-wrap: wrap; gap: .3rem 1.2rem; color: var(--dim); font-size: 1rem; margin: .3rem 0; }
-.legend i { display: inline-block; width: 1.4rem; height: .2rem; vertical-align: middle; margin-right: .4rem; }
-.legend .l-you { background: var(--me); }
-.legend .l-rien { background: var(--rien); width: .2rem; height: .9rem; }
-.legend .l-flag { width: 0; height: 0; border-left: .35rem solid transparent; border-right: .35rem solid transparent; border-bottom: .6rem solid var(--me); }
 
 /* ------------------------------------------------------------------ Study (owner, 2026-11-20: "too much going on... not professional")
    One calm column. Two places (Lessons, Practice) as a segmented control; a lesson list of plain rows; a lesson page; practice.

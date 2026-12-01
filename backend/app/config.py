@@ -150,7 +150,7 @@ class Settings:
             max_reply_delay_ms=_int("MAX_REPLY_DELAY_MS", 15000),
             exa_secret_name=os.environ.get("EXA_SECRET_NAME", ""),
             candidates=_int("CANDIDATES", 4),
-            ground_objectives=os.environ.get("GROUND_OBJECTIVES", "1") != "0",
+            ground_objectives=os.environ.get("GROUND_OBJECTIVES", "1").strip().lower() not in ("0", "false", "no"),
             async_turns=os.environ.get("ASYNC_TURNS", "0").strip().lower() in ("1", "true", "yes"),
             turn_job_stale_seconds=float(os.environ.get("TURN_JOB_STALE_SECONDS", "90")),
             turn_budget_seconds=float(os.environ.get("TURN_BUDGET_SECONDS", "26")),

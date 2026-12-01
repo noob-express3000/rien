@@ -2,7 +2,7 @@
 
 These are real review documents produced during this project's build, by a dedicated semantic-review sub-agent
 checking another sub-agent's delegated work before it merged — part of the delegation pattern described in
-`docs/KIRO_WRITEUP_TEMPLATE.md` §4.5 and `docs/KIRO_WRITEUP_DRAFT_FULL.md` §4.5. Kept here, verbatim, as evidence
+`docs/KIRO_WRITEUP_DRAFT_FULL.md` §4.5. Kept here, verbatim, as evidence
 of that pattern actually catching real problems, not as a claim made without a receipt.
 
 Each is a first-pass review of a feature branch before merge; some findings here were fixed in a later commit on

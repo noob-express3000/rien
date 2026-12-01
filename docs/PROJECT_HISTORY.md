@@ -330,9 +330,10 @@ entry for the full reasoning and the code paths touched.
 
 ## 8. For the Kiro write-up specifically
 
-`docs/KIRO_WRITEUP_DRAFT.md` has the full, source-checked list of Kiro features actually used (steering, specs,
-hooks, property-based testing, sub-agents, Playwright) with file references for each — written as verifiable facts,
-not finished prose, so the final write-up's voice and claims about Kiro's impact are still yours to write. Pull from
+`docs/KIRO_WRITEUP_DRAFT_FULL.md` has the full, source-checked writeup draft, including every Kiro feature actually
+used (steering, specs, hooks, property-based testing, sub-agents, Playwright) with file references for each, and a
+first-person attempt at every section that needs the owner's own voice, clearly marked so it can be found and
+rewritten. Pull from
 there for the "how Kiro helped" narrative; pull from this file for the "what we built and why" narrative.
 
 ## 9. Before submission: the repo needs to go public
@@ -354,7 +355,8 @@ flag it mentally), and invite codes shown in a chat during testing should be rev
 - `docs/ROADMAP.md` — what's left to do before submission, and a terse "done" log.
 - `docs/RISKS_AND_SAFEGUARDS.md` — the risk/mitigation table or a review audience, Analyse's specific safeguards, the
   Study/tutor design.
-- `docs/KIRO_WRITEUP_DRAFT.md` — verifiable facts about Kiro usage, for the actual submission write-up.
+- `docs/KIRO_WRITEUP_DRAFT_FULL.md` — the full writeup draft, for the actual submission write-up.
+- `docs/KIRO_WRITEUP_DEVPOST_DRAFT.md` — the short, dense companion version, for Devpost specifically.
 - `docs/KIROWEEN.md` — submission logistics and the open checklist.
 - `git log --format='%ad|%h|%s' --date=short` and `gh api repos/noob-express3000/rien/pulls?state=all` — the raw
   commit and PR history this section's claims are drawn from, if you want to re-verify or dig into any one PR.

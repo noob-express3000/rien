@@ -19,8 +19,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-MAX_CHARS = 8000
-MAX_FINDINGS = 12
+MAX_FINDINGS = 12  # findings kept from one pass/part; the merged-across-parts cap is MAX_TOTAL_FINDINGS below
 ANALYSE_LIMIT = 20  # analyses per session: each is one model call, and Analyse needs no agreement
 
 # id: (plain name, what it looks like). The 14 tactics Rien itself uses (models.Tactic), plus the pressure moves that show up in
@@ -204,8 +203,9 @@ def clean(raw: Any, chat: str) -> tuple[dict[str, Any], dict[str, int]]:
 # part, fixed labels, no verdicts, no links), merges the parts, drops the duplicates the overlap creates, and counts who used what
 # and where. A last call reads only the cleaned findings, never the chat, and describes the patterns across the whole chat.
 
-LONG_MAX_CHARS = 200_000
-PART_CHARS = 8000  # each part is at most this long, the same size the one-pass Analyse always took
+LONG_MAX_CHARS = 200_000  # mirrored in frontend/src/analyse.ts's MAX and models.py's AnalyseRequest.text max_length (+room)
+PART_CHARS = 8000  # each part is at most this long, the same size the one-pass Analyse always took; mirrored in
+# frontend/src/analyse.ts's PART (the part-count shown to the user) and invites.py's QUOTA_MESSAGES["analyse"] text
 PART_OVERLAP = 1000  # shared between neighbouring parts, so a moment on a boundary is seen whole by one of them
 UNIT_CHARS = 8000  # quota and session limits count one unit per this many characters
 SESSION_UNITS = 60  # per study session; the per-code daily quota (Settings.invite_quota["analyse"]) also counts units
