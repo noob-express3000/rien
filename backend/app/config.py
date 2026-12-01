@@ -10,13 +10,17 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
-CONSENT_VERSION = "2026-12-02.1"  # the quiz is a live round RIEN writes now, not a timed card with a known fair/foul
-# answer (owner, 2026-12-02: "lets just have rien write a quiz question as the default" -- THE QUIZ's text described a
-# mechanism that no longer exists); before that: a few Study lessons embed a real YouTube video, disclosed in THE
-# VIDEOS (owner, 2026-12-01: "YouTube can't possibly be collecting that much data... we just do it" -- the embed is
-# the owner's call, the disclosure of what it actually does is not optional); before that: Study quiz is timed and asks
-# fair or manipulation (owner, 2026-11-26); before that: "stop" is no longer a chat-ending phrase; Exit is the only way out
-# (owner, 2026-11-25)
+CONSENT_VERSION = "2026-12-02.2"  # audit pass: THE QUIZ promised "your score is kept for your results page", but
+# Study always runs under its own session (api.ts's studySession(), kept apart from the chat session on purpose, so
+# a new chat and the reveal never touch it) -- a Study quiz score can never reach any chat's reveal page in the
+# current UI, under any reachable navigation path, so the old wording was simply untrue; corrected to say the score
+# is shown as you go and does not carry over to a chat's results; before that (same day): the quiz is a live round
+# RIEN writes now, not a timed card with a known fair/foul answer (owner, 2026-12-02: "lets just have rien write a
+# quiz question as the default" -- THE QUIZ's text described a mechanism that no longer exists); before that: a few
+# Study lessons embed a real YouTube video, disclosed in THE VIDEOS (owner, 2026-12-01: "YouTube can't possibly be
+# collecting that much data... we just do it" -- the embed is the owner's call, the disclosure of what it actually
+# does is not optional); before that: Study quiz is timed and asks fair or manipulation (owner, 2026-11-26); before
+# that: "stop" is no longer a chat-ending phrase; Exit is the only way out (owner, 2026-11-25)
 
 
 class ConfigError(RuntimeError):

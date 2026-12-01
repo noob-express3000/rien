@@ -47,10 +47,18 @@ def test_every_tactic_is_wired_through_the_app():
     assert front == REAL  # the quiz options, flag picker and fine print list exactly what Rien may use
 
 
-def test_every_family_has_moves_and_a_fair_and_a_foul_card():
+def test_every_family_has_moves():
     lib = moves_lib.load(KB)
     for fam in REAL:
         assert lib.by_family.get(fam), fam
+
+
+def test_the_retired_fixed_quiz_deck_still_has_a_fair_and_a_foul_card_per_tactic():
+    """knowledge/quiz.json's fixed card deck is not read by the app any more (owner, 2026-12-02: the quiz is a live
+    round RIEN writes, not a fixed deck or a daily batch -- see quiz.py's module docstring and engine_quiz.py's
+    quiz_round). The file is kept on disk as a content-quality fixture, not dead weight: it is still the only place
+    a fair-vs-manipulation example pair exists for every tactic, and nothing stops a future feature from reusing it.
+    This test only guards that fixture's own internal consistency, independent of whether any route ever loads it."""
     cards = json.loads((KB / "quiz.json").read_text())["cards"]
     for fam in REAL:
         assert sorted(c["fair"] for c in cards if c["tactic"] == fam) == [False, True], fam

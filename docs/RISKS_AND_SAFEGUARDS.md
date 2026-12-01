@@ -14,7 +14,7 @@ Adults only, by intent. Access needs an invite code (owner, 2026-11-21), entered
 
 - A long agreement popup (`docs/EULA.md`, source `knowledge/eula.md`), scrolled to the end, with one checkbox that states all three things recorded (adult, understands the AI profiles and persuades, agrees). Its last section is the disclosure that is recorded as consent (version `2026-11-21.1`). Agreeing opens the chat directly.
 - A chat where the AI may use guilt or shame about the participant's own words, fear of honest consequences, urgency from the real turn limit, flattery, pressure, withheld warmth, open loops, sunk cost and deliberate reply delays. It may message first after a silence (up to two nudges).
-- Study, after the reveal: a library, cards, quiz rounds and a tutor. It needs no agreement; see the end of this document.
+- Study, after the reveal (or any time, without a chat): a library with a few embedded videos, a live quiz round RIEN writes, and a tutor. It needs no agreement; see the end of this document.
 - A reveal: every observation, every guess (including discarded ones), every tactic, every delay, every safety intervention, each tied to recorded evidence. Participants can correct the AI.
 
 ## 4. Risks

@@ -197,7 +197,6 @@ export const api = {
     call<{ text: string }>("POST", `/v1/sessions/${s.id}/analyse/${jobId}/ask`, body, s.token),
   tutor: (s: Saved, text: string, history: TutorTurn[]) =>
     call<{ text: string; topics: string[] }>("POST", `/v1/sessions/${s.id}/tutor`, { text, history }, s.token),
-  lesson: (s: Saved) => call<{ text: string; topic: string }>("POST", `/v1/sessions/${s.id}/lesson`, {}, s.token),
   eula: () => call<{ version: string; text: string; invite_required?: boolean }>("GET", "/v1/eula"),
   nudge: (s: Saved) =>
     call<{ nudge: { turn_id: string; entity_text: string; nudge_index: number } | null }>(

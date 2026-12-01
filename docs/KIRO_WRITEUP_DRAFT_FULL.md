@@ -72,11 +72,11 @@ deterministic, testable safety layer in Python checks every model output before 
 
 ## 2. The build, in numbers
 
-- Built between 2026-11-10 and the submission date. As of this writing: 366 commits, 85 pull requests (84
+- Built between 2026-11-10 and the submission date. As of this writing: 395 commits, 98 pull requests (97
   merged), all solo-authored and self-merged — recheck both numbers with `git log --oneline | wc -l` and
   `gh api "repos/noob-express3000/rien/pulls?state=all&per_page=100" --jq length` before quoting, they will have
   moved again by submission.
-- 1,413 backend tests (`python -m pytest backend/tests -q` from the repo root — rerun this yourself the week of
+- 1,410 backend tests (`python -m pytest backend/tests -q` from the repo root — rerun this yourself the week of
   submission; it was 912 as of Nov 25 and has grown with nearly every feature since), plus 42 frontend tests,
   ruff clean, TypeScript strict build, a scripted red-team pass (`docs/redteam-results.md`).
 - A 174-move persuasion library (`knowledge/moves.json`), each move gated by board preconditions, carrying an

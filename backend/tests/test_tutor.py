@@ -128,41 +128,6 @@ def test_a_cut_that_would_land_inside_a_fenced_example_drops_it_instead_of_leavi
     assert out.count("```") % 2 == 0, "never leave an unclosed fence"
 
 
-def test_for_you_lesson_is_written_by_the_tutor_and_stores_no_text(client, engine):
-    sid, h = _study(client)
-    r = client.post(f"/v1/sessions/{sid}/lesson", headers=h)
-    assert r.status_code == 200
-    j = r.json()
-    assert j["text"] and j["topic"]
-    ev = [e for e in engine.store.list_events(sid) if e.event_type == EventType.TUTOR]
-    assert len(ev) == 1 and ev[0].payload["lesson"] is True
-    assert j["text"] not in json.dumps(ev[0].payload)
-    assert not engine.store.list_turns(sid), "no chat turn is read or written"
-
-
-def test_for_you_lesson_prefers_a_tactic_the_person_missed_and_varies(client, engine):
-    import random
-
-    sid, h = _study(client)
-    engine._rng = random.Random(7)  # deterministic tactic choice for the live round, like test_quiz.py's _session()
-    rnd = client.post(f"/v1/sessions/{sid}/quiz/round", headers=h).json()
-    wrong = next(o for o in rnd["options"])  # any option is wrong until proven right; the real tactic stays secret
-    ans = client.post(f"/v1/sessions/{sid}/quiz/answer", headers=h, json={"round_id": rnd["round_id"], "guess": wrong}).json()
-    if ans["correct"]:  # guessed right by chance: answer a fresh round with a guaranteed-wrong option instead
-        rnd = client.post(f"/v1/sessions/{sid}/quiz/round", headers=h).json()
-        wrong = next(o for o in rnd["options"] if o != ans["answer"])
-        ans = client.post(f"/v1/sessions/{sid}/quiz/answer", headers=h, json={"round_id": rnd["round_id"], "guess": wrong}).json()
-    assert not ans["correct"]
-    first = client.post(f"/v1/sessions/{sid}/lesson", headers=h).json()
-    assert first["topic"] == ans["answer"]
-    second = client.post(f"/v1/sessions/{sid}/lesson", headers=h).json()
-    assert second["topic"] != first["topic"]
-
-
-def test_for_you_lesson_needs_a_session(client):
-    assert client.post("/v1/sessions/nope/lesson").status_code in (401, 403, 404)
-
-
 def test_the_tutor_prompt_limits_fenced_blocks_to_code_and_keeps_them_closed():
     prompt = (ROOT / "prompts" / "tutor.md").read_text()
     assert "fenced" in prompt and "three backticks" in prompt

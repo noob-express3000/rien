@@ -10,7 +10,9 @@
 // and paste the line it prints. `backend/tests/test_theme.py` reads this file and fails if any theme misses a contrast pair, if
 // `rien` is not what compute_rien() returns, if Rien is not clearly distinct from `me`, text and dim, or if Rien is not the most
 // vivid colour. Keep `me` soft (pale, below the saturation of Rien); keep the room dark.
-// The intro screen and the EULA screen are never themed; they always use the default look.
+// The intro screen and the EULA screen follow the picked theme too (owner, 2026-12-01: "making the themes universal is
+// better"); they used to be exempt and render in the default look only, but styles.css no longer shadows the tokens
+// on them. See frame.ts's theme-application comment for the fuller note.
 export interface Theme { id: string; name: string; bg: string; text: string; dim: string; me: string; rien: string }
 
 export const THEMES: readonly Theme[] = [

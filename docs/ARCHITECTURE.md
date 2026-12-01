@@ -62,7 +62,7 @@ pinned in `infra/cdk.json`; the live scripts read them from there (`scripts/_liv
                            move/a failed reading call
       engine_analysis.py   AnalysisMixin: record observations and guesses, advance or pick the objective, choose the tactic
       engine_reply.py      ReplyMixin: write, check, repair, fall back, end persuasion, idle nudge()
-      engine_quiz.py       QuizMixin: quiz rounds, answers, cards, the Study tutor
+      engine_quiz.py       QuizMixin: live quiz rounds and answers, the Study tutor, Analyse
       engine_common.py     constants and errors shared by the above
       safety/              deterministic policy (the public surface is `from app import safety`)
         inputs.py            stop, distress, injection, identity, decision requests
@@ -83,7 +83,7 @@ pinned in `infra/cdk.json`; the live scripts read them from there (`scripts/_liv
                            as tested, reusable functions but nothing in the live pipeline calls them
       playbook.py          phase() (opening/movement/resistance/closing) still gates move eligibility; the
                            Playbook class that cited specific psychology-literature techniques per reply was v1-only
-      quiz.py              quiz cards loader
+      quiz.py              tactic study text (explanation, move, avoid, sources) and the live round's tactic list
       library.py           Study library (knowledge/library.json) and the tutor's word-overlap search
       pacing.py            guard score and the deliberate reply delay
       mirror.py            how the participant types (length, case, punctuation), and plan hygiene
@@ -98,7 +98,8 @@ pinned in `infra/cdk.json`; the live scripts read them from there (`scripts/_liv
     frontend/src/          main (wiring), frame (CRT, menus, shortcuts), eula, boot, consent, chat, reveal, study, tutor, sound, card, graph, rewind
     infra/                 AWS CDK (Python), guardrail definition
     prompts/               model prompt contracts (strict JSON)
-    knowledge/             reference summaries, psychology playbook, objective catalogue, quiz cards, EULA text
+    knowledge/             reference summaries, psychology playbook, objective catalogue, EULA text (quiz.json, the
+                           retired fixed card deck, stays only as a content-quality test fixture)
     scripts/               build, deploy, red-team, e2e, simulate, live scenarios, fact-check benchmark
 
 The engine only talks to two interfaces, so it runs the same way with:
@@ -116,7 +117,7 @@ The engine only talks to two interfaces, so it runs the same way with:
     GET    /v1/sessions/{id}            transcript, flags, each reply's guard level (token)
     POST   /v1/sessions/{id}/messages   one turn: reply, guard, reply_delay_ms (token)
     POST   /v1/sessions/{id}/nudge      idle nudge: {nudge: null | {turn_id, entity_text, nudge_index}} (token)
-    GET    /v1/quiz, POST .../quiz/round|answer|cards      quiz (token for the POSTs)
+    GET    /v1/quiz, POST .../quiz/round|answer      quiz: tactic study text, then a live round and its answer (token for the POSTs)
     POST   /v1/sessions/{id}/tutor      one tutor answer from library notes; stores sizes and topics only (token)
     GET    /v1/eula, GET /v1/intro              agreement text; intro video info (no auth)
     POST   /v1/sessions/{id}/spots      flag a reply as manipulation; recorded, no model call (token)
