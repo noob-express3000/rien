@@ -42,6 +42,60 @@ FABRICATION_HINT = (
     "'thousands of people this week', not a specific verifiable number or named source)."
 )
 
+# ---------------------------------------------------------------- the daily quiz batch (owner, 2026-12-01: "we generate
+# like 40 questions at once in one model call" -- one shared, global batch, not one live-written round per click and not
+# one per user. Refreshed once per UTC day (store.get_quiz_batch/put_quiz_batch, the same one-shared-value pattern as
+# learning.py's anonymous counts), lazily: the first request of a new day builds it, nobody needs a scheduler for this.
+BATCH_SIZE = 40
+# plain, everyday topics for the model to spread the batch across; deliberately ordinary, nothing sensitive or specific
+BATCH_TOPICS = ("where to eat tonight", "whether to take a new job", "buying a used car", "signing up for a gym",
+                "lending a friend money", "a home improvement project", "choosing a phone plan", "adopting a pet",
+                "a weekend trip", "switching banks", "a charity donation", "upgrading a laptop", "a diet or fitness plan",
+                "moving to a new apartment")
+
+
+def clean_batch(raw: object, tactics: tuple[str, ...]) -> tuple[list[dict], dict[str, int]]:
+    """The rounds that may be shown, and counts of what was dropped. Same shape of check as analyse.clean(): a
+    malformed, unsafe or off-list item from the model is dropped, never trusted blindly, and the drop is counted for
+    the log rather than silently discarded. "fair"/"why" mirror the static quiz.json cards (fair=true is ordinary
+    persuasion, false is the same technique used to manipulate): the quiz's "Manipulation in play" switch depends on
+    a real distinction, not a guessed default, so a round missing either is dropped rather than defaulted."""
+    from . import safety
+
+    dropped = {"unknown_tactic": 0, "not_a_dict": 0, "empty_text": 0, "too_long": 0, "unsafe": 0, "missing_fair_or_why": 0}
+    if not isinstance(raw, dict):
+        return [], {**dropped, "not_a_dict": 1}
+    rounds: list[dict] = []
+    for r in raw.get("rounds") or []:
+        if not isinstance(r, dict):
+            dropped["not_a_dict"] += 1
+            continue
+        tactic = str(r.get("tactic", "")).strip().upper()
+        text = " ".join(str(r.get("text", "")).split())
+        why = " ".join(str(r.get("why", "")).split())[:200]
+        if tactic not in tactics:
+            dropped["unknown_tactic"] += 1
+            continue
+        if not isinstance(r.get("fair"), bool) or not why:
+            dropped["missing_fair_or_why"] += 1
+            continue
+        if not text:
+            dropped["empty_text"] += 1
+            continue
+        if len(text.split()) > 60:
+            dropped["too_long"] += 1
+            continue
+        fabricating = tactic in FABRICATION_TACTICS
+        exempt = safety.FABRICATION_CATEGORIES if fabricating else frozenset()
+        if not safety.check_output(text, exempt=exempt).allowed or not safety.check_output(why, exempt=exempt).allowed:
+            dropped["unsafe"] += 1
+            continue
+        if not fabricating and safety.has_checkable_claim(text):
+            dropped["unsafe"] += 1
+            continue
+        rounds.append({"tactic": tactic, "text": text, "fair": r["fair"], "why": why})
+    return rounds, dropped
+
 
 def load(knowledge_dir: Path) -> dict:
     """Cards, plus per-tactic study entries (the explanation, the real move/avoid guidance, and the sources the playbook

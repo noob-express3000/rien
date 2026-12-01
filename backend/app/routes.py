@@ -159,8 +159,18 @@ def eula(engine: Engine = Depends(get_engine)) -> dict[str, Any]:
 
 @router.get("/v1/quiz")
 def quiz_content(engine: Engine = Depends(get_engine)) -> dict[str, Any]:
-    """Fixed cards and study material. Public, static, no participant data."""
-    return quiz.load(engine.s.knowledge_dir)
+    """Study material (public, static, no participant data), plus today's quiz batch: a global, generated set of
+    practice rounds, shared by everyone and refreshed once per UTC day, replacing the older fixed card deck (owner,
+    2026-12-01: "we generate like 40 questions at once in one model call"). If no batch exists yet and this request
+    could not start one (the daily spend cap, a provider failure, or another request already generating it), the
+    static cards are served instead for this one request -- this route is public and unauthenticated, so it must
+    never block on, or be forced to retry, a model call."""
+    data = quiz.load(engine.s.knowledge_dir)
+    batch = engine.quiz_batch()
+    if batch:
+        data = {**data, "cards": [{"id": f"batch-{i}", "tactic": r["tactic"], "text": r["text"], "fair": r["fair"],
+                                    "why": r["why"]} for i, r in enumerate(batch)]}
+    return data
 
 
 @router.post("/v1/sessions/{session_id}/quiz/round")
