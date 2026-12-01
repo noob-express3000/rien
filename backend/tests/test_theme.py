@@ -1,7 +1,8 @@
 """Req 6: the theme actually shipped (frontend/src/styles.css) meets WCAG AA and the flash limit, uses at most five interface
 colours (owner, 2026-11-18), and keeps Exit distinct. Every theme in frontend/src/themes.ts is a full five-colour palette whose
 Rien colour is computed (palettes.compute_rien), contrast-verified and distinct from the other four. The agreement and the intro
-are exempt from theming: the stylesheet redeclares the default five and the tints on those two screens."""
+used to be exempt from theming (the stylesheet redeclared the default five and the tints on those two screens); owner, 2026-12-01:
+"making the themes universal is better" -- every screen, including those two, now reads the same tokens from <html>."""
 
 from __future__ import annotations
 
@@ -33,7 +34,7 @@ CSS = re.sub(r"/\*.*?\*/", "", CSS_RAW, flags=re.S)  # comments stripped, so sel
 HEX = re.compile(r"#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b")
 
 
-SCREENS = (".eula-screen", ".intro-screen")
+SCREENS = (".eula-screen", ".intro-screen")  # no longer exempt; kept as a name for the tests that check they are themed now
 
 
 def _first_block() -> tuple[str, str]:
@@ -194,26 +195,30 @@ def test_no_html_theme_class_rules_in_the_stylesheet():
     assert "html.theme-" not in CSS
 
 
-def test_the_exempt_screens_redeclare_the_five_default_colours():
+def test_only_root_declares_the_five_default_colours():
+    """The agreement and the intro no longer redeclare the five tokens at their own, more specific selector: :root is the
+    only place they are set, so every screen (including those two) reads whatever the picker put on <html>."""
     selector, body = _first_block()
-    assert selector.startswith(":root")
+    assert selector == ":root"
     for screen in SCREENS:
-        assert screen in [x.strip() for x in selector.split(",")], f"{screen} would inherit the theme from <html>"
+        assert screen not in [x.strip() for x in selector.split(",")], f"{screen} still shadows the theme from <html>"
     assert _tokens() == {k: v.lower() for k, v in PALETTES[CURRENT].items()}
     assert len(re.findall(r"--[\w-]+:", body)) == 5
 
 
-def test_the_exempt_screens_recompute_the_tints_from_their_own_colours():
+def test_only_root_recomputes_the_tints():
     selector, body = _tint_block()
     parts = [x.strip() for x in selector.split(",")]
-    assert ":root" in parts
+    assert parts == [":root"]
     for screen in SCREENS:
-        assert screen in parts, f"{screen} would use tints computed from the themed colours"
+        assert screen not in parts, f"{screen} still recomputes its own tints instead of inheriting <html>'s"
     assert set(re.findall(r"--([\w-]+):", body)) == {"surface", "surface-2", "line", "me-bg", "rien-bg", "rien-line"}
 
 
 @pytest.mark.parametrize("name", ["eula.ts", "boot.ts"])
-def test_the_exempt_screens_never_touch_theme_tokens(name):
+def test_the_eula_and_boot_screens_never_touch_theme_tokens(name):
+    """They are themed through CSS inheritance alone, the same as any other view; neither needs to read or set a theme token
+    itself (that stays frame.ts's job)."""
     src = (ROOT / "frontend" / "src" / name).read_text()
     assert "setProperty" not in src and "removeProperty" not in src
     assert not re.search(r"--(bg|text|dim|me|rien)\b", src)
@@ -221,21 +226,22 @@ def test_the_exempt_screens_never_touch_theme_tokens(name):
 
 
 @pytest.mark.parametrize("screen", SCREENS)
-def test_the_exempt_screens_set_their_own_text_colour(screen):
-    """Without it the screen inherits the themed body text (found by the e2e check: the agreement's paragraphs were themed)."""
+def test_the_eula_and_intro_screens_still_set_their_own_text_colour_from_the_theme(screen):
+    """Still needed: without an explicit `color`, the screen would inherit <body>'s text colour rather than its own --text
+    token (found by the e2e check: the agreement's paragraphs were themed oddly before this rule existed). It must be the
+    variable, not a fixed value, so it still follows whichever theme is active."""
     rule = re.search(r"(?m)^" + re.escape(screen) + r"\s*\{([^}]*)\}", CSS).group(1)
     assert re.search(r"(?<![-\w])color:\s*var\(--text\)", rule)
 
 
-def test_every_colour_the_exempt_screens_use_goes_through_a_variable():
-    """The scoped redeclaration only covers colours that are var(--...). A raw hex or named colour would be unthemed but also
-    unreviewed; allow only var(), black shade, transparent and currentColor. Every rule is parsed (comments stripped, comma
-    groups and nested at-rules included) and any rule whose selector mentions an exempt screen is checked, in any property."""
+def test_every_colour_the_eula_and_intro_screens_use_goes_through_a_variable():
+    """No raw hex or named colour on these two screens: everything must be var(--...), black shade, transparent or
+    currentColor, so a theme actually reaches every pixel of them, not just the parts someone remembered to check."""
     css = re.sub(r"/\*.*?\*/", "", CSS, flags=re.S)
     checked = 0
     for rule in re.finditer(r"([^{}]+)\{([^{}]*)\}", css):
         selector, body = rule.group(1).strip(), rule.group(2)
-        if not re.search(r"\.eula-|\.intro-screen", selector) or selector.startswith(":root,"):  # the redeclaration itself
+        if not re.search(r"\.eula-|\.intro-screen", selector) or selector == ":root":
             continue
         checked += 1
         for decl in body.split(";"):
@@ -244,17 +250,14 @@ def test_every_colour_the_exempt_screens_use_goes_through_a_variable():
                 continue
             assert not (HEX.search(val) and val.strip() not in ("#000", "#000000")), (selector, decl)
             assert not re.search(r"(?<![\w-])(red|blue|green|white|gray|grey|yellow|orange|purple|pink)\b", val), (selector, decl)
-    assert checked >= 20, checked  # the parser really saw the exempt screens' rules
+    assert checked >= 15, checked  # the parser really saw the eula/intro screens' rules
 
 
-def test_popups_over_the_exempt_screens_get_the_default_look():
-    """Toasts and overlays are appended to <body>, outside the two screens; while a screen is up they redeclare the defaults too."""
-    css = re.sub(r"/\*.*?\*/", "", CSS, flags=re.S)
-    sel = "body:has(.eula-screen, .intro-screen) > :is(.toast, .overlay)"
-    assert css.count(sel + " {") == 3  # five colours, tints, and the text colour
-    for name in ("--bg", "--text", "--dim", "--me", "--rien", "--surface", "--rien-line"):
-        rules = [m.group(2) for m in re.finditer(r"([^{}]+)\{([^{}]*)\}", css) if m.group(1).strip() == sel and name + ":" in m.group(2)]
-        assert len(rules) == 1, name
+def test_no_screen_specific_redeclaration_of_theme_tokens_survives():
+    """A toast or overlay over the agreement/intro used to get its own hard-coded default-colour redeclaration too, so
+    nothing themed would sit above an unthemed screen; now that the screens themselves are themed, that rule is gone
+    along with its :has() selector. This guards against the exemption quietly coming back on just the popups."""
+    assert "body:has(.eula-screen, .intro-screen)" not in CSS
 
 
 def test_no_selector_list_with_root_contains_has():

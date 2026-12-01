@@ -522,3 +522,16 @@ testing, so that compatibility concern does not apply here — there is no store
 Removed from `backend/app/models.py`. `ENDED_REASON_TEXT["REFUSAL"]` (`reveal_text.py`) and the `"REFUSAL"` category check in
 `learning.py`'s `_ended_safely` are untouched: those read a `payload["categories"]` string on a recorded `MONITOR` event, a different
 thing from this session-state field, and nothing about this change affects whether such an event could exist in an old event log.
+
+## 57. Themes made universal: the agreement and the intro are no longer exempt (owner, 2026-12-01: "making the themes universal is better").
+Decision #51's note (above, "Exempt screens") described `.eula-screen` and `.intro-screen` always rendering in the default look,
+because `styles.css` redeclared the five default colours and the six tints on `:root, .eula-screen, .intro-screen`, shadowing
+whatever the picker had set on `<html>`. That redeclaration (and the matching one for a toast/overlay appended over either screen)
+is removed outright: `:root` is now the only place the five tokens and their tints are declared, so every screen, including the
+agreement and the intro, reads whatever theme is active, the same as the rest of the app. No `frame.ts`/`eula.ts`/`boot.ts` change
+was needed — the picker already set the tokens on `<html>` globally; only the CSS exemption stood in the way. `.eula-screen` and
+`.intro-screen` still set their own `color: var(--text)` (without it they would inherit `<body>`'s text colour, not their own
+token — the original reason that rule existed, per the e2e check that found it). `backend/tests/test_theme.py`'s four tests that
+pinned the exemption are rewritten to assert the opposite (only `:root` declares the tokens; no `body:has(...)` redeclaration
+survives); its remaining tests (WCAG AA per theme, Rien distinctness, five colours only) are unaffected, since nothing about the
+palettes themselves changed, only who is allowed to read them.

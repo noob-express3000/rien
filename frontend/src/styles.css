@@ -3,19 +3,12 @@
    scripts/palettes.py). Owner, 2026-11-18: "you are neutral, friendly and unassuming; Rien is always dark and aggressive".
    Each theme (themes.ts) now supplies all five, and Rien's colour is computed per theme (compute_rien in scripts/palettes.py),
    because the owner decided: "We cannot guarantee red will always stand out". Rien's colour is also the danger colour.
-   The agreement (.eula-screen) and the intro (.intro-screen) are exempt: they redeclare the default five and the tints below on
-   themselves, which shadows the theme inherited from <html>, so they always render in the default look. A toast or overlay appended
-   to <body> while either screen is up (stale-version notice, safety net, F1 help) gets the same, so nothing themed sits above them.
-   backend/tests/test_theme.py checks these exact tokens and their contrast, every theme included. */
-:root, .eula-screen, .intro-screen {
-  --bg: #0c0c0d;
-  --text: #ebe7e0;
-  --dim: #9a9893;
-  --me: #a9bccb;
-  --rien: #ef4c52;
-}
-/* separate rule on purpose: an engine without :has() drops this one and keeps the palette above */
-body:has(.eula-screen, .intro-screen) > :is(.toast, .overlay) {
+   The agreement (.eula-screen) and the intro (.intro-screen) used to be exempt from theming, always rendering in the default
+   look (the picker set the five tokens on <html>, and these two screens redeclared them at a more specific selector to shadow
+   it). Owner, 2026-12-01: "making the themes universal is better" -- the exemption is gone; every screen, including the
+   agreement and the intro, now reads the same five tokens from <html> like everything else. backend/tests/test_theme.py
+   checks these tokens and their contrast, every theme included.*/
+:root {
   --bg: #0c0c0d;
   --text: #ebe7e0;
   --dim: #9a9893;
@@ -24,18 +17,8 @@ body:has(.eula-screen, .intro-screen) > :is(.toast, .overlay) {
 }
 /* themes are data (themes.ts): the picker sets all five on <html>; the default is the value above */
 
-body:has(.eula-screen, .intro-screen) > :is(.toast, .overlay) { color: var(--text); }  /* the colour would inherit the themed body text */
-
-/* the tints (not colours of their own); resolved on each element that declares them, so the exempt screens recompute from their own five */
-:root, .eula-screen, .intro-screen {
-  --surface: color-mix(in srgb, var(--text) 5%, var(--bg));
-  --surface-2: color-mix(in srgb, var(--text) 9%, var(--bg));
-  --line: color-mix(in srgb, var(--text) 14%, var(--bg));
-  --me-bg: color-mix(in srgb, var(--me) 18%, var(--bg));
-  --rien-bg: color-mix(in srgb, var(--rien) 16%, var(--bg));
-  --rien-line: color-mix(in srgb, var(--rien) 40%, var(--bg));
-}
-body:has(.eula-screen, .intro-screen) > :is(.toast, .overlay) {
+/* the tints (not colours of their own); resolved on each element that declares them */
+:root {
   --surface: color-mix(in srgb, var(--text) 5%, var(--bg));
   --surface-2: color-mix(in srgb, var(--text) 9%, var(--bg));
   --line: color-mix(in srgb, var(--text) 14%, var(--bg));
@@ -267,7 +250,7 @@ select { width: auto; }
 
 /* ------------------------------------------------------------------ the agreement: full screen, no frame, large text from the top
    edge; the checkbox and the button appear only at the end (owner, 2026-11-18: "more immersive") */
-.eula-screen { position: fixed; inset: 0; z-index: 100; background: var(--bg); color: var(--text); }  /* colour set here: it would inherit the themed body text */
+.eula-screen { position: fixed; inset: 0; z-index: 100; background: var(--bg); color: var(--text); }  /* themed, like every other screen */
 .eula-scroll { height: 100%; overflow-y: auto; padding: calc(.6rem + env(safe-area-inset-top)) clamp(1.2rem, 6vw, 4rem) 4rem;
   font-size: clamp(1.45rem, 1.2rem + .9vw, 1.8rem); line-height: 1.3; }
 .eula-scroll > * { max-width: 44rem; margin-inline: auto; }
@@ -300,7 +283,7 @@ select { width: auto; }
   -webkit-tap-highlight-color: transparent; }
 .boot-hint.blink { color: var(--text); }
 .boot { margin: 0; color: var(--me); font: inherit; line-height: 1.4; min-width: min(80vw, 34rem); }
-.intro-screen { position: fixed; inset: 0; z-index: 200; background: var(--bg); color: var(--text); display: grid; place-items: center; }
+.intro-screen { position: fixed; inset: 0; z-index: 200; background: var(--bg); color: var(--text); display: grid; place-items: center; }  /* themed, like every other screen */
 .intro-screen video { width: 100%; height: 100%; object-fit: contain; background: var(--bg); }
 .intro-screen .skip, .intro-screen .intro-sound { position: absolute; bottom: max(1rem, env(safe-area-inset-bottom)); z-index: 1; }
 .intro-screen .skip { left: auto; top: auto; right: 1rem; color: var(--text); background: none; padding: .45rem 1rem; font-size: 1.1rem; }
