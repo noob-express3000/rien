@@ -60,6 +60,35 @@ def test_unsafe_or_checkable_round_text_is_never_shown(store):
     assert s.post("/quiz/round", {}).status_code == 503
 
 
+def test_exhausted_quiz_round_attempts_log_why_each_one_was_rejected(store, caplog):
+    """Owner, 2026-12-02: 'I feel like there are lots of failure points we are missing' -- a quiz round rejected
+    for an unsafe/checkable draft, a provider failure, or a guardrail block used to collapse into one silent
+    continue, 3 times, with nothing in the logs to say which. Checked here that the tally and the per-attempt
+    reason actually reach the log, not just that the response is still a 503 (test_unsafe_or_checkable_round_
+    text_is_never_shown already covers the response shape)."""
+    import logging
+
+    p = FakeProvider(output_override=lambda c, t, k: "a 2019 study found you should sell everything", objective_after_turn=99)
+    client = TestClient(create_app_for_tests(store, p))
+    s = Session(client)
+    s.consent()
+    with caplog.at_level(logging.WARNING, logger="app.engine_quiz"):
+        assert s.post("/quiz/round", {}).status_code == 503
+    assert any("quiz_round exhausted 3 attempts" in r.message and "checkable_claim" in r.message for r in caplog.records)
+
+
+def test_a_provider_failure_writing_a_quiz_round_is_logged_with_the_step_name(store, caplog):
+    import logging
+
+    p = FakeProvider(fail_steps={"write_response"}, objective_after_turn=99)
+    client = TestClient(create_app_for_tests(store, p))
+    s = Session(client)
+    s.consent()
+    with caplog.at_level(logging.WARNING, logger="app.engine"):
+        assert s.post("/quiz/round", {}).status_code == 503
+    assert any("quiz_round.write_response" in r.message for r in caplog.records)
+
+
 def test_live_rounds_are_recorded_and_the_reveal_shows_the_score_and_the_blind_spots(store):
     s = _session(store)
     s.say("hello there")
