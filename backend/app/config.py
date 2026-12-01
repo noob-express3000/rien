@@ -10,8 +10,10 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
-CONSENT_VERSION = "2026-12-01.1"  # a few Study lessons now embed a real YouTube video, a new third-party data flow disclosed
-# in THE VIDEOS (owner, 2026-12-01: "YouTube can't possibly be collecting that much data... we just do it" -- the embed is
+CONSENT_VERSION = "2026-12-02.1"  # the quiz is a live round RIEN writes now, not a timed card with a known fair/foul
+# answer (owner, 2026-12-02: "lets just have rien write a quiz question as the default" -- THE QUIZ's text described a
+# mechanism that no longer exists); before that: a few Study lessons embed a real YouTube video, disclosed in THE
+# VIDEOS (owner, 2026-12-01: "YouTube can't possibly be collecting that much data... we just do it" -- the embed is
 # the owner's call, the disclosure of what it actually does is not optional); before that: Study quiz is timed and asks
 # fair or manipulation (owner, 2026-11-26); before that: "stop" is no longer a chat-ending phrase; Exit is the only way out
 # (owner, 2026-11-25)
