@@ -51,13 +51,13 @@ const files = createLoader<AudioBuffer>(
 
 // fx-logo is the one file that must be ready the moment the first tap resolves (logoReady() only gets a 1.5 s safety
 // cap after that, not a real guarantee) -- fetching and decoding a file needs no gesture, only playing one does, so
-// this starts that work the instant the module loads, giving it the whole "read the screen, decide to tap" time to
-// finish in the background instead of racing a cold-cache fetch against the tap (owner, 2026-12-02: "it was the first
-// sting... but now its working somehow" -- a first, cold load losing that race and a second, cached load winning it
-// is exactly what that looked like). audio() just constructs the AudioContext here; it does not try to play anything,
-// so nothing about this needs the tap either.
-void audio();
-void files.load("fx-logo");
+// this starts that work as soon as possible instead of racing a cold-cache fetch against the tap (owner, 2026-12-02:
+// "it was the first sting... but now its working somehow" -- a first, cold load losing that race and a second,
+// cached load winning it is exactly what that looked like). Deferred one tick (setTimeout 0) rather than run inline
+// here: audio() calls sound.muted(), and `sound` (the export below) is still in the temporal dead zone for a const
+// at this point in the module's own top-to-bottom evaluation -- calling it inline threw "Cannot access 's' before
+// initialization" on every real load. One tick is enough for the module to finish initializing first.
+setTimeout(() => { void audio(); void files.load("fx-logo"); }, 0);
 
 /** Plays a recorded one-shot. False means nothing was played (not decoded yet, or missing): the caller uses its synth. */
 function playFile(name: string): boolean {
