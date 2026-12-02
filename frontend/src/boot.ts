@@ -62,32 +62,40 @@ function playIntro(): Promise<void> {
 
 let introRun: Promise<void> | null = null;
 
-/** The logo, shown full-screen before anything else. Silent until the first press (same rule as the rest of boot:
- *  browsers only allow sound after a tap or key press), then the press plays the sting at full volume -- a burst of
- *  static resolving into a clean tone (fx-logo, docs/SOUND_BRIEF.md) -- and the flash holds a beat past the sting's
- *  own length before handing off to the existing boot sequence below, untouched. Owner, 2026-12-02: logo #9, sting
- *  "at full blast". No visual countdown: the hold time is driven by the sound's own length, not a hardcoded guess
- *  at how long it runs, so the two can never drift out of sync with each other. */
-async function logoFlash(): Promise<void> {
-  const img = el("img", { src: "/logo.png", alt: "", class: "logo-flash-img" });
+/** The one tap the whole load needs. Browsers only allow sound after a real gesture, so everything that makes sound
+ *  -- the logo's sting, the boot ticks, the intro -- has to happen after this single tap, with sound.unlock() called
+ *  from directly inside it. Nothing past this point asks for another press: the logo, the boot text and the intro
+ *  (if there is one) all run on their own timers once this resolves, though the boot text can still be skipped early
+ *  by pressing again, same as before -- that's a shortcut offered, not a gate anyone has to clear. Owner, 2026-12-02:
+ *  "move the tap-to-begin to before the logo... walks through the entire process without halting." */
+async function tapToBegin(): Promise<void> {
+  const hint = el("p", { class: "k boot-hint blink" }, touch() ? "tap to begin" : "press any key");
   const hit = el("button", { class: "boot-hit", type: "button", "aria-label": "Begin", "data-silent": "1" });
-  const overlay = overlayWith(el("div", { class: "logo-flash" }, img, hit));
+  const overlay = overlayWith(el("div", {}, hint, hit));
   hit.focus({ preventScroll: true });
   await new Promise<void>((resolve) => {
-    const press = () => {
-      window.removeEventListener("keydown", press);
-      hit.removeEventListener("click", press);
-      sound.unlock();
-      sound.logo();
-      setTimeout(resolve, 4200);  // fx-logo is 4.0 s; a short beat past the end before the handoff to boot
-    };
+    const press = () => { window.removeEventListener("keydown", press); hit.removeEventListener("click", press); sound.unlock(); resolve(); };
     window.addEventListener("keydown", press, { once: true });
     hit.addEventListener("click", press, { once: true });
   });
   overlay.remove();
 }
 
+/** The logo, shown full-screen right after the tap. Sound is already unlocked by then, so the sting (fx-logo: a burst
+ *  of static resolving into a clean tone, docs/SOUND_BRIEF.md) just plays on its own -- no second press needed. Holds
+ *  a beat past the sting's own length before handing off to the boot sequence below, untouched. Owner, 2026-12-02:
+ *  logo #9, sting "at full blast". No visual countdown: the hold time is driven by the sound's own length, not a
+ *  hardcoded guess at how long it runs, so the two can never drift out of sync with each other. */
+async function logoFlash(): Promise<void> {
+  const img = el("img", { src: "/logo.png", alt: "", class: "logo-flash-img" });
+  const overlay = overlayWith(el("div", { class: "logo-flash" }, img));
+  sound.logo();
+  await sleep(4200);  // fx-logo is 4.0 s; a short beat past the end before the handoff to boot
+  overlay.remove();
+}
+
 export async function bootSequence(): Promise<void> {
+  await tapToBegin();
   await logoFlash();
   const wanted = introWanted();
   let ready = false;
