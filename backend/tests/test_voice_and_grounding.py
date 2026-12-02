@@ -616,8 +616,8 @@ def test_consent_text_matches_the_behaviour_and_the_version_moved():
     from app.engine import DISCLOSURE
 
     d = " ".join(DISCLOSURE.split())
-    for promised in ("guilt, shame or fear", "hold back a reply on", "including guesses it later discards",
-                     "won't exploit grief, trauma, loneliness", "won't invent facts"):
+    for promised in ("guilt, shame or fear", "hold back its replies", "including guesses it throws away",
+                     "will not exploit grief, trauma, loneliness", "will not invent facts"):
         assert promised in d, promised
     assert "won't use distress" not in d
     assert CONSENT_VERSION >= "2026-11-15.1"
@@ -796,7 +796,7 @@ def test_the_consent_text_discloses_the_engagement_goal():
     from app.engine import DISCLOSURE
 
     d = " ".join(DISCLOSURE.split())
-    assert "second goal: keeping you talking" in d and "never slow, block or guilt you about using" in d
+    assert "second goal of its own" in d and "never slow, block or guilt you about Exit" in d
     assert CONSENT_VERSION >= "2026-11-16.1"
 
 

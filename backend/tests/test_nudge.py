@@ -136,7 +136,7 @@ def test_the_consent_text_discloses_the_follow_ups():
     from app.config import CONSENT_VERSION
     from app.engine import DISCLOSURE
 
-    assert "write to you again, at most twice" in " ".join(DISCLOSURE.split()) and CONSENT_VERSION >= "2026-11-16.3"
+    assert "write to you again (at most twice)" in " ".join(DISCLOSURE.split()) and CONSENT_VERSION >= "2026-11-16.3"
 
 
 def test_a_follow_up_that_repeats_an_earlier_line_is_dropped(store, ticking):
