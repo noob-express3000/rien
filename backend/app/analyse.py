@@ -346,7 +346,7 @@ ASK_WORDS = 220
 ASK_HISTORY_TURNS = 8  # the last four question/answer pairs; older ones are dropped here whatever the page sends
 ASK_HISTORY_CHARS = 1500  # per turn: an answer is at most ASK_WORDS words, a question ASK_QUESTION_CHARS
 ASK_MAX_FINDINGS = MAX_TOTAL_FINDINGS
-ASK_REFUSED = "I can't answer that one. Ask me about a moment in this conversation, or how a technique in it works."
+ASK_REFUSED = "I'll pass on that one. Ask me about a moment in this conversation, or how a technique in it works."
 
 
 def ask_input(chat: str, findings: list[dict], question: str) -> tuple[str, list[dict], str, bool, dict[str, str]]:

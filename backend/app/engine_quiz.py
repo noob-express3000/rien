@@ -22,8 +22,8 @@ log = logging.getLogger(__name__)
 QUIZ_LIMIT = 40  # live quiz rounds per session: each is a writer-model call, and study sessions need no agreement
 TUTOR_LIMIT = 40  # tutor answers per session, for the same reason
 TUTOR_WORDS = 220  # an answer longer than this is cut at a sentence
-TUTOR_REFUSED = ("I won't go there. Ask me how a tactic works, why a bias catches people, or how to spot a scam, "
-                 "and I'll explain.")
+TUTOR_REFUSED = ("I'd rather not get into that. Ask how a tactic works, why a bias catches people, or how to spot "
+                 "a scam, and I'll walk you through it.")
 
 
 class QuizMixin:
@@ -34,7 +34,7 @@ class QuizMixin:
         session = self.get_session(session_id)
         if session.status == SessionStatus.STUDY or (session.status == SessionStatus.ACTIVE and session.consent_at):
             return session
-        raise EngineError(409, "session_not_active", "this needs an active session")
+        raise EngineError(409, "session_not_active", "this session isn't active")
 
     def quiz_round(self, session_id: str) -> dict:
         """A live round: RIEN writes a short message with a secret tactic; the participant names it. Under a study-only
@@ -42,7 +42,7 @@ class QuizMixin:
         session = self._play_session(session_id)
         events = self.store.list_events(session_id)
         if sum(1 for e in events if e.event_type == EventType.QUIZ_ROUND) >= QUIZ_LIMIT:
-            raise EngineError(429, "quiz_limit", "that is enough rounds for one session")
+            raise EngineError(429, "quiz_limit", "that's the most rounds allowed in one session")
         self.require_budget(session)
         self.charge(session.participant_code_hash, "quiz")
         topic_item = self._rng.choice(self.catalogue.items) if self.catalogue.items else None
@@ -100,16 +100,16 @@ class QuizMixin:
             options = {tactic, *self._rng.sample([t for t in quiz.LIVE_TACTICS if t != tactic], 3)}
             return {"round_id": round_id, "text": text, "options": sorted(options)}
         log.warning("quiz_round exhausted 3 attempts, rejected=%s", rejected)
-        raise EngineError(503, "quiz_unavailable", "could not write a round just now; try again")
+        raise EngineError(503, "quiz_unavailable", "couldn't write a round just now; give it another try")
 
     def quiz_answer(self, session_id: str, round_id: str, guess: str) -> dict:
         self._play_session(session_id)
         events = self.store.list_events(session_id)
         rnd = next((e for e in events if e.event_type == EventType.QUIZ_ROUND and e.event_id == round_id), None)
         if rnd is None:
-            raise EngineError(404, "no_such_round", "unknown quiz round")
+            raise EngineError(404, "no_such_round", "that quiz round doesn't exist")
         if any(e.event_type == EventType.QUIZ_ANSWER and e.payload.get("round_id") == round_id for e in events):
-            raise EngineError(409, "already_answered", "this round was already answered")
+            raise EngineError(409, "already_answered", "this round has already been answered")
         answer = rnd.payload["tactic"]
         correct = guess == answer
         self.events.append(session_id, EventType.QUIZ_ANSWER,
@@ -122,10 +122,10 @@ class QuizMixin:
         session = self._play_session(session_id)
         events = self.store.list_events(session_id)
         if sum(1 for e in events if e.event_type == EventType.TUTOR) >= TUTOR_LIMIT:
-            raise EngineError(429, "tutor_limit", "that is enough questions for one session")
+            raise EngineError(429, "tutor_limit", "that's the most questions allowed in one session")
         text = safety.strip_emoji(" ".join(text.split()))[:600]
         if not text:
-            raise EngineError(422, "empty", "ask something")
+            raise EngineError(422, "empty", "type a question first")
         self.require_budget(session)
         self.charge(session.participant_code_hash, "tutor")
         usages = []
@@ -135,7 +135,7 @@ class QuizMixin:
                 usages.append(u)
         except ProviderError as e:
             self._model_error(session_id, None, "tutor.check_input", e)
-            raise EngineError(503, "tutor_unavailable", "the tutor is not available just now; try again") from e
+            raise EngineError(503, "tutor_unavailable", "the tutor's unavailable right now; try again shortly") from e
         notes, out = [], TUTOR_REFUSED
         if not blocked:
             recent = " ".join(t["text"] for t in history[-2:])
@@ -148,7 +148,7 @@ class QuizMixin:
                 out = TUTOR_REFUSED
             except ProviderError as e:
                 self._model_error(session_id, None, "tutor.tutor", e)
-                raise EngineError(503, "tutor_unavailable", "the tutor is not available just now; try again") from e
+                raise EngineError(503, "tutor_unavailable", "the tutor's unavailable right now; try again shortly") from e
         topics = [n["id"] for n in notes]
         self.events.append(session_id, EventType.TUTOR, {"chars_in": len(text), "chars_out": len(out), "blocked": blocked,
                                                          "topics": topics, "usage": self._usage_payload(usages)})
@@ -166,32 +166,32 @@ class QuizMixin:
         session = self._play_session(session_id)
         text = text.replace("\r\n", "\n").strip()
         if not text:
-            raise EngineError(422, "empty", "paste a chat first")
+            raise EngineError(422, "empty", "paste a chat in first")
         if len(text) > an.LONG_MAX_CHARS:
-            raise EngineError(413, "too_long", f"that is {len(text):,} characters; trim it to {an.LONG_MAX_CHARS:,} and try again")
+            raise EngineError(413, "too_long", f"that's {len(text):,} characters; trim it to {an.LONG_MAX_CHARS:,} and try again")
         need = an.units(len(text))
         events = self.store.list_events(session_id)
         used = sum(int(e.payload.get("units", 1)) for e in events if e.event_type == EventType.ANALYSIS)
         if sum(1 for e in events if e.event_type == EventType.ANALYSIS) >= an.ANALYSE_LIMIT or used + need > an.SESSION_UNITS:
-            raise EngineError(429, "analyse_limit", "that is enough analysing for one session; reload the page to start a new one")
+            raise EngineError(429, "analyse_limit", "that's the most analysing allowed in one session; reload the page to start a new one")
         job = self.store.get_job(session_id)
         if job and job["status"] == "PENDING" and time.time() - job["started"] < self.s.analyse_budget_seconds + 30:
-            raise EngineError(409, "analyse_running", "an analysis is still running; wait for it to finish")
+            raise EngineError(409, "analyse_running", "an analysis is already running; wait for it to finish")
         self.require_budget(session)
         self.charge(session.participant_code_hash, "analyse", need)
         job_id = secrets.token_urlsafe(12)
         # the result holds quotes from the chat, so it lives only until the page collects it (and at most 15 minutes)
         if not self.store.claim_turn(session_id, job_id, self.s.analyse_budget_seconds + 30, ttl_seconds=900):
-            raise EngineError(409, "analyse_running", "an analysis is still running; wait for it to finish")
+            raise EngineError(409, "analyse_running", "an analysis is already running; wait for it to finish")
         parts = len(an.split_parts(an.pseudonymise(an.mask(text))[0]))
         self.store.set_job_progress(session_id, job_id, 0, parts)
         try:
             start = self.analyse_invoker or (self.run_analysis_job if self.s.analyse_inline else self._analyse_in_thread)
             start(session_id, job_id, text)
         except Exception as e:  # noqa: BLE001 - never leave the slot taken by a job that did not start
-            self.store.finish_job(session_id, job_id, "FAILED", {"error": "could not start the analysis"})
+            self.store.finish_job(session_id, job_id, "FAILED", {"error": "couldn't start the analysis"})
             log.warning("could not start the analysis worker: %s", type(e).__name__)
-            raise EngineError(503, "analyse_unavailable", "could not start the analysis; try again") from e
+            raise EngineError(503, "analyse_unavailable", "couldn't start the analysis; try again") from e
         return {"job_id": job_id, "status": "PENDING", "parts": parts, "units": need}
 
     def _analyse_in_thread(self, session_id: str, job_id: str, text: str) -> None:
@@ -203,7 +203,7 @@ class QuizMixin:
             result, payload = self._analyse_all(session_id, job_id, text)
         except Exception as e:  # noqa: BLE001 - a failed job is reported to the page, never left PENDING
             log.warning("analysis failed: %s", type(e).__name__)
-            self.store.finish_job(session_id, job_id, "FAILED", {"error": "the analysis is not available just now; try again"})
+            self.store.finish_job(session_id, job_id, "FAILED", {"error": "the analysis isn't available right now; try again"})
             return
         self.events.append(session_id, EventType.ANALYSIS, payload)
         self.store.finish_job(session_id, job_id, "DONE", result)
@@ -297,16 +297,16 @@ class QuizMixin:
         self._play_session(session_id)
         job = self.store.get_job(session_id)
         if job is None or job["id"] != job_id:
-            raise EngineError(404, "analysis_not_found", "no such analysis; run it again")
+            raise EngineError(404, "analysis_not_found", "no analysis found; run it again")
         if job["status"] == "PENDING":
             if time.time() - job["started"] > self.s.analyse_budget_seconds + 60:
-                return {"status": "FAILED", "error": "the analysis took too long; try again"}
+                return {"status": "FAILED", "error": "that took too long; try again"}
             return {"status": "PENDING", "progress": job.get("progress")}
         if job["status"] == "DONE":
             self.store.finish_job(session_id, job_id, "COLLECTED", None)
             return {"status": "DONE", "result": job["result"]}
         if job["status"] == "COLLECTED":
-            raise EngineError(410, "analysis_collected", "that result was already shown and is not kept; run it again")
+            raise EngineError(410, "analysis_collected", "that result was already shown and isn't kept; run it again")
         return {"status": "FAILED", "error": (job["result"] or {}).get("error", "the analysis failed; try again")}
 
     def analysis_ask(self, session_id: str, job_id: str, question: str, text: str, findings: list[dict],
@@ -328,10 +328,10 @@ class QuizMixin:
             raise EngineError(404, "analysis_not_found", "no such analysis; run it again")
         events = self.store.list_events(session_id)
         if sum(1 for e in events if e.event_type == EventType.ANALYSE_ASK) >= an.ASK_LIMIT:
-            raise EngineError(429, "ask_limit", "that is enough questions for one session")
+            raise EngineError(429, "ask_limit", "that's the most questions allowed in one session")
         question = safety.strip_emoji(" ".join(question.split()))[: an.ASK_QUESTION_CHARS]
         if not question:
-            raise EngineError(422, "empty", "ask something")
+            raise EngineError(422, "empty", "type a question first")
         chat, found, q, cut, aliases = an.ask_input(text, findings, question)
         earlier = an.ask_history(history or [], aliases)
         self.require_budget(session)
@@ -342,7 +342,7 @@ class QuizMixin:
             if u:
                 usages.append(u)
         except ProviderError as e:
-            raise EngineError(503, "ask_unavailable", "Rien cannot answer just now; try again") from e
+            raise EngineError(503, "ask_unavailable", "Rien can't answer right now; try again") from e
         out = an.ASK_REFUSED
         if not blocked:
             try:
@@ -352,7 +352,7 @@ class QuizMixin:
             except GuardrailBlocked:
                 out = an.ASK_REFUSED
             except ProviderError as e:
-                raise EngineError(503, "ask_unavailable", "Rien cannot answer just now; try again") from e
+                raise EngineError(503, "ask_unavailable", "Rien can't answer right now; try again") from e
         self.events.append(session_id, EventType.ANALYSE_ASK, {"chars_in": len(question), "chars_out": len(out), "blocked": blocked,
                                                                "chat_chars": len(chat), "findings": len(found), "cut": cut,
                                                                "usage": self._usage_payload(usages)})

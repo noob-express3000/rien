@@ -17,7 +17,7 @@ from . import clock
 log = logging.getLogger("rien.spend")
 
 HARD = 2.0  # the hard ceiling, as a multiple of the cap
-RESTING = ("Rien has used up today's budget and is resting. It resets at midnight UTC. "
+RESTING = ("Rien has used up today's budget and is resting. It picks back up at midnight UTC. "
            "A chat you already started can still be ended, and its reveal still works.")
 
 
