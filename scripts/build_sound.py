@@ -44,6 +44,7 @@ SOURCES: dict[str, tuple[str, float | None]] = {
     "fx-unlock": ("A_small_metal_latch__", 0.50),
     "fx-right": ("A_single_soft,_risin_", 0.25),
     "fx-wrong": ("A_single_soft,_dull__", 0.25),
+    "fx-logo": ("A_4-second_sound_eff_", 4.0),  # boot.ts's new logo flash, before the boot text: static resolving into a tone
     "bed-boot": ("Old_CRT_television_w_#4", None),  # the #1 take (15 s) is not used
     "bed-chat": ("Dark_ambient_synth_p_", None),
     "bed-chat-deep": ("Same_warm_low_synth__", None),
