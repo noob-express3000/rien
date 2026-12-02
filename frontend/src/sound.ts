@@ -366,6 +366,18 @@ export const sound = {
 
   /** The logo flash, just before the boot sequence: static resolving into a tone. No synthesised fallback (nothing
    *  this specific is worth faking) -- if the file is not loaded yet, this plays nothing, same as any other one-shot
-   *  that never waits for a file (docs/SOUND_BRIEF.md). */
+   *  that never waits for a file (docs/SOUND_BRIEF.md). Unlike every other one-shot, boot.ts calls logoReady() first
+   *  and actually waits for it: the logo flash is the very first sound the whole load has a chance to play, so unlike
+   *  an effect tied to something the participant later triggers many times over (a click, a reply), there is no second
+   *  chance if the fetch is still in flight the one time this fires (owner, 2026-12-02: "the logo is shown without the
+   *  sound playing" -- unlock() starts the fetch but never waits for it, and this was the one caller that needed to).*/
   logo(): void { playFile("fx-logo"); },
+
+  /** Resolves once fx-logo has either loaded or failed, or 1.5 s pass, whichever is first -- a slow connection must
+   *  never hang the one tap the whole load needs on a network request; it just means logo() plays nothing that time,
+   *  the same silent-is-fine fallback every other effect already has (docs/SOUND_BRIEF.md). unlock() already started
+   *  the fetch; this waits for that same request (createLoader dedupes by name) instead of racing it. */
+  async logoReady(): Promise<void> {
+    await Promise.race([files.load("fx-logo"), new Promise((r) => setTimeout(r, 1500))]);
+  },
 };

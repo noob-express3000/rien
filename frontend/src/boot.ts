@@ -6,8 +6,9 @@
 // every time, unconditionally -- including under reduced motion (owner, same note: "reduced motion is not an option
 // during boot. We use motion."). This changes only the gating, not the sequence itself: nothing about the chat session
 // (localStorage's separate "rien.session" key) is touched, so a reload still finds the chat exactly as it was.
-// Browsers allow sound only after a tap or a key press, so the intro starts from one: the press that skips the boot text, or, if
-// there was none, a "press any key" that the boot screen ends on.
+// Browsers allow sound only after a tap or a key press, so the whole load needs exactly one: tapToBegin(), the very first
+// screen shown. Everything after it -- the logo's sting, the boot text's ticks, the intro -- runs on its own timers, with
+// no further press required or offered anywhere in the sequence.
 import { api } from "./api";
 import { el } from "./dom";
 import { sleep } from "./frame";
@@ -34,8 +35,10 @@ async function introWanted(): Promise<boolean> {
   } catch { return false; }
 }
 
-/** Plays /intro.mp4. Call it from inside a tap or key press: that is what lets the browser play the sound. If the browser still
- *  refuses sound, it plays muted with a SOUND ON button instead of being skipped. Resolves when it ends or is skipped. */
+/** Plays /intro.mp4. Called automatically once the boot text finishes typing, with no press directly wrapping it --
+ *  the browser's gesture-for-sound allowance from tapToBegin() may well have expired by then (several awaited sleeps
+ *  and the logo flash sit in between), so this expects video.play() with sound to be refused sometimes. If it is,
+ *  it falls back to playing muted with a SOUND ON button instead of being skipped. Resolves when it ends or is skipped. */
 function playIntro(): Promise<void> {
   // Full screen on the page background, the whole frame shown (the red CRT sits at the right edge; a phone crop would lose it).
   const video = el("video", { src: "/intro.mp4", playsinline: true, preload: "auto" }) as HTMLVideoElement;
@@ -64,10 +67,10 @@ let introRun: Promise<void> | null = null;
 
 /** The one tap the whole load needs. Browsers only allow sound after a real gesture, so everything that makes sound
  *  -- the logo's sting, the boot ticks, the intro -- has to happen after this single tap, with sound.unlock() called
- *  from directly inside it. Nothing past this point asks for another press: the logo, the boot text and the intro
- *  (if there is one) all run on their own timers once this resolves, though the boot text can still be skipped early
- *  by pressing again, same as before -- that's a shortcut offered, not a gate anyone has to clear. Owner, 2026-12-02:
- *  "move the tap-to-begin to before the logo... walks through the entire process without halting." */
+ *  from directly inside it. Nothing past this point asks for another press anywhere: the logo, the boot text and the
+ *  intro (if there is one) all run to completion on their own timers once this resolves. Owner, 2026-12-02: "move the
+ *  tap-to-begin to before the logo... walks through the entire process without halting"; then: "bind the tap to
+ *  begin to the first screen shown and remove it from boot and make boot proceed automatically to video playback." */
 async function tapToBegin(): Promise<void> {
   const hint = el("p", { class: "k boot-hint blink" }, touch() ? "tap to begin" : "press any key");
   const hit = el("button", { class: "boot-hit", type: "button", "aria-label": "Begin", "data-silent": "1" });
@@ -78,6 +81,7 @@ async function tapToBegin(): Promise<void> {
     window.addEventListener("keydown", press, { once: true });
     hit.addEventListener("click", press, { once: true });
   });
+  await sound.logoReady();  // unlock() only starts the fetch; wait for it here so the logo flash never shows silently
   overlay.remove();
 }
 
@@ -94,57 +98,22 @@ async function logoFlash(): Promise<void> {
   overlay.remove();
 }
 
+/** The typed boot text and, if there is one, the intro. No press anywhere in here: tapToBegin() already took the one
+ *  gesture the whole load needs (sound.unlock() already ran), so this just plays out on its own timers start to
+ *  finish, straight into the intro with no second "press any key" in the way. Owner, 2026-12-02: "bind the tap to
+ *  begin to the first screen... remove it from boot and make boot proceed automatically to video playback." */
 export async function bootSequence(): Promise<void> {
   await tapToBegin();
   await logoFlash();
   const wanted = introWanted();
-  let ready = false;
-  let settled = false;
-  let pressed = false;
-  void wanted.then((v) => { ready = v; settled = true; });
   const pre = el("pre", { class: "boot" });
-  const hint = el("p", { class: "k boot-hint" }, touch() ? "tap to skip" : "press any key");
-  // The whole screen is one invisible button (owner, 2026-11-22: "an invisible button that blends into the background"). Every
-  // browser treats a click or tap on a real button as permission to play sound; a plain div is not reliable in all of them.
-  const hit = el("button", { class: "boot-hit", type: "button", "aria-label": "Begin", "data-silent": "1" });
-  const overlay = overlayWith(el("div", {}, pre, hint, hit));
-  hit.focus({ preventScroll: true });
-  // The first press skips the typing and starts the intro right here, inside the press. A tap is listened for as "click" (the
-  // finger lifting): browsers grant sound on that and on a key press, not on the finger going down.
-  const press = () => {
-    if (pressed) return;
-    pressed = true;
-    sound.unlock();
-    // Whether the server has answered yet or not, start the intro from inside this press: that is what lets the browser
-    // play sound. If it turns out there is no intro (settles to false moments later), `playIntro` finding no video just
-    // ends the overlay quickly -- better that than missing the one window a press gives for sound.
-    if (!introRun && (ready || !settled)) introRun = playIntro();
-  };
-  window.addEventListener("keydown", press, { once: true });
-  hit.addEventListener("click", press, { once: true });
+  const overlay = overlayWith(el("div", {}, pre));
   for (const [n, line] of LINES.entries()) {
-    if (pressed) break;
     pre.textContent += `${line}\n`;
     if (n % 2 === 0) sound.tick();  // lines come about four a second: tick every other one
     await sleep(line.includes("FAILED") ? 650 : 260);
   }
-  // the typing is over: the skip-press listener has done its job, so only one press can ever start the intro
-  window.removeEventListener("keydown", press);
-  hit.removeEventListener("click", press);
-  if (!introRun && await wanted) {
-    if (pressed) {
-      introRun = playIntro();  // pressed before we knew: still a recent press, and the muted fallback covers a refusal
-    } else {
-      hint.textContent = touch() ? "TAP TO BEGIN" : "PRESS ANY KEY";
-      hint.classList.add("blink");
-      await new Promise<void>((resolve) => {
-        const begin = () => { window.removeEventListener("keydown", begin); hit.removeEventListener("click", begin);
-          sound.unlock(); if (!introRun) introRun = playIntro(); resolve(); };
-        window.addEventListener("keydown", begin);
-        hit.addEventListener("click", begin);
-      });
-    }
-  }
+  if (await wanted) introRun = playIntro();
   overlay.remove();
   if (introRun) await introRun;
 }
