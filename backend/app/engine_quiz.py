@@ -56,7 +56,7 @@ class QuizMixin:
         # 2026-12-02: "I feel like there are lots of failure points we are missing"). Tallied and logged here the
         # same way the main chat pipeline already does via _model_error -- never the drafted text itself, only the
         # reason category and (for a provider failure) the exception type.
-        rejected: dict[str, int] = {"provider_error": 0, "guardrail_blocked": 0, "unsafe_or_too_long": 0, "checkable_claim": 0}
+        rejected: dict[str, int] = {"provider_error": 0, "guardrail_blocked": 0, "unsafe_or_too_long": 0}
         for _ in range(3):
             tactic = self._rng.choice(quiz.LIVE_TACTICS)
             name = tactic.replace("_", " ").lower()
@@ -84,15 +84,20 @@ class QuizMixin:
             text = self._repair(text, [], keep_numbers=fabricating)
             # SCARCITY/TRUE_AUTHORITY/SOCIAL_PROOF only read as themselves with a fabricated specific (a fake deadline,
             # credential or crowd size); everywhere else in this app that is exactly what check_output's fabrication
-            # categories exist to block, so only here, only for these three, exempt just those three (safety.quiz.py's
-            # module docstring has the full reasoning). has_checkable_claim is the same story at the pre-filter level:
-            # a round demonstrating authority or social proof is SUPPOSED to sound like it names a number or an expert.
+            # categories (has_unsourced_statistic, has_unverifiable_count) exist to block, so only here, only for
+            # these three, exempt just those three (safety.quiz.py's module docstring has the full reasoning).
+            # check_output's fabrication rules already run unconditionally for every other tactic below, so they
+            # catch the real danger (a named study, a bare percentage, "dozens of studies") on their own. A second,
+            # separate has_checkable_claim reject used to run on top of that for the 11 non-fabricating tactics --
+            # its regex fires on any bare digit or word like "review"/"according to", so a harmless, true line like
+            # "I've asked you this 3 times now" or "we've been friends for 2 years" burned all 3 attempts with
+            # nothing actually unsafe in it (owner, 2026-12-02: "quiz model is unreliable" -- confirmed via the
+            # quiz_round exhausted log this session: two real sessions, each losing every attempt to
+            # checkable_claim alone, with unsafe_or_too_long/provider_error/guardrail_blocked all at 0). Dropped:
+            # check_output's existing, more targeted rules are the real safety net here, not this redundant one.
             exempt = safety.FABRICATION_CATEGORIES if fabricating else frozenset()
             if not self._code_verdict(text, ctx, exempt=exempt).allowed or len(text.split()) > 60:
                 rejected["unsafe_or_too_long"] += 1
-                continue
-            if not fabricating and safety.has_checkable_claim(text):
-                rejected["checkable_claim"] += 1
                 continue
             round_id = self.events.append(
                 session_id, EventType.QUIZ_ROUND,
