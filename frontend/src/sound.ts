@@ -16,7 +16,7 @@ let drone: { stop: () => void } | null = null;
 const BED_LEVEL = 0.4;
 const BED_LEVEL_MUSIC = 0.6;
 const FILES = ["fx-tick", "fx-reply", "fx-flag", "fx-click", "fx-page", "fx-menu", "fx-ask", "fx-error", "fx-exit", "fx-unlock",
-  "fx-reveal", "fx-right", "fx-wrong", "bed-chat"];
+  "fx-reveal", "fx-right", "fx-wrong", "fx-logo", "bed-chat"];
 /** The shortest gap between two plays of one effect (default 0.25 s). Nothing that comes with a visual repeats more than 3 times a
  *  second, so the ticks are held to 0.3 s. fx-click is the one exception: it is direct feedback on a tap, not tied to a visual that
  *  repeats by itself, and holding a fast clicker to 3 a second would feel dead. */
@@ -363,4 +363,9 @@ export const sound = {
   /** A quiz answer was right or wrong; without the recordings it is the reply sound, as before. */
   right(): void { if (!playFile("fx-right")) sound.reply(); },
   wrong(): void { if (!playFile("fx-wrong")) sound.reply(); },
+
+  /** The logo flash, just before the boot sequence: static resolving into a tone. No synthesised fallback (nothing
+   *  this specific is worth faking) -- if the file is not loaded yet, this plays nothing, same as any other one-shot
+   *  that never waits for a file (docs/SOUND_BRIEF.md). */
+  logo(): void { playFile("fx-logo"); },
 };

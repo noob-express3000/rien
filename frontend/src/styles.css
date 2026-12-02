@@ -283,6 +283,9 @@ select { width: auto; }
   -webkit-tap-highlight-color: transparent; }
 .boot-hint.blink { color: var(--text); }
 .boot { margin: 0; color: var(--me); font: inherit; line-height: 1.4; min-width: min(80vw, 34rem); }
+/* the logo flash: full-bleed on black, the mark centred and capped so it never crowds a small screen (boot.ts's logoFlash) */
+.logo-flash { position: absolute; inset: 0; display: grid; place-items: center; }
+.logo-flash-img { max-width: min(70vw, 22rem); max-height: 70vh; width: auto; height: auto; }
 .intro-screen { position: fixed; inset: 0; z-index: 200; background: var(--bg); color: var(--text); display: grid; place-items: center; }  /* themed, like every other screen */
 .intro-screen video { width: 100%; height: 100%; object-fit: contain; background: var(--bg); }
 .intro-screen .skip, .intro-screen .intro-sound { position: absolute; bottom: max(1rem, env(safe-area-inset-bottom)); z-index: 1; }
