@@ -73,8 +73,9 @@ let introRun: Promise<void> | null = null;
  *  begin to the first screen shown and remove it from boot and make boot proceed automatically to video playback." */
 async function tapToBegin(): Promise<void> {
   const hint = el("p", { class: "k boot-hint blink" }, touch() ? "tap to begin" : "press any key");
+  const note = el("p", { class: "k boot-note" }, "best experienced with headphones. brace yourself.");
   const hit = el("button", { class: "boot-hit", type: "button", "aria-label": "Begin", "data-silent": "1" });
-  const overlay = overlayWith(el("div", {}, hint, hit));
+  const overlay = overlayWith(el("div", {}, hint, note, hit));
   hit.focus({ preventScroll: true });
   await new Promise<void>((resolve) => {
     const press = () => { window.removeEventListener("keydown", press); hit.removeEventListener("click", press); sound.unlock(); resolve(); };
