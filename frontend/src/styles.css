@@ -283,7 +283,8 @@ select { width: auto; }
   -webkit-tap-highlight-color: transparent; }
 .boot-prompt { text-align: center; }
 .boot-hint.blink { color: var(--text); }
-.boot-note { margin-top: .6rem; opacity: .75; }
+.boot-note { margin-top: .6rem; color: var(--rien); font-weight: 600; }
+.boot-note-icon { margin-top: .3rem; font-size: 1.2rem; }
 .boot { margin: 0; color: var(--me); font: inherit; line-height: 1.4; min-width: min(80vw, 34rem); }
 /* the logo flash: full-bleed on black, the mark centred and capped so it never crowds a small screen (boot.ts's logoFlash) */
 .logo-flash { position: absolute; inset: 0; display: grid; place-items: center; }
