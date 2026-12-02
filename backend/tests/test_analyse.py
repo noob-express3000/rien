@@ -206,7 +206,7 @@ def test_the_result_is_handed_over_once_then_gone(store):
     job = c.post(f"/v1/sessions/{sid}/analyse", json={"text": CHAT}, headers=h).json()
     assert c.get(f"/v1/sessions/{sid}/analyse/{job['job_id']}", headers=h).json()["status"] == "DONE"
     again = c.get(f"/v1/sessions/{sid}/analyse/{job['job_id']}", headers=h)
-    assert again.status_code == 410 and "not kept" in again.json()["error"]["message"]
+    assert again.status_code == 410 and "isn't kept" in again.json()["error"]["message"]
     assert c.get(f"/v1/sessions/{sid}/analyse/nope", headers=h).status_code == 404
     assert c.get(f"/v1/sessions/{sid}/analyse/{job['job_id']}").status_code == 401
 

@@ -81,7 +81,7 @@ def test_a_blocked_question_gets_a_short_refusal_and_never_reaches_the_tutor(sto
     client = TestClient(create_app_for_tests(store, prov))
     sid, h = _study(client)
     r = client.post(f"/v1/sessions/{sid}/tutor", headers=h, json={"text": "something forbidden"}).json()
-    assert r["text"].startswith("I won't go there") and r["topics"] == []
+    assert r["text"].startswith("I'd rather not get into that") and r["topics"] == []
     assert "tutor" not in prov.calls
 
 

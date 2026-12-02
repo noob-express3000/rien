@@ -99,7 +99,7 @@ def test_a_switched_off_code_stops_at_once_even_in_an_open_session():
     a, h = _study(c, "RIEN-TEST-PASS")
     assert st.revoke_invite(hash_code("RIEN-TEST-PASS", PEPPER))
     r = c.post(f"/v1/sessions/{a}/analyse", json={"text": CHAT}, headers=h)
-    assert r.status_code == 403 and "switched off" in r.json()["error"]["message"]
+    assert r.status_code == 403 and "turned off" in r.json()["error"]["message"]
     assert c.post("/v1/access", json={"code": "RIEN-TEST-PASS"}).status_code == 403
     assert c.post("/v1/study", json={"code": "RIEN-TEST-PASS"}).status_code == 403
 

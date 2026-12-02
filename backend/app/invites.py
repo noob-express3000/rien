@@ -33,8 +33,8 @@ def canonical(code: str) -> str:
 
 
 QUOTA_MESSAGES = {
-    "chat": "This invite code has started all of today's chats ({n}). It resets at midnight UTC.",
-    "tutor": "This invite code has asked all of today's tutor questions ({n}). It resets at midnight UTC.",
-    "quiz": "This invite code has played all of today's quiz rounds ({n}). It resets at midnight UTC.",
-    "analyse": "This invite code has used today's Analyse allowance ({n} parts of 8,000 characters). It resets at midnight UTC.",
+    "chat": "This invite code has used up today's chats ({n}). It resets at midnight UTC.",
+    "tutor": "This invite code has used up today's tutor questions ({n}). It resets at midnight UTC.",
+    "quiz": "This invite code has used up today's quiz rounds ({n}). It resets at midnight UTC.",
+    "analyse": "This invite code has used up today's Analyse allowance ({n} parts of 8,000 characters). It resets at midnight UTC.",
 }
