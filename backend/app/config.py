@@ -10,10 +10,11 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
-CONSENT_VERSION = "2026-12-02.3"  # copy pass: DISCLOSURE and the EULA wrapper reworded for a more natural, less
-# clunky voice ahead of recording a demo (owner, 2026-12-02: "use it to write all our static text... I dont want to
-# go through the hellish process of humanizing this"); no fact, number, placeholder or guarantee changed, only
-# phrasing; before that: THE QUIZ promised "your score is kept for your results page", but
+CONSENT_VERSION = "2026-12-02.2"  # a copy-voice pass on DISCLOSURE was tried this same day and fully reverted
+# (owner first: "make it funny", then after two funnier drafts: "screw this lets lose the jokes. I surrender" --
+# reverted word for word to this exact wording rather than landing on a third voice). Nothing here ended up
+# changing; the version number stays where it was. audit pass: THE QUIZ promised "your score is kept for your
+# results page", but
 # Study always runs under its own session (api.ts's studySession(), kept apart from the chat session on purpose, so
 # a new chat and the reveal never touch it) -- a Study quiz score can never reach any chat's reveal page in the
 # current UI, under any reachable navigation path, so the old wording was simply untrue; corrected to say the score
