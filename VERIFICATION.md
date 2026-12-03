@@ -10,7 +10,7 @@ What was **actually checked**, when, and what was **not**. Keep this honest: if 
 | Claude and Nova | **Not usable.** `bedrock-runtime` token quotas are 0 for every model in `eu-north-1` (and `us-east-1`); on the bedrock-mantle endpoint Claude is "not available for this account". An AWS Support case is open |
 | Models in use | writer `moonshotai.kimi-k2.5`, backup writer `zai.glm-4.7`, analysis and fact-check `openai.gpt-oss-120b`, monitor `openai.gpt-oss-20b`, all on the bedrock-mantle endpoint in `eu-north-1` (pinned in `infra/cdk.json`) |
 | Data retention | account mode in `eu-north-1` is `none` (zero retention); the app refuses to start otherwise |
-| Guardrail | `fkq5aa8gktlj`, version 7 (financial topic detect-only, directives caught by `directive_advice` in code) |
+| Guardrail | `fkq5aa8gktlj`, version 9 (financial topic detect-only, directives caught by `directive_advice` in code; `infra/cdk.json` pins the live version) |
 | Prices | AWS list prices for Stockholm, per 1M tokens: gpt-oss-20b 0.07 / 0.30, gpt-oss-120b 0.15 / 0.60, Kimi K2.5 0.72 / 3.60, GLM 4.7 0.72 / 2.64 (in / out). Set in `infra/cdk.json` |
 | Region SCP | Guardrails in `us-east-1` are blocked by an organisation SCP; `eu-north-1` is used |
 | Budget | `My Monthly Cost Budget`, $100 |
@@ -19,7 +19,7 @@ What was **actually checked**, when, and what was **not**. Keep this honest: if 
 
 | Item | Result | Date |
 |---|---|---|
-| Backend tests | 773 pass; lint clean (ruff E, F, I, B, UP, C4, PIE, SIM); safety guard passes | 2026-11-20 |
+| Backend tests | 1,419 pass; lint clean (ruff E, F, I, B, UP, C4, PIE, SIM); safety guard passes | 2026-12-03 |
 | Frontend | TypeScript strict build passes; behaviour driven in a headless browser against a mocked API (consent, chat, flag, menus, Exit, reveal, New) | 2026-11-16 |
 | Refactor safety | masked event streams from scripted sessions identical before and after the split of `safety`, `engine`, `reporting`; reveal output identical | 2026-11-16 |
 | Browser e2e | `scripts/e2e_ui.py` (system Node, private HOME, Crashpad off): agreement (controls hidden until the end), chat, flag popover, menu locks and the end-chat prompt, Exit, the reveal page by page, Study unlock, library, tutor. "E2E OK, 3 events in the first chat; study sessions: 1". Phone and desktop screenshots of every screen reviewed (`scripts/phone_tour.py`). Screenshots in the git-ignored `docs/screenshots/e2e/` | 2026-11-19 |

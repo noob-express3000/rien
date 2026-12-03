@@ -56,7 +56,7 @@ pinned in `infra/cdk.json`; the live scripts read them from there (`scripts/_liv
       main.py, routes.py   app factory, Lambda handler, thin HTTP API (no rules here)
       engine.py            Engine core: sessions, consent, process_message, exit, ratings, report (shared plumbing;
                            the per-turn pipeline itself lives in engine_v2.py, the only engine, since v1 was removed)
-      engine_v2.py         EngineV2(Engine): the real per-turn pipeline — a case board of the conversation, a 154-move
+      engine_v2.py         EngineV2(Engine): the real per-turn pipeline — a case board of the conversation, a 174-move
                            shortlist, one read-and-plan call, a simulated person predicting each candidate, a referee
                            in code, two writers in parallel, its own plain fallback for no move library/no eligible
                            move/a failed reading call
@@ -235,7 +235,7 @@ Prices (AWS list, Stockholm, per 1K tokens) are set in `infra/cdk.json` (`model_
 9. Verification status
 ----------------------
 
-    614 automated tests (backend), lint clean, TypeScript strict
+    1,419 automated tests (backend), lint clean, TypeScript strict
     Red-team script (offline) and live scenarios         docs/redteam-results.md, docs/redteam-live.md
     Simulated participants against the live API          docs/sim/ (4 personas x 50 turns)
     Browser end-to-end                                   scripts/e2e_ui.py (needs Chromium; not run in the build sandbox)
