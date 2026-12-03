@@ -2,7 +2,7 @@
 
 These are the project owner's own words, quoted in source comments by the build agent. Each one is a product call that changed the code. The agent wrote the comments and the words are the owner's.
 
-23 distinct quotes, oldest first. Extracted from code comments, then hand-checked: model replies the owner was reacting to, and sentence fragments, were removed. Section 2 covers `DECISIONS.md`. Profanity has been removed from one quote.
+23 distinct quotes, oldest first. Extracted from code comments, then hand-checked: model replies the owner was reacting to, and sentence fragments, were removed. Section 2 covers `DECISIONS.md`.
 
 - **2026-11-18** "Exit lags"
   - `backend/app/engine.py:604`

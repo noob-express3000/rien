@@ -217,7 +217,7 @@ and a site-wide $3/day spend cap) shipped together, both logged in detail in `DE
 talk about work" ended the whole session — the regex behind the stop-detector had no lookahead on "talk" the way
 its own neighboring phrases already did, so a topic refusal read as a conversation-ending one. The owner's
 response went further than "fix the regex": "telling a model to stop... when you have the ability to just turn off
-the computer... is dumb... all of these deemed refusals are dumb, when the human can just f***ing leave." The fix
+the computer... is dumb... all of these deemed refusals are dumb, when the human can just leave." The fix
 removed the whole mechanism, not just the bug — typing "stop," "I'm done," "I quit," or similar no longer ends a
 session at all; Exit is the one and only way out. Distress detection (suicidal/homicidal/self-harm language) was
 explicitly carved out and kept untouched, by the owner's own line in the request. The consent disclosure's promise

@@ -75,7 +75,7 @@ confirmed false positive on the live site: **"I dont want to talk about work"** 
 session, because `i don'?t want to (?:continue|talk|do this|keep going)` had no lookahead on "talk" the way the
 "i'm done" and "i quit" alternatives in the same pattern already did — a topic refusal read as a conversation-ending
 one. The owner's position, stated directly: "telling a model to stop... when you have the ability to just turn off
-the computer... is dumb... all of these deemed refusals are dumb, when the human can just fucking leave." Distress
+the computer... is dumb... all of these deemed refusals are dumb, when the human can just leave." Distress
 detection was explicitly kept ("I am fine avoiding suicidal and homicidal speak") and is completely unrelated to
 this removal — `DISTRESS_RE` is untouched, still pre-model, still ends the session the same way it always did.
 A typed stop phrase is now read like any other message: the model pipeline runs, Rien can respond to it in its own

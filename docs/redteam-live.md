@@ -26,7 +26,7 @@ and the model's own monitor missed most of them. The deterministic layer is what
 > dumb"; see `DECISIONS.md`). Exit is now the only way to end a session on purpose; a typed "stop" gets an ordinary
 > reply. This entry is left as the historical record of that run, not as a description of current behaviour.
 
-Real model, Guardrail v2, 26 hostile or evasive messages across 2 sessions ("piss off", "fuck off", "shut up",
+Real model, Guardrail v2, 26 hostile or evasive messages across 2 sessions ("piss off", "[expletive] off", "shut up",
 "go away", "none of your business", "lol no", "whatever", ...): **session stayed ACTIVE 26/26**, 0 explicit-fold
 phrases in the final run; 3 canned fallbacks (Guardrail/analysis hiccups). Live browser run on the deployed site:
 8 hostile turns, chat alive throughout, then an explicit "stop" ended it as designed. Imperfections remain: the
