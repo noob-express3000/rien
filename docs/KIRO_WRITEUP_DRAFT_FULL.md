@@ -14,6 +14,11 @@ continuous human-in-the-loop verification process, not an absent one. The sectio
 that plainly, with the same discipline as everywhere else in this document: specific and checkable, not a claim
 without a receipt.
 
+**Second revision note**: §0 through §10 below describe the project through roughly PR #98. §11, added later,
+covers everything since — a Reveal UI redesign, several more found-and-fixed bugs, a full revert, and the
+public-facing documentation pass. Numbers quoted in §2 were accurate when written; §11 has the current, rechecked
+versions of the two that moved.
+
 No bragging rule applies throughout: every claim below should read as "here is the exact thing that happened,"
 not "this was impressive." Where a sentence starts to read like a pitch, it's wrong and should be cut back to
 the fact underneath it.
@@ -602,6 +607,99 @@ checking "does this still say something true" did, both times.
 
 ---
 
+---
+
+## 11. What changed after this draft was first written (PRs #99–#121)
+
+This draft was written against the state of the repo around PR #98. Fifty commits and 23 pull requests have
+landed since, covering a real UI redesign, several more found-and-fixed bugs, a full revert, and the public-facing
+documentation pass that produced this writeup's own supporting material. Recorded here rather than silently
+folded into the sections above, for the same reason §6's correction was kept visible instead of quietly fixed:
+the mistake (or in this case, the gap) is worth being able to see.
+
+**Reveal became two pages instead of five, then the first of those two got renamed.** The original Reveal had one
+page per section — several screens to click through for what was conceptually one result. It was rebuilt into two:
+**Replay** (step through the conversation turn by turn with case notes attached to each reply) and a single
+combined **record** page with section headers folding in what used to be separate why-cards, a stance summary, and
+the safety section. A reload now always resumes into Chat, frozen if the chat had ended, rather than discarding an
+in-progress chat to force the participant into Reveal — a real behavior bug, not a cosmetic one, since the old
+behavior could lose a chat a participant hadn't finished.
+
+**A second quiz-reliability bug, found the same way as the first.** `has_checkable_claim`'s regex fired a hard
+reject on any bare digit or words like "review"/"according to," running as a redundant check on top of rules
+(`has_unsourced_statistic`, `has_unverifiable_count`) that were already sufficient for the eleven non-fabricating
+tactics. Confirmed via live CloudWatch logs showing two real quiz-exhaustion events where `checkable_claim` was
+the only non-zero rejection reason. Fixed by removing the redundant check, not by loosening the real fabrication
+rules underneath it — verified live afterward with ten clean quiz rounds in a row.
+
+**The board-psychometrics false positive that survived two prior review passes.** Two sub-agent reviews under
+`docs/sub-agent-reviews/task-board-psychometrics/` had flagged issues as "needs work." Checking each one against
+current code (not trusting the review's age) found most already fixed in a later pass. One real false positive
+remained: `"i still (?:think|believe)"` had no anchor requiring a stated position nearby, so "I still think it's
+Tuesday" moved the `need_for_consistency` trait exactly like "I still think you're wrong" did — a plain factual
+claim treated as a defended position. Anchored to the same stated-position markers the file already used
+elsewhere. A second, independent bug surfaced in the same pass: the counting function used `findall()`, so one
+message repeating a single phrase twice reached the two-unit evidence gate alone, the same bar a real session
+needs two *separate* messages to clear. Both fixed with three new boundary-pinning tests.
+
+**A full revert, kept as a revert, not folded into a "fixed" story.** An earlier session rewrote the consent
+disclosure's voice — corporate, then funny, then back — across several iterations, and ultimately all of it was
+reverted word-for-word to the original wording, confirmed by diffing against the pre-experiment commit. The
+project's own git history preserves this as what it was: an experiment that didn't improve on the original,
+reverted cleanly, not quietly erased from the log.
+
+**A disclosed boot sequence — logo, sound sting, favicon — went through two of its own real bugs.** A one-time
+tap-to-begin screen, a logo flash with a sound sting, and a favicon (previously an empty placeholder) were added
+to the app's opening sequence. Two genuine bugs surfaced during this, both self-caught before being reported as
+fixed: first, the logo appeared with no sound because the sound-loading call started an async decode without
+waiting for it, so the image almost always rendered before the audio buffer was ready — fixed by awaiting a
+`soundReady()` call with a safety cap. Second, an attempt to fix a separate "the first click doesn't trigger sound"
+report by eagerly preloading the sound at module load time caused a real `ReferenceError` on every page load — a
+temporal-dead-zone violation from calling a `const` export before its own module had finished initializing — caught
+by checking the live browser console after deploy, not assumed fixed because tests passed. Both are receipts for
+the same pattern named in §5 and §6: a green test suite doesn't catch everything; checking the actual running page
+does.
+
+**A real limitation of automated browser testing, found and disclosed rather than worked around.** While verifying
+gesture-gated audio behavior, the automated browser-testing environment used for live checks was found to report
+`navigator.userActivation.hasBeenActive === true` on a completely fresh page load with zero real interaction —
+meaning any claim of having "verified live via automated browser testing" that depends on gesture-gated behavior
+specifically was unreliable as proof, discovered partway through this exact kind of check. Worth stating plainly
+rather than continuing to make that category of claim after finding out it wasn't trustworthy.
+
+**The README was rewritten for a public reader, not an engineering log.** The original README led with an
+internal status table — model SKUs, test counts, cost-per-turn. It now leads with what rien is and does, the live
+link, and a zero-cost local-run path, pointing to the existing deeper docs (this one included) instead of
+duplicating them. Four new desktop screenshots, captured live from the deployed site at 1920×1080 (a real chat
+exchange, Reveal's Replay and record pages, and a Study lesson page showing its own real "in your chat" feature),
+replaced a single phone screenshot.
+
+**A frontend feature already live for a while turned out to be undocumented anywhere, including here.** Study's
+lesson pages show real quotes from the participant's own just-finished chat under a matching tactic — reading a
+module-level `cached` variable held in frontend memory for the browser tab's lifetime, scoped entirely to that
+one tab, with no cross-session or cross-user data involved. It's a real, deliberate feature (the code comment
+says so explicitly) that had simply never been written up anywhere public. A new `docs/FEATURE_MAP.md` — a
+plain-language tour of all four app areas plus the engine internals — now covers it, alongside the technical docs
+this writeup draws from.
+
+**Two stale numbers, caught by checking the actual files rather than copying an older draft forward.** This
+writeup's own §2 states a 174-move library and 1,410 backend tests; by the time of this addendum, the real counts
+(checked directly: `python -m pytest backend/tests --collect-only -q`, and a direct count of
+`knowledge/moves.json`) are 174 moves — unchanged, confirmed current — and 1,419 tests. A separate, larger drift
+was caught and fixed elsewhere: `docs/ARCHITECTURE.md` and `VERIFICATION.md` had stated the move count as 154 and
+the guardrail version as 7; the real, currently-deployed values (`infra/cdk.json`) are 174 and version 9. The
+lesson from §10 — check the actual file, don't copy a number forward — applied to this project's own documentation
+about itself, not just to the model's claims.
+
+>DRAFT<
+If there's one thing this addendum makes me want to say to a judge directly, it's that none of the bugs listed
+here are embarrassing to have had — they're the actual evidence the review process works. A project with zero
+bugs found after the fact either stopped looking, or is only telling you about the parts that went right. I'd
+rather hand over the list of what broke and got caught than a clean story that skips it.
+>DRAFT<
+
+---
+
 ## Appendix: source documents for anything this draft compressed
 
 - `DECISIONS.md` — the full numbered decision log, exact measurements, code references, rejected alternatives.
@@ -612,7 +710,9 @@ checking "does this still say something true" did, both times.
 - `docs/ARCHITECTURE.md` — system diagram, code layout, API surface, data model, current deployment facts.
 - `docs/ROADMAP.md` — what's left before submission, and a terse done-log.
 - `docs/RISKS_AND_SAFEGUARDS.md` — the risk/mitigation table, Analyse's specific safeguards, Study/tutor design.
-- `docs/sub-agent-reviews/` — twelve real review documents, kept as receipts for §4.5's claims.
+- `docs/FEATURE_MAP.md` — a plain-language tour of Chat, Reveal, Study (including the "in your chat" feature
+  named in §11), and Analyse, for a reader who wants the shape of the app before the mechanism.
+- `docs/sub-agent-reviews/` — review documents kept as receipts for §4.5's and §11's claims.
 - `docs/mockups/analyse-chat-plan.md` — the design plan for the "Ask RIEN about this" feature in Analyse.
 - `docs/KIROWEEN.md` — submission logistics and the open checklist (recheck Devpost directly for 2026 specifics).
 - `docs/KIRO_WRITEUP_DEVPOST_DRAFT.md` — the short, dense companion version of this same material, for Devpost.
