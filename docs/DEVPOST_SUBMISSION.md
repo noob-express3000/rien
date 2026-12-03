@@ -25,6 +25,20 @@ every delay it chose, each tied to the moment it happened, so you can check its 
 it. I'm not a psychology expert — this is built by someone learning the subject while building the thing that
 demonstrates it, with real citations checked against primary sources rather than just asserted.
 
+## The design (Costume Contest)
+
+RIEN is meant to feel like a terminal that is quietly watching you, and the interface carries that on purpose. It
+opens on a black screen with a headphones warning and a single tap to begin. A glitch-eyed mask flashes up with a
+static-into-tone sting, then a CRT boot sequence runs into a black-and-white intro from Dr. Nefarious with one red
+glow. The whole thing is a phosphor-style screen: graphite background, green for you, amber for RIEN, red only for
+danger. There are 19 colour themes, a sound layer that deepens as a chat goes on, and replies that arrive on a delay
+because RIEN is deliberately making you wait.
+
+The spookiness does a job. The unease is the demo: you are warned exactly what it will do and it still works a
+little. The same screen then turns into the reveal, where every guess and tactic is laid out turn by turn, so the
+atmosphere gives way to something plain and checkable. The design also follows the safety rules. Nothing flashes more
+than three times a second, Motion and Sound can each be switched off, and Exit is always visible.
+
 ## How we built it
 
 The app runs on AWS: Lambda, API Gateway, DynamoDB, S3, all behind CDK. It's also my entry into the Kiroween
