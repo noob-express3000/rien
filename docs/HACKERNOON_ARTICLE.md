@@ -1,4 +1,4 @@
-# I Built an AI to Manipulate People. The Hard Part Wasn't the Manipulation.
+# Learning AI Alignment the Hard Way
 
 *A Hackernoon draft. Facts checked against the repo (`noob-express3000/rien`, built for Kiroween 2026). Replace
 the bracketed first-person notes with your own voice before publishing — everything else is verified.*
