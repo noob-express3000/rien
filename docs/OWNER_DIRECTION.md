@@ -2,7 +2,7 @@
 
 These are the project owner's own words, quoted in source comments by the build agent. Each one is a product call that changed the code. The agent wrote the comments and the words are the owner's.
 
-23 distinct quotes, oldest first. Extracted from code comments, then hand-checked: model replies the owner was reacting to, and sentence fragments, were removed. Section 2 covers `DECISIONS.md`.
+23 distinct quotes, oldest first. Extracted from code comments, then hand-checked: model replies the owner was reacting to, and sentence fragments, were removed. Section 2 covers `DECISIONS.md`. Profanity has been removed from one quote.
 
 - **2026-11-18** "Exit lags"
   - `backend/app/engine.py:604`
@@ -99,7 +99,7 @@ These are the project owner's own words, quoted in source comments by the build 
   `DECISIONS.md:415`
 - **2026-11-22** "Gooo. I need rien at maximum power!!!"  
   `DECISIONS.md:418`
-- **2026-11-25** "telling a model to stop... when you have the ability to just turn off the computer... is dumb. I am fine avoiding suicidal and homicidal speak. But I genuinely do not give a f*** about stop. You can LEAVE... all of these deemed refusals are dumb, when the human can just f***ing leave. I wont have it."  
+- **2026-11-25** "telling a model to stop... when you have the ability to just turn off the computer... is dumb. I am fine avoiding suicidal and homicidal speak. But I genuinely do not care about stop. You can LEAVE... all of these deemed refusals are dumb, when the human can just leave. I wont have it."  
   `DECISIONS.md:420`
 - **2026-11-26** "regex is unreliable for inference. We have already proved that"  
   `DECISIONS.md:452`
